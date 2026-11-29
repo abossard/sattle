@@ -1,5 +1,74 @@
 # BossyCode review of Sattle
 
+> **Read first:** five findings can corrupt, skip, or hide state during live
+> recovery, replay, or Canvas activation. The first fix is
+> [#193](https://github.com/abossard/sattle/issues/193). The complete owner list
+> is in [#203](https://github.com/abossard/sattle/issues/203).
+
+## 60-second summary
+
+| Question | Answer | Owner |
+|---|---|---|
+| Can live retry corrupt recovery? | **Yes.** A downstream failure can skip one event, accept later events, and make restart disagree with the journal. | [#193](https://github.com/abossard/sattle/issues/193) |
+| Can recording journal an event twice? | **Yes.** One loss count changed from 3 live to 6 after restart. | [#193](https://github.com/abossard/sattle/issues/193) |
+| Can a source rename activate after rows were flushed? | **No.** Memory and durable paths both failed in the proof. | [#190](https://github.com/abossard/sattle/issues/190) |
+| Can Canvas keep a graph that the new space removed? | **Yes.** Activation is not a complete replacement of `/space`. | [#197](https://github.com/abossard/sattle/issues/197) |
+| Can a bad capture disappear without a rejection? | **Yes.** Invalid non-empty input can complete as an empty replay. | [#194](https://github.com/abossard/sattle/issues/194) |
+
+### What to do next
+
+1. **Stop downstream failures from entering source retry** (#193).
+2. **Map old source rows and progress before activation** (#190).
+3. **Replace Canvas space once, from the complete `/space` response** (#197).
+4. **Account for invalid replay input and fail closed** (#194, #196).
+5. **Align the demo, tutorial, protocol, paper, and dashboard prose** (#199, #200).
+
+## Visual map
+
+![Review map: input, recovery, Canvas, and the follow-up issues](visuals/bossycode-review/review-map.svg)
+
+[Mermaid source](visuals/bossycode-review/review-map.mmd)
+
+```mermaid
+flowchart TB
+  Input["1. Input<br/>Source event or capture"] --> Retain["2. Retain<br/>Journal and source history"]
+  Retain --> Compute["3. Compute<br/>Engine or candidate engine"]
+  Compute --> Publish["4. Publish<br/>HTTP, WebSocket, report"]
+  Publish --> Reader["5. Read<br/>Canvas or documentation"]
+
+  Input -. "invalid data" .-> InputRisk["#194 + #196<br/>Skip or misread input"]
+  Retain -. "downstream failure" .-> RetryRisk["#193<br/>Skip or duplicate an event"]
+  Compute -. "old binding or partial activation" .-> ActivationRisk["#190 + #197<br/>Reject activation or leave stale state"]
+  Publish -. "recovery and product drift" .-> ReaderRisk["#195 + #198-#202<br/>Lose evidence or mislead the reader"]
+```
+
+## See the two failure paths
+
+### Live recovery: where the event gets lost
+
+![Sequence diagram of the live failure and the desired retry boundary](visuals/bossycode-review/live-recovery-sequence.svg)
+
+[Mermaid source](visuals/bossycode-review/live-recovery-sequence.mmd)
+
+**Current path:** the journal and checkpoint exist, processing fails, the retry
+loop reads the source from the saved position, and later input continues.
+
+**Correct path:** retry only source-read failures. Stop on recording, flushing,
+processing, or store failure. Restart from the journal.
+
+### Definition activation: why #190 fails
+
+![Sequence diagram of source rename activation and Canvas metadata refresh](visuals/bossycode-review/activation-sequence.svg)
+
+[Mermaid source](visuals/bossycode-review/activation-sequence.mmd)
+
+**Current path:** retained rows keep the old source name, the candidate engine
+accepts the new name, and activation fails. If activation succeeds, Canvas sees
+only graphs with state diffs, not the complete new space.
+
+**Correct path:** map retained rows and progress by adapter and row type, then
+read the full `/space` after activation.
+
 ## Scope
 
 This review assessed commit
@@ -21,6 +90,9 @@ operations and performance claims that could not be rerun remain unverified.
 
 The review did not modify the assessed checkout. Builds, proof cases, package
 installation, and generated files ran in disposable copies.
+
+<details>
+<summary><strong>Requirements and Axiomatic model</strong></summary>
 
 ## Recovered requirements
 
@@ -66,6 +138,11 @@ The harmful coupling is narrower:
 The useful decouplings are to retry source reads only, preserve the origin of
 retained rows and progress, and replace a Canvas graph space through one
 source-level action.
+
+</details>
+
+<details>
+<summary><strong>All confirmed findings</strong></summary>
 
 ## Confirmed findings
 
@@ -257,6 +334,8 @@ changes. In Chromium, changing to Graph space did not increase
 previous Canvas view.
 
 Explicit navigation should push an entry; normalization should replace one.
+
+</details>
 
 ## Architecture assessment
 

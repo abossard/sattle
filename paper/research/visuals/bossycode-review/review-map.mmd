@@ -1,0 +1,15 @@
+flowchart TB
+  Input["1. Input<br/>Source event or capture"] --> Retain["2. Retain<br/>Journal and source history"]
+  Retain --> Compute["3. Compute<br/>Engine or candidate engine"]
+  Compute --> Publish["4. Publish<br/>HTTP, WebSocket, report"]
+  Publish --> Reader["5. Read<br/>Canvas or documentation"]
+
+  Input -. "invalid data" .-> InputRisk["#194 + #196<br/>Skip or misread input"]
+  Retain -. "downstream failure" .-> RetryRisk["#193<br/>Skip or duplicate an event"]
+  Compute -. "old binding or partial activation" .-> ActivationRisk["#190 + #197<br/>Reject activation or leave stale state"]
+  Publish -. "recovery and product drift" .-> ReaderRisk["#195 + #198-#202<br/>Lose evidence or mislead the reader"]
+
+  classDef p1 fill:#ffe8e6,stroke:#b42318,color:#5f110b,stroke-width:2px
+  classDef normal fill:#eef5ff,stroke:#5b7c99,color:#16202a
+  class InputRisk,RetryRisk,ActivationRisk,ReaderRisk p1
+  class Input,Retain,Compute,Publish,Reader normal
