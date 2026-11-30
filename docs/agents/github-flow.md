@@ -7,7 +7,7 @@ flowchart LR
   I["Issue #N<br/>criteria"] --> B["Worker: worktree<br/>sattle--wip-N<br/>branch wip/N"]
   B --> P["PR<br/>Closes #N"]
   P --> C["CI: engine build<br/>default tests, canvas"]
-  P -. "if the change needs it" .-> H["Heavy tests<br/>dispatch: slow, capture, all"]
+  P -. "if the change needs it" .-> H["Heavy tests<br/>dispatch: slow or all"]
   C --> R["Orchestrator: subagent review<br/>against the criteria"]
   H --> R
   R -- "findings" --> B
@@ -24,6 +24,6 @@ flowchart LR
 ## Orchestrator
 
 - Wait on the PR, not on mail: `gh event listen --resource <pr url> --event com.github.pull_request.state.changed.v1,com.github.pull_request.review.submitted.v1`. Read CI with `gh pr checks <N>`.
-- Heavy run, when the change reaches Slow or Capture tests: `gh workflow run heavy.yml -f ref=wip/<N> -f settings=slow`. Results are the run's artifact.
+- Heavy run, when the change reaches Slow tests: `gh workflow run heavy.yml -f ref=wip/<N> -f settings=slow`. Results are the run's artifact.
 - Review the diff with a subagent scoped to the issue's criteria. Findings go on the PR as comments.
 - Green CI and no open finding: `gh pr merge <N> --squash --delete-branch`, then remove the worktree.

@@ -1,18 +1,18 @@
 name: Heavy tests
 run-name: heavy ${{ inputs.settings }} ${{ inputs.ref }}
 
-# The runs the Mac no longer does (D37 on #122): Slow, Capture or all, at one pushed ref.
+# The runs the Mac no longer does (D37 on #122): Slow or all, at one pushed branch or commit.
 on:
   workflow_dispatch:
     inputs:
       ref:
-        description: the pushed branch or commit to test
+        description: the pushed branch or commit SHA to test
         required: true
       settings:
         description: which runsettings in engine/tests
         required: true
         type: choice
-        options: [slow, capture, all]
+        options: [slow, all]
 
 jobs:
   test:
