@@ -128,6 +128,28 @@ public class RecordEnvelopeTests
         finally { Directory.Delete(dir, true); }
     }
 
+    /// <summary>A reader of a capture (the benches) reads what `replay` reads: a malformed line is passed over, the valid envelopes around it are read.</summary>
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("[]")]
+    [InlineData("""{"capturedAt":"2026-01-01T10:00:00.000Z","payload":{}}""")]
+    [InlineData("""{"source":"records:Clock","capturedAt":"2026-01-01T10:00:00.000Z","seq":"x","payload":{}}""")]
+    public void Reading_a_capture_passes_over_a_malformed_line(string malformed)
+    {
+        var dir = CaptureDirectory();
+        try
+        {
+            File.WriteAllLines(Path.Combine(dir, "capture.ndjson"), [
+                $$$$"""{"v":1,"source":"records:Clock","capturedAt":"{{{{At}}}}","seq":1,"key":"c/1","payload":{"key":"t1","values":{"tick":"1"}}}""",
+                malformed,
+                $$$$"""{"v":1,"source":"records:Clock","capturedAt":"{{{{At}}}}","seq":3,"key":"c/3","payload":{"key":"t3","values":{"tick":"3"}}}"""
+            ]);
+
+            Assert.Equal([1L, 3L], CaptureReader.Read(dir).Select(e => e.Seq));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [Fact]
     public void A_capture_of_only_malformed_lines_is_refused()
     {

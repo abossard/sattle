@@ -40,9 +40,8 @@ public sealed class ReplayStats
 /// <summary>Reads a capture directory (or lab/fixtures) in capture-time order and feeds the engine: adapters make rows, chunks go in order, explicit Advance controls are inserted at data-defined positions.</summary>
 public static class CaptureReader
 {
-    /// <summary>All envelopes of the capture, merged by (capturedAt, file order, line). Streaming: one line per file in memory. An envelope is valid until the next one is read (`Envelope`).</summary>
-    public static IEnumerable<Envelope> Read(string dir) =>
-        Read(dir, static (where, reason) => throw new InvalidDataException($"{where}: {reason}"));
+    /// <summary>All envelopes of the capture, merged by (capturedAt, file order, line). Streaming: one line per file in memory. An envelope is valid until the next one is read (`Envelope`). A malformed line is passed over, as `Replay.Run` passes over it; `Read(dir, rejected)` reports each.</summary>
+    public static IEnumerable<Envelope> Read(string dir) => Read(dir, static (_, _) => { });
 
     /// <summary>Reads a capture and reports each malformed non-empty line at `file:line` while continuing with every valid envelope.</summary>
     public static IEnumerable<Envelope> Read(string dir, Action<string, string> rejected)
