@@ -486,6 +486,38 @@ describe("the engine source opens a space, delivers its history and stream in or
     src.dispose();
   });
 
+  it("a successful activation catch-up restores live after a prior catch-up failure", async () => {
+    FakeSocket.instances = [];
+    let catchUps = 0;
+    const routes = baseRoutes({
+      "GET /graphs/master/patches?after=0&to=3": () => ({ body: ndjson([wirePatch(0, 1)]) }),
+      "GET /graphs/master/patches?after=1": () => {
+        catchUps++;
+        return catchUps === 1
+          ? { status: 500, body: { error: { code: "Temporary" } } }
+          : { body: ndjson([wirePatch(1, 2), wirePatch(2, 3)]) };
+      },
+      "GET /graphs/master/windows?format=batches": () => ({ body: "" }),
+    });
+    const src = new EngineSource(BASE, { fetch: makeFetch(routes), WebSocket: FakeSocket as never, backoff: [10_000] });
+    await src.open();
+    const { events } = collect(src, "master");
+    await settle();
+    const ws = FakeSocket.instances[0];
+    expect(src.connection.status.state).toBe("live");
+
+    ws.push({ type: "patch", graph: "master", patch: wirePatch(2, 3) });
+    await settle(30);
+    expect(catchUps).toBe(1);
+    expect(src.connection.status.state).toBe("reconnecting");
+
+    ws.push({ type: "activation", catalogRevision: "11", graphs: [{ id: "master" }] });
+    await settle(50);
+    expect(events.flatMap((e) => e.type === "patch" ? [e.patch.to.revision] : [])).toEqual(["1", "2", "3"]);
+    expect(src.connection.status.state, "the authoritative catch-up completed, but the public status stayed reconnecting").toBe("live");
+    src.dispose();
+  });
+
   it("an activation refreshes both the ontology and the rule bindings for existing graphs", async () => {
     let binding = "first";
     const { src, ws, log, events } = await open({

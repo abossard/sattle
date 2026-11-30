@@ -133,7 +133,7 @@ function startRead(s: StreamState, graph: string, why: Why): Out {
 }
 
 /** The graph's state is replaced: the generation moves on and what was in flight or held is dropped. */
-const replaced = (g: GraphStream): GraphStream => ({ ...g, gen: g.gen + 1, reading: false, parked: null, failures: 0 });
+const replaced = (g: GraphStream, preserveFailures = false): GraphStream => ({ ...g, gen: g.gen + 1, reading: false, parked: null, failures: preserveFailures ? g.failures : 0 });
 
 /** After the end (or without a socket) what a read brings is still delivered, but nothing speaks for the connection, retries or reconnects. */
 const QUIET: ReadonlySet<Effect["k"]> = new Set(["status", "retry", "openSocket", "reconnect"]);
@@ -195,7 +195,7 @@ function step(s: StreamState, e: Event): Out {
     case "wsActivation": {
       // The message lists only graphs with state diffs. The complete space and all retained metadata are read together before acting.
       let next = s;
-      for (const id of all) next = withGraph(next, id, replaced(next.graphs[id]));
+      for (const id of all) next = withGraph(next, id, replaced(next.graphs[id], true));
       return out(next, { k: "readActivation" });
     }
     case "activation": {
@@ -218,11 +218,11 @@ function step(s: StreamState, e: Event): Out {
       const effects: Effect[] = [];
       for (const id of all) {
         const meta = e.meta[id];
-        const reconciled = replaced(next.graphs[id]);
+        const reconciled = replaced(next.graphs[id], true);
         next = withGraph(next, id, {
           ...reconciled,
           windows: meta ? meta.role !== "catalog" : next.graphs[id].windows,
-          lastWindow: undefined, reading: false, parked: null, failures: 0,
+          lastWindow: undefined, reading: false, parked: null,
         });
         effects.push({ k: "emit", graph: id, event: { type: "windows-reset" } });
         if (meta) effects.push({ k: "emit", graph: id, event: { type: "meta", meta } });

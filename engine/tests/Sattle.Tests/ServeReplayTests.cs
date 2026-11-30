@@ -10,6 +10,7 @@ namespace Sattle.Tests;
 public class ServeReplayTests
 {
     static string Estate => EstateTests.EstateDir;
+    static string Kiln => Path.Combine(Repo.Root, "engine", "examples", "kiln");
     static string Cli => Path.Combine(Repo.Root, "engine", "src", "Sattle.Cli", "bin",
 #if DEBUG
         "Debug",
@@ -158,6 +159,77 @@ public class ServeReplayTests
                 process.Kill(entireProcessTree: true);
                 process.WaitForExit();
             }
+        }
+    }
+
+    sealed class WaitingLiveSource(string line) : ILiveSource
+    {
+        public ManualResetEventSlim WaitingForCancellation { get; } = new();
+        public string Id => "test:shutdown";
+        public IEnumerable<LiveEvent?> Read(string? after, CancellationToken ct)
+        {
+            yield return new LiveEvent(line, "1");
+            WaitingForCancellation.Set();
+            ct.WaitHandle.WaitOne(TimeSpan.FromSeconds(30));
+        }
+    }
+
+    sealed class BlockingFailureStore : IDurableStore
+    {
+        public const string Failure = "final live flush failed";
+        readonly InMemoryGraphStore inner = new();
+        public ManualResetEventSlim FlushStarted { get; } = new();
+        public ManualResetEventSlim FailFlush { get; } = new();
+        public ManualResetEventSlim FailureThrown { get; } = new();
+        public long JournalCount => inner.JournalCount;
+        public HeadInfo Head(GraphKey graph) => inner.Head(graph);
+        public CommitResult Commit(CommitBatch batch)
+        {
+            FlushStarted.Set();
+            FailFlush.Wait(TimeSpan.FromSeconds(30));
+            FailureThrown.Set();
+            throw new IOException(Failure);
+        }
+        public IReadOnlyList<ReadResult> Read(GraphKey graph, long revision, IReadOnlyList<ElementKey> keys) => inner.Read(graph, revision, keys);
+        public AdjacencyPage ScanAdjacency(GraphKey graph, long revision, string endpoint, Direction direction, string? type, int pageSize, string? continuation) => inner.ScanAdjacency(graph, revision, endpoint, direction, type, pageSize, continuation);
+        public IEnumerable<CommittedPatch> Follow(GraphKey graph, long after) => inner.Follow(graph, after);
+        public SealInfo Seal(GraphKey graph, long revision) => inner.Seal(graph, revision);
+        public IEnumerable<Element> OpenSnapshot(GraphKey graph, long revision) => inner.OpenSnapshot(graph, revision);
+        public void JournalAppend(string body) => inner.JournalAppend(body);
+        public IEnumerable<string> JournalRead(long after = 0) => inner.JournalRead(after);
+        public void SealPut(long position, string meta, byte[] data) => inner.SealPut(position, meta, data);
+        public SealRecord? SealLatest() => inner.SealLatest();
+        public void Dispose() => inner.Dispose();
+    }
+
+    [Fact]
+    public async Task Serve_waits_for_a_live_final_flush_failure_after_the_deadline_stops_the_server()
+    {
+        var line = """{"v":1,"source":"records:TaskEvent","capturedAt":"2026-01-01T10:00:01.000Z","seq":1,"key":"task/1","payload":{"key":"task-1","values":{"id":"task-1","batch":"batch-1","stage":"accepted","at":"2026-01-01T10:00:01.000Z"}}}""";
+        var source = new WaitingLiveSource(line);
+        using var store = new BlockingFailureStore();
+        var extensions = new Extensions(new Dictionary<string, Func<string, IDurableStore>> { ["blocking"] = _ => store }, _ => source);
+        var liveOut = Path.Combine(AppContext.BaseDirectory, "serve-live-shutdown-" + Guid.NewGuid().ToString("N"));
+        var run = Task.Run(() => Program.Run(
+            ["serve", "--live", "--defs", Kiln, "--space", "kiln", "--store", "blocking=test",
+             "--seconds", "1", "--port", "0", "--lateness", "0s", "--live-out", liveOut],
+            TextWriter.Null, extensions));
+        try
+        {
+            Assert.True(source.WaitingForCancellation.Wait(TimeSpan.FromSeconds(30)), "the live source did not yield its event");
+            Assert.True(store.FlushStarted.Wait(TimeSpan.FromSeconds(30)), "the deadline did not start the live final flush");
+            Assert.NotSame(run, await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(5))));
+
+            store.FailFlush.Set();
+            Assert.Equal(1, await run.WaitAsync(TimeSpan.FromSeconds(30)));
+            Assert.True(store.FailureThrown.IsSet, "the final live flush failure was not observed");
+        }
+        finally
+        {
+            store.FailFlush.Set();
+            if (!run.IsCompleted) await run.WaitAsync(TimeSpan.FromSeconds(30));
+            foreach (var f in Directory.Exists(liveOut) ? Directory.EnumerateFiles(liveOut, "*", SearchOption.AllDirectories) : []) File.Delete(f);
+            if (Directory.Exists(liveOut)) Directory.Delete(liveOut, true);
         }
     }
 

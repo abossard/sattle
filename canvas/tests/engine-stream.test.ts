@@ -186,6 +186,14 @@ describe("a catch-up that fails says the connection is not live and retries with
     const b = run([{ t: "retry", graph: "g", gen: 0 }, { t: "readFailed", graph: "g", gen: 0, why: "retry", error: "x" }], a.state);
     expect(b.effects.filter((f) => f.k === "retry")).toEqual([{ k: "retry", graph: "g", gen: 0, attempt: 2 }]);
   });
+  it("an authoritative activation preserves recovery until its replacement catch-up succeeds", () => {
+    const failed = live([{ t: "wsPatch", graph: "g", patch: patch("2", "3", []) }, { t: "readFailed", graph: "g", gen: 0, why: "gap-in-stream", error: "HTTP 500" }]);
+    const activation = run([{ t: "wsActivation", catalogRevision: "11", graphs: ["g"] }, { t: "activation", space: ["g", "h"], meta: {} }], failed.state);
+    const read = activation.effects.find((f) => f.k === "readPatches" && f.why === "activation");
+    expect(read).toMatchObject({ gen: 2 });
+    const recovered = run([{ t: "patches", graph: "g", gen: 2, why: "activation", patches: [patch("1", "2", []), patch("2", "3", [])] }, { t: "windows", graph: "g", gen: 2, why: "activation", batches: [] }], activation.state);
+    expect(recovered.effects.at(-1)).toMatchObject({ k: "status", state: "live", detail: "caught up" });
+  });
 });
 
 describe("the socket reconnects and reads what it missed; end, gaps and errors each have their effect", () => {
