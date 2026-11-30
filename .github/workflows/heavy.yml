@@ -1,0 +1,37 @@
+name: Heavy tests
+run-name: heavy ${{ inputs.settings }} ${{ inputs.ref }}
+
+# The runs the Mac no longer does (D37 on #122): Slow, Capture or all, at one pushed ref.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: the pushed branch or commit to test
+        required: true
+      settings:
+        description: which runsettings in engine/tests
+        required: true
+        type: choice
+        options: [slow, capture, all]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: engine/global.json
+      - run: dotnet build -c Release
+      - run: dotnet test -c Release --no-build --settings tests/${{ inputs.settings }}.runsettings --logger trx --results-directory ${{ github.workspace }}/test-results
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results-${{ inputs.settings }}
+          path: test-results
