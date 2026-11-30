@@ -371,6 +371,26 @@ public class GkqlSpaceTests
         }
     }
 
+    /// <summary>A journal written before envelopes needed a source and an integer seq still opens. Its envelopes are read as they were accepted then (without a source no adapter reads one; a seq that is no number reads as 0), on restart and when a later commit derives the inputs again.</summary>
+    [Theory]
+    [InlineData("""{"v":1,"capturedAt":"2026-11-01T09:00:00Z","seq":1,"key":"legacy/1","payload":{"key":"old","values":{"name":"old","from":"p","to":"q"}}}""", 0)]
+    [InlineData("""{"v":1,"source":"records:Mention","capturedAt":"2026-11-01T09:00:00Z","seq":"1","key":"legacy/1","payload":{"key":"old","values":{"name":"old","from":"p","to":"q"}}}""", 1)]
+    public void A_journal_envelope_from_before_the_strict_capture_format_is_read_as_it_was_accepted(string envelope, int links)
+    {
+        var options = new HostOptions { SpaceName = "pairs", Projections = Repo.Projections };
+        var store = new InMemoryGraphStore();
+        using (var host = SpaceHost.OpenDurable(store, Space(), options)) host.StartLive(new ReplayOptions { LatenessNs = 0 });
+        store.JournalAppend(new Entry.Envelope("test", envelope, "legacy").Text(new Interner()));
+        store.JournalAppend(new Entry.Flush().Text(new Interner()));
+
+        using var reopened = SpaceHost.OpenDurable(store, null, options);
+        Assert.Equal(links, Links(reopened, "p", "q").Count);
+        var renamed = Module.Replace("""[{"name": "mentions",""", """[{"name": "renamed",""")
+            .Replace("""{"mentions": "mentions"}""", """{"mentions": "renamed"}""");
+        reopened.Commit("pairs", renamed, reopened.CatalogRevision);
+        Assert.Equal(links, Links(reopened, "p", "q").Count);
+    }
+
     /// <summary>A graph whose generation-0 name looks like another graph's suffixed store key keeps a separate durable history when a definition rename activates the latter.</summary>
     [Fact]
     public void A_graph_name_cannot_alias_the_next_generation_store_key()

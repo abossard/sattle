@@ -93,7 +93,7 @@ public abstract record EngineInput
                     case Entry.Progress g: yield return new Progress(g.Source, g.Until, g.Seq); break;
                     case Entry.Loss l: yield return new Loss(l.Time, l.Count, l.Reason); break;
                     case Entry.LiveStart start: live = new Replay(collected, space, adapters, start.Options); break;
-                    case Entry.Envelope e: { using var env = CaptureReader.Parse(e.Body, "live:" + e.Source, 0)!; live!.Process(env, pace: false); break; }
+                    case Entry.Envelope e: { using var env = CaptureReader.Journaled(e.Body, "live:" + e.Source); live!.Process(env, pace: false); break; }
                     case Entry.Flush: live!.FlushPending(); break;
                 }
                 for (taken = collected.Take(), next = 0; next < taken.Count; next++) yield return taken[next];
@@ -501,7 +501,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
 
     void LiveApply(string source, string text, string position)
     {
-        using var own = parsedLive is null ? CaptureReader.Parse(text, "live:" + source, 0)! : null;
+        using var own = parsedLive is null ? CaptureReader.Journaled(text, "live:" + source) : null;
         var env = parsedLive ?? own!;
         if (env.Key is { } key && liveKeys.Add(key)) { liveKeyOrder.Enqueue(key); if (liveKeyOrder.Count > LiveKeyWindow) liveKeys.Remove(liveKeyOrder.Dequeue()); }
         sourcePositions[source] = position;

@@ -116,34 +116,43 @@ public static class CaptureReader
         JsonDocument doc;
         try { doc = JsonDocument.Parse(utf8); }
         catch (JsonException e) { rejection = $"not valid JSON ({e.Message})"; return null; }
-        return Of(doc, file, line, out rejection);
+        return Of(doc, file, line, journaled: false, out rejection);
     }
 
     /// <summary>One envelope text (live input, the journal); see `Parse` of bytes. The text is copied to UTF-8 into a rented buffer that the envelope returns.</summary>
-    public static Envelope? Parse(string text, string file, long line) => Parse(text, file, line, out _);
-    static Envelope? Parse(string text, string file, long line, out string? rejection)
+    public static Envelope? Parse(string text, string file, long line) => Parse(text, file, line, journaled: false, out _);
+
+    /// <summary>An envelope the journal holds. It was accepted when it was written, so it is read as it was accepted then: a journal from before envelopes needed a source and an integer seq may hold one without a source (no adapter reads it) or with a seq that is no number (read as 0). A journal entry that was never an envelope is refused.</summary>
+    public static Envelope Journaled(string text, string file) =>
+        Parse(text, file, 0, journaled: true, out var rejection) ?? throw new InvalidDataException($"{file}: the journal holds an envelope that is none ({rejection ?? "empty"})");
+
+    static Envelope? Parse(string text, string file, long line, bool journaled, out string? rejection)
     {
         rejection = null;
         if (text.Length == 0) return null;
         JsonDocument doc;
         try { doc = JsonDocument.Parse(text); }
         catch (JsonException e) { rejection = $"not valid JSON ({e.Message})"; return null; }
-        return Of(doc, file, line, out rejection);
+        return Of(doc, file, line, journaled, out rejection);
     }
 
-    static Envelope? Of(JsonDocument doc, string file, long line, out string? rejection)
+    static Envelope? Of(JsonDocument doc, string file, long line, bool journaled, out string? rejection)
     {
         rejection = null;
         var r = doc.RootElement;
         if (r.ValueKind != JsonValueKind.Object) { rejection = "expected a JSON object capture envelope"; doc.Dispose(); return null; }
         var source = r.S("source");
-        if (string.IsNullOrWhiteSpace(source)) { rejection = "source is missing or is not a nonempty string"; doc.Dispose(); return null; }
+        if (string.IsNullOrWhiteSpace(source) && !journaled) { rejection = "source is missing or is not a nonempty string"; doc.Dispose(); return null; }
         if (!J.Instant(r.P("capturedAt"), out var ns)) { rejection = "capturedAt is missing or is not an RFC 3339 instant"; doc.Dispose(); return null; }
         if (r.P("payload") is not { } payload) { rejection = "payload is missing or null"; doc.Dispose(); return null; }
         var seq = line;
-        if (r.P("seq") is { } s && (s.ValueKind != JsonValueKind.Number || !s.TryGetInt64(out seq))) { rejection = "seq is not an integer"; doc.Dispose(); return null; }
+        if (r.P("seq") is { } s && (s.ValueKind != JsonValueKind.Number || !s.TryGetInt64(out seq)))
+        {
+            if (!journaled) { rejection = "seq is not an integer"; doc.Dispose(); return null; }
+            seq = line;
+        }
         var meta = r.P("meta");
-        return new Envelope(source, ns, seq, file, payload, meta ?? default, meta is not null).Owning(doc);
+        return new Envelope(source ?? "", ns, seq, file, payload, meta ?? default, meta is not null).Owning(doc);
     }
 }
 
