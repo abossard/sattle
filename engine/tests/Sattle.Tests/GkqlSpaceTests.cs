@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Sattle.Core;
@@ -158,11 +159,13 @@ public class GkqlSpaceTests
     }
 
     static int seq;
+    /// <summary>The capture time of the `n`th envelope: one second after the one before, so no envelope is captured before an earlier one.</summary>
+    static string CapturedAt(int n) => new DateTimeOffset(2026, 11, 1, 10, 0, 0, TimeSpan.Zero).AddSeconds(n).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
     static void Send(SpaceHost host, string key, string from, string to, bool deleted = false, bool flush = true, string row = "Mention")
     {
         var n = Interlocked.Increment(ref seq);
         object payload = deleted ? new { key, deleted = true } : new { key, values = new { name = key, from, to } };
-        var line = JsonSerializer.Serialize(new { v = 1, source = "records:" + row, capturedAt = $"2026-11-01T10:00:{n % 60:00}Z", seq = n, key = $"records:{row}/{n}", payload });
+        var line = JsonSerializer.Serialize(new { v = 1, source = "records:" + row, capturedAt = CapturedAt(n), seq = n, key = $"records:{row}/{n}", payload });
         Assert.Equal(SpaceHost.LiveResult.Consumed, host.LiveEnvelope("test", line, n.ToString()));
         if (flush) host.LiveFlush();
     }
@@ -172,7 +175,7 @@ public class GkqlSpaceTests
         var n = Interlocked.Increment(ref seq);
         var line = JsonSerializer.Serialize(new
         {
-            v = 1, source = "records:Mention", capturedAt = $"2026-11-01T10:00:{n % 60:00}Z", seq = n, key = $"records:Mention/{n}",
+            v = 1, source = "records:Mention", capturedAt = CapturedAt(n), seq = n, key = $"records:Mention/{n}",
             payload = new { key, values = new { name = key, from, to } },
         });
         using var envelope = CaptureReader.Parse(line, "capture", n)!;
@@ -310,6 +313,62 @@ public class GkqlSpaceTests
             }
         }
         finally { host.Dispose(); }
+    }
+
+    /// <summary>A source name can pass to another row type: two names swapped in one commit, or an old name given to another source later. The rows and progress recorded under each binding keep their row type, so every later activation maps them, from memory and from the journal, and they can still be retracted.</summary>
+    [Theory]
+    [InlineData("swap", false)]
+    [InlineData("swap", true)]
+    [InlineData("reuse", false)]
+    [InlineData("reuse", true)]
+    public void A_source_name_that_passes_to_another_row_type_keeps_the_rows_of_each_binding(string scenario, bool durable)
+    {
+        (string Mention, string Other)[] steps = scenario == "swap"
+            ? [("mentions", "others"), ("others", "mentions"), ("mentions", "others")]
+            : [("mentions", "others"), ("renamed", "others"), ("renamed", "mentions"), ("again", "mentions")];
+        var (module, ingest) = TwoSourceSpace();
+        var files = new List<SourceFile> { new("pairs.module.gkql.json", module), new("pairs.ingest.gkql.json", ingest), new("pairs.links.gkql.json", View) };
+        var options = new HostOptions { SpaceName = "pairs", Projections = Repo.Projections };
+        var store = new InMemoryGraphStore();
+        var host = durable ? SpaceHost.OpenDurable(store, files, options) : new SpaceHost(files, options);
+        try
+        {
+            host.StartLive(new ReplayOptions { LatenessNs = 0 });
+            for (var i = 0; i < steps.Length; i++)
+            {
+                if (i > 0) host.Commit("pairs", Bound(module, steps[i]), host.CatalogRevision);
+                Send(host, $"m{i}", $"a{i}", $"b{i}");
+                Send(host, $"o{i}", $"c{i}", $"d{i}", row: "Other");
+                host.Progress(steps[i].Mention, i + 1, 100 + i);
+            }
+            if (durable)
+            {
+                var digest = host.StateDigest();
+                host.Dispose();
+                host = SpaceHost.OpenDurable(store, null, options);
+                Assert.Equal(digest, host.StateDigest());
+            }
+
+            for (var i = 0; i < steps.Length; i++)
+            {
+                Assert.Single(Links(host, $"a{i}", $"b{i}"));
+                Assert.Single(Links(host, $"c{i}", $"d{i}"));
+                Send(host, $"m{i}", "", "", deleted: true);
+                Send(host, $"o{i}", "", "", deleted: true, row: "Other");
+                Assert.Empty(Links(host, $"a{i}", $"b{i}"));
+                Assert.Empty(Links(host, $"c{i}", $"d{i}"));
+            }
+        }
+        finally { host.Dispose(); }
+
+        static string Bound(string moduleText, (string Mention, string Other) names)
+        {
+            var module = JsonNode.Parse(moduleText)!;
+            module["space"]!["sources"]![0]!["name"] = names.Mention;
+            module["space"]!["sources"]![1]!["name"] = names.Other;
+            module["space"]!["graphs"]![0]!["inputs"] = new JsonObject { ["mentions"] = names.Mention, ["others"] = names.Other };
+            return module.ToJsonString();
+        }
     }
 
     /// <summary>A graph whose generation-0 name looks like another graph's suffixed store key keeps a separate durable history when a definition rename activates the latter.</summary>

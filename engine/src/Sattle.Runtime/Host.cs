@@ -163,8 +163,8 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     readonly List<(long Revision, string Module, string Document, string? Text)> documents = [];
     /// <summary>The engine inputs so far, for a space without a journal and up to the row cap. A space with a journal keeps none: the journal holds them, and a copy in memory would grow with the input.</summary>
     List<EngineInput>? kept;
-    /// <summary>Adapter and row type of every source name that history actually used; a name is ambiguous only when distinct identities supplied retained input under it.</summary>
-    readonly Dictionary<string, HashSet<SourceIdentity>> inputSources = new(StringComparer.Ordinal);
+    /// <summary>The adapter and row type of each source name, one table per activation since the journal began (0: its header). An input in the journal names its source as the table of its activation does; kept inputs are renamed at each activation and name the sources of the space now.</summary>
+    readonly List<Dictionary<string, SourceIdentity>> bindings = [];
     readonly record struct SourceIdentity(string Adapter, string RowTypeId);
     sealed class RetainedInputMappingException(string message) : Exception(message);
     readonly List<Subscription> subs = [];
@@ -241,6 +241,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         var bad = AdapterRegistry.Verify(cat, cat.Spaces[spaceId], Adapters);
         if (bad.Count > 0) throw new InvalidOperationException(string.Join("\n", bad));
         catalogHistory.AddRange(cat.Log.Commits.Select(c => c.Patch));
+        bindings.Add(BindingsOf(cat.Spaces[spaceId]));
         RecordDocuments(0, [.. sources.Keys, .. others.Select(f => Path.GetFileName(f.Path))]);
         Engine = NewEngine(cat);
         Rebuild();
@@ -294,8 +295,6 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     {
         mutations++; fed++;
         inputRows += input.RowCount;
-        if (input is EngineInput.Rows rows) RememberInputSource(rows.Source);
-        else if (input is EngineInput.Progress progress) RememberInputSource(progress.Source);
         if (kept is not null) { kept.Add(input); if (input is EngineInput.Rows r) interner.Escape(r.Batch); if (inputRows > options.InputRowCap) kept = null; }       // a kept batch is read again: its texts stay
         if (input is EngineInput.Advance a) lambdaSeen = Math.Max(lambdaSeen, a.Lambda);     // before the engine runs: the revisions an advance commits are at its time
         input.ApplyTo(Engine);
@@ -307,44 +306,42 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     {
         if (kept is not null) return kept;
         if (journal is null) throw new HostError("InputsNotRetained", "the inputs of this space are beyond the row cap and it has no journal to read them from; activating a changed definition needs a restart", 422);
-        var entries = journal.JournalRead(0).Take((int)Math.Min(journalPos, int.MaxValue)).Skip(1).Select(text => Entry.Parse(text, InputRowLayout, interner));
-        return EngineInput.Derive(entries, Space, AdapterRegistry.Create(Space, Catalog), RowLayout, interner, WantsProgress);
+        return EngineInput.Derive(JournalInputs(), Space, AdapterRegistry.Create(Space, Catalog), RowLayout, interner, WantsProgress);
     }
+
+    /// <summary>The journal's entries up to now, with the source of each row and progress entry named as the space names it now. A commit the next entry refuses activated nothing.</summary>
+    IEnumerable<Entry> JournalInputs()
+    {
+        var activation = 0;
+        foreach (var text in journal!.JournalRead(0).Take((int)Math.Min(journalPos, int.MaxValue)).Skip(1))
+        {
+            var at = activation;
+            var entry = Entry.Parse(text, source => RowLayout(SourceNow(at, source, "row")), interner);
+            switch (entry)
+            {
+                case Entry.Commit: activation++; break;
+                case Entry.CommitRefused: activation--; break;
+                case Entry.Rows r: entry = r with { Source = SourceNow(at, r.Source, "row") }; break;
+                case Entry.Progress p: entry = p with { Source = SourceNow(at, p.Source, "progress") }; break;
+            }
+            yield return entry;
+        }
+    }
+
+    static Dictionary<string, SourceIdentity> BindingsOf(TypedSpace space) => space.Sources.ToDictionary(s => s.Name, IdentityOf, StringComparer.Ordinal);
 
     static SourceIdentity IdentityOf(TSource source) => new(source.Adapter, source.RowTypeId);
 
-    void RememberSource(TSource source)
+    /// <summary>The name the space has now for the source that `activation` named `source`: the one source with the same adapter and row type.</summary>
+    string SourceNow(int activation, string source, string kind)
     {
-        if (!inputSources.TryGetValue(source.Name, out var identities)) inputSources[source.Name] = identities = [];
-        identities.Add(IdentityOf(source));
-    }
-
-    void RememberInputSource(string source)
-    {
-        var bound = Space.Sources.FirstOrDefault(s => s.Name == source)
-            ?? throw new InvalidOperationException($"input source '{source}' is not bound in graph space '{Space.Name}'");
-        RememberSource(bound);
-    }
-
-    SourceIdentity InputIdentity(string source, string kind)
-    {
-        if (inputSources.TryGetValue(source, out var identities))
-        {
-            if (identities.Count == 1) return identities.Single();
-            var bound = string.Join(", ", identities.OrderBy(x => x.Adapter, StringComparer.Ordinal).ThenBy(x => x.RowTypeId, StringComparer.Ordinal).Select(x => $"{x.Adapter}/{Ids.Name(x.RowTypeId)}"));
-            throw new RetainedInputMappingException($"retained {kind} input source '{source}' had several adapter/row-type bindings ({bound}); it cannot be mapped unambiguously");
-        }
-        var current = Space.Sources.FirstOrDefault(s => s.Name == source);
-        if (current is not null) return IdentityOf(current);
-        throw new RetainedInputMappingException($"retained {kind} input names unknown source '{source}'; its adapter and row type cannot be recovered");
-    }
-
-    Layout InputRowLayout(string source)
-    {
-        var identity = InputIdentity(source, "row");
-        var current = Space.Sources.FirstOrDefault(s => IdentityOf(s) == identity)
-            ?? throw new RetainedInputMappingException($"retained rows from source '{source}' (adapter '{identity.Adapter}', row type '{Ids.Name(identity.RowTypeId)}') have no current source with the same adapter and row type");
-        return RowLayout(current.Name);
+        if (activation >= bindings.Count - 1) return source;
+        if (!bindings[activation].TryGetValue(source, out var identity))
+            throw new RetainedInputMappingException($"retained {kind} input names unknown source '{source}'; its adapter and row type cannot be recovered");
+        var matches = Space.Sources.Where(s => IdentityOf(s) == identity).Take(2).ToArray();
+        if (matches.Length != 1)
+            throw new RetainedInputMappingException($"retained {kind} input from source '{source}' (adapter '{identity.Adapter}', row type '{Ids.Name(identity.RowTypeId)}') has {(matches.Length == 0 ? "no" : "more than one")} current source with the same adapter and row type");
+        return matches[0].Name;
     }
 
     EngineInput MapInput(EngineInput input, TypedSpace candidate)
@@ -352,7 +349,8 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         string source = input switch { EngineInput.Rows r => r.Source, EngineInput.Progress p => p.Source, _ => "" };
         if (source.Length == 0) return input;
         var kind = input is EngineInput.Rows ? "row" : "progress";
-        var identity = InputIdentity(source, kind);
+        var identity = Space.Sources.FirstOrDefault(s => s.Name == source) is { } bound ? IdentityOf(bound)
+            : throw new RetainedInputMappingException($"retained {kind} input names unknown source '{source}'; its adapter and row type cannot be recovered");
         var matches = candidate.Sources.Where(s => IdentityOf(s) == identity).Take(2).ToArray();
         if (matches.Length == 0)
             throw new RetainedInputMappingException($"retained {kind} input from source '{source}' (adapter '{identity.Adapter}', row type '{Ids.Name(identity.RowTypeId)}') has no candidate source with the same adapter and row type");
@@ -521,17 +519,17 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         public List<Patch> CatalogHistory = null!;
         public List<(long Revision, string Module, string Document, string? Text)> Documents = null!;
         public Dictionary<string, (string Path, string Text)> Sources = null!;
-        public Dictionary<string, HashSet<SourceIdentity>> InputSources = null!;
+        public List<Dictionary<string, SourceIdentity>> Bindings = null!;
         public List<DurableGraphKeyMapping> DurableKeys = [];
         public long Seq, LambdaSeen, InputRows; public int Generation, ActiveGeneration; public bool Done;
         public IReadOnlyList<ISourceAdapter> Adapters = null!; public Replay? Live; public Dictionary<string, string> SourcePositions = null!; public Queue<string> LiveKeyOrder = null!; public HashSet<string> LiveKeys = null!;
     }
 
-    HostState StateRootOf() => new() { Engine = Engine.StateRootOf(), Served = served, Ring = ring, CatalogHistory = catalogHistory, Documents = documents, Sources = sources, InputSources = inputSources, DurableKeys = durableKeys?.Snapshot() ?? [], Seq = Seq, LambdaSeen = lambdaSeen, InputRows = inputRows, Generation = generation, ActiveGeneration = activeGeneration, Done = Done, Adapters = Adapters, Live = live, SourcePositions = sourcePositions, LiveKeyOrder = liveKeyOrder, LiveKeys = liveKeys };
+    HostState StateRootOf() => new() { Engine = Engine.StateRootOf(), Served = served, Ring = ring, CatalogHistory = catalogHistory, Documents = documents, Sources = sources, Bindings = bindings, DurableKeys = durableKeys?.Snapshot() ?? [], Seq = Seq, LambdaSeen = lambdaSeen, InputRows = inputRows, Generation = generation, ActiveGeneration = activeGeneration, Done = Done, Adapters = Adapters, Live = live, SourcePositions = sourcePositions, LiveKeyOrder = liveKeyOrder, LiveKeys = liveKeys };
 
     static string BuildId => typeof(SpaceHost).Assembly.ManifestModule.ModuleVersionId.ToString();
 
-    /// <summary>The format of a seal's content. 2: windows of `mean` and `last` carry their pair, and sinks keep the support of windows written under more than one own id (Law 7.5 item 3). 3: the sink table. 4: tables with one index on the whole key. 5: the text table has free slots. 6: a Series keeps the windows of the elements with a row only, in a sorted list. 7: a join keeps a key part that is a column once, with 4-byte codes. 8: a group stores integers and codes as themselves, and text and decimal keys as 4-byte codes. 9: a served revision keeps its commit time. 10: a Series keeps no windows (it reads them from the store), and the store keeps a series as its starts and values, without input ids. 11: a sink keeps the kinds of its elements and the touched ones as bitmaps. 12: lineage rows keep handles in 4 bytes, -1 for absent, with no absent bits. 13: a sink keeps the endpoints of a relationship only where its graph does not hold it. 14: a sink keeps an element whose one row is a create its graph holds as its sink and weight. 15: the joins of a graph keep an input they share as one table, with one table of decimal codes. 16: a traverse stores a column of codes in 4 bytes, -1 when absent. 17: a column grows in segments of 4,096 entries. 18: a column of 8 bytes and the weight of a row take 4 bytes per entry until a value needs 8. 19: the rows of an `arg_max` or `arg_min` are reached through their key, and a table with no key columns has no index. 20: a key row keeps no emitted flag and no count accumulator. 21: a row for an element of `ones` that leaves its graph unchanged goes to its weight, and the sink keeps the graph the last flush wrote to check it. 22: a series keeps a window start in 4 bytes and a value in 8 until one needs more. 23: a Series keeps the oldest window start it wrote. 24: a join on the start rows of a traverse below it runs before the walk, as `<join>.starts`. 25: a threshold keeps the windows of a key in a sorted list. 26: it retains the window that established the emitted state. 27: silence and resumption evidence derive from the ordered supported windows. 28: retained input source names keep their adapter and row type, and seals distinguish the last consumed activation generation from the active engine's. 29: durable graph-key mappings are restored before the engine is built. A seal of another format is refused with both versions named, and the journal is replayed.</summary>
+    /// <summary>The format of a seal's content. 2: windows of `mean` and `last` carry their pair, and sinks keep the support of windows written under more than one own id (Law 7.5 item 3). 3: the sink table. 4: tables with one index on the whole key. 5: the text table has free slots. 6: a Series keeps the windows of the elements with a row only, in a sorted list. 7: a join keeps a key part that is a column once, with 4-byte codes. 8: a group stores integers and codes as themselves, and text and decimal keys as 4-byte codes. 9: a served revision keeps its commit time. 10: a Series keeps no windows (it reads them from the store), and the store keeps a series as its starts and values, without input ids. 11: a sink keeps the kinds of its elements and the touched ones as bitmaps. 12: lineage rows keep handles in 4 bytes, -1 for absent, with no absent bits. 13: a sink keeps the endpoints of a relationship only where its graph does not hold it. 14: a sink keeps an element whose one row is a create its graph holds as its sink and weight. 15: the joins of a graph keep an input they share as one table, with one table of decimal codes. 16: a traverse stores a column of codes in 4 bytes, -1 when absent. 17: a column grows in segments of 4,096 entries. 18: a column of 8 bytes and the weight of a row take 4 bytes per entry until a value needs 8. 19: the rows of an `arg_max` or `arg_min` are reached through their key, and a table with no key columns has no index. 20: a key row keeps no emitted flag and no count accumulator. 21: a row for an element of `ones` that leaves its graph unchanged goes to its weight, and the sink keeps the graph the last flush wrote to check it. 22: a series keeps a window start in 4 bytes and a value in 8 until one needs more. 23: a Series keeps the oldest window start it wrote. 24: a join on the start rows of a traverse below it runs before the walk, as `<join>.starts`. 25: a threshold keeps the windows of a key in a sorted list. 26: it retains the window that established the emitted state. 27: silence and resumption evidence derive from the ordered supported windows. 28: the adapter and row type of each source name, per activation, and seals distinguish the last consumed activation generation from the active engine's. 29: durable graph-key mappings are restored before the engine is built. A seal of another format is refused with both versions named, and the journal is replayed.</summary>
     public const int SealFormat = 29;
     void MaybeSeal() { if (options.SealEvery > 0 && journal is not null && phase != Phase.Replaying && journalPos - lastSealPosition >= options.SealEvery) Seal(); }
 
@@ -1286,13 +1284,8 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             var catPatch = new Patch("catalog", catalogHistory.Count, catalogHistory.Count + 1, Graph.Diff(Catalog.Graph, cand.Graph));
             // swap
             Engine = fresh; Catalog = cand; activeGeneration = activationGeneration;
-            if (remappedKept is not null)
-            {
-                kept = remappedKept;
-                foreach (var input in remappedKept)
-                    if (input is EngineInput.Rows rows) RememberInputSource(rows.Source);
-                    else if (input is EngineInput.Progress progress) RememberInputSource(progress.Source);
-            }
+            if (remappedKept is not null) kept = remappedKept;
+            bindings.Add(BindingsOf(Space));
             live?.Rebind(Space);
             foreach (var (m, t) in ModuleTexts(texts)) sources[m] = (sources.TryGetValue(m, out var oldSrc) ? oldSrc.Path : m + ".module.gkql.json", t);
             foreach (var kv in fixedTexts) { var m = ModuleOfPath(kv.Key); if (m.Length > 0) sources[m] = (kv.Key, kv.Value); }
