@@ -186,6 +186,31 @@ public class RecordEnvelopeTests
         finally { Directory.Delete(dir, true); }
     }
 
+    /// <summary>The replay report of the CLI tells apart a capture with no records, a record no adapter reads, a malformed line and a record the adapter rejects.</summary>
+    [Theory]
+    [InlineData("", "capture contained no non-empty records")]
+    [InlineData("""{"v":1,"source":"authoring","capturedAt":"2026-01-01T10:00:00.000Z","seq":1,"key":"a/1","payload":{"kind":"capability","capId":"c"}}""", "1 not consumed: no adapter in this slice")]
+    [InlineData("not json", "1 malformed capture line(s)")]
+    [InlineData("""{"v":1,"source":"records:Reading","capturedAt":"2026-01-01T10:00:00.000Z","seq":1,"key":"r/1","payload":{"lost":-1}}""", "1 adapter rejection(s)")]
+    public void The_cli_replay_report_tells_the_outcomes_apart(string line, string outcome)
+    {
+        string[] outcomes = ["capture contained no non-empty records", "1 not consumed: no adapter in this slice", "1 malformed capture line(s)", "1 adapter rejection(s)"];
+        var dir = CaptureDirectory();
+        try
+        {
+            string[] lines = line.Length == 0 ? [line] : [line, $$$$"""{"v":1,"source":"records:Clock","capturedAt":"{{{{At}}}}","seq":2,"key":"c/1","payload":{"key":"t1","values":{"tick":"1"}}}"""];
+            File.WriteAllLines(Path.Combine(dir, "capture.ndjson"), lines);
+            var output = new StringWriter();
+
+            Assert.Equal(0, Sattle.Cli.Program.Run(["replay", dir, "--defs", Kiln, "--space", "kiln", "--lateness", "0s"], output));
+
+            var report = output.ToString();
+            Assert.Contains(outcome, report);
+            Assert.All(outcomes.Where(o => o != outcome), o => Assert.DoesNotContain(o, report));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [Fact]
     public void The_cli_does_not_turn_an_unrelated_replay_failure_into_a_refusal()
     {
