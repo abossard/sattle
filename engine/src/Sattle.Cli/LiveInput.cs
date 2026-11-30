@@ -68,7 +68,7 @@ public static class LiveInput
         catch (System.Text.Json.JsonException) { return body; }
     }
 
-    /// <summary>Reads `source` after the position the space has seen until it ends or `ct` is cancelled, and returns the counts so far (a cancellation stops after the envelope in hand and is no error). `ready` is called after each first read of the source, when it yields its first event or idle mark: a source yields only after it reads, so from then on nothing sent to it is missed (a queue may resolve `latest` only when its link opens on the first read). Without `retry` a failure ends the run with its exception (a kill, for the tests). With `retry` a failure (a network error after a laptop slept, an expired credential) is survived: after the n-th failure in a row the input waits `retry(e, n)` and reads again from the position the space has seen, so nothing is lost or processed twice; a source that got ready before it failed starts the count again.</summary>
+    /// <summary>Reads `source` after the position the space has seen until it ends or `ct` is cancelled, and returns the counts so far (a cancellation stops after the envelope in hand and is no error). `ready` is called after each first read of the source, when it yields its first event or idle mark: a source yields only after it reads, so from then on nothing sent to it is missed (a queue may resolve `latest` only when its link opens on the first read). Without `retry` a source read failure ends the run with its exception (a kill, for the tests). With `retry` a source read or enumeration failure (a network error after a laptop slept, an expired credential) is survived: after the n-th failure in a row the input waits `retry(e, n)` and reads again from the position the space has seen, so nothing is lost or processed twice; a source that got ready before it failed starts the count again. Recording, processing, flushing and store failures are not source failures and end the run.</summary>
     public static LiveCounts Run(SpaceHost host, ILiveSource source, ReplayOptions options, CancellationToken ct, ILiveRecording? recording = null, TimeSpan? flushEvery = null, Action<string>? received = null, Action? ready = null, Func<Exception, int, TimeSpan>? retry = null)
     {
         host.StartLive(options);
@@ -76,12 +76,15 @@ public static class LiveInput
         while (true)
         {
             var gotReady = false;
+            if (recording is not null) { var journaled = host.LiveEnvelopeTexts(); for (var i = recording.Count; i < journaled.Count; i++) recording.Append(journaled[(int)i]); }
+            var since = Stopwatch.StartNew();
+            var after = host.SourcePosition(source.Id);
+            var readingSource = true;
             try
             {
-                if (recording is not null) { var journaled = host.LiveEnvelopeTexts(); for (var i = recording.Count; i < journaled.Count; i++) recording.Append(journaled[(int)i]); }
-                var since = Stopwatch.StartNew();
-                foreach (var ev in source.Read(host.SourcePosition(source.Id), ct))
+                foreach (var ev in source.Read(after, ct))
                 {
+                    readingSource = false;
                     if (!gotReady) { gotReady = true; ready?.Invoke(); }
                     if (ev is null) { host.LiveFlush(); since.Restart(); }
                     else
@@ -96,11 +99,12 @@ public static class LiveInput
                         if (since.Elapsed > every) { host.LiveFlush(); since.Restart(); }
                     }
                     if (ct.IsCancellationRequested) break;
+                    readingSource = true;
                 }
                 break;
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
-            catch (Exception e) when (retry is not null)
+            catch (OperationCanceledException) when (readingSource && ct.IsCancellationRequested) { break; }
+            catch (Exception e) when (readingSource && retry is not null)
             {
                 failures = gotReady ? 1 : failures + 1;
                 if (ct.WaitHandle.WaitOne(retry(e, failures))) break;

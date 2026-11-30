@@ -1,0 +1,26 @@
+sequenceDiagram
+  autonumber
+  participant Author
+  participant Host as SpaceHost
+  participant Journal
+  participant Replay as Retained input
+  participant Candidate as Candidate engine
+  participant Canvas
+
+  Author->>Host: Commit a source rename
+  Host->>Journal: Append Commit entry
+  Host->>Replay: Read old rows and progress
+  Replay-->>Candidate: Apply old source name
+  Candidate--xHost: Source is absent
+  Host->>Journal: Append CommitRefused
+  Host-->>Author: ActivationRejected
+  Note over Replay,Candidate: #190: remap by adapter and row type<br/>before replay into the candidate.
+
+  Author->>Host: Commit an activation that succeeds
+  Host->>Candidate: Replay all retained input
+  Candidate-->>Host: New graph state
+  Host->>Canvas: Activation with only changed graphs
+  Note over Host,Canvas: Removed graphs and empty new graphs<br/>are not authoritative from this event.
+  Canvas->>Host: Read current /space
+  Host-->>Canvas: Complete graph membership and metadata
+  Note over Canvas: Fix: replace the space once<br/>from the complete response.

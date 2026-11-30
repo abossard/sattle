@@ -14,6 +14,10 @@ describe("the engine's documents and stream messages are read into the viewer's 
     const d = parseSpace(space());
     expect(d.graphs.map((g) => [g.id, g.role, g.direction, g.editable])).toEqual([["catalog", "catalog", "readonly", false], ["master", "master", "mixed", true]]);
   });
+  it("space graphs keep their complete descriptor for activation comparisons", () => {
+    const current = descriptor("master", "3");
+    expect(parseSpace(space({ graphs: [{ id: "master", descriptor: current }] })).graphs[0].descriptor).toEqual(current);
+  });
   it.each([
     [{ type: "patch", graph: "g", patch: {} }, "patch"], [{ type: "gap", firstSeq: "5" }, "gap"], [{ type: "draft", draft: "d1", revision: "2", ok: true, diagnostics: [] }, "draft"], [{ type: "time", logicalTime: "x", rows: "1" }, "time"],
     [{ type: "activation", catalogRevision: "11", graphs: [] }, "activation"], [{ type: "end" }, "end"], [{ type: "future" }, "other"], [null, "other"],
@@ -239,14 +243,257 @@ describe("the engine source opens a space, delivers its history and stream in or
 
   it("an activation that brings a graph the space did not have asks for a reload", async () => {
     FakeSocket.instances = [];
-    const src = new EngineSource(BASE, { fetch: makeFetch(baseRoutes({ "GET /graphs/master/patches?after=0&to=3": () => ({ body: "" }), "GET /graphs/master/windows?format=batches": () => ({ body: "" }) })), WebSocket: FakeSocket as never });
+    let current = space();
+    const src = new EngineSource(BASE, { fetch: makeFetch(baseRoutes({
+      "GET /space": () => ({ body: current }),
+      "GET /graphs/master/patches?after=0&to=3": () => ({ body: "" }),
+      "GET /graphs/master/windows?format=batches": () => ({ body: "" }),
+    })), WebSocket: FakeSocket as never });
     await src.open();
     const { events } = collect(src, "master");
     await settle();
+    current = space({ graphs: [...space().graphs, { id: "newGraph", role: "projection", head: "0", ontology: "acme.ops", inputs: [], direction: "forward", editable: false }] });
     FakeSocket.instances[0].push({ type: "activation", catalogRevision: "11", graphs: [{ id: "master", from: "3", to: "3" }, { id: "newGraph", from: "0", to: "1" }] });
     await settle();
     expect(events.some((e) => e.type === "resync")).toBe(true);
     expect(events.filter((e) => e.type === "windows-reset").length).toBe(0);
+    src.dispose();
+  });
+
+  it("an activation with no state diffs reloads when the complete space membership changes and ends the old connection", async () => {
+    FakeSocket.instances = [];
+    let current = space();
+    const log: string[] = [];
+    const routes = baseRoutes({
+      "GET /space": () => ({ body: current }),
+      "GET /graphs/catalog/patches?after=0&to=10": () => ({ body: "" }),
+      "GET /graphs/master/patches?after=0&to=3": () => ({ body: "" }),
+      "GET /graphs/master/patches?after=0": () => ({ body: "" }),
+      "GET /graphs/master/windows?format=batches": () => ({ body: "" }),
+    });
+    const src = new EngineSource(BASE, { fetch: makeFetch(routes, log), WebSocket: FakeSocket as never });
+    await src.open();
+    const master = collect(src, "master");
+    const catalog = collect(src, "catalog");
+    await settle();
+    const spaceReads = log.filter((entry) => entry === "GET /space").length;
+    current = space({ graphs: [space().graphs[0], { id: "empty", role: "projection", head: "0", ontology: "acme.ops", inputs: [], direction: "mixed", editable: true }] });
+    FakeSocket.instances[0].push({ type: "activation", catalogRevision: "11", graphs: [] });
+    await settle(40);
+    expect([...master.events, ...catalog.events].filter((e) => e.type === "resync")).toHaveLength(1);
+    expect(log.filter((entry) => entry === "GET /space").length).toBe(spaceReads + 1);
+    expect(FakeSocket.instances[0].closed, "the old socket still subscribes to the removed graph").toBe(true);
+    expect(src.connection.status.state, "the closed source still reports a live connection").not.toBe("live");
+    src.dispose();
+  });
+
+  it("an activation during initial multi-graph history still emits caught-up after the replacement read", async () => {
+    FakeSocket.instances = [];
+    let release!: () => void;
+    const holdInitialMaster = new Promise<void>((resolve) => { release = resolve; });
+    const routes = baseRoutes({
+      "GET /graphs/catalog/patches?after=0&to=10": () => ({ body: "" }),
+      "GET /graphs/catalog/patches?after=0": () => ({ body: "" }),
+      "GET /graphs/master/patches?after=0": () => ({ body: "" }),
+      "GET /graphs/master/windows?format=batches": () => ({ body: "" }),
+    });
+    const baseFetch = makeFetch(routes);
+    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/graphs/master/patches" && url.search === "?after=0&to=3") await holdInitialMaster;
+      return baseFetch(input, init);
+    }) as typeof globalThis.fetch;
+    const src = new EngineSource(BASE, { fetch, WebSocket: FakeSocket as never });
+    await src.open();
+    const master = collect(src, "master");
+    collect(src, "catalog");
+    await settle(30);
+    expect(FakeSocket.instances).toHaveLength(1);
+
+    FakeSocket.instances[0].push({ type: "activation", catalogRevision: "11", graphs: [] });
+    await settle(50);
+    expect(master.events.filter((e) => e.type === "caught-up")).toHaveLength(1);
+
+    release();
+    await settle();
+    src.dispose();
+  });
+
+  it("an authoritative activation invalidates a patch catch-up started before /space completed", async () => {
+    FakeSocket.instances = [];
+    let releaseSpace!: () => void;
+    let releaseEarlyRead!: () => void;
+    let activation = false;
+    let catchUpReads = 0;
+    let activationWindows = 0;
+    const holdSpace = new Promise<void>((resolve) => { releaseSpace = resolve; });
+    const holdEarlyRead = new Promise<void>((resolve) => { releaseEarlyRead = resolve; });
+    const routes = baseRoutes({
+      "GET /graphs/master/patches?after=0&to=3": () => ({ body: ndjson([wirePatch(0, 1)]) }),
+      "GET /graphs/master/windows?format=batches": () => ({ body: "" }),
+    });
+    const baseFetch = makeFetch(routes);
+    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (activation && url.pathname === "/space" && url.search === "") await holdSpace;
+      if (activation && url.pathname === "/graphs/master/patches" && url.search === "?after=1") {
+        catchUpReads++;
+        if (catchUpReads === 1) {
+          await holdEarlyRead;
+          return new Response(ndjson([wirePatch(1, 2)]));
+        }
+        return new Response(ndjson([wirePatch(1, 2), wirePatch(2, 3)]));
+      }
+      if (activation && url.pathname === "/graphs/master/windows" && url.search.startsWith("?format=batches")) {
+        activationWindows++;
+        return new Response(ndjson([tel("2026-11-10T10:41:00Z", activationWindows === 1 ? 2 : 9)]));
+      }
+      return baseFetch(input, init);
+    }) as typeof globalThis.fetch;
+    const src = new EngineSource(BASE, { fetch, WebSocket: FakeSocket as never });
+    await src.open();
+    const { events } = collect(src, "master");
+    await settle();
+    const ws = FakeSocket.instances[0];
+
+    activation = true;
+    ws.push({ type: "activation", catalogRevision: "11", graphs: [] });
+    ws.push({ type: "patch", graph: "master", patch: wirePatch(2, 3) });
+    await settle(30);
+    expect(catchUpReads).toBe(1);
+
+    releaseSpace();
+    await settle(30);
+    expect(catchUpReads).toBe(2);
+    expect(events.flatMap((e) => e.type === "windows" ? [e.batch.values[0]] : [])).toEqual([2]);
+    releaseEarlyRead();
+    await settle(30);
+
+    expect(activationWindows).toBe(1);
+    expect(events.flatMap((e) => e.type === "patch" ? [e.patch.to.revision] : [])).toEqual(["1", "2", "3"]);
+    expect(events.flatMap((e) => e.type === "windows" ? [e.batch.values[0]] : []), "both the pre-authoritative and authoritative catch-up responses were accepted").toEqual([2]);
+    src.dispose();
+  });
+
+  it("a membership resync reaches an active sink after the first historical subscriber left", async () => {
+    FakeSocket.instances = [];
+    let current = space();
+    const src = new EngineSource(BASE, {
+      fetch: makeFetch(baseRoutes({
+        "GET /space": () => ({ body: current }),
+        "GET /graphs/catalog/patches?after=0&to=10": () => ({ body: "" }),
+        "GET /graphs/master/patches?after=0&to=3": () => ({ body: "" }),
+        "GET /graphs/master/windows?format=batches": () => ({ body: "" }),
+      })),
+      WebSocket: FakeSocket as never,
+    });
+    await src.open();
+    collect(src, "catalog").off();
+    const active = collect(src, "master");
+    await settle();
+    expect(FakeSocket.instances).toHaveLength(1);
+
+    current = space({ graphs: [space().graphs[0], { id: "empty", role: "projection", head: "0", ontology: "acme.ops", inputs: [], direction: "forward", editable: false }] });
+    FakeSocket.instances[0].push({ type: "activation", catalogRevision: "11", graphs: [] });
+    await settle(40);
+    expect(active.events.filter((e) => e.type === "resync")).toHaveLength(1);
+    src.dispose();
+  });
+
+  it("a membership resync while no sink listens reaches the next subscriber", async () => {
+    FakeSocket.instances = [];
+    let current = space();
+    const src = new EngineSource(BASE, {
+      fetch: makeFetch(baseRoutes({
+        "GET /space": () => ({ body: current }),
+        "GET /graphs/catalog/patches?after=0&to=10": () => ({ body: "" }),
+        "GET /graphs/master/patches?after=0&to=3": () => ({ body: "" }),
+        "GET /graphs/master/windows?format=batches": () => ({ body: "" }),
+      })),
+      WebSocket: FakeSocket as never,
+    });
+    await src.open();
+    const first = collect(src, "master");
+    await settle();
+    expect(FakeSocket.instances).toHaveLength(1);
+    first.off();
+
+    current = space({ graphs: [space().graphs[0], { id: "empty", role: "projection", head: "0", ontology: "acme.ops", inputs: [], direction: "forward", editable: false }] });
+    FakeSocket.instances[0].push({ type: "activation", catalogRevision: "11", graphs: [] });
+    await settle(40);
+    expect(src.status.state).toBe("ended");
+
+    const next = collect(src, "catalog");
+    expect(next.events.filter((e) => e.type === "resync")).toHaveLength(1);
+    expect(collect(src, "catalog").events.filter((e) => e.type === "resync"), "a resync is delivered once").toHaveLength(0);
+    src.dispose();
+  });
+
+  it("an activation whose authoritative space read transiently fails resyncs and closes the stale socket", async () => {
+    FakeSocket.instances = [];
+    let activationFailure = false;
+    let spaceReads = 0;
+    const routes = baseRoutes({
+      "GET /space": () => {
+        spaceReads++;
+        if (activationFailure) {
+          activationFailure = false;
+          return { status: 503, body: { error: { code: "Temporary" } } };
+        }
+        return { body: space() };
+      },
+      "GET /graphs/catalog/patches?after=0&to=10": () => ({ body: "" }),
+      "GET /graphs/master/patches?after=0&to=3": () => ({ body: "" }),
+      "GET /graphs/master/windows?format=batches": () => ({ body: "" }),
+    });
+    const src = new EngineSource(BASE, { fetch: makeFetch(routes), WebSocket: FakeSocket as never });
+    await src.open();
+    const master = collect(src, "master");
+    const catalog = collect(src, "catalog");
+    await settle();
+    const ws = FakeSocket.instances[0];
+    expect(src.connection.status.state).toBe("live");
+
+    activationFailure = true;
+    ws.push({ type: "activation", catalogRevision: "11", graphs: [] });
+    await settle(40);
+
+    expect([...master.events, ...catalog.events].filter((e) => e.type === "resync")).toHaveLength(1);
+    expect(ws.closed, "the stale socket remained open after the authoritative read failed").toBe(true);
+    expect(src.connection.status.state, "the source still reports stale metadata as live").not.toBe("live");
+    expect(spaceReads).toBe(2);
+    src.dispose();
+  });
+
+  it("an activation whose retained ontology read transiently fails also resyncs and closes the stale socket", async () => {
+    FakeSocket.instances = [];
+    let activationFailure = false;
+    const routes = baseRoutes({
+      "GET /graphs/master/ontology": () => {
+        if (activationFailure) {
+          activationFailure = false;
+          return { status: 503, body: { error: { code: "Temporary" } } };
+        }
+        return { body: ont("acme.ops") };
+      },
+      "GET /graphs/catalog/patches?after=0&to=10": () => ({ body: "" }),
+      "GET /graphs/master/patches?after=0&to=3": () => ({ body: "" }),
+      "GET /graphs/master/windows?format=batches": () => ({ body: "" }),
+    });
+    const src = new EngineSource(BASE, { fetch: makeFetch(routes), WebSocket: FakeSocket as never });
+    await src.open();
+    const master = collect(src, "master");
+    const catalog = collect(src, "catalog");
+    await settle();
+    const ws = FakeSocket.instances[0];
+
+    activationFailure = true;
+    ws.push({ type: "activation", catalogRevision: "11", graphs: [] });
+    await settle(40);
+
+    expect([...master.events, ...catalog.events].filter((e) => e.type === "resync")).toHaveLength(1);
+    expect(ws.closed).toBe(true);
+    expect(src.connection.status.state).not.toBe("live");
     src.dispose();
   });
 
@@ -268,6 +515,38 @@ describe("the engine source opens a space, delivers its history and stream in or
     src.dispose();
   });
 
+  it("a successful activation catch-up restores live after a prior catch-up failure", async () => {
+    FakeSocket.instances = [];
+    let catchUps = 0;
+    const routes = baseRoutes({
+      "GET /graphs/master/patches?after=0&to=3": () => ({ body: ndjson([wirePatch(0, 1)]) }),
+      "GET /graphs/master/patches?after=1": () => {
+        catchUps++;
+        return catchUps === 1
+          ? { status: 500, body: { error: { code: "Temporary" } } }
+          : { body: ndjson([wirePatch(1, 2), wirePatch(2, 3)]) };
+      },
+      "GET /graphs/master/windows?format=batches": () => ({ body: "" }),
+    });
+    const src = new EngineSource(BASE, { fetch: makeFetch(routes), WebSocket: FakeSocket as never, backoff: [10_000] });
+    await src.open();
+    const { events } = collect(src, "master");
+    await settle();
+    const ws = FakeSocket.instances[0];
+    expect(src.connection.status.state).toBe("live");
+
+    ws.push({ type: "patch", graph: "master", patch: wirePatch(2, 3) });
+    await settle(30);
+    expect(catchUps).toBe(1);
+    expect(src.connection.status.state).toBe("reconnecting");
+
+    ws.push({ type: "activation", catalogRevision: "11", graphs: [{ id: "master" }] });
+    await settle(50);
+    expect(events.flatMap((e) => e.type === "patch" ? [e.patch.to.revision] : [])).toEqual(["1", "2", "3"]);
+    expect(src.connection.status.state, "the authoritative catch-up completed, but the public status stayed reconnecting").toBe("live");
+    src.dispose();
+  });
+
   it("an activation refreshes both the ontology and the rule bindings for existing graphs", async () => {
     let binding = "first";
     const { src, ws, log, events } = await open({
@@ -285,6 +564,64 @@ describe("the engine source opens a space, delivers its history and stream in or
       inputs: ["second"], inputPorts: { rules: "second" }, projectionFile: "second.gkql.json",
     }) }));
     expect((await src.open()).graphs.find(g => g.id === "master")?.inputPorts).toEqual({ rules: "second" });
+    src.dispose();
+  });
+
+  it("a metadata-only activation publishes complete retained GraphInfo once and does not repeat unchanged metadata", async () => {
+    FakeSocket.instances = [];
+    let current = space();
+    let ontology: unknown = ont("acme.ops");
+    const log: string[] = [];
+    const routes = baseRoutes({
+      "GET /space": () => ({ body: current }),
+      "GET /graphs/master/ontology": () => ({ body: ontology }),
+      "GET /graphs/master/patches?after=0&to=3": () => ({ body: "" }),
+      "GET /graphs/master/patches?after=0": () => ({ body: "" }),
+      "GET /graphs/master/windows?format=batches": () => ({ body: "" }),
+    });
+    const src = new EngineSource(BASE, { fetch: makeFetch(routes, log), WebSocket: FakeSocket as never });
+    await src.open();
+    const { events } = collect(src, "master");
+    await settle();
+    const spaceReads = log.filter((entry) => entry === "GET /space").length;
+
+    current = space({ catalogRevision: "11", graphs: space().graphs.map((g) => g.id === "master" ? {
+      ...g, role: "input", head: "9", ontology: "acme.next", inputs: ["catalog"], direction: "readonly", editable: false,
+      projection: "renamed", inputPorts: { rules: "catalog" }, projectionFile: "renamed.gkql.json",
+      description: "Retained graph metadata", document: true, descriptor: descriptor("master", "9"),
+    } : g) });
+    ontology = {
+      ...ont("acme.next"),
+      properties: [{ ...ont("acme.next").properties[0], presentation: [{ value: { kind: "text", value: "Ready" }, role: "ok" }] }],
+    };
+    FakeSocket.instances[0].push({ type: "activation", catalogRevision: "11", graphs: [] });
+    await settle(50);
+
+    const metas = events.filter((e): e is Extract<StreamEvent, { type: "meta" }> => e.type === "meta");
+    expect(metas).toHaveLength(1);
+    expect(metas[0].meta).toMatchObject({
+      role: "input",
+      descriptor: { version: { revision: { value: "9" } } },
+      ontology: { reference: { id: "acme.next" } },
+      presentation: [{ property: "name", roles: { Ready: "ok" } }],
+      inputs: ["catalog"],
+      inputPorts: { rules: "catalog" },
+      projectionName: "renamed",
+      projectionFile: "renamed.gkql.json",
+      direction: "readonly",
+      editable: false,
+      description: "Retained graph metadata",
+      document: true,
+    });
+    expect((await src.open()).graphs.find((g) => g.id === "master")).toMatchObject(metas[0].meta);
+    expect(events.filter((e) => e.type === "resync")).toHaveLength(0);
+    expect(log.filter((entry) => entry === "GET /space").length).toBe(spaceReads + 1);
+
+    FakeSocket.instances[0].push({ type: "activation", catalogRevision: "12", graphs: [] });
+    await settle(50);
+    expect(events.filter((e) => e.type === "meta")).toHaveLength(1);
+    expect(events.filter((e) => e.type === "resync")).toHaveLength(0);
+    expect(log.filter((entry) => entry === "GET /space").length).toBe(spaceReads + 2);
     src.dispose();
   });
 

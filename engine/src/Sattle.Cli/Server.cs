@@ -70,15 +70,17 @@ public static class Server
         _ = files;
         var port = int.TryParse(o.Get("port"), out var p) ? p : 5080;
         var app = Build(host, port, (o.Get("allow-origin") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        var lifetime = app.Lifetime;
         // the address the server got: with `--port 0` the system picks a free port, and this line says which
-        app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine($"serving {app.Urls.First()} (PROTOCOL.md)"));
+        lifetime.ApplicationStarted.Register(() => Console.WriteLine($"serving {app.Urls.First()} (PROTOCOL.md)"));
         var live = o.Flags.Contains("live");
+        var inputFailed = 0;
         Task<int>? input = null;
-        app.Lifetime.ApplicationStarted.Register(() => input = Task.Run(() =>
+        lifetime.ApplicationStarted.Register(() => input = Task.Run(() =>
         {
             try
             {
-                if (live) Live.Run(host, o, ext, app.Lifetime);
+                if (live) Live.Run(host, o, ext, lifetime);
                 else if (host.Restart is not null) { if (!host.Done) { host.Finish(); Console.WriteLine("the journal ends before the end of its input: the capture is not resumed, the space is closed"); } }
                 else
                 {
@@ -88,11 +90,17 @@ public static class Server
                 }
                 return 0;
             }
-            catch (Exception e) { Console.Error.WriteLine("input failed: " + e); return 1; }
+            catch (Exception e)
+            {
+                Interlocked.Exchange(ref inputFailed, 1);
+                Console.Error.WriteLine("input failed: " + e);
+                if (!lifetime.ApplicationStopping.IsCancellationRequested) lifetime.StopApplication();
+                return 1;
+            }
         }));
         app.Run();
-        // a live input stops with the server and prints its counts and the state digest after it: wait for it, or the process ends first. A replay does not stop on a signal and is not waited for.
-        return live && input is not null ? input.GetAwaiter().GetResult() : 0;
+        // A live input has a cancellation path and must finish its final flush before exit; a paced replay does not, so an external stop still returns without waiting for it. Any observed input failure determines the exit code.
+        return live || Volatile.Read(ref inputFailed) != 0 ? input!.GetAwaiter().GetResult() : 0;
     }
 
     /// <summary>The routes over a host, not started and without an input: `Run` adds the input and blocks; a test starts it on port 0 and calls it.</summary>

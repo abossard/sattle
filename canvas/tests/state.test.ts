@@ -10,7 +10,7 @@ import { EditorSession } from "../src/editor/session";
 import type { Preview } from "../src/editor/service";
 import { fakeEngine } from "./fixtures/editor-fake";
 import { Graph } from "../src/core/graph";
-import type { SpaceInfo } from "../src/source/types";
+import type { GraphMeta, SpaceInfo } from "../src/source/types";
 import { SOURCES } from "../src/state/sources";
 import { settle } from "./fixtures/engine-fake";
 import { TreeSource } from "./fixtures/tree-source";
@@ -52,6 +52,20 @@ describe("the reducer turns an action into a new state and never changes the old
     const frozen = JSON.stringify(s0);
     for (const a of [{ type: "ui/theme", theme: "dark" }, { type: "select/element", selection: sel }, { type: "filter/set", graph: "g", filter: { search: "x" } }] as Action[]) reduce(s0, a);
     expect(JSON.stringify(s0)).toBe(frozen);
+  });
+
+  it("complete metadata updates the visible graph summary and selection role immediately", () => {
+    const graph = (id: string, role: "master" | "projection") => ({
+      id, role, head: "1", patches: 0, nodes: 0, edges: 0, cursor: 0, version: 1,
+    });
+    const meta: GraphMeta = {
+      role: "catalog", descriptor: {} as never, ontology: {} as never, inputs: [], direction: "readonly", editable: false,
+    };
+    const next = reduce(base({ graphs: [graph("master", "master"), graph("view", "projection")], activeGraph: "master" }), {
+      type: "feed/meta", graph: "master", meta,
+    });
+    expect(next.graphs[0]).toMatchObject({ role: "catalog", direction: "readonly", editable: false, version: 2 });
+    expect([next.catalog, next.activeGraph]).toEqual(["master", "view"]);
   });
 });
 

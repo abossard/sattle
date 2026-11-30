@@ -40,8 +40,8 @@ export interface GraphInfo {
   document?: boolean;
 }
 
-/** What a graph says about itself that an activation can change. */
-export type GraphMeta = Pick<GraphInfo, "ontology" | "presentation" | "tree" | "edgeKinds" | "labels" | "restating" | "inputPorts" | "projectionName" | "projectionFile"> & { inputs?: string[] };
+/** Everything a graph says about itself that an activation can change. */
+export type GraphMeta = Omit<GraphInfo, "id">;
 
 export interface SpaceInfo { id: string; graphs: GraphInfo[] }
 

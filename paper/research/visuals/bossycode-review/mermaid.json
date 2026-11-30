@@ -1,0 +1,26 @@
+{
+  "theme": "neutral",
+  "fontFamily": "IBM Plex Sans, Arial, sans-serif",
+  "flowchart": {
+    "htmlLabels": true,
+    "curve": "basis",
+    "useMaxWidth": true
+  },
+  "sequence": {
+    "useMaxWidth": true,
+    "wrap": true,
+    "mirrorActors": false
+  },
+  "themeVariables": {
+    "primaryColor": "#eef5ff",
+    "primaryTextColor": "#16202a",
+    "primaryBorderColor": "#5b7c99",
+    "lineColor": "#4c6378",
+    "secondaryColor": "#fff4e5",
+    "tertiaryColor": "#f2f7f3",
+    "noteBkgColor": "#fff8dc",
+    "noteTextColor": "#2d2410",
+    "noteBorderColor": "#c18c2c",
+    "fontFamily": "IBM Plex Sans, Arial, sans-serif"
+  }
+}

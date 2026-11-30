@@ -26,10 +26,11 @@ export const tel = (windowStart: string, v: number) => ({ graph: "master", tick:
 export class FakeSocket {
   static instances: FakeSocket[] = [];
   sent: string[] = [];
+  closed = false;
   onopen: (() => void) | null = null; onmessage: ((e: { data: string }) => void) | null = null; onclose: (() => void) | null = null; onerror: (() => void) | null = null;
   constructor(public url: string) { FakeSocket.instances.push(this); queueMicrotask(() => this.onopen?.()); }
   send(m: string) { this.sent.push(m); }
-  close() { queueMicrotask(() => this.onclose?.()); }
+  close() { this.closed = true; queueMicrotask(() => this.onclose?.()); }
   push(m: unknown) { this.onmessage?.({ data: JSON.stringify(m) }); }
 }
 

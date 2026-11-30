@@ -13,6 +13,7 @@ public sealed class HostError(string code, string message, int status = 422, Jso
     public string Code { get; } = code;
     public int Status { get; } = status;
     public JsonObject Extra { get; } = extra ?? [];
+    internal Exception? ActivationException { get; init; }
     public JsonNode ToJson()
     {
         var e = new JsonObject { ["code"] = Code, ["message"] = Message };
@@ -92,7 +93,7 @@ public abstract record EngineInput
                     case Entry.Progress g: yield return new Progress(g.Source, g.Until, g.Seq); break;
                     case Entry.Loss l: yield return new Loss(l.Time, l.Count, l.Reason); break;
                     case Entry.LiveStart start: live = new Replay(collected, space, adapters, start.Options); break;
-                    case Entry.Envelope e: { using var env = CaptureReader.Parse(e.Body, "live:" + e.Source, 0)!; live!.Process(env, pace: false); break; }
+                    case Entry.Envelope e: { using var env = CaptureReader.Journaled(e.Body, "live:" + e.Source); live!.Process(env, pace: false); break; }
                     case Entry.Flush: live!.FlushPending(); break;
                 }
                 for (taken = collected.Take(), next = 0; next < taken.Count; next++) yield return taken[next];
@@ -162,9 +163,14 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     readonly List<(long Revision, string Module, string Document, string? Text)> documents = [];
     /// <summary>The engine inputs so far, for a space without a journal and up to the row cap. A space with a journal keeps none: the journal holds them, and a copy in memory would grow with the input.</summary>
     List<EngineInput>? kept;
+    /// <summary>The adapter and row type of each source name, one table per activation since the journal began (0: its header). An input in the journal names its source as the table of its activation does; kept inputs are renamed at each activation and name the sources of the space now.</summary>
+    readonly List<Dictionary<string, SourceIdentity>> bindings = [];
+    readonly record struct SourceIdentity(string Adapter, string RowTypeId);
+    sealed class RetainedInputMappingException(string message) : Exception(message);
     readonly List<Subscription> subs = [];
     long inputRows, fed;
-    readonly IDurableStore? durable; IJournalStore? journal => durable; Phase phase = Phase.Running; int generation; long journalPos, lastSealPosition; readonly List<DurableView> views = [];
+    readonly IDurableStore? durable; IJournalStore? journal => durable; Phase phase = Phase.Running; int generation, activeGeneration; long journalPos, lastSealPosition; readonly List<DurableView> views = [];
+    readonly DurableKeyMappings? durableKeys;
     // live input: the envelopes themselves are journaled (the adapters rebuild their state from them), with the position of the source they came from
     Replay? live; string? liveOptions;
     /// <summary>The replay of a capture that feeds this host (`RunCapture`): its counts are part of the state of the input.</summary>
@@ -211,33 +217,40 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
 
     public SpaceHost(IReadOnlyList<SourceFile> files, HostOptions options) : this(files, options, LoadDefinitions(files, options.Projections)) { }
 
-    public SpaceHost(IReadOnlyList<SourceFile> files, HostOptions options, LoadedDefinitions loaded) : this(files, options, loaded, null, Phase.Running, 0, null) { }
+    public SpaceHost(IReadOnlyList<SourceFile> files, HostOptions options, LoadedDefinitions loaded) : this(files, options, loaded, null, Phase.Running, 0, 0, null, null) { }
 
     /// <summary>`texts`: the text table of the seal this host will take its state from. The plans are compiled against it, so a text they name has the number it had when the seal was taken.</summary>
-    SpaceHost(IReadOnlyList<SourceFile> files, HostOptions options, LoadedDefinitions loaded, IDurableStore? durable, Phase phase, int generation, IReadOnlyList<string?>? texts)
+    SpaceHost(IReadOnlyList<SourceFile> files, HostOptions options, LoadedDefinitions loaded, IDurableStore? durable, Phase phase, int generation, int activeGeneration, IReadOnlyList<string?>? texts, IReadOnlyList<DurableGraphKeyMapping>? persistedKeys)
     {
         this.options = options;
         if (texts is not null) interner.ReplaceAll(texts);
-        this.durable = durable; this.phase = phase; this.generation = generation;
+        this.durable = durable; this.phase = phase; this.generation = generation; this.activeGeneration = activeGeneration;
         kept = durable is null ? [] : null;
         var cat = loaded.Catalog; var fixedText = loaded.FixedText;
         foreach (var m in cat.Modules.Values.Where(m => m.Name != Ids.KernelModule)) sources[m.Name] = (m.File, fixedText.TryGetValue(m.File, out var ft) ? ft : files.First(f => f.Path == m.File).Text);
         others.AddRange(files.Where(f => !sources.Values.Any(m => m.Path == f.Path)));
         spaceId = options.SpaceName is { } sn ? cat.Spaces.Keys.First(k => Ids.Name(k) == sn) : cat.Spaces.Keys.First();
         Catalog = cat;
+        if (durable is not null)
+        {
+            durableKeys = new DurableKeyMappings(options.Tenant);
+            durableKeys.Restore(persistedKeys ?? []);
+            durableKeys.Restore(durableKeys.Plan(durable, cat.Spaces[spaceId].Graphs.Select(g => g.Name), activeGeneration));
+        }
         Adapters = AdapterRegistry.Create(cat.Spaces[spaceId], cat);
         var bad = AdapterRegistry.Verify(cat, cat.Spaces[spaceId], Adapters);
         if (bad.Count > 0) throw new InvalidOperationException(string.Join("\n", bad));
         catalogHistory.AddRange(cat.Log.Commits.Select(c => c.Patch));
+        bindings.Add(BindingsOf(cat.Spaces[spaceId]));
         RecordDocuments(0, [.. sources.Keys, .. others.Select(f => Path.GetFileName(f.Path))]);
         Engine = NewEngine(cat);
         Rebuild();
         HookEngine();
     }
 
-    EngineOptions EngineOpts(int gen) => new() { Tenant = options.Tenant, StoreFactory = durable is null ? options.StoreFactory : _ => { var v = new DurableView(durable, gen, () => phase == Phase.Replaying); views.Add(v); return v; } };
+    EngineOptions EngineOpts(int gen) => new() { Tenant = options.Tenant, StoreFactory = durable is null ? options.StoreFactory : _ => { var v = new DurableView(durable, gen, () => phase == Phase.Replaying, durableKeys!); views.Add(v); return v; } };
 
-    Engine NewEngine(Catalog cat) => new(cat, spaceId, EngineOpts(generation), interner);
+    Engine NewEngine(Catalog cat) => new(cat, spaceId, EngineOpts(activeGeneration), interner);
 
     /// <summary>Writes an entry to the journal, unless the journal is being read back.</summary>
     void Append(Entry entry) { if (journal is not null && phase != Phase.Replaying) { journal.JournalAppend(entry.Text(interner)); journalPos++; } }
@@ -293,8 +306,64 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     {
         if (kept is not null) return kept;
         if (journal is null) throw new HostError("InputsNotRetained", "the inputs of this space are beyond the row cap and it has no journal to read them from; activating a changed definition needs a restart", 422);
-        var entries = journal.JournalRead(0).Take((int)Math.Min(journalPos, int.MaxValue)).Skip(1).Select(text => Entry.Parse(text, RowLayout, interner));
-        return EngineInput.Derive(entries, Space, AdapterRegistry.Create(Space, Catalog), RowLayout, interner, WantsProgress);
+        return EngineInput.Derive(JournalInputs(), Space, AdapterRegistry.Create(Space, Catalog), RowLayout, interner, WantsProgress);
+    }
+
+    /// <summary>The journal's entries up to now, with the source of each row and progress entry named as the space names it now. A commit the next entry refuses activated nothing.</summary>
+    IEnumerable<Entry> JournalInputs()
+    {
+        var activation = 0;
+        foreach (var text in journal!.JournalRead(0).Take((int)Math.Min(journalPos, int.MaxValue)).Skip(1))
+        {
+            var at = activation;
+            var entry = Entry.Parse(text, source => RowLayout(SourceNow(at, source, "row")), interner);
+            switch (entry)
+            {
+                case Entry.Commit: activation++; break;
+                case Entry.CommitRefused: activation--; break;
+                case Entry.Rows r: entry = r with { Source = SourceNow(at, r.Source, "row") }; break;
+                case Entry.Progress p: entry = p with { Source = SourceNow(at, p.Source, "progress") }; break;
+            }
+            yield return entry;
+        }
+    }
+
+    static Dictionary<string, SourceIdentity> BindingsOf(TypedSpace space) => space.Sources.ToDictionary(s => s.Name, IdentityOf, StringComparer.Ordinal);
+
+    static SourceIdentity IdentityOf(TSource source) => new(source.Adapter, source.RowTypeId);
+
+    /// <summary>The name the space has now for the source that `activation` named `source`: the one source with the same adapter and row type.</summary>
+    string SourceNow(int activation, string source, string kind)
+    {
+        if (activation >= bindings.Count - 1) return source;
+        if (!bindings[activation].TryGetValue(source, out var identity))
+            throw new RetainedInputMappingException($"retained {kind} input names unknown source '{source}'; its adapter and row type cannot be recovered");
+        var matches = Space.Sources.Where(s => IdentityOf(s) == identity).Take(2).ToArray();
+        if (matches.Length != 1)
+            throw new RetainedInputMappingException($"retained {kind} input from source '{source}' (adapter '{identity.Adapter}', row type '{Ids.Name(identity.RowTypeId)}') has {(matches.Length == 0 ? "no" : "more than one")} current source with the same adapter and row type");
+        return matches[0].Name;
+    }
+
+    EngineInput MapInput(EngineInput input, TypedSpace candidate)
+    {
+        string source = input switch { EngineInput.Rows r => r.Source, EngineInput.Progress p => p.Source, _ => "" };
+        if (source.Length == 0) return input;
+        var kind = input is EngineInput.Rows ? "row" : "progress";
+        var identity = Space.Sources.FirstOrDefault(s => s.Name == source) is { } bound ? IdentityOf(bound)
+            : throw new RetainedInputMappingException($"retained {kind} input names unknown source '{source}'; its adapter and row type cannot be recovered");
+        var matches = candidate.Sources.Where(s => IdentityOf(s) == identity).Take(2).ToArray();
+        if (matches.Length == 0)
+            throw new RetainedInputMappingException($"retained {kind} input from source '{source}' (adapter '{identity.Adapter}', row type '{Ids.Name(identity.RowTypeId)}') has no candidate source with the same adapter and row type");
+        if (matches.Length > 1)
+            throw new RetainedInputMappingException($"retained {kind} input from source '{source}' maps to several candidate sources with adapter '{identity.Adapter}' and row type '{Ids.Name(identity.RowTypeId)}'");
+        var name = matches[0].Name;
+        if (name == source) return input;
+        return input switch
+        {
+            EngineInput.Rows r => new EngineInput.Rows(name, r.Batch, r.Seq),
+            EngineInput.Progress p => new EngineInput.Progress(name, p.Until, p.Seq),
+            _ => throw new InvalidOperationException(),
+        };
     }
 
     /// <summary>A fresh engine for a candidate catalog, given every input so far, or as many as hold `rowLimit` rows. Used by a definition commit and by a preview.</summary>
@@ -307,7 +376,8 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             foreach (var input in Inputs())
             {
                 if (rows >= rowLimit) return (fresh, rows, false);
-                input.ApplyTo(fresh); rows += input.RowCount;
+                var mapped = MapInput(input, candidate.Spaces[space]);
+                mapped.ApplyTo(fresh); rows += mapped.RowCount;
             }
             return (fresh, rows, true);
         }
@@ -333,8 +403,8 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         if (j.JournalCount == 0)
         {
             var given = files ?? throw new ArgumentException("definitions are needed to start a new journal");
-            var host = new SpaceHost(given, options, LoadDefinitions(given, options.Projections), store, Phase.Running, 0, null);
-            j.JournalAppend(new Entry.Header(options.Tenant, host.Space.Name, host.Mode, host.DefinitionFiles()).Text(host.interner));
+            var host = new SpaceHost(given, options, LoadDefinitions(given, options.Projections), store, Phase.Running, 0, 0, null, null);
+            j.JournalAppend(new Entry.Header(options.Tenant, host.Space.Name, host.Mode, host.DefinitionFiles(), host.durableKeys!.Snapshot()).Text(host.interner));
             host.journalPos = 1;
             return host;
         }
@@ -351,7 +421,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         }
         var entries = j.JournalRead().ToList();
         var h = (Entry.Header)Entry.Parse(entries[0], _ => throw new InvalidDataException("the journal does not start with its header"), new Interner());
-        var restored = new SpaceHost(h.Files, options with { Tenant = h.Tenant, SpaceName = h.Space }, LoadDefinitions(h.Files, options.Projections), store, Phase.Replaying, 0, null);
+        var restored = new SpaceHost(h.Files, options with { Tenant = h.Tenant, SpaceName = h.Space }, LoadDefinitions(h.Files, options.Projections), store, Phase.Replaying, 0, 0, null, h.Keys);
         restored.journalPos = 1;
         var check = options.VerifyJournal ? j.SealLatest() : null;
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -431,7 +501,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
 
     void LiveApply(string source, string text, string position)
     {
-        using var own = parsedLive is null ? CaptureReader.Parse(text, "live:" + source, 0)! : null;
+        using var own = parsedLive is null ? CaptureReader.Journaled(text, "live:" + source) : null;
         var env = parsedLive ?? own!;
         if (env.Key is { } key && liveKeys.Add(key)) { liveKeyOrder.Enqueue(key); if (liveKeyOrder.Count > LiveKeyWindow) liveKeys.Remove(liveKeyOrder.Dequeue()); }
         sourcePositions[source] = position;
@@ -449,16 +519,18 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         public List<Patch> CatalogHistory = null!;
         public List<(long Revision, string Module, string Document, string? Text)> Documents = null!;
         public Dictionary<string, (string Path, string Text)> Sources = null!;
-        public long Seq, LambdaSeen, InputRows; public int Generation; public bool Done;
+        public List<Dictionary<string, SourceIdentity>> Bindings = null!;
+        public List<DurableGraphKeyMapping> DurableKeys = [];
+        public long Seq, LambdaSeen, InputRows; public int Generation, ActiveGeneration; public bool Done;
         public IReadOnlyList<ISourceAdapter> Adapters = null!; public Replay? Live; public Dictionary<string, string> SourcePositions = null!; public Queue<string> LiveKeyOrder = null!; public HashSet<string> LiveKeys = null!;
     }
 
-    HostState StateRootOf() => new() { Engine = Engine.StateRootOf(), Served = served, Ring = ring, CatalogHistory = catalogHistory, Documents = documents, Sources = sources, Seq = Seq, LambdaSeen = lambdaSeen, InputRows = inputRows, Generation = generation, Done = Done, Adapters = Adapters, Live = live, SourcePositions = sourcePositions, LiveKeyOrder = liveKeyOrder, LiveKeys = liveKeys };
+    HostState StateRootOf() => new() { Engine = Engine.StateRootOf(), Served = served, Ring = ring, CatalogHistory = catalogHistory, Documents = documents, Sources = sources, Bindings = bindings, DurableKeys = durableKeys?.Snapshot() ?? [], Seq = Seq, LambdaSeen = lambdaSeen, InputRows = inputRows, Generation = generation, ActiveGeneration = activeGeneration, Done = Done, Adapters = Adapters, Live = live, SourcePositions = sourcePositions, LiveKeyOrder = liveKeyOrder, LiveKeys = liveKeys };
 
     static string BuildId => typeof(SpaceHost).Assembly.ManifestModule.ModuleVersionId.ToString();
 
-    /// <summary>The format of a seal's content. 2: windows of `mean` and `last` carry their pair, and sinks keep the support of windows written under more than one own id (Law 7.5 item 3). 3: the sink table. 4: tables with one index on the whole key. 5: the text table has free slots. 6: a Series keeps the windows of the elements with a row only, in a sorted list. 7: a join keeps a key part that is a column once, with 4-byte codes. 8: a group stores integers and codes as themselves, and text and decimal keys as 4-byte codes. 9: a served revision keeps its commit time. 10: a Series keeps no windows (it reads them from the store), and the store keeps a series as its starts and values, without input ids. 11: a sink keeps the kinds of its elements and the touched ones as bitmaps. 12: lineage rows keep handles in 4 bytes, -1 for absent, with no absent bits. 13: a sink keeps the endpoints of a relationship only where its graph does not hold it. 14: a sink keeps an element whose one row is a create its graph holds as its sink and weight. 15: the joins of a graph keep an input they share as one table, with one table of decimal codes. 16: a traverse stores a column of codes in 4 bytes, -1 when absent. 17: a column grows in segments of 4,096 entries. 18: a column of 8 bytes and the weight of a row take 4 bytes per entry until a value needs 8. 19: the rows of an `arg_max` or `arg_min` are reached through their key, and a table with no key columns has no index. 20: a key row keeps no emitted flag and no count accumulator. 21: a row for an element of `ones` that leaves its graph unchanged goes to its weight, and the sink keeps the graph the last flush wrote to check it. 22: a series keeps a window start in 4 bytes and a value in 8 until one needs more. 23: a Series keeps the oldest window start it wrote. 24: a join on the start rows of a traverse below it runs before the walk, as `<join>.starts`. 25: a threshold keeps the windows of a key in a sorted list. 26: it retains the window that established the emitted state. 27: silence and resumption evidence derive from the ordered supported windows. A seal of another format is refused with both versions named, and the journal is replayed.</summary>
-    public const int SealFormat = 27;
+    /// <summary>The format of a seal's content. 2: windows of `mean` and `last` carry their pair, and sinks keep the support of windows written under more than one own id (Law 7.5 item 3). 3: the sink table. 4: tables with one index on the whole key. 5: the text table has free slots. 6: a Series keeps the windows of the elements with a row only, in a sorted list. 7: a join keeps a key part that is a column once, with 4-byte codes. 8: a group stores integers and codes as themselves, and text and decimal keys as 4-byte codes. 9: a served revision keeps its commit time. 10: a Series keeps no windows (it reads them from the store), and the store keeps a series as its starts and values, without input ids. 11: a sink keeps the kinds of its elements and the touched ones as bitmaps. 12: lineage rows keep handles in 4 bytes, -1 for absent, with no absent bits. 13: a sink keeps the endpoints of a relationship only where its graph does not hold it. 14: a sink keeps an element whose one row is a create its graph holds as its sink and weight. 15: the joins of a graph keep an input they share as one table, with one table of decimal codes. 16: a traverse stores a column of codes in 4 bytes, -1 when absent. 17: a column grows in segments of 4,096 entries. 18: a column of 8 bytes and the weight of a row take 4 bytes per entry until a value needs 8. 19: the rows of an `arg_max` or `arg_min` are reached through their key, and a table with no key columns has no index. 20: a key row keeps no emitted flag and no count accumulator. 21: a row for an element of `ones` that leaves its graph unchanged goes to its weight, and the sink keeps the graph the last flush wrote to check it. 22: a series keeps a window start in 4 bytes and a value in 8 until one needs more. 23: a Series keeps the oldest window start it wrote. 24: a join on the start rows of a traverse below it runs before the walk, as `<join>.starts`. 25: a threshold keeps the windows of a key in a sorted list. 26: it retains the window that established the emitted state. 27: silence and resumption evidence derive from the ordered supported windows. 28: the adapter and row type of each source name, per activation, and seals distinguish the last consumed activation generation from the active engine's. 29: durable graph-key mappings are restored before the engine is built. A seal of another format is refused with both versions named, and the journal is replayed.</summary>
+    public const int SealFormat = 29;
     void MaybeSeal() { if (options.SealEvery > 0 && journal is not null && phase != Phase.Replaying && journalPos - lastSealPosition >= options.SealEvery) Seal(); }
 
     /// <summary>Takes a seal now: the state after the journal entries so far, stored with the journal. Called by the host every `SealEvery` entries.</summary>
@@ -471,10 +543,11 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             var data = StateSnapshot.Save(StateRootOf());
             var meta = new JsonObject
             {
-                ["position"] = journalPos, ["format"] = SealFormat, ["build"] = BuildId, ["kernel"] = Kernel.CompiledDigest, ["digest"] = Engine.StateDigest(), ["catalogDigest"] = Catalog.Graph.Digest(), ["generation"] = generation,
+                ["position"] = journalPos, ["format"] = SealFormat, ["build"] = BuildId, ["kernel"] = Kernel.CompiledDigest, ["digest"] = Engine.StateDigest(), ["catalogDigest"] = Catalog.Graph.Digest(), ["generation"] = generation, ["activeGeneration"] = activeGeneration,
                 ["tenant"] = options.Tenant, ["space"] = Space.Name, ["mode"] = Mode, ["seq"] = Seq,
                 ["live"] = liveOptions,
                 ["sources"] = Entry.FilesText(DefinitionFiles()),
+                ["keys"] = DurableGraphKeyMapping.Json(durableKeys?.Snapshot() ?? []),
                 ["heads"] = new JsonObject(Engine.Graphs.Select(g => KeyValuePair.Create(g.Name, (JsonNode?)g.Head))),
             }.ToJsonString();
             journal.SealPut(journalPos, meta, data);
@@ -496,16 +569,31 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var snapshot = StateSnapshot.Open(seal.Data);
             var loadMs = sw.ElapsedMilliseconds;
-            host = new SpaceHost(files, options with { Tenant = m["tenant"]!.GetValue<string>(), SpaceName = m["space"]!.GetValue<string>() }, LoadDefinitions(files, options.Projections), store, Phase.Replaying, m["generation"]!.GetValue<int>(), snapshot.Texts);
+            var generation = m["generation"]!.GetValue<int>();
+            var activeGeneration = m["activeGeneration"]!.GetValue<int>();
+            var durableKeys = DurableGraphKeyMapping.Parse(m["keys"]) ?? throw new InvalidDataException("the seal has no durable graph key mappings");
+            host = new SpaceHost(files, options with { Tenant = m["tenant"]!.GetValue<string>(), SpaceName = m["space"]!.GetValue<string>() }, LoadDefinitions(files, options.Projections), store, Phase.Replaying, generation, activeGeneration, snapshot.Texts, durableKeys);
             if (host.Catalog.Graph.Digest() != m["catalogDigest"]!.GetValue<string>()) { rejected = "the definitions give another catalog than the one sealed"; host.Dispose(); return null; }
             if (m["live"]?.GetValue<string>() is { } liveJson) host.Apply(new Entry.LiveStart(Entry.ParseOptions(liveJson)));
             var root = host.StateRootOf();
             sw.Restart();
             StateSnapshot.Load(snapshot, root);
             loadMs += sw.ElapsedMilliseconds;
+            if (root.Generation != generation || root.ActiveGeneration != activeGeneration)
+            {
+                rejected = $"the snapshot generations {root.Generation}/{root.ActiveGeneration} differ from the seal generations {generation}/{activeGeneration}";
+                host.Dispose();
+                return null;
+            }
+            if (!root.DurableKeys.SequenceEqual(durableKeys))
+            {
+                rejected = "the snapshot durable graph key mappings differ from the seal metadata";
+                host.Dispose();
+                return null;
+            }
             host.Engine.AdoptState(root.Engine);
             host.Engine.ConfigurationRevision = host.CatalogRevision;
-            host.Seq = root.Seq; host.lambdaSeen = root.LambdaSeen; host.inputRows = root.InputRows; host.generation = root.Generation;
+            host.Seq = root.Seq; host.lambdaSeen = root.LambdaSeen; host.inputRows = root.InputRows; host.generation = root.Generation; host.activeGeneration = root.ActiveGeneration;
             if (host.Engine.StateDigest() != m["digest"]!.GetValue<string>()) { rejected = "the restored state digest differs from the sealed one"; host.Dispose(); return null; }
             var sealedRevisions = host.Engine.Graphs.Sum(g => g.Head);
             host.kept = null; host.lastSealPosition = seal.Position; host.journalPos = seal.Position;
@@ -537,11 +625,33 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             {
                 journalPos++;
                 var entry = Entry.Parse(all[i], RowLayout, interner);
+                var terminalRefused = false;
                 if (entry is Entry.Commit c)
                 {
                     var failedBefore = i + 1 < all.Count && Entry.KindOf(all[i + 1]) == 'x';   // the attempt was refused in the live run too and consumed its generation
-                    try { CommitTexts(c.Texts, c.Expected); }
-                    catch (HostError e) when (failedBefore) { _ = e; }
+                    if (failedBefore)
+                    {
+                        var failedGeneration = generation + 1;
+                        var failedKeys = c.Keys;
+                        if (failedKeys is null)
+                        {
+                            var failedCatalog = Candidate(c.Texts, out var failedResult, out _);
+                            var failedSpace = failedCatalog.Spaces.Keys.FirstOrDefault(k => Ids.Name(k) == Space.Name);
+                            if (failedResult.HasErrors || failedSpace is null) throw new InvalidDataException("a refused definition commit cannot be loaded during journal recovery");
+                            failedKeys = durableKeys!.Plan(durable!, failedCatalog.Spaces[failedSpace].Graphs.Select(g => g.Name), failedGeneration);
+                        }
+                        durableKeys!.Restore(failedKeys);
+                        generation++;
+                    }
+                    else
+                    {
+                        try { CommitTexts(c.Texts, c.Expected, c.Keys); }
+                        catch (HostError e) when (i == all.Count - 1 && e.ActivationException is RetainedInputMappingException)
+                        {
+                            journal!.JournalAppend(new Entry.CommitRefused().Text(interner));
+                            terminalRefused = true;
+                        }
+                    }
                 }
                 else Apply(entry);
                 then = Next(then, entry);
@@ -551,10 +661,11 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                     if (now != verifyDigest) throw new InvalidOperationException($"the journal up to entry {verifyAt} reproduces state {now}, the seal at that entry says {verifyDigest}");
                     sealChecked = true;
                 }
+                if (terminalRefused) journalPos++;
             }
         }
         finally { phase = then; }
-        var view = new DurableView(durable!, generation, () => false);
+        var view = new DurableView(durable!, activeGeneration, () => false, durableKeys!);
         foreach (var g in Engine.Graphs)
             if (view.Head(new GraphKey(options.Tenant, g.Name)).Head is var stored && stored != g.Head)
                 throw new InvalidOperationException($"the store has revision {stored} of {g.Name}, the journal reproduces {g.Head}");
@@ -1110,7 +1221,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     public JsonNode Commit(string module, string text, long expectedRevision) => CommitTexts(new Dictionary<string, string?> { [module] = text }, expectedRevision);
 
     /// <summary>`texts`: module texts and projection files by name; a projection file whose text is null is removed.</summary>
-    JsonNode CommitTexts(IReadOnlyDictionary<string, string?> texts, long expectedRevision)
+    JsonNode CommitTexts(IReadOnlyDictionary<string, string?> texts, long expectedRevision, IReadOnlyList<DurableGraphKeyMapping>? replayKeys = null)
     {
         lock (Gate)
         {
@@ -1133,11 +1244,25 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             Inputs();                                   // refused here, before anything is journaled, when the inputs are not to be had
 
             var sw = Stopwatch.StartNew(); mutations++;
-            Append(new Entry.Commit(expectedRevision, texts));
+            var activationGeneration = generation + 1;
+            var activationKeys = durableKeys is null ? null : replayKeys ?? durableKeys.Plan(durable!, cand.Spaces[newSpaceId].Graphs.Select(g => g.Name), activationGeneration);
+            Append(new Entry.Commit(expectedRevision, texts, activationKeys));
+            if (durableKeys is not null) durableKeys.Restore(activationKeys!);
+            generation = activationGeneration;
             var oldSpace = spaceId; spaceId = newSpaceId;
             Engine fresh;
-            try { fresh = Reactivate(cand, newSpaceId, EngineOpts(++generation)).Engine; }
-            catch (Exception e) { spaceId = oldSpace; Append(new Entry.CommitRefused()); throw new HostError("ActivationRejected", e.Message, 422); }
+            List<EngineInput>? remappedKept;
+            try
+            {
+                fresh = Reactivate(cand, newSpaceId, EngineOpts(activationGeneration)).Engine;
+                remappedKept = kept?.Select(input => MapInput(input, cand.Spaces[newSpaceId])).ToList();
+            }
+            catch (Exception e)
+            {
+                spaceId = oldSpace;
+                Append(new Entry.CommitRefused());
+                throw new HostError("ActivationRejected", e.Message, 422) { ActivationException = e };
+            }
 
             // final difference per graph, numbered after the served head
             var changed = new List<(string Id, long From, long To, int Edits)>();
@@ -1158,7 +1283,9 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             // catalog patch
             var catPatch = new Patch("catalog", catalogHistory.Count, catalogHistory.Count + 1, Graph.Diff(Catalog.Graph, cand.Graph));
             // swap
-            Engine = fresh; Catalog = cand;
+            Engine = fresh; Catalog = cand; activeGeneration = activationGeneration;
+            if (remappedKept is not null) kept = remappedKept;
+            bindings.Add(BindingsOf(Space));
             live?.Rebind(Space);
             foreach (var (m, t) in ModuleTexts(texts)) sources[m] = (sources.TryGetValue(m, out var oldSrc) ? oldSrc.Path : m + ".module.gkql.json", t);
             foreach (var kv in fixedTexts) { var m = ModuleOfPath(kv.Key); if (m.Length > 0) sources[m] = (kv.Key, kv.Value); }

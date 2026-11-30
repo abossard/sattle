@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Sattle.Core;
 using Sattle.Language;
 using Sattle.Runtime;
 
@@ -49,6 +51,106 @@ public class GkqlSpaceTests
     static List<SourceFile> Space(string module = Module, string view = View, params SourceFile[] more) =>
         [new("pairs.module.gkql.json", module), new("pairs.ingest.gkql.json", Ingest), new("pairs.links.gkql.json", view), .. more];
 
+    static (string Module, string Ingest) TwoSourceSpace()
+    {
+        var module = JsonNode.Parse(Module)!;
+        var otherRow = module["rows"]![0]!.DeepClone();
+        otherRow["name"] = "Other";
+        module["rows"]!.AsArray().Add(otherRow);
+        var otherSource = module["space"]!["sources"]![0]!.DeepClone();
+        otherSource["name"] = "others";
+        otherSource["rows"] = "Other";
+        module["space"]!["sources"]!.AsArray().Add(otherSource);
+        module["space"]!["graphs"]![0]!["inputs"]!["others"] = "others";
+
+        var ingest = JsonNode.Parse(Ingest)!;
+        ingest["inputs"]!.AsArray().Add(new JsonObject { ["name"] = "others", ["rows"] = "pairs.Other" });
+        var otherRows = new JsonObject { ["id"] = "otherRows", ["verb"] = "rows", ["source"] = "others" };
+        var otherMentions = ingest["verbs"]![1]!.DeepClone();
+        otherMentions["id"] = "otherMentions";
+        otherMentions["rule"] = "otherMentions";
+        ingest["verbs"]!.AsArray().Add(otherRows);
+        ingest["verbs"]!.AsArray().Add(otherMentions);
+        ingest["wires"]!.AsArray().Add(new JsonObject { ["from"] = "otherRows", ["to"] = "otherMentions" });
+        return (module.ToJsonString(), ingest.ToJsonString());
+    }
+
+    static (string Module, string Ingest) WithoutMentionSource(string moduleText, string ingestText)
+    {
+        var module = JsonNode.Parse(moduleText)!;
+        var sources = module["space"]!["sources"]!.AsArray();
+        sources.Remove(sources.Single(s => (string?)s!["name"] == "mentions"));
+        module["space"]!["graphs"]![0]!["inputs"]!.AsObject().Remove("mentions");
+
+        var ingest = JsonNode.Parse(ingestText)!;
+        var inputs = ingest["inputs"]!.AsArray();
+        inputs.Remove(inputs.Single(i => (string?)i!["name"] == "mentions"));
+        var verbs = ingest["verbs"]!.AsArray();
+        foreach (var verb in verbs.Where(v => (string?)v!["id"] is "rows" or "mentions").ToList()) verbs.Remove(verb);
+        var wires = ingest["wires"]!.AsArray();
+        foreach (var wire in wires.Where(w => (string?)w!["from"] == "rows" && (string?)w["to"] == "mentions").ToList()) wires.Remove(wire);
+        return (module.ToJsonString(), ingest.ToJsonString());
+    }
+
+    public sealed class CommitCrashStore : IDurableStore
+    {
+        readonly InMemoryGraphStore inner = new();
+        public bool CrashAfterNextCommit { get; set; }
+        public bool RefuseNextCandidateCommit { get; set; }
+        public long JournalCount => inner.JournalCount;
+        public void JournalAppend(string body)
+        {
+            inner.JournalAppend(body);
+            if (CrashAfterNextCommit && Entry.KindOf(body) == 'c')
+            {
+                CrashAfterNextCommit = false;
+                throw new IOException("simulated crash after the commit journal entry");
+            }
+        }
+        public IEnumerable<string> JournalRead(long after = 0) => inner.JournalRead(after);
+        public void SealPut(long position, string meta, byte[] data) => inner.SealPut(position, meta, data);
+        public SealRecord? SealLatest() => inner.SealLatest();
+        public HeadInfo Head(GraphKey g) => inner.Head(g);
+        public CommitResult Commit(CommitBatch batch)
+        {
+            if (RefuseNextCandidateCommit && batch.Graph.GraphId.Contains('@', StringComparison.Ordinal))
+            {
+                RefuseNextCandidateCommit = false;
+                return new CommitResult.Rejected("simulated transient candidate failure");
+            }
+            return inner.Commit(batch);
+        }
+        public IReadOnlyList<ReadResult> Read(GraphKey g, long revision, IReadOnlyList<ElementKey> keys) => inner.Read(g, revision, keys);
+        public AdjacencyPage ScanAdjacency(GraphKey g, long revision, string endpoint, Sattle.Runtime.Direction dir, string? type, int pageSize, string? continuation) => inner.ScanAdjacency(g, revision, endpoint, dir, type, pageSize, continuation);
+        public IEnumerable<CommittedPatch> Follow(GraphKey g, long after) => inner.Follow(g, after);
+        public SealInfo Seal(GraphKey g, long revision) => inner.Seal(g, revision);
+        public IEnumerable<Element> OpenSnapshot(GraphKey g, long revision) => inner.OpenSnapshot(g, revision);
+        public void Dispose() => inner.Dispose();
+    }
+
+    sealed class LegacyGenerationStore(IDurableStore inner) : IDurableStore
+    {
+        static GraphKey Legacy(GraphKey key) => key with { GraphId = key.GraphId.Replace("@@", "@", StringComparison.Ordinal) };
+        public long JournalCount => inner.JournalCount;
+        public void JournalAppend(string body)
+        {
+            var old = JsonNode.Parse(body)!.AsObject();
+            old.Remove("keys");
+            inner.JournalAppend(old.ToJsonString());
+        }
+        public IEnumerable<string> JournalRead(long after = 0) => inner.JournalRead(after);
+        public void SealPut(long position, string meta, byte[] data) => inner.SealPut(position, meta, data);
+        public SealRecord? SealLatest() => inner.SealLatest();
+        public HeadInfo Head(GraphKey g) => inner.Head(Legacy(g));
+        public CommitResult Commit(CommitBatch batch) => inner.Commit(batch with { Graph = Legacy(batch.Graph) });
+        public IReadOnlyList<ReadResult> Read(GraphKey g, long revision, IReadOnlyList<ElementKey> keys) => inner.Read(Legacy(g), revision, keys);
+        public AdjacencyPage ScanAdjacency(GraphKey g, long revision, string endpoint, Sattle.Runtime.Direction dir, string? type, int pageSize, string? continuation) => inner.ScanAdjacency(Legacy(g), revision, endpoint, dir, type, pageSize, continuation);
+        public IEnumerable<CommittedPatch> Follow(GraphKey g, long after) => inner.Follow(Legacy(g), after);
+        public SealInfo Seal(GraphKey g, long revision) => inner.Seal(Legacy(g), revision);
+        public IEnumerable<Element> OpenSnapshot(GraphKey g, long revision) => inner.OpenSnapshot(Legacy(g), revision);
+        public void Dispose() => inner.Dispose();
+    }
+
     static SpaceHost Open(List<SourceFile> files)
     {
         var host = new SpaceHost(files, new HostOptions { SpaceName = "pairs", Projections = Repo.Projections });
@@ -57,13 +159,29 @@ public class GkqlSpaceTests
     }
 
     static int seq;
-    static void Send(SpaceHost host, string key, string from, string to, bool deleted = false, bool flush = true)
+    /// <summary>The capture time of the `n`th envelope: one second after the one before, so no envelope is captured before an earlier one.</summary>
+    static string CapturedAt(int n) => new DateTimeOffset(2026, 11, 1, 10, 0, 0, TimeSpan.Zero).AddSeconds(n).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+    static void Send(SpaceHost host, string key, string from, string to, bool deleted = false, bool flush = true, string row = "Mention")
     {
         var n = Interlocked.Increment(ref seq);
         object payload = deleted ? new { key, deleted = true } : new { key, values = new { name = key, from, to } };
-        var line = JsonSerializer.Serialize(new { v = 1, source = "records:Mention", capturedAt = $"2026-11-01T10:00:{n % 60:00}Z", seq = n, key = $"records:Mention/{n}", payload });
+        var line = JsonSerializer.Serialize(new { v = 1, source = "records:" + row, capturedAt = CapturedAt(n), seq = n, key = $"records:{row}/{n}", payload });
         Assert.Equal(SpaceHost.LiveResult.Consumed, host.LiveEnvelope("test", line, n.ToString()));
         if (flush) host.LiveFlush();
+    }
+
+    static void FeedCapture(SpaceHost host, string key, string from, string to)
+    {
+        var n = Interlocked.Increment(ref seq);
+        var line = JsonSerializer.Serialize(new
+        {
+            v = 1, source = "records:Mention", capturedAt = CapturedAt(n), seq = n, key = $"records:Mention/{n}",
+            payload = new { key, values = new { name = key, from, to } },
+        });
+        using var envelope = CaptureReader.Parse(line, "capture", n)!;
+        var replay = new Replay(host, host.Space, host.Adapters, new ReplayOptions { LatenessNs = 0 });
+        Assert.True(replay.Process(envelope, pace: false));
+        replay.FlushPending();
     }
 
     static List<JsonNode> Links(SpaceHost host, string from, string to)
@@ -144,6 +262,552 @@ public class GkqlSpaceTests
         Send(host, "m", "c", "d");
         Assert.Empty(Links(host, "a", "b"));
         Assert.Single(Links(host, "c", "d"));
+    }
+
+    /// <summary>A source renamed after a flush keeps the rows it already supplied and they can still be retracted through its new binding (#190 D1), both from retained memory and from a durable journal.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_renamed_source_keeps_flushed_rows_and_they_can_be_retracted(bool durable)
+    {
+        var files = Space();
+        var options = new HostOptions { SpaceName = "pairs", Projections = Repo.Projections };
+        var store = new InMemoryGraphStore();
+        var host = durable ? SpaceHost.OpenDurable(store, files, options) : Open(files);
+        try
+        {
+            if (durable) host.StartLive(new ReplayOptions { LatenessNs = 0 });
+            Send(host, "m", "a", "b");
+            var before = host.Snapshot("links", null)["extent"]!.ToJsonString();
+            var digest = host.StateDigest();
+            var link = Links(host, "a", "b").Single()["id"]!["value"]!.GetValue<string>();
+            var evidence = Evidence(host, link);
+            var renamed = Module.Replace("""[{"name": "mentions",""", """[{"name": "renamed",""")
+                .Replace("""{"mentions": "mentions"}""", """{"mentions": "renamed"}""");
+
+            host.Commit("pairs", renamed, host.CatalogRevision);
+
+            Assert.Equal(digest, host.StateDigest());
+            Assert.Equal(before, host.Snapshot("links", null)["extent"]!.ToJsonString());
+            Assert.Equal(evidence, Evidence(host, link));
+            Assert.Equal("renamed", Assert.Single(host.Space.Sources).Name);
+            if (durable)
+            {
+                host.Dispose();
+                host = SpaceHost.OpenDurable(store, null, options);
+                Assert.Equal(digest, host.StateDigest());
+                Assert.Equal(before, host.Snapshot("links", null)["extent"]!.ToJsonString());
+                Assert.Equal(evidence, Evidence(host, link));
+            }
+
+            Send(host, "m", "x", "y", deleted: true);
+            Assert.Empty(Links(host, "a", "b"));
+            Assert.Empty(Links(host, "x", "y"));
+            if (durable)
+            {
+                digest = host.StateDigest();
+                host.Dispose();
+                host = SpaceHost.OpenDurable(store, null, options);
+                Assert.Equal(digest, host.StateDigest());
+                Assert.Empty(Links(host, "a", "b"));
+            }
+        }
+        finally { host.Dispose(); }
+    }
+
+    /// <summary>A source name can pass to another row type: two names swapped in one commit, or an old name given to another source later. The rows and progress recorded under each binding keep their row type, so every later activation maps them, from memory and from the journal, and they can still be retracted.</summary>
+    [Theory]
+    [InlineData("swap", false)]
+    [InlineData("swap", true)]
+    [InlineData("reuse", false)]
+    [InlineData("reuse", true)]
+    public void A_source_name_that_passes_to_another_row_type_keeps_the_rows_of_each_binding(string scenario, bool durable)
+    {
+        (string Mention, string Other)[] steps = scenario == "swap"
+            ? [("mentions", "others"), ("others", "mentions"), ("mentions", "others")]
+            : [("mentions", "others"), ("renamed", "others"), ("renamed", "mentions"), ("again", "mentions")];
+        var (module, ingest) = TwoSourceSpace();
+        var files = new List<SourceFile> { new("pairs.module.gkql.json", module), new("pairs.ingest.gkql.json", ingest), new("pairs.links.gkql.json", View) };
+        var options = new HostOptions { SpaceName = "pairs", Projections = Repo.Projections };
+        var store = new InMemoryGraphStore();
+        var host = durable ? SpaceHost.OpenDurable(store, files, options) : new SpaceHost(files, options);
+        try
+        {
+            host.StartLive(new ReplayOptions { LatenessNs = 0 });
+            for (var i = 0; i < steps.Length; i++)
+            {
+                if (i > 0) host.Commit("pairs", Bound(module, steps[i]), host.CatalogRevision);
+                Send(host, $"m{i}", $"a{i}", $"b{i}");
+                Send(host, $"o{i}", $"c{i}", $"d{i}", row: "Other");
+                host.Progress(steps[i].Mention, i + 1, 100 + i);
+            }
+            if (durable)
+            {
+                var digest = host.StateDigest();
+                host.Dispose();
+                host = SpaceHost.OpenDurable(store, null, options);
+                Assert.Equal(digest, host.StateDigest());
+            }
+
+            for (var i = 0; i < steps.Length; i++)
+            {
+                Assert.Single(Links(host, $"a{i}", $"b{i}"));
+                Assert.Single(Links(host, $"c{i}", $"d{i}"));
+                Send(host, $"m{i}", "", "", deleted: true);
+                Send(host, $"o{i}", "", "", deleted: true, row: "Other");
+                Assert.Empty(Links(host, $"a{i}", $"b{i}"));
+                Assert.Empty(Links(host, $"c{i}", $"d{i}"));
+            }
+        }
+        finally { host.Dispose(); }
+
+        static string Bound(string moduleText, (string Mention, string Other) names)
+        {
+            var module = JsonNode.Parse(moduleText)!;
+            module["space"]!["sources"]![0]!["name"] = names.Mention;
+            module["space"]!["sources"]![1]!["name"] = names.Other;
+            module["space"]!["graphs"]![0]!["inputs"] = new JsonObject { ["mentions"] = names.Mention, ["others"] = names.Other };
+            return module.ToJsonString();
+        }
+    }
+
+    /// <summary>A journal written before envelopes needed a source and an integer seq still opens. Its envelopes are read as they were accepted then (without a source no adapter reads one; a seq that is no number reads as 0), on restart and when a later commit derives the inputs again.</summary>
+    [Theory]
+    [InlineData("""{"v":1,"capturedAt":"2026-11-01T09:00:00Z","seq":1,"key":"legacy/1","payload":{"key":"old","values":{"name":"old","from":"p","to":"q"}}}""", 0)]
+    [InlineData("""{"v":1,"source":"records:Mention","capturedAt":"2026-11-01T09:00:00Z","seq":"1","key":"legacy/1","payload":{"key":"old","values":{"name":"old","from":"p","to":"q"}}}""", 1)]
+    public void A_journal_envelope_from_before_the_strict_capture_format_is_read_as_it_was_accepted(string envelope, int links)
+    {
+        var options = new HostOptions { SpaceName = "pairs", Projections = Repo.Projections };
+        var store = new InMemoryGraphStore();
+        using (var host = SpaceHost.OpenDurable(store, Space(), options)) host.StartLive(new ReplayOptions { LatenessNs = 0 });
+        store.JournalAppend(new Entry.Envelope("test", envelope, "legacy").Text(new Interner()));
+        store.JournalAppend(new Entry.Flush().Text(new Interner()));
+
+        using var reopened = SpaceHost.OpenDurable(store, null, options);
+        Assert.Equal(links, Links(reopened, "p", "q").Count);
+        var renamed = Module.Replace("""[{"name": "mentions",""", """[{"name": "renamed",""")
+            .Replace("""{"mentions": "mentions"}""", """{"mentions": "renamed"}""");
+        reopened.Commit("pairs", renamed, reopened.CatalogRevision);
+        Assert.Equal(links, Links(reopened, "p", "q").Count);
+    }
+
+    /// <summary>A graph whose generation-0 name looks like another graph's suffixed store key keeps a separate durable history when a definition rename activates the latter.</summary>
+    [Fact]
+    public void A_graph_name_cannot_alias_the_next_generation_store_key()
+    {
+        var initial = JsonNode.Parse(Module)!;
+        initial["space"]!["graphs"]![0]!["name"] = "foo@1";
+        initial["space"]!["graphs"]![1]!["inputs"]!["master"] = "foo@1";
+        var renamed = initial.DeepClone();
+        renamed["space"]!["graphs"]![0]!["name"] = "foo";
+        renamed["space"]!["graphs"]![1]!["inputs"]!["master"] = "foo";
+        var options = new HostOptions { SpaceName = "pairs", Projections = Repo.Projections };
+        var store = new InMemoryGraphStore();
+        string extent;
+        using (var host = SpaceHost.OpenDurable(store, Space(initial.ToJsonString()), options))
+        {
+            host.StartLive(new ReplayOptions { LatenessNs = 0 });
+            Send(host, "m", "a", "b");
+            extent = host.Snapshot("foo@1", null)["extent"]!.ToJsonString();
+            Assert.Single(Links(host, "a", "b"));
+
+            host.Commit("pairs", renamed.ToJsonString(), host.CatalogRevision);
+
+            Assert.Equal(extent, host.Snapshot("foo", null)["extent"]!.ToJsonString());
+            Assert.Single(Links(host, "a", "b"));
+        }
+
+        using var restarted = SpaceHost.OpenDurable(store, null, options);
+        Assert.Equal(extent, restarted.Snapshot("foo", null)["extent"]!.ToJsonString());
+        Assert.Single(Links(restarted, "a", "b"));
+    }
+
+    /// <summary>A legal graph name that spells the fallback physical key of another graph remains a distinct store after a seal or whole-journal restart.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_graph_name_cannot_take_another_graphs_reserved_generation_key(bool fromSeal)
+    {
+        const string foo = "foo";
+        var physical = "sattle:v2:generation:1:" + Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(foo)) + ":0";
+        var definitions = JsonNode.Parse(Module)!;
+        definitions["space"]!["graphs"]![0]!["name"] = foo;
+        definitions["space"]!["graphs"]![1]!["name"] = physical;
+        definitions["space"]!["graphs"]![1]!["inputs"]!["master"] = foo;
+        var options = new HostOptions { SpaceName = "pairs", Projections = Repo.Projections };
+        var store = new InMemoryGraphStore();
+        var reservedGraphKey = new GraphKey(options.Tenant, physical);
+        long reservedHead;
+        using (var host = SpaceHost.OpenDurable(store, Space(definitions.ToJsonString()), options))
+        {
+            host.StartLive(new ReplayOptions { LatenessNs = 0 });
+            Send(host, "first", "a", "b");
+            host.Commit("pairs", definitions.ToJsonString().Replace("\"label\":true", "\"label\":false"), host.CatalogRevision);
+            Assert.Single(host.Snapshot(foo, null)["extent"]!["entities"]!.AsArray());
+            Assert.Equal(2, host.Snapshot(physical, null)["extent"]!["entities"]!.AsArray().Count);
+            reservedHead = store.Head(reservedGraphKey).Head;
+            Assert.True(reservedHead > 0);
+            host.Seal();
+        }
+
+        using var restarted = SpaceHost.OpenDurable(store, null, options with { UseSeal = fromSeal });
+        Assert.NotNull(restarted.Restart);
+        Assert.Equal(fromSeal, restarted.Restart!.FromSeal);
+        Assert.Single(restarted.Snapshot(foo, null)["extent"]!["entities"]!.AsArray());
+        Assert.Equal(2, restarted.Snapshot(physical, null)["extent"]!["entities"]!.AsArray().Count);
+
+        Send(restarted, "second", "c", "d");
+
+        Assert.Equal(2, restarted.Snapshot(foo, null)["extent"]!["entities"]!.AsArray().Count);
+        Assert.Equal(4, restarted.Snapshot(physical, null)["extent"]!["entities"]!.AsArray().Count);
+        Assert.Equal(reservedHead, store.Head(reservedGraphKey).Head);
+    }
+
+    /// <summary>A graph name containing an at-sign keeps using its old `name@generation` history after the key spelling is made unambiguous.</summary>
+    [Fact]
+    public void Legacy_generation_store_keys_are_reused()
+    {
+        var renamed = JsonNode.Parse(Module)!;
+        renamed["space"]!["graphs"]![0]!["name"] = "foo@1";
+        renamed["space"]!["graphs"]![1]!["inputs"]!["master"] = "foo@1";
+        var options = new HostOptions { SpaceName = "pairs", Projections = Repo.Projections };
+        var store = new InMemoryGraphStore();
+        var legacyKey = new GraphKey(options.Tenant, "foo@1@1");
+        var escapedKey = new GraphKey(options.Tenant, "foo@@1@1");
+        string extent;
+        using (var host = SpaceHost.OpenDurable(new LegacyGenerationStore(store), Space(), options))
+        {
+            host.StartLive(new ReplayOptions { LatenessNs = 0 });
+            Send(host, "m", "a", "b");
+            host.Commit("pairs", renamed.ToJsonString(), host.CatalogRevision);
+            extent = host.Snapshot("foo@1", null)["extent"]!.ToJsonString();
+            Assert.True(store.Head(legacyKey).Head > 0);
+            Assert.Equal(0, store.Head(escapedKey).Head);
+        }
+
+        using var restarted = SpaceHost.OpenDurable(store, null, options);
+        Assert.Equal(extent, restarted.Snapshot("foo@1", null)["extent"]!.ToJsonString());
+        var oldHead = store.Head(legacyKey).Head;
+        Send(restarted, "next", "c", "d");
+        Assert.True(store.Head(legacyKey).Head > oldHead);
+        Assert.Equal(0, store.Head(escapedKey).Head);
+    }
+
+    /// <summary>An old generation-0 name can be activated as a store in which that name was once the raw key; the next generation cannot continue writing into it.</summary>
+    [Fact]
+    public void A_legacy_generation_zero_name_does_not_block_the_next_generation()
+    {
+        var initial = JsonNode.Parse(Module)!;
+        initial["space"]!["graphs"]![0]!["name"] = "foo@1";
+        initial["space"]!["graphs"]![1]!["inputs"]!["master"] = "foo@1";
+        var renamed = initial.DeepClone();
+        renamed["space"]!["graphs"]![0]!["name"] = "foo";
+        renamed["space"]!["graphs"]![1]!["inputs"]!["master"] = "foo";
+        var options = new HostOptions { SpaceName = "pairs", Projections = Repo.Projections };
+        var store = new InMemoryGraphStore();
+        var legacyKey = new GraphKey(options.Tenant, "foo@1");
+        string extent;
+        using (var host = SpaceHost.OpenDurable(new LegacyGenerationStore(store), Space(initial.ToJsonString()), options))
+        {
+            host.StartLive(new ReplayOptions { LatenessNs = 0 });
+            Send(host, "m", "a", "b");
+            extent = host.Snapshot("foo@1", null)["extent"]!.ToJsonString();
+        }
+
+        using (var host = SpaceHost.OpenDurable(store, null, options))
+        {
+            Assert.Equal(extent, host.Snapshot("foo@1", null)["extent"]!.ToJsonString());
+            host.Commit("pairs", renamed.ToJsonString(), host.CatalogRevision);
+            Assert.Equal(extent, host.Snapshot("foo", null)["extent"]!.ToJsonString());
+            host.Seal();
+        }
+        var oldHead = store.Head(legacyKey).Head;
+        Assert.True(oldHead > 0);
+
+        using var restarted = SpaceHost.OpenDurable(store, null, options);
+        Assert.True(restarted.Restart!.FromSeal);
+        Assert.Equal(extent, restarted.Snapshot("foo", null)["extent"]!.ToJsonString());
+        Send(restarted, "next", "c", "d");
+        Assert.Equal(oldHead, store.Head(legacyKey).Head);
+    }
+
+    /// <summary>A seal keeps source identities from before a rename so an activation after a seal restart can replay both sides of the rename and still retract their rows.</summary>
+    [Fact]
+    public void A_sealed_rename_keeps_source_identity_for_a_later_activation_and_retraction()
+    {
+        var options = new HostOptions { SpaceName = "pairs", Projections = Repo.Projections };
+        var store = new InMemoryGraphStore();
+        string digest;
+        using (var host = SpaceHost.OpenDurable(store, Space(), options))
+        {
+            host.StartLive(new ReplayOptions { LatenessNs = 0 });
+            FeedCapture(host, "old", "a", "b");
+            host.Progress("mentions", 1, 100);
+            var firstRename = Module.Replace("""[{"name": "mentions",""", """[{"name": "renamed",""")
+                .Replace("""{"mentions": "mentions"}""", """{"mentions": "renamed"}""");
+            host.Commit("pairs", firstRename, host.CatalogRevision);
+            Send(host, "new", "c", "d");
+            host.Progress("renamed", 2, 101);
+            digest = host.StateDigest();
+            host.Seal();
+            Send(host, "third", "e", "f");
+            digest = host.StateDigest();
+        }
+
+        using (var host = SpaceHost.OpenDurable(store, null, options))
+        {
+            Assert.NotNull(host.Restart);
+            Assert.True(host.Restart!.FromSeal);
+            Assert.True(host.Restart.EntriesReplayed > 0);
+            Assert.Equal(digest, host.StateDigest());
+            var secondRename = Module.Replace("""[{"name": "mentions",""", """[{"name": "renamedAgain",""")
+                .Replace("""{"mentions": "mentions"}""", """{"mentions": "renamedAgain"}""");
+
+            host.Commit("pairs", secondRename, host.CatalogRevision);
+
+            Assert.Equal(digest, host.StateDigest());
+            Assert.Single(Links(host, "a", "b"));
+            Assert.Single(Links(host, "c", "d"));
+            Assert.Single(Links(host, "e", "f"));
+            Send(host, "old", "", "", deleted: true);
+            Assert.Empty(Links(host, "a", "b"));
+            Assert.Single(Links(host, "c", "d"));
+            Send(host, "new", "", "", deleted: true);
+            Assert.Empty(Links(host, "c", "d"));
+            Send(host, "third", "", "", deleted: true);
+            Assert.Empty(Links(host, "e", "f"));
+            digest = host.StateDigest();
+        }
+
+        using var restarted = SpaceHost.OpenDurable(store, null, options);
+        Assert.NotNull(restarted.Restart);
+        Assert.True(restarted.Restart!.FromSeal);
+        Assert.True(restarted.Restart.EntriesReplayed > 0);
+        Assert.Equal(digest, restarted.StateDigest());
+        Assert.Empty(Links(restarted, "a", "b"));
+        Assert.Empty(Links(restarted, "c", "d"));
+        Assert.Empty(Links(restarted, "e", "f"));
+    }
+
+    /// <summary>A failed activation consumes a store generation without changing the active engine; a seal and its later activations use the active generation for heads and the consumed generation for the next namespace.</summary>
+    [Fact]
+    public void A_failed_activation_does_not_change_the_active_generation_saved_in_a_seal()
+    {
+        var options = new HostOptions { SpaceName = "pairs", Projections = Repo.Projections };
+        var store = new InMemoryGraphStore();
+        var (module, ingest) = TwoSourceSpace();
+        var files = new List<SourceFile>
+        {
+            new("pairs.module.gkql.json", module),
+            new("pairs.ingest.gkql.json", ingest),
+            new("pairs.links.gkql.json", View),
+        };
+        string digest;
+        using (var host = SpaceHost.OpenDurable(store, files, options))
+        {
+            host.StartLive(new ReplayOptions { LatenessNs = 0 });
+            Send(host, "other", "c", "d", row: "Other");
+            Send(host, "kept", "a", "b");
+            Assert.Single(Links(host, "a", "b"));
+            Assert.Single(Links(host, "c", "d"));
+            var (badModule, badIngest) = WithoutMentionSource(module, ingest);
+            var draft = host.CreateDraft(null)["draft"]!.GetValue<string>();
+            Assert.False(host.SetDraftText(draft, "pairs", badModule, 0)["ok"]!.GetValue<bool>());
+            Assert.True(host.SetDraftText(draft, "pairs.ingest.gkql.json", badIngest, 1)["ok"]!.GetValue<bool>());
+
+            var error = Assert.Throws<HostError>(() => host.CommitDraft(draft, host.CatalogRevision));
+
+            Assert.Equal("ActivationRejected", error.Code);
+            Assert.Contains("retained row input from source 'mentions'", error.Message);
+            Assert.Equal(module, host.Definition("pairs"));
+            Assert.Equal(ingest, host.Definition("pairs.ingest.gkql.json"));
+            Assert.Single(Links(host, "a", "b"));
+            Assert.Single(Links(host, "c", "d"));
+            digest = host.StateDigest();
+            host.Seal();
+        }
+
+        using (var host = SpaceHost.OpenDurable(store, null, options))
+        {
+            Assert.NotNull(host.Restart);
+            Assert.True(host.Restart!.FromSeal);
+            Assert.Equal(digest, host.StateDigest());
+            Assert.Single(Links(host, "a", "b"));
+            Assert.Single(Links(host, "c", "d"));
+            var renamed = JsonNode.Parse(module)!;
+            renamed["space"]!["sources"]![0]!["name"] = "renamed";
+            renamed["space"]!["graphs"]![0]!["inputs"]!["mentions"] = "renamed";
+
+            host.Commit("pairs", renamed.ToJsonString(), host.CatalogRevision);
+
+            Assert.Equal(digest, host.StateDigest());
+            Send(host, "kept", "", "", deleted: true);
+            Assert.Empty(Links(host, "a", "b"));
+            Assert.Single(Links(host, "c", "d"));
+            digest = host.StateDigest();
+        }
+
+        using var restarted = SpaceHost.OpenDurable(store, null, options);
+        Assert.NotNull(restarted.Restart);
+        Assert.True(restarted.Restart!.FromSeal);
+        Assert.Equal(digest, restarted.StateDigest());
+        Assert.Empty(Links(restarted, "a", "b"));
+        Assert.Single(Links(restarted, "c", "d"));
+    }
+
+    /// <summary>A terminal activation journal entry left by a crash is recovered: if it is deterministically rejected, recovery keeps the old catalog/state, writes the refusal marker, and a later activation uses a fresh generation.</summary>
+    [Fact]
+    public void A_terminal_unmappable_commit_is_refused_durably_during_recovery()
+    {
+        var options = new HostOptions { SpaceName = "pairs", Projections = Repo.Projections };
+        var store = new CommitCrashStore();
+        var (module, ingest) = TwoSourceSpace();
+        var files = new List<SourceFile>
+        {
+            new("pairs.module.gkql.json", module),
+            new("pairs.ingest.gkql.json", ingest),
+            new("pairs.links.gkql.json", View),
+        };
+        string digest;
+        var (badModule, badIngest) = WithoutMentionSource(module, ingest);
+        using (var host = SpaceHost.OpenDurable(store, files, options))
+        {
+            host.StartLive(new ReplayOptions { LatenessNs = 0 });
+            Send(host, "other", "c", "d", row: "Other");
+            Send(host, "kept", "a", "b");
+            digest = host.StateDigest();
+            var draft = host.CreateDraft(null)["draft"]!.GetValue<string>();
+            Assert.False(host.SetDraftText(draft, "pairs", badModule, 0)["ok"]!.GetValue<bool>());
+            Assert.True(host.SetDraftText(draft, "pairs.ingest.gkql.json", badIngest, 1)["ok"]!.GetValue<bool>());
+            store.CrashAfterNextCommit = true;
+
+            Assert.Throws<IOException>(() => host.CommitDraft(draft, host.CatalogRevision));
+
+            Assert.Equal(digest, host.StateDigest());
+            Assert.Equal(module, host.Definition("pairs"));
+            Assert.Equal('c', store.JournalRead().Select(Entry.KindOf).Last());
+        }
+
+        using (var host = SpaceHost.OpenDurable(store, null, options))
+        {
+            Assert.NotNull(host.Restart);
+            Assert.False(host.Restart!.FromSeal);
+            Assert.Equal(digest, host.StateDigest());
+            Assert.Equal(module, host.Definition("pairs"));
+            Assert.Single(Links(host, "a", "b"));
+            Assert.Single(Links(host, "c", "d"));
+            Assert.Equal('x', store.JournalRead().Select(Entry.KindOf).Last());
+            var renamed = JsonNode.Parse(module)!;
+            renamed["space"]!["sources"]![0]!["name"] = "renamed";
+            renamed["space"]!["graphs"]![0]!["inputs"]!["mentions"] = "renamed";
+
+            host.Commit("pairs", renamed.ToJsonString(), host.CatalogRevision);
+
+            Assert.Equal(digest, host.StateDigest());
+            Send(host, "kept", "", "", deleted: true);
+            Assert.Empty(Links(host, "a", "b"));
+            Assert.Single(Links(host, "c", "d"));
+            digest = host.StateDigest();
+        }
+
+        using var restarted = SpaceHost.OpenDurable(store, null, options);
+        Assert.NotNull(restarted.Restart);
+        Assert.Equal(digest, restarted.StateDigest());
+        Assert.Empty(Links(restarted, "a", "b"));
+        Assert.Single(Links(restarted, "c", "d"));
+    }
+
+    /// <summary>A durable c,x pair is authoritative even if its candidate failure was transient: recovery consumes the generation without replaying the refused definition.</summary>
+    [Fact]
+    public void A_durably_refused_commit_is_skipped_during_recovery()
+    {
+        var options = new HostOptions { SpaceName = "pairs", Projections = Repo.Projections };
+        var store = new CommitCrashStore();
+        string digest;
+        var renamed = Module.Replace("""[{"name": "mentions",""", """[{"name": "renamed",""")
+            .Replace("""{"mentions": "mentions"}""", """{"mentions": "renamed"}""");
+        using (var host = SpaceHost.OpenDurable(store, Space(), options))
+        {
+            host.StartLive(new ReplayOptions { LatenessNs = 0 });
+            Send(host, "m", "a", "b");
+            digest = host.StateDigest();
+            store.RefuseNextCandidateCommit = true;
+
+            var error = Assert.Throws<HostError>(() => host.Commit("pairs", renamed, host.CatalogRevision));
+
+            Assert.Equal("ActivationRejected", error.Code);
+            Assert.Contains("simulated transient candidate failure", error.Message);
+            Assert.Equal(Module, host.Definition("pairs"));
+            Assert.Equal("mentions", Assert.Single(host.Space.Sources).Name);
+            Assert.Equal(["c", "x"], store.JournalRead().Select(e => Entry.KindOf(e).ToString()).TakeLast(2));
+            Assert.Equal(digest, host.StateDigest());
+        }
+
+        using (var host = SpaceHost.OpenDurable(store, null, options))
+        {
+            Assert.NotNull(host.Restart);
+            Assert.Equal(digest, host.StateDigest());
+            Assert.Equal(Module, host.Definition("pairs"));
+            Assert.Equal("mentions", Assert.Single(host.Space.Sources).Name);
+            Assert.Single(Links(host, "a", "b"));
+
+            host.Commit("pairs", renamed, host.CatalogRevision);
+
+            Assert.Equal("renamed", Assert.Single(host.Space.Sources).Name);
+            Assert.Equal(digest, host.StateDigest());
+            Send(host, "m", "", "", deleted: true);
+            Assert.Empty(Links(host, "a", "b"));
+            digest = host.StateDigest();
+        }
+
+        using var restarted = SpaceHost.OpenDurable(store, null, options);
+        Assert.Equal(digest, restarted.StateDigest());
+        Assert.Equal("renamed", Assert.Single(restarted.Space.Sources).Name);
+        Assert.Empty(Links(restarted, "a", "b"));
+    }
+
+    /// <summary>A retained input is not reassigned to a source with a different adapter row type: activation refuses that history and leaves the current graph live.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_source_without_a_matching_row_type_refuses_retained_rows_clearly(bool durable)
+    {
+        var original = JsonNode.Parse(Module)!;
+        original["rows"]!.AsArray().Add(original["rows"]![0]!.DeepClone());
+        original["rows"]![1]!["name"] = "Other";
+        var other = original["space"]!["sources"]![0]!.DeepClone();
+        other["name"] = "other";
+        other["rows"] = "Other";
+        original["space"]!["sources"]!.AsArray().Add(other);
+        var files = Space(original.ToJsonString());
+        var options = new HostOptions { SpaceName = "pairs", Projections = Repo.Projections };
+        var store = new InMemoryGraphStore();
+        var host = durable ? SpaceHost.OpenDurable(store, files, options) : Open(files);
+        try
+        {
+            if (durable) host.StartLive(new ReplayOptions { LatenessNs = 0 });
+            Send(host, "m", "a", "b");
+            var candidate = original.DeepClone();
+            candidate["space"]!["sources"]!.AsArray().RemoveAt(0);
+            candidate["space"]!["graphs"]![0]!["inputs"]!["mentions"] = "other";
+            var projection = JsonNode.Parse(Ingest)!;
+            projection["inputs"]![0]!["rows"] = "pairs.Other";
+            var draft = host.CreateDraft(null)["draft"]!.GetValue<string>();
+            Assert.False(host.SetDraftText(draft, "pairs", candidate.ToJsonString(), 0)["ok"]!.GetValue<bool>());
+            Assert.True(host.SetDraftText(draft, "pairs.ingest.gkql.json", projection.ToJsonString(), 1)["ok"]!.GetValue<bool>());
+
+            var error = Assert.Throws<HostError>(() => host.CommitDraft(draft, host.CatalogRevision));
+
+            Assert.Equal("ActivationRejected", error.Code);
+            Assert.Contains("retained row input from source 'mentions'", error.Message);
+            Assert.Contains("adapter 'record'", error.Message);
+            Assert.Contains("row type 'Mention'", error.Message);
+            Assert.Contains("no candidate source with the same adapter and row type", error.Message);
+            Assert.Single(Links(host, "a", "b"));
+            Send(host, "m", "", "", deleted: true);
+            Assert.Empty(Links(host, "a", "b"));
+        }
+        finally { host.Dispose(); }
     }
 
     static string Digest(SpaceHost host) => host.Definitions().AsArray().Single(m => m!["name"]!.GetValue<string>() == "pairs")!["digest"]!.GetValue<string>();

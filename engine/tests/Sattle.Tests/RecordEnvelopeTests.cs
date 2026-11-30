@@ -17,12 +17,38 @@ public class RecordEnvelopeTests
         public void SourceLoss(long timeNs, long count, string reason = "sourceLoss") => Losses.Add((timeNs, count, reason));
     }
 
+    sealed class ThrowingStore : IDurableStore
+    {
+        public const string Failure = "unrelated store failure";
+        readonly InMemoryGraphStore inner = new();
+        public long JournalCount => inner.JournalCount;
+        public HeadInfo Head(GraphKey graph) => inner.Head(graph);
+        public CommitResult Commit(CommitBatch batch) => throw new InvalidOperationException(Failure);
+        public IReadOnlyList<ReadResult> Read(GraphKey graph, long revision, IReadOnlyList<ElementKey> keys) => inner.Read(graph, revision, keys);
+        public AdjacencyPage ScanAdjacency(GraphKey graph, long revision, string endpoint, Direction direction, string? type, int pageSize, string? continuation) => inner.ScanAdjacency(graph, revision, endpoint, direction, type, pageSize, continuation);
+        public IEnumerable<CommittedPatch> Follow(GraphKey graph, long after) => inner.Follow(graph, after);
+        public SealInfo Seal(GraphKey graph, long revision) => inner.Seal(graph, revision);
+        public IEnumerable<Element> OpenSnapshot(GraphKey graph, long revision) => inner.OpenSnapshot(graph, revision);
+        public void JournalAppend(string body) => inner.JournalAppend(body);
+        public IEnumerable<string> JournalRead(long after = 0) => inner.JournalRead(after);
+        public void SealPut(long position, string meta, byte[] data) => inner.SealPut(position, meta, data);
+        public SealRecord? SealLatest() => inner.SealLatest();
+        public void Dispose() => inner.Dispose();
+    }
+
     const string At = "2026-01-01T10:00:00.000Z";
     /// <summary>The kiln space: its sources read the row types `Reading`, `Dependency`, `TaskEvent` and `Clock` through the record adapter.</summary>
     static string Kiln => Path.Combine(Repo.Root, "engine", "examples", "kiln");
     static readonly Lazy<Catalog> KilnCatalog = new(() => SpaceHost.LoadDefinitions(Catalog.ReadDirectory(Kiln), Repo.Projections).Catalog);
     static HostOptions KilnOptions => new() { SpaceName = "kiln", Projections = Repo.Projections };
     static readonly long AtNs = Norm.TryParseInstant(At, out var ns) ? ns : throw new InvalidOperationException();
+
+    static string CaptureDirectory()
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "capture-lines-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
 
     [Theory]
     [InlineData("{}", 0, -1L, null)]                                                                      // a heartbeat: progress, no row
@@ -75,8 +101,139 @@ public class RecordEnvelopeTests
             File.WriteAllLines(Path.Combine(dir, "capture.ndjson"), lines);
             using var host = new SpaceHost(Catalog.ReadDirectory(Kiln), KilnOptions);
             var replay = new Replay(host, host.Space, host.Adapters, new ReplayOptions { LatenessNs = 0 });
-            if (!withRecord) { Assert.Contains("authoring", Assert.Throws<InvalidOperationException>(() => replay.Run(dir)).Message); return; }
+            if (!withRecord) { Assert.Contains("authoring", Assert.Throws<ReplayRefusedException>(() => replay.Run(dir)).Message); return; }
             Assert.Equal(1, replay.Run(dir).Skipped);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void A_malformed_line_among_valid_lines_is_counted_with_its_file_and_line()
+    {
+        var dir = CaptureDirectory();
+        try
+        {
+            File.WriteAllLines(Path.Combine(dir, "capture.ndjson"), [
+                "not json",
+                $$$$"""{"v":1,"source":"records:Clock","capturedAt":"{{{{At}}}}","seq":2,"key":"c/1","payload":{"key":"t1","values":{"tick":"1"}}}"""
+            ]);
+            using var host = new SpaceHost(Catalog.ReadDirectory(Kiln), KilnOptions);
+            var stats = new Replay(host, host.Space, host.Adapters, new ReplayOptions { LatenessNs = 0 }).Run(dir);
+
+            Assert.Equal(1, stats.Records.Values.Sum());
+            Assert.Equal(1, stats.Rejected);
+            Assert.Equal(1, stats.Malformed);
+            Assert.Contains(Path.Combine(dir, "capture.ndjson") + ":1", Assert.Single(stats.RejectionSamples));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    /// <summary>A reader of a capture (the benches) reads what `replay` reads: a malformed line is passed over, the valid envelopes around it are read.</summary>
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("[]")]
+    [InlineData("""{"capturedAt":"2026-01-01T10:00:00.000Z","payload":{}}""")]
+    [InlineData("""{"source":"records:Clock","capturedAt":"2026-01-01T10:00:00.000Z","seq":"x","payload":{}}""")]
+    public void Reading_a_capture_passes_over_a_malformed_line(string malformed)
+    {
+        var dir = CaptureDirectory();
+        try
+        {
+            File.WriteAllLines(Path.Combine(dir, "capture.ndjson"), [
+                $$$$"""{"v":1,"source":"records:Clock","capturedAt":"{{{{At}}}}","seq":1,"key":"c/1","payload":{"key":"t1","values":{"tick":"1"}}}""",
+                malformed,
+                $$$$"""{"v":1,"source":"records:Clock","capturedAt":"{{{{At}}}}","seq":3,"key":"c/3","payload":{"key":"t3","values":{"tick":"3"}}}"""
+            ]);
+
+            Assert.Equal([1L, 3L], CaptureReader.Read(dir).Select(e => e.Seq));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void A_capture_of_only_malformed_lines_is_refused()
+    {
+        var dir = CaptureDirectory();
+        try
+        {
+            File.WriteAllLines(Path.Combine(dir, "capture.ndjson"), [
+                "not json",
+                "[]",
+                "{}",
+                """{"source":"records:Clock","payload":{}}""",
+                """{"source":"records:Clock","capturedAt":"2026-01-01T10:00:00.000Z"}""",
+                $$$"""{"v":1,"source":"records:Clock","capturedAt":"yesterday","seq":2,"key":"c/1","payload":{}}""",
+                "not json 7",
+                "not json 8",
+                "not json 9",
+                "not json 10",
+                "not json 11",
+                "not json 12"
+            ]);
+            using var host = new SpaceHost(Catalog.ReadDirectory(Kiln), KilnOptions);
+            var replay = new Replay(host, host.Space, host.Adapters, new ReplayOptions { LatenessNs = 0 });
+
+            var error = Assert.Throws<ReplayRefusedException>(() => replay.Run(dir));
+
+            Assert.Contains("12", error.Message);
+            Assert.Contains("malformed", error.Message);
+            Assert.Equal(12, replay.Stats.Rejected);
+            Assert.Equal(12, replay.Stats.Malformed);
+            Assert.Equal(10, replay.Stats.RejectionSamples.Count);
+            Assert.All(replay.Stats.RejectionSamples.Select((sample, i) => (sample, line: i + 1)),
+                x => Assert.Contains(Path.Combine(dir, "capture.ndjson") + $":{x.line}", x.sample));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    /// <summary>The replay report of the CLI tells apart a capture with no records, a record no adapter reads, a malformed line and a record the adapter rejects.</summary>
+    [Theory]
+    [InlineData("", "capture contained no non-empty records")]
+    [InlineData("""{"v":1,"source":"authoring","capturedAt":"2026-01-01T10:00:00.000Z","seq":1,"key":"a/1","payload":{"kind":"capability","capId":"c"}}""", "1 not consumed: no adapter in this slice")]
+    [InlineData("not json", "1 malformed capture line(s)")]
+    [InlineData("""{"v":1,"source":"records:Reading","capturedAt":"2026-01-01T10:00:00.000Z","seq":1,"key":"r/1","payload":{"lost":-1}}""", "1 adapter rejection(s)")]
+    public void The_cli_replay_report_tells_the_outcomes_apart(string line, string outcome)
+    {
+        string[] outcomes = ["capture contained no non-empty records", "1 not consumed: no adapter in this slice", "1 malformed capture line(s)", "1 adapter rejection(s)"];
+        var dir = CaptureDirectory();
+        try
+        {
+            string[] lines = line.Length == 0 ? [line] : [line, $$$$"""{"v":1,"source":"records:Clock","capturedAt":"{{{{At}}}}","seq":2,"key":"c/1","payload":{"key":"t1","values":{"tick":"1"}}}"""];
+            File.WriteAllLines(Path.Combine(dir, "capture.ndjson"), lines);
+            var output = new StringWriter();
+
+            Assert.Equal(0, Sattle.Cli.Program.Run(["replay", dir, "--defs", Kiln, "--space", "kiln", "--lateness", "0s"], output));
+
+            var report = output.ToString();
+            Assert.Contains(outcome, report);
+            Assert.All(outcomes.Where(o => o != outcome), o => Assert.DoesNotContain(o, report));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void The_cli_does_not_turn_an_unrelated_replay_failure_into_a_refusal()
+    {
+        var dir = CaptureDirectory();
+        try
+        {
+            var line = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                v = 1, source = "records:Reading", capturedAt = At, seq = 1, key = "reading/1",
+                payload = new { key = "r1", values = new { probe = "p1", metric = "temperature", at = At, value = 12m } }
+            });
+            File.WriteAllLines(Path.Combine(dir, "capture.ndjson"), [line]);
+            var extensions = new Sattle.Cli.Extensions(new Dictionary<string, Func<string, IDurableStore>>
+            {
+                ["throwing"] = _ => new ThrowingStore()
+            });
+            var output = new StringWriter();
+
+            var error = Assert.Throws<InvalidOperationException>(() => Sattle.Cli.Program.Run(
+                ["replay", dir, "--defs", Kiln, "--space", "kiln", "--store", "throwing=test", "--lateness", "0s"], output, extensions));
+
+            Assert.Equal(ThrowingStore.Failure, error.Message);
+            Assert.DoesNotContain("replay refused:", output.ToString());
         }
         finally { Directory.Delete(dir, true); }
     }

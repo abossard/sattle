@@ -20,6 +20,9 @@ public sealed record ReplayOptions
     public long? UntilNs { get; init; }
 }
 
+/// <summary>Replay refused a capture because it contained no usable input.</summary>
+public sealed class ReplayRefusedException(string message) : InvalidOperationException(message);
+
 public sealed class ReplayStats
 {
     public Dictionary<string, long> Records { get; } = new(StringComparer.Ordinal);
@@ -27,6 +30,8 @@ public sealed class ReplayStats
     /// <summary>The rows of a type that the adapter delivers and no source of the space binds (Def. 5.8): dropped, counted by `adapter|RowType`.</summary>
     public Dictionary<string, long> Dropped { get; } = new(StringComparer.Ordinal);
     public long Skipped, Rejected, Advances, Chunks, LostEvents;
+    /// <summary>Non-empty lines that were not capture envelopes, included in `Rejected` and `RejectionSamples`.</summary>
+    public long Malformed;
     public List<string> RejectionSamples { get; } = [];
     public TimeSpan Elapsed;
     public long FirstCaptureNs, LastCaptureNs;
@@ -35,12 +40,15 @@ public sealed class ReplayStats
 /// <summary>Reads a capture directory (or lab/fixtures) in capture-time order and feeds the engine: adapters make rows, chunks go in order, explicit Advance controls are inserted at data-defined positions.</summary>
 public static class CaptureReader
 {
-    /// <summary>All envelopes of the capture, merged by (capturedAt, file order, line). Streaming: one line per file in memory. An envelope is valid until the next one is read (`Envelope`).</summary>
-    public static IEnumerable<Envelope> Read(string dir)
+    /// <summary>All envelopes of the capture, merged by (capturedAt, file order, line). Streaming: one line per file in memory. An envelope is valid until the next one is read (`Envelope`). A malformed line is passed over, as `Replay.Run` passes over it; `Read(dir, rejected)` reports each.</summary>
+    public static IEnumerable<Envelope> Read(string dir) => Read(dir, static (_, _) => { });
+
+    /// <summary>Reads a capture and reports each malformed non-empty line at `file:line` while continuing with every valid envelope.</summary>
+    public static IEnumerable<Envelope> Read(string dir, Action<string, string> rejected)
     {
         var files = Directory.EnumerateFiles(dir, "*.ndjson", SearchOption.AllDirectories)
             .Order(StringComparer.Ordinal).ToList();
-        var its = files.Select((f, i) => (Index: i, It: ReadFile(f).GetEnumerator())).ToList();
+        var its = files.Select((f, i) => (Index: i, It: ReadFile(f, rejected).GetEnumerator())).ToList();
         try
         {
             var pq = new PriorityQueue<(int File, Envelope E), (long, int, long)>();
@@ -56,15 +64,16 @@ public static class CaptureReader
     }
 
     /// <summary>The envelopes of one file. Each line is read as UTF-8 bytes into one buffer of the file and indexed where it lies; the envelope of a line is disposed, and the buffer reused, when the next line is asked for.</summary>
-    static IEnumerable<Envelope> ReadFile(string path)
+    static IEnumerable<Envelope> ReadFile(string path, Action<string, string> rejected)
     {
         using var lines = new Utf8Lines(path);
         long line = 0;
         while (lines.Next() is { } bytes)
         {
             line++;
-            using var e = Parse(bytes, path, line);
+            using var e = Parse(bytes, path, line, out var reason);
             if (e is not null) yield return e;
+            else if (reason is not null) rejected($"{path}:{line}", reason);
         }
     }
 
@@ -98,30 +107,51 @@ public static class CaptureReader
     }
 
     /// <summary>One envelope line of lab/CAPTURE-FORMAT.md; null when it is empty, not JSON or not an envelope. The envelope owns the token index of the line (to be disposed); the index points into `utf8`, which must stay unchanged until then.</summary>
-    public static Envelope? Parse(ReadOnlyMemory<byte> utf8, string file, long line)
+    public static Envelope? Parse(ReadOnlyMemory<byte> utf8, string file, long line) => Parse(utf8, file, line, out _);
+    static Envelope? Parse(ReadOnlyMemory<byte> utf8, string file, long line, out string? rejection)
     {
+        rejection = null;
         if (utf8.IsEmpty) return null;
         JsonDocument doc;
-        try { doc = JsonDocument.Parse(utf8); } catch (JsonException) { return null; }
-        return Of(doc, file, line);
+        try { doc = JsonDocument.Parse(utf8); }
+        catch (JsonException e) { rejection = $"not valid JSON ({e.Message})"; return null; }
+        return Of(doc, file, line, journaled: false, out rejection);
     }
 
     /// <summary>One envelope text (live input, the journal); see `Parse` of bytes. The text is copied to UTF-8 into a rented buffer that the envelope returns.</summary>
-    public static Envelope? Parse(string text, string file, long line)
+    public static Envelope? Parse(string text, string file, long line) => Parse(text, file, line, journaled: false, out _);
+
+    /// <summary>An envelope the journal holds. It was accepted when it was written, so it is read as it was accepted then: a journal from before envelopes needed a source and an integer seq may hold one without a source (no adapter reads it) or with a seq that is no number (read as 0). A journal entry that was never an envelope is refused.</summary>
+    public static Envelope Journaled(string text, string file) =>
+        Parse(text, file, 0, journaled: true, out var rejection) ?? throw new InvalidDataException($"{file}: the journal holds an envelope that is none ({rejection ?? "empty"})");
+
+    static Envelope? Parse(string text, string file, long line, bool journaled, out string? rejection)
     {
+        rejection = null;
         if (text.Length == 0) return null;
         JsonDocument doc;
-        try { doc = JsonDocument.Parse(text); } catch (JsonException) { return null; }
-        return Of(doc, file, line);
+        try { doc = JsonDocument.Parse(text); }
+        catch (JsonException e) { rejection = $"not valid JSON ({e.Message})"; return null; }
+        return Of(doc, file, line, journaled, out rejection);
     }
 
-    static Envelope? Of(JsonDocument doc, string file, long line)
+    static Envelope? Of(JsonDocument doc, string file, long line, bool journaled, out string? rejection)
     {
+        rejection = null;
         var r = doc.RootElement;
-        if (!J.Instant(r.P("capturedAt"), out var ns) || r.P("payload") is not { } payload) { doc.Dispose(); return null; }
-        var seq = r.P("seq") is { ValueKind: JsonValueKind.Number } s ? s.GetInt64() : line;
+        if (r.ValueKind != JsonValueKind.Object) { rejection = "expected a JSON object capture envelope"; doc.Dispose(); return null; }
+        var source = r.S("source");
+        if (string.IsNullOrWhiteSpace(source) && !journaled) { rejection = "source is missing or is not a nonempty string"; doc.Dispose(); return null; }
+        if (!J.Instant(r.P("capturedAt"), out var ns)) { rejection = "capturedAt is missing or is not an RFC 3339 instant"; doc.Dispose(); return null; }
+        if (r.P("payload") is not { } payload) { rejection = "payload is missing or null"; doc.Dispose(); return null; }
+        var seq = line;
+        if (r.P("seq") is { } s && (s.ValueKind != JsonValueKind.Number || !s.TryGetInt64(out seq)))
+        {
+            if (!journaled) { rejection = "seq is not an integer"; doc.Dispose(); return null; }
+            seq = line;
+        }
         var meta = r.P("meta");
-        return new Envelope(r.S("source") ?? "", ns, seq, file, payload, meta ?? default, meta is not null).Owning(doc);
+        return new Envelope(source ?? "", ns, seq, file, payload, meta ?? default, meta is not null).Owning(doc);
     }
 }
 
@@ -231,6 +261,13 @@ public sealed class Replay : IRowSink
         Stats.Rejected++;
         if (Stats.RejectionSamples.Count < 10) Stats.RejectionSamples.Add($"{source}: {reason}");
     }
+
+    void Malformed(string where, string reason)
+    {
+        Stats.Rejected++;
+        Stats.Malformed++;
+        if (Stats.RejectionSamples.Count < 10) Stats.RejectionSamples.Add($"{where}: {reason}");
+    }
     public void SourceLoss(long timeNs, long count, string reason = "sourceLoss") { Stats.LostEvents += count; engine.RecordLoss(timeNs, count, reason); }
 
     void FlushCurrent()
@@ -300,18 +337,29 @@ public sealed class Replay : IRowSink
     /// <summary>Drops the pending chunk without sending it (a re-derivation that ends where the live run had not flushed).</summary>
     public void DropPending() { current?.W.Dispose(); current = null; }
 
-    /// <summary>Refuses a capture of which every envelope was skipped: its sources are of a format no adapter reads, which would replay to an empty graph without a word.</summary>
+    /// <summary>Refuses a capture with no usable record, whether its lines were malformed, skipped by every adapter, or all rejected by one.</summary>
     public void RequireRead()
     {
-        if (Stats.Skipped > 0 && Stats.Skipped == Stats.Records.Values.Sum())
-            throw new InvalidOperationException($"no envelope of the capture was read ({Stats.Skipped} skipped): its sources {string.Join(", ", Stats.Records.Keys.Order(StringComparer.Ordinal))} are no record envelopes");
+        var records = Stats.Records.Values.Sum();
+        var adapterRejected = Math.Min(records - Stats.Skipped, Math.Max(0, Stats.Rejected - Stats.Malformed));
+        if (records == 0 && Stats.Malformed > 0)
+            throw new ReplayRefusedException($"no valid envelope of the capture was read ({Stats.Malformed} malformed non-empty line(s)): {string.Join("; ", Stats.RejectionSamples.Take(3))}");
+        if (records > 0 && Stats.Skipped + adapterRejected >= records)
+        {
+            var counts = $"{Stats.Skipped} skipped, {adapterRejected} adapter-rejected, {Stats.Malformed} malformed";
+            if (Stats.Skipped == records)
+                throw new ReplayRefusedException($"no envelope of the capture was read ({counts}): its sources {string.Join(", ", Stats.Records.Keys.Order(StringComparer.Ordinal))} are no record envelopes");
+            throw new ReplayRefusedException($"no envelope of the capture was usable ({counts})");
+        }
     }
 
     public ReplayStats Run(string captureDir)
     {
         var sw = Stopwatch.StartNew();
-        foreach (var e in CaptureReader.Read(captureDir)) if (!Process(e)) break;
+        foreach (var e in CaptureReader.Read(captureDir, Malformed)) if (!Process(e)) break;
         FlushPending();
+        Stats.FirstCaptureNs = first; Stats.LastCaptureNs = last;
+        Stats.Elapsed = sw.Elapsed;
         RequireRead();
         if (opt.FlushAtEnd && last != 0)
         {
@@ -319,7 +367,6 @@ public sealed class Replay : IRowSink
             engine.Advance(last / opt.AdvanceEveryNs * opt.AdvanceEveryNs + opt.AdvanceEveryNs + opt.LatenessNs, ++seq);
             Stats.Advances++;
         }
-        Stats.FirstCaptureNs = first; Stats.LastCaptureNs = last;
         Stats.Elapsed = sw.Elapsed;
         return Stats;
     }

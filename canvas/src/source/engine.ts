@@ -3,7 +3,7 @@
 // ordered event stream with `subscribe {graphs, after: seq}`. The connection reconnects with backoff and resumes from the last
 // sequence number seen; anything the stream skipped is read back over HTTP. Invalid records are reported, never dropped silently.
 import type { Patch, Snapshot } from "../core/model";
-import { checkOntology, type Rejection } from "../core/validate";
+import { checkDescriptor, checkOntology, type Rejection } from "../core/validate";
 import { RejectionBus } from "./base";
 import {
   ENGINE_ENDPOINTS, batchFromWire, instantSeconds, parseLineage, parseReferencePage, parseReverseLineage, parseMeters, parseModules, parseSpace, parseWsMessage, revisionTimes, subscribeMessage,
@@ -13,7 +13,7 @@ import { initialStream, transition, type Effect, type Event as StreamInput, type
 import { readPresentation } from "./presentation";
 import { parsePatch, parseRecords, parseSnapshot } from "./snapshot-file";
 import type {
-  ConnectionStatus, DefinitionService, DocumentText, GraphInfo, GraphSource, Lineage, Reference, ReverseLineage, ModuleText, SpaceInfo, StreamEvent, WindowBatch,
+  ConnectionStatus, DefinitionService, DocumentText, GraphInfo, GraphMeta, GraphSource, Lineage, Reference, ReverseLineage, ModuleText, SpaceInfo, StreamEvent, WindowBatch,
 } from "./types";
 
 export interface EngineOptions {
@@ -28,6 +28,19 @@ const num = (r: string): number => Number(r);
 function bindings(g: SpaceGraph) {
   return { inputs: g.inputs, inputPorts: g.inputPorts, projectionName: g.projection ?? undefined, projectionFile: g.projectionFile };
 }
+const sameIds = (a: SpaceDoc, b: SpaceDoc): boolean => {
+  const ids = new Set(b.graphs.map((g) => g.id));
+  return a.space === b.space && a.graphs.length === ids.size && ids.size === b.graphs.length && a.graphs.every((g) => ids.has(g.id));
+};
+const canonical = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical((value as Record<string, unknown>)[key])]));
+  return value;
+};
+const sameMeta = (info: GraphInfo, meta: GraphMeta): boolean => {
+  const { id: _id, ...current } = info;
+  return JSON.stringify(canonical(current)) === JSON.stringify(canonical(meta));
+};
 
 export class EngineSource implements GraphSource {
   readonly name: string;
@@ -39,6 +52,8 @@ export class EngineSource implements GraphSource {
   private info: SpaceInfo | null = null;
   private snaps = new Map<string, { snapshot: Snapshot; descriptor: GraphInfo["descriptor"] }>();
   private sinks = new Map<string, Set<Sink>>();
+  /** the reason of a resync that came while no sink listened: the next subscriber gets it, and reloads */
+  private unheardResync: string | undefined;
   /** head revision of each graph when the space was opened: history up to it is read from immutable URLs */
   private heads = new Map<string, string>();
   /** what the stream is: see engine-stream.ts */
@@ -49,6 +64,7 @@ export class EngineSource implements GraphSource {
   private filled = new Set<string>();
   private ws: WebSocket | null = null;
   private listeners = new Set<() => void>();
+  private activationRead = 0;
 
   /** `base` may be relative (a dev proxy such as /engine) or absolute. */
   constructor(base: string, private readonly opts: EngineOptions = {}) {
@@ -86,27 +102,48 @@ export class EngineSource implements GraphSource {
     const graphs: GraphInfo[] = [];
     const seed: { id: string; revision: string | undefined; windows: boolean }[] = [];
     for (const g of this.doc.graphs) {
-      const { hints, tree, kinds, labels, restating, ontology: rawOntology } = readPresentation(JSON.parse(await this.text(ENGINE_ENDPOINTS.ontology(g.id))));
-      const ont = checkOntology(rawOntology);
-      if (!ont.ok) {
-        this.reject({ source: ENGINE_ENDPOINTS.ontology(g.id), where: `ontology of ${g.id}`, errors: ont.errors });
-        // The kernel ontology uses valueKind "any", which OntologyDefinition.schema.json does not allow. The rejection stays
-        // visible; the catalog graph is still loaded with the ontology as sent, because definitions are the point of this source.
-        if (g.role !== "catalog") continue;
-      }
       const snap = await this.genesis(g.id);
       if (!snap) continue;
-      graphs.push({
-        id: g.id, role: g.role, descriptor: snap.descriptor, ontology: (ont.ok ? ont.value : rawOntology) as GraphInfo["ontology"], presentation: hints.length ? hints : undefined, tree: tree ?? undefined, edgeKinds: Object.keys(kinds).length ? kinds : undefined, labels: Object.keys(labels).length ? labels : undefined, restating: restating.length ? restating : undefined, description: g.description, direction: g.direction, editable: g.editable, document: g.document || undefined,
-        ...bindings(g),
-      });
+      const descriptor = this.descriptor(g, snap.descriptor);
+      if (!descriptor) continue;
+      const raw = JSON.parse(await this.text(ENGINE_ENDPOINTS.ontology(g.id)));
+      const meta = this.graphMeta(g, descriptor, raw);
+      if (!meta) continue;
+      graphs.push({ id: g.id, ...meta });
       seed.push({ id: g.id, revision: snap.snapshot.version.revision, windows: g.role !== "catalog" });
     }
     // the stream resumes after the sequence number of the space document; history read later overlaps it and duplicates are dropped by revision
-    this.stream = initialStream(seed, this.doc.seq);
+    this.stream = { ...initialStream(seed, this.doc.seq), space: this.doc.graphs.map((g) => g.id) };
     this.catalogGraph = graphs.find((g) => g.role === "catalog")?.id;
     this.info = { id: this.doc.space, graphs };
     return this.info;
+  }
+
+  private graphMeta(g: SpaceGraph, descriptor: GraphInfo["descriptor"], raw: unknown, definition?: GraphInfo["definition"]): GraphMeta | null {
+    const { hints, tree, kinds, labels, restating, ontology: rawOntology } = readPresentation(raw);
+    const ont = checkOntology(rawOntology);
+    if (!ont.ok) {
+      this.reject({ source: ENGINE_ENDPOINTS.ontology(g.id), where: `ontology of ${g.id}`, errors: ont.errors });
+      // The kernel ontology uses valueKind "any", which OntologyDefinition.schema.json does not allow. The rejection stays
+      // visible; the catalog graph is still loaded with the ontology as sent, because definitions are the point of this source.
+      if (g.role !== "catalog") return null;
+    }
+    return {
+      role: g.role,
+      descriptor,
+      ontology: (ont.ok ? ont.value : rawOntology) as GraphInfo["ontology"],
+      presentation: hints.length ? hints : undefined,
+      tree: tree ?? undefined,
+      edgeKinds: Object.keys(kinds).length ? kinds : undefined,
+      labels: Object.keys(labels).length ? labels : undefined,
+      restating: restating.length ? restating : undefined,
+      ...(definition ? { definition } : {}),
+      ...bindings(g),
+      direction: g.direction,
+      editable: g.editable,
+      description: g.description,
+      document: g.document || undefined,
+    };
   }
 
   /** The empty state at revision 0, so the timeline starts at the beginning; the head when the log no longer reaches back. */
@@ -137,28 +174,43 @@ export class EngineSource implements GraphSource {
     let set = this.sinks.get(graph);
     if (!set) this.sinks.set(graph, (set = new Set()));
     set.add(sink);
+    const reason = this.unheardResync;
+    this.unheardResync = undefined;
+    if (reason !== undefined) sink({ type: "resync", reason });
     this.step({ t: "subscribed", graph });
-    return () => { set!.delete(sink); };
+    return () => {
+      set!.delete(sink);
+      if (!set!.size && this.sinks.get(graph) === set) this.sinks.delete(graph);
+    };
   }
 
   private emit(graph: string, e: StreamEvent): void { for (const s of this.sinks.get(graph) ?? []) s(e); }
+  private resync(reason: string): void {
+    const active = [...this.sinks.values()].find((sinks) => sinks.size > 0);
+    if (active) for (const sink of active) sink({ type: "resync", reason });
+    else this.unheardResync = reason;
+  }
 
   /** Fold one event into the stream state and run what the transition asks for. */
   private step(e: StreamInput): void {
     const r = transition(this.stream, e);
     this.stream = r.state;
-    let space: Promise<SpaceDoc> | undefined;
-    for (const f of r.effects) {
-      if (f.k === "readMeta") {
-        space ??= this.text(ENGINE_ENDPOINTS.space).then(text => parseSpace(JSON.parse(text)));
-        void this.readMeta(f.graph, f.gen, space);
-      } else this.run(f);
-    }
+    for (const f of r.effects) this.run(f);
   }
 
-  private run(f: Exclude<Effect, { k: "readMeta" }>): void {
+  private run(f: Effect): void {
     switch (f.k) {
       case "emit": this.emit(f.graph, f.event); return;
+      case "resync": this.resync(f.reason); return;
+      case "readActivation": void this.readActivation(); return;
+      case "dropGraphs":
+        for (const id of f.graphs) {
+          this.sinks.delete(id);
+          this.heads.delete(id);
+          this.snaps.delete(id);
+          this.filled.delete(id);
+        }
+        return;
       case "status": if (f.gapFilled) this.status.gapsFilled++; this.setStatus(f.state ?? this.status.state, f.detail); return;
       case "reject": this.reject({ source: this.base, where: f.where, errors: f.errors }); return;
       case "openSocket": this.openSocket(); return;
@@ -203,22 +255,60 @@ export class EngineSource implements GraphSource {
     } catch (e) { this.step({ t: "readFailed", graph, gen, why, error: (e as Error).message }); }
   }
 
-  /** An activation can change graph bindings and presentation while keeping the graph ID. */
-  private async readMeta(graph: string, gen: number, space: Promise<SpaceDoc>): Promise<void> {
+  private descriptor(g: SpaceGraph, fallback: GraphInfo["descriptor"]): GraphInfo["descriptor"] | null {
+    if (g.descriptor === undefined) return fallback;
+    const checked = checkDescriptor(g.descriptor);
+    if (!checked.ok) {
+      this.reject({ source: ENGINE_ENDPOINTS.space, where: `descriptor of ${g.id}`, errors: checked.errors });
+      return null;
+    }
+    return checked.value;
+  }
+
+  /** An activation is reconciled once, atomically, from the authoritative space and the complete retained graph metadata. */
+  private async readActivation(): Promise<void> {
+    const read = ++this.activationRead;
     try {
-      const [doc, text] = await Promise.all([space, this.text(ENGINE_ENDPOINTS.ontology(graph))]);
-      if (this.stream.graphs[graph]?.gen !== gen) return;
+      const doc = parseSpace(JSON.parse(await this.text(ENGINE_ENDPOINTS.space)));
+      if (read !== this.activationRead) return;
+      const previous = this.doc;
+      const space = doc.graphs.map((g) => g.id);
+      if (!previous || !sameIds(previous, doc)) {
+        for (const g of doc.graphs) this.heads.set(g.id, g.head);
+        this.doc = doc;
+        this.catalogGraph = doc.graphs.find((g) => g.role === "catalog")?.id;
+        this.step({ t: "activation", space, meta: {} });
+        return;
+      }
+      const oldById = new Map(this.info?.graphs.map((g) => [g.id, g]) ?? []);
+      const loaded = await Promise.all(doc.graphs.flatMap((g) => {
+        const old = oldById.get(g.id);
+        if (!old) return [];
+        return [(async () => {
+          const descriptor = this.descriptor(g, old.descriptor);
+          const raw = await this.text(ENGINE_ENDPOINTS.ontology(g.id)).then((text) => JSON.parse(text));
+          return descriptor ? { id: g.id, old, meta: this.graphMeta(g, descriptor, raw, old.definition) } : null;
+        })()];
+      }));
+      if (read !== this.activationRead) return;
+      if (loaded.some((item) => !item?.meta)) {
+        this.step({ t: "activationFailed", error: "the activated graph metadata could not be read completely" });
+        return;
+      }
+      for (const g of doc.graphs) this.heads.set(g.id, g.head);
+      const meta: Record<string, GraphMeta> = {};
+      for (const item of loaded) {
+        if (!item || !item.meta) continue;
+        if (!sameMeta(item.old, item.meta)) meta[item.id] = item.meta;
+        Object.assign(item.old, item.meta);
+      }
       this.doc = doc;
-      const g = doc.graphs.find(item => item.id === graph);
-      if (!g) throw new Error(`Graph ${graph} is missing from the activated space.`);
-      const { hints, tree, kinds, labels, restating, ontology: raw } = readPresentation(JSON.parse(text));
-      const ont = checkOntology(raw);
-      if (!ont.ok) { this.reject({ source: ENGINE_ENDPOINTS.ontology(graph), where: `ontology of ${graph}`, errors: ont.errors }); return; }
-      const meta = { ...bindings(g), ontology: ont.value as GraphInfo["ontology"], presentation: hints.length ? hints : undefined, tree: tree ?? undefined, edgeKinds: Object.keys(kinds).length ? kinds : undefined, labels: Object.keys(labels).length ? labels : undefined, restating: restating.length ? restating : undefined };
-      const info = this.info?.graphs.find(item => item.id === graph);
-      if (info) Object.assign(info, meta);
-      this.step({ t: "meta", graph, gen, meta });
-    } catch (e) { this.reject({ source: this.base, where: `ontology of ${graph}`, errors: [(e as Error).message] }); }
+      this.catalogGraph = doc.graphs.find((g) => g.role === "catalog")?.id;
+      if (this.info) this.info.id = doc.space;
+      this.step({ t: "activation", space, meta });
+    } catch (e) {
+      if (read === this.activationRead) this.step({ t: "activationFailed", error: (e as Error).message });
+    }
   }
 
   /** An event of the stream after the `attempt`-th backoff delay: one table for a read's retry and a reconnect. */
@@ -349,6 +439,7 @@ export class EngineSource implements GraphSource {
   }
 
   dispose(): void {
+    this.activationRead++;
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
     this.step({ t: "dispose" }); // the generations move on (what was in flight delivers nothing), the socket closes, the status says closed

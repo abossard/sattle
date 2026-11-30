@@ -23,7 +23,14 @@ export function reduce(s: State, a: Action): State {
     case "feed/patch": case "feed/windows": return s;
     case "data/summary": return { ...s, graphs: a.graphs, windows: a.windows };
     case "data/touched": return s;
-    case "feed/meta": return { ...s, graphs: patchGraph(s.graphs, a.graph, (g) => ({ ...g, version: g.version + 1 })) };
+    case "feed/meta": {
+      const graphs = patchGraph(s.graphs, a.graph, (g) => ({ ...g, role: a.meta.role, direction: a.meta.direction, editable: a.meta.editable, version: g.version + 1 }));
+      const catalog = a.meta.role === "catalog" ? a.graph : s.catalog === a.graph ? "" : s.catalog;
+      const activeGraph = graphs.some((g) => g.id === s.activeGraph && g.role !== "catalog")
+        ? s.activeGraph
+        : (graphs.find((g) => g.role !== "catalog") ?? graphs[0])?.id ?? "";
+      return { ...s, graphs, catalog, activeGraph };
+    }
     case "feed/windowsReset": return { ...s, graphs: patchGraph(s.graphs, a.graph, (g) => ({ ...g, version: g.version + 1 })) };
     case "feed/resync": return { ...s, freshness: "resyncing", announcement: `Resynchronizing: ${a.reason}` };
     case "feed/rejected": return { ...s, rejections: [...s.rejections.slice(-199), { ...a.rejection, at: a.at }], rejectedTotal: s.rejectedTotal + 1 };

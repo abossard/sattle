@@ -1,0 +1,30 @@
+sequenceDiagram
+  autonumber
+  participant Source
+  participant Live as Live input
+  participant Host as SpaceHost
+  participant Journal
+  participant Engine
+  participant Store
+  participant Canvas
+
+  Source->>Live: Event n
+  Live->>Host: LiveEnvelope(event n)
+  Host->>Journal: Append event n and position
+  Journal-->>Host: Saved
+  Host->>Engine: Process rows
+  Engine->>Store: Commit patch
+  Store--xHost: Processing or store error
+  Note over Host,Live: The journal has event n.<br/>The graph did not apply it.
+  Host-->>Live: Exception
+  Live->>Source: Read after saved position n
+  Source-->>Live: Event n+1
+  Live->>Host: Process event n+1
+  Host->>Engine: Process later rows
+  Engine->>Canvas: Later state appears
+  Note over Journal,Canvas: Live state is stale.<br/>Restart can find a mismatched stored revision.
+
+  rect rgba(220, 245, 230, 0.65)
+    Note over Live,Host: Fix: retry failures from reading the source only.
+    Note over Host,Engine: Recording, flush, process, or store failure stops the host.
+  end
