@@ -52,14 +52,59 @@ describe("a read overtaken by a gap, an activation or dispose delivers nothing; 
     for (const e of [{ t: "windows", graph: "g", gen: 0, why: "history", batches: [win(1)] }, { t: "readFailed", graph: "g", gen: 0, why: "retry", error: "x" }, { t: "retry", graph: "g", gen: 0 }] as Event[]) expect(transition(replaced.state, e).effects).toEqual([]);
   });
   it("an activation starts a new generation that reads again, so its own result is delivered", () => {
-    const r = run([{ t: "subscribed", graph: "g" }, { t: "wsActivation", catalogRevision: "11", graphs: ["g"] }]);
+    const r = run([
+      { t: "subscribed", graph: "g" },
+      { t: "wsActivation", catalogRevision: "11", graphs: ["g"] },
+      { t: "activation", space: ["g", "h"], meta: {} },
+    ]);
     const again = r.effects.find((f) => f.k === "readPatches" && f.why === "activation");
-    expect(again).toMatchObject({ gen: 1 });
-    expect(kinds(r.effects)).toEqual(["readPatches", "emit windows-reset", "readMeta", "readPatches"]);
+    expect(again).toMatchObject({ gen: 2 });
+    expect(kinds(r.effects)).toEqual(["readPatches", "readActivation", "emit windows-reset", "readPatches"]);
   });
-  it("an activation that brings a graph the space did not have asks every graph to resync", () => {
-    const r = run([{ t: "subscribed", graph: "g" }, { t: "wsActivation", catalogRevision: "11", graphs: ["g", "new"] }]);
-    expect(r.effects.filter((f) => f.k === "emit" && f.event.type === "resync").length).toBe(1);
+  it("authoritative reconciliation invalidates reads started while /space was in flight", () => {
+    const pending = run([
+      { t: "subscribed", graph: "g" },
+      { t: "wsActivation", catalogRevision: "11", graphs: ["g"] },
+      { t: "wsPatch", graph: "g", patch: patch("2", "3", []) },
+    ]);
+    const early = pending.effects.find((f) => f.k === "readPatches" && f.why === "gap-in-stream");
+    expect(early).toMatchObject({ gen: 1 });
+    const reconciled = run([{ t: "activation", space: ["g", "h"], meta: {} }], pending.state);
+    const accepted = transition(reconciled.state, { t: "patches", graph: "g", gen: 1, why: "gap-in-stream", patches: [patch("1", "2", [])] });
+    expect(accepted.effects).toEqual([]);
+    expect(reconciled.effects).toContainEqual(expect.objectContaining({ k: "readPatches", gen: 2, why: "activation" }));
+  });
+  it("an activation whose complete space adds a graph asks the source to resync once", () => {
+    const r = run([
+      { t: "subscribed", graph: "g" },
+      { t: "wsActivation", catalogRevision: "11", graphs: ["g"] },
+      { t: "activation", space: ["g", "h", "new"], meta: {} },
+    ]);
+    expect(r.effects.filter((f) => f.k === "resync")).toHaveLength(1);
+    expect(r.effects).toContainEqual(expect.objectContaining({ k: "status", state: "ended" }));
+    expect(r.state.link.k).toBe("ended");
+  });
+  it("a complete-space removal is one resync and drops the removed graph stream", () => {
+    const r = run([
+      { t: "subscribed", graph: "g" },
+      { t: "subscribed", graph: "h" },
+      { t: "wsActivation", catalogRevision: "11", graphs: [] },
+      { t: "activation", space: ["g"], meta: {} },
+    ]);
+    expect(r.effects.filter((f) => f.k === "resync")).toHaveLength(1);
+    expect(r.effects).toContainEqual({ k: "dropGraphs", graphs: ["h"] });
+    expect(r.state.graphs.h).toBeUndefined();
+  });
+  it("a failed authoritative activation ends the stream, asks one subscriber to reload and closes the socket", () => {
+    const r = run([
+      { t: "subscribed", graph: "g" },
+      { t: "subscribed", graph: "h" },
+      { t: "activationFailed", error: "GET /space: HTTP 503" },
+    ]);
+    expect(r.effects.filter((f) => f.k === "resync")).toHaveLength(1);
+    expect(r.effects).toContainEqual({ k: "closeSocket" });
+    expect(r.effects).toContainEqual(expect.objectContaining({ k: "status", state: "ended" }));
+    expect(r.state.link.k).toBe("ended");
   });
   it("after dispose nothing happens", () => {
     const r = run([{ t: "dispose" }, { t: "wsPatch", graph: "g", patch: patch("1", "2", []) }, { t: "socketOpened" }, { t: "subscribed", graph: "g" }]);
@@ -156,9 +201,9 @@ describe("the socket reconnects and reads what it missed; end, gaps and errors e
   });
   it.each<[string, Event, string[]]>([
     ["end", { t: "wsEnd" }, ["status ended", "emit end"]],
-    ["a gap", { t: "wsGap", firstSeq: "9" }, ["reject", "emit resync"]],
+    ["a gap", { t: "wsGap", firstSeq: "9" }, ["reject", "resync"]],
     ["a slow consumer", { t: "wsError", code: "SlowConsumer", message: "" }, ["reject", "closeSocket"]],
-    ["ahead of the head", { t: "wsError", code: "AheadOfHead", message: "" }, ["reject", "emit resync"]],
+    ["ahead of the head", { t: "wsError", code: "AheadOfHead", message: "" }, ["reject", "resync"]],
   ])("%s", (_, e, want) => expect(kinds(run([e], live().state).effects.slice(-want.length))).toEqual(want));
   it("a gap forgets the sequence number: the next subscription asks for snapshots", () => expect(run([{ t: "wsGap", firstSeq: "9" }], live().state).state.seq).toBeUndefined());
 });

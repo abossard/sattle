@@ -21,11 +21,22 @@ public interface IJournalStore
 
 public sealed record SealRecord(long Position, string Meta, byte[] Data);
 
+/// <summary>The durable-store graph selected for one logical graph in one activation generation.</summary>
+public sealed record DurableGraphKeyMapping(string Tenant, int Generation, string GraphId, string StoreGraphId)
+{
+    internal static JsonArray Json(IEnumerable<DurableGraphKeyMapping> mappings) =>
+        new([.. mappings.Select(x => (JsonNode)new JsonObject { ["tenant"] = x.Tenant, ["generation"] = x.Generation, ["graph"] = x.GraphId, ["store"] = x.StoreGraphId })]);
+
+    internal static List<DurableGraphKeyMapping>? Parse(JsonNode? node) =>
+        node is null ? null : [.. node.AsArray().Select(x => new DurableGraphKeyMapping(
+            x!["tenant"]!.GetValue<string>(), x["generation"]!.GetValue<int>(), x["graph"]!.GetValue<string>(), x["store"]!.GetValue<string>()))];
+}
+
 /// <summary>One entry of the journal, as a value. The journal is the ordered list of these, and everything that enters a space is one of them. `Text` is the stored form and `Parse` reads it back; the stored form of every kind is the one journals have always had.</summary>
 public closed record Entry
 {
     /// <summary>The first entry: what the space was started with.</summary>
-    public sealed record Header(string Tenant, string Space, string Mode, IReadOnlyList<SourceFile> Files) : Entry;
+    public sealed record Header(string Tenant, string Space, string Mode, IReadOnlyList<SourceFile> Files, IReadOnlyList<DurableGraphKeyMapping>? Keys = null) : Entry;
     /// <summary>A batch of source rows.</summary>
     public sealed record Rows(string Source, long Seq, Batch Batch) : Entry;
     /// <summary>Logical time moves on to `Lambda`.</summary>
@@ -47,7 +58,7 @@ public closed record Entry
     /// <summary>An event that is not stored used a sequence number (a draft event).</summary>
     public sealed record SequenceStep : Entry;
     /// <summary>A definition commit: the new text of each module, against the catalog revision it expects.</summary>
-    public sealed record Commit(long Expected, IReadOnlyDictionary<string, string?> Texts) : Entry;
+    public sealed record Commit(long Expected, IReadOnlyDictionary<string, string?> Texts, IReadOnlyList<DurableGraphKeyMapping>? Keys = null) : Entry;
     /// <summary>The definition commit before this entry was refused when it was activated.</summary>
     public sealed record CommitRefused : Entry;
 
@@ -63,7 +74,7 @@ public closed record Entry
     /// <summary>The stored form. Rows carry their texts, so the interner that numbered them is needed.</summary>
     public string Text(Interner it) => this switch
     {
-        Header h => new JsonObject { ["k"] = "h", ["tenant"] = h.Tenant, ["space"] = h.Space, ["mode"] = h.Mode, ["generation"] = 0, ["files"] = FilesJson(h.Files) }.ToJsonString(),
+        Header h => WithKeys(new JsonObject { ["k"] = "h", ["tenant"] = h.Tenant, ["space"] = h.Space, ["mode"] = h.Mode, ["generation"] = 0, ["files"] = FilesJson(h.Files) }, h.Keys).ToJsonString(),
         Rows r => BatchCodec.Encode(r.Source, r.Seq, r.Batch, it),
         Advance a => $"{{\"k\":\"a\",\"l\":{a.Lambda.ToString(CultureInfo.InvariantCulture)},\"q\":{a.Seq.ToString(CultureInfo.InvariantCulture)}}}",
         Progress g => new JsonObject { ["k"] = "g", ["s"] = g.Source, ["u"] = g.Until, ["q"] = g.Seq }.ToJsonString(),
@@ -74,12 +85,18 @@ public closed record Entry
         Skipped p => new JsonObject { ["k"] = "p", ["s"] = p.Source, ["p"] = p.After }.ToJsonString(),
         Flush => "{\"k\":\"F\"}",
         SequenceStep => "{\"k\":\"s\"}",
-        Commit c => new JsonObject { ["k"] = "c", ["e"] = c.Expected, ["t"] = new JsonObject(c.Texts.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value))) }.ToJsonString(),
+        Commit c => WithKeys(new JsonObject { ["k"] = "c", ["e"] = c.Expected, ["t"] = new JsonObject(c.Texts.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value))) }, c.Keys).ToJsonString(),
         CommitRefused => "{\"k\":\"x\"}",
     };
 
     /// <summary>The kind letter of a stored entry, without reading the rest of it.</summary>
     public static char KindOf(string text) => text.StartsWith("{\"k\":\"", StringComparison.Ordinal) && text.Length > 6 ? text[6] : throw new InvalidDataException("no journal entry: " + text[..Math.Min(40, text.Length)]);
+
+    static JsonObject WithKeys(JsonObject body, IReadOnlyList<DurableGraphKeyMapping>? keys)
+    {
+        if (keys is { Count: > 0 }) body["keys"] = DurableGraphKeyMapping.Json(keys);
+        return body;
+    }
 
     /// <summary>Reads a stored entry. Rows are read with the layout their source has now, and their texts get their numbers from `it`.</summary>
     public static Entry Parse(string text, Func<string, Layout> layoutOf, Interner it)
@@ -91,7 +108,7 @@ public closed record Entry
         long N(string name) => r.GetProperty(name).GetInt64();
         return kind switch
         {
-            'h' => new Header(S("tenant"), S("space"), S("mode"), ParseFiles(JsonNode.Parse(text)!["files"]!)),
+            'h' => new Header(S("tenant"), S("space"), S("mode"), ParseFiles(JsonNode.Parse(text)!["files"]!), DurableGraphKeyMapping.Parse(JsonNode.Parse(text)!["keys"])),
             'a' => new Advance(N("l"), N("q")),
             'g' => new Progress(S("s"), N("u"), N("q")),
             'l' => new Loss(N("t"), N("n"), S("r")),
@@ -101,7 +118,7 @@ public closed record Entry
             'p' => new Skipped(S("s"), S("p")),
             'F' => new Flush(),
             's' => new SequenceStep(),
-            'c' => new Commit(N("e"), r.GetProperty("t").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString())),
+            'c' => new Commit(N("e"), r.GetProperty("t").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString()), DurableGraphKeyMapping.Parse(JsonNode.Parse(text)!["keys"])),
             'x' => new CommitRefused(),
             _ => throw new InvalidDataException("unknown journal entry " + text[..Math.Min(40, text.Length)]),
         };
@@ -174,18 +191,114 @@ public static class BatchCodec
     }
 }
 
-/// <summary>The view of a durable store that one engine generation sees. Graph names of generation 0 are the plain names; a definition commit builds a fresh engine whose logs start empty under `name@generation`. While the journal is replayed (`recovering`), the engine starts from head 0 and each commit it makes is compared with the stored commit at that revision: equal means the commit already happened (nothing is written), different means the log and the recomputation diverge (refused). Past the stored head a commit is written as usual.</summary>
-public sealed class DurableView(IGraphHistory inner, int generation, Func<bool> recovering) : IGraphStore
+/// <summary>The selected physical keys of durable graph histories. Journal entries and seals persist these choices, while an old journal without them deterministically migrates its generation keys in replay order.</summary>
+sealed class DurableKeyMappings(string tenant)
+{
+    readonly Dictionary<(int Generation, string GraphId), GraphKey> selected = [];
+    readonly Dictionary<GraphKey, (int Generation, string GraphId)> owners = [];
+
+    public List<DurableGraphKeyMapping> Snapshot() =>
+        [.. selected.OrderBy(x => x.Key.Generation).ThenBy(x => x.Key.GraphId, StringComparer.Ordinal)
+            .Select(x => new DurableGraphKeyMapping(tenant, x.Key.Generation, x.Key.GraphId, x.Value.GraphId))];
+
+    public void Restore(IEnumerable<DurableGraphKeyMapping> mappings)
+    {
+        foreach (var x in mappings)
+        {
+            if (x.Tenant != tenant || x.Generation < 0 || x.GraphId.Length == 0 || x.StoreGraphId.Length == 0)
+                throw new InvalidDataException($"invalid durable graph key mapping {x}");
+            var logical = (x.Generation, x.GraphId);
+            var physical = new GraphKey(tenant, x.StoreGraphId);
+            if (selected.TryGetValue(logical, out var had) && had != physical)
+                throw new InvalidDataException($"durable graph {x.GraphId} generation {x.Generation} has both store graphs {had.GraphId} and {x.StoreGraphId}");
+            if (owners.TryGetValue(physical, out var owner) && owner != logical)
+                throw new InvalidDataException($"durable store graph {x.StoreGraphId} belongs to {owner.GraphId}@{owner.Generation} and {x.GraphId}@{x.Generation}");
+            selected[logical] = physical;
+            owners[physical] = logical;
+        }
+    }
+
+    static string Escape(string id) => id.Replace("@", "@@", StringComparison.Ordinal);
+
+    static GraphKey Legacy(GraphKey g, int generation) =>
+        generation == 0 ? g : g with { GraphId = g.GraphId + "@" + generation.ToString(CultureInfo.InvariantCulture) };
+
+    static GraphKey Escaped(GraphKey g, int generation)
+    {
+        var id = Escape(g.GraphId);
+        return generation == 0 ? g with { GraphId = id } : g with { GraphId = id + "@" + generation.ToString(CultureInfo.InvariantCulture) };
+    }
+
+    static GraphKey Reserved(GraphKey g, int generation, int attempt) =>
+        g with { GraphId = $"sattle:v2:generation:{generation.ToString(CultureInfo.InvariantCulture)}:{Convert.ToHexString(Encoding.UTF8.GetBytes(g.GraphId))}:{attempt.ToString(CultureInfo.InvariantCulture)}" };
+
+    public List<DurableGraphKeyMapping> Plan(IGraphHistory store, IEnumerable<string> graphIds, int generation)
+    {
+        var local = new Dictionary<(int Generation, string GraphId), GraphKey>(selected);
+        var claimed = new Dictionary<GraphKey, (int Generation, string GraphId)>(owners);
+        var result = new List<DurableGraphKeyMapping>();
+        foreach (var graphId in graphIds.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        {
+            var logical = (Generation: generation, GraphId: graphId);
+            var g = new GraphKey(tenant, graphId);
+            if (!local.TryGetValue(logical, out var physical))
+            {
+                var legacy = Legacy(g, generation);
+                var escaped = Escaped(g, generation);
+                if (!claimed.ContainsKey(legacy) && store.Head(legacy).Head > 0) physical = legacy;
+                else if (!claimed.ContainsKey(escaped) && store.Head(escaped).Head == 0) physical = escaped;
+                else
+                {
+                    for (var attempt = 0; ; attempt++)
+                    {
+                        var reserved = Reserved(g, generation, attempt);
+                        if (!claimed.ContainsKey(reserved) && store.Head(reserved).Head == 0) { physical = reserved; break; }
+                    }
+                }
+                local[logical] = physical;
+                claimed[physical] = logical;
+            }
+            result.Add(new DurableGraphKeyMapping(tenant, generation, graphId, physical.GraphId));
+        }
+        return result;
+    }
+
+    public GraphKey Map(IGraphHistory store, GraphKey logical, int generation)
+    {
+        if (logical.Tenant != tenant) throw new InvalidDataException($"durable graph tenant {logical.Tenant} differs from {tenant}");
+        if (selected.TryGetValue((generation, logical.GraphId), out var physical)) return physical;
+        var planned = Plan(store, [logical.GraphId], generation);
+        Restore(planned);
+        return new GraphKey(tenant, planned[0].StoreGraphId);
+    }
+}
+
+/// <summary>The view of a durable store that one engine generation sees. A graph name's `@` characters are doubled before a generation suffix is added, so a name cannot stand for another generation's store key. Existing legacy keys are reused while the escaped key has no history. Persisted mappings decide every read, including after a seal restore. While the journal is replayed (`recovering`), the engine starts from head 0 and each commit it makes is compared with the stored commit at that revision: equal means the commit already happened (nothing is written), different means the log and the recomputation diverge (refused). Past the stored head a commit is written as usual.</summary>
+public sealed class DurableView : IGraphStore
 {
     sealed record StoredLog(long Base, List<CommittedPatch> Patches);
+    readonly IGraphHistory inner;
+    readonly int generation;
+    readonly Func<bool> recovering;
+    DurableKeyMappings? keys;
     readonly Dictionary<string, StoredLog> stored = new(StringComparer.Ordinal);
     public long Verified { get; private set; }
-    GraphKey Map(GraphKey g) => generation == 0 ? g : g with { GraphId = g.GraphId + "@" + generation.ToString(CultureInfo.InvariantCulture) };
+
+    public DurableView(IGraphHistory inner, int generation, Func<bool> recovering)
+    {
+        this.inner = inner; this.generation = generation; this.recovering = recovering;
+    }
+    internal DurableView(IGraphHistory inner, int generation, Func<bool> recovering, DurableKeyMappings keys)
+    {
+        this.inner = inner; this.generation = generation; this.recovering = recovering; this.keys = keys;
+    }
+
+    GraphKey Map(GraphKey g) => (keys ??= new DurableKeyMappings(g.Tenant)).Map(inner, g, generation);
 
     /// <summary>The revision interval and the edits; the graph name differs between generations, the cause is a label.</summary>
     static bool SameChange(Patch stored, Patch recomputed) => stored.From == recomputed.From && stored.To == recomputed.To && stored.Edits.AsSpan().SequenceEqual(recomputed.Edits.AsSpan());
 
-    public HeadInfo Head(GraphKey g) => recovering() ? new HeadInfo(0, 0) : inner.Head(Map(g));
+    public HeadInfo Head(GraphKey g) { var key = Map(g); return recovering() ? new HeadInfo(0, 0) : inner.Head(key); }
 
     public CommitResult Commit(CommitBatch b)
     {

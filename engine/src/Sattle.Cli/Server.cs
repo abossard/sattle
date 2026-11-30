@@ -73,6 +73,7 @@ public static class Server
         // the address the server got: with `--port 0` the system picks a free port, and this line says which
         app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine($"serving {app.Urls.First()} (PROTOCOL.md)"));
         var live = o.Flags.Contains("live");
+        var inputFailed = 0;
         Task<int>? input = null;
         app.Lifetime.ApplicationStarted.Register(() => input = Task.Run(() =>
         {
@@ -88,11 +89,17 @@ public static class Server
                 }
                 return 0;
             }
-            catch (Exception e) { Console.Error.WriteLine("input failed: " + e); return 1; }
+            catch (Exception e)
+            {
+                Interlocked.Exchange(ref inputFailed, 1);
+                Console.Error.WriteLine("input failed: " + e);
+                app.Lifetime.StopApplication();
+                return 1;
+            }
         }));
         app.Run();
-        // a live input stops with the server and prints its counts and the state digest after it: wait for it, or the process ends first. A replay does not stop on a signal and is not waited for.
-        return live && input is not null ? input.GetAwaiter().GetResult() : 0;
+        // An input failure stops the server and determines the exit code; an external stop must not wait for a paced replay that has no cancellation path.
+        return Volatile.Read(ref inputFailed) != 0 ? input!.GetAwaiter().GetResult() : 0;
     }
 
     /// <summary>The routes over a host, not started and without an input: `Run` adds the input and blocks; a test starts it on port 0 and calls it.</summary>

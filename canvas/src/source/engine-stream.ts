@@ -10,6 +10,10 @@ import type { ConnectionStatus, GraphMeta, StreamEvent, WindowBatch } from "./ty
 const num = (r: string): number => Number(r);
 /** Sequence numbers are decimal strings that can outgrow a double. */
 const seqLeq = (a: string, b: string): boolean => BigInt(a) <= BigInt(b);
+const sameIds = (a: string[], b: string[]): boolean => {
+  const ids = new Set(b);
+  return a.length === ids.size && ids.size === b.length && a.every((id) => ids.has(id));
+};
 
 export interface GraphStream {
   /** bumped when the state of the graph is replaced; results of reads of an older one are ignored */
@@ -19,6 +23,8 @@ export interface GraphStream {
   lastWindow: number | undefined;
   /** the catalog has no windows and the engine answers 404 for it */
   windows: boolean;
+  /** the first read for the current subscription has not told its public caller that history is caught up */
+  initialPending: boolean;
   /** a sink follows the graph: only those are read again after a reconnect, an activation or a gap */
   subscribed: boolean;
   /** a read of patches or windows is in flight: one at a time per graph */
@@ -62,8 +68,10 @@ export type Event =
   | { t: "patches"; graph: string; gen: number; why: Why; patches: Patch[]; times?: Record<string, number> }
   | { t: "windows"; graph: string; gen: number; why: Why; batches: WindowBatch[] }
   | { t: "readFailed"; graph: string; gen: number; why: Why; error: string }
-  | { t: "meta"; graph: string; gen: number; meta: GraphMeta }
   | { t: "retry"; graph: string; gen: number }
+  /** the complete space and metadata are ready after an activation's authoritative read */
+  | { t: "activation"; space: string[]; meta: Record<string, GraphMeta> }
+  | { t: "activationFailed"; error: string }
   | { t: "socketOpened" }
   /** the socket closed or could not be made (`why`: the error that kept it from being made) */
   | { t: "socketClosed"; why?: string }
@@ -83,9 +91,14 @@ export type Event =
 
 export type Effect =
   | { k: "emit"; graph: string; event: StreamEvent }
+  /** reload once through whichever graph currently has an active public sink */
+  | { k: "resync"; reason: string }
   | { k: "readPatches"; graph: string; gen: number; why: Why; after: string }
   | { k: "readWindows"; graph: string; gen: number; why: Why; from: number | undefined }
-  | { k: "readMeta"; graph: string; gen: number }
+  /** one authoritative `/space` read, followed by complete metadata for its retained graphs */
+  | { k: "readActivation" }
+  /** membership changed; remove the old source's callbacks and cached state for those graphs */
+  | { k: "dropGraphs"; graphs: string[] }
   /** `state` absent: keep the state the connection is in; `gapFilled`: one more gap was filled */
   | { k: "status"; state?: ConnectionStatus["state"]; detail: string; gapFilled?: boolean }
   | { k: "reject"; where: string; errors: string[] }
@@ -97,7 +110,7 @@ export type Effect =
   | { k: "reconnect"; attempt: number };
 
 export const initialStream = (graphs: { id: string; revision: string | undefined; windows: boolean }[], seq: string | undefined): StreamState => ({
-  graphs: Object.fromEntries(graphs.map((g) => [g.id, { gen: 0, lastRevision: g.revision, lastWindow: undefined, windows: g.windows, subscribed: false, reading: false, parked: null, failures: 0, historySeq: undefined }])),
+  graphs: Object.fromEntries(graphs.map((g) => [g.id, { gen: 0, lastRevision: g.revision, lastWindow: undefined, windows: g.windows, initialPending: false, subscribed: false, reading: false, parked: null, failures: 0, historySeq: undefined }])),
   space: graphs.map((g) => g.id), seq, logicalTime: NaN, link: { k: "none" },
 });
 
@@ -146,7 +159,7 @@ function step(s: StreamState, e: Event): Out {
   const all = Object.keys(s.graphs).filter((id) => s.graphs[id].subscribed);
   switch (e.t) {
     case "seq": return out(s.seq === undefined || BigInt(e.seq) > BigInt(s.seq) ? { ...s, seq: e.seq } : s);
-    case "subscribed": { const g = s.graphs[e.graph]; return g ? startRead(withGraph(s, e.graph, { ...g, subscribed: true }), e.graph, "history") : out(s); }
+    case "subscribed": { const g = s.graphs[e.graph]; return g ? startRead(withGraph(s, e.graph, { ...g, subscribed: true, initialPending: true }), e.graph, "history") : out(s); }
     case "wsTime": return out({ ...s, logicalTime: e.logicalTime });
     case "socketOpened": {
       // a socket that opens when none is wanted any more (the stream ended meanwhile) is closed again
@@ -171,27 +184,61 @@ function step(s: StreamState, e: Event): Out {
     case "wsError": {
       const effects: Effect[] = [{ k: "reject", where: e.code, errors: [e.message || e.code] }];
       if (e.code === "SlowConsumer") effects.push({ k: "closeSocket" }); // the reconnect resumes with `after`
-      if (e.code === "AheadOfHead") for (const graph of all) effects.push({ k: "emit", graph, event: { type: "resync", reason: "this client is ahead of the engine" } });
+      if (e.code === "AheadOfHead") effects.push({ k: "resync", reason: "this client is ahead of the engine" });
       return { state: s, effects };
     }
     case "wsGap": {
       // the engine's retained events no longer reach back: every graph is read again from a snapshot, nothing in flight counts any more
       const graphs = Object.fromEntries(Object.entries(s.graphs).map(([id, g]) => [id, replaced(g)]));
-      return { state: { ...s, graphs, seq: undefined }, effects: [{ k: "reject", where: "event stream", errors: [`the engine's retained events start at ${e.firstSeq}; resynchronizing from a snapshot`] }, ...all.map((graph): Effect => ({ k: "emit", graph, event: { type: "resync", reason: "event gap" } }))] };
+      return { state: { ...s, graphs, seq: undefined }, effects: [{ k: "reject", where: "event stream", errors: [`the engine's retained events start at ${e.firstSeq}; resynchronizing from a snapshot`] }, { k: "resync", reason: "event gap" }] };
     }
     case "wsActivation": {
-      // a graph the space did not have before (a committed projection brought it): the view reloads to show it
-      if (e.graphs.some((id) => !s.space.includes(id))) return out(s, ...all.map((graph): Effect => ({ k: "emit", graph, event: { type: "resync", reason: "the space has a new graph" } })));
-      // a definition edit re-activated the space: stored windows may differ, the ontology and the roles of the values may too, and all are read again
+      // The message lists only graphs with state diffs. The complete space and all retained metadata are read together before acting.
+      let next = s;
+      for (const id of all) next = withGraph(next, id, replaced(next.graphs[id]));
+      return out(next, { k: "readActivation" });
+    }
+    case "activation": {
+      const same = sameIds(s.space, e.space);
+      if (!same) {
+        const retained = new Set(e.space);
+        const removed = Object.keys(s.graphs).filter((id) => !retained.has(id));
+        const graphs = Object.fromEntries(Object.entries(s.graphs).filter(([id]) => retained.has(id)));
+        const effects: Effect[] = [];
+        effects.push(
+          { k: "status", state: "ended", detail: "the graph space membership changed; resynchronizing" },
+          { k: "resync", reason: "the graph space membership changed" },
+          { k: "dropGraphs", graphs: removed },
+          { k: "closeSocket" },
+        );
+        return { state: { ...s, graphs, space: e.space, link: { k: "ended" } }, effects };
+      }
+      // Definition edits can invalidate stored windows and can change metadata without changing graph state.
       let next = s;
       const effects: Effect[] = [];
       for (const id of all) {
-        next = withGraph(next, id, { ...replaced(next.graphs[id]), lastWindow: undefined });
-        effects.push({ k: "emit", graph: id, event: { type: "windows-reset" } }, { k: "readMeta", graph: id, gen: next.graphs[id].gen });
+        const meta = e.meta[id];
+        const reconciled = replaced(next.graphs[id]);
+        next = withGraph(next, id, {
+          ...reconciled,
+          windows: meta ? meta.role !== "catalog" : next.graphs[id].windows,
+          lastWindow: undefined, reading: false, parked: null, failures: 0,
+        });
+        effects.push({ k: "emit", graph: id, event: { type: "windows-reset" } });
+        if (meta) effects.push({ k: "emit", graph: id, event: { type: "meta", meta } });
         const r = startRead(next, id, "activation");
         next = r.state; effects.push(...r.effects);
       }
       return { state: next, effects };
+    }
+    case "activationFailed": {
+      const effects: Effect[] = [{ k: "reject", where: "activation", errors: [e.error] }];
+      effects.push(
+        { k: "status", state: "ended", detail: "definition activation could not be read; resynchronizing" },
+        { k: "resync", reason: "definition activation could not be read" },
+        { k: "closeSocket" },
+      );
+      return { state: { ...s, link: { k: "ended" } }, effects };
     }
     case "wsPatch": {
       const g = s.graphs[e.graph];
@@ -212,10 +259,6 @@ function step(s: StreamState, e: Event): Out {
       // what the windows read already holds is not delivered again (an older value of a window must not replace a newer one); a revised window is not "older"
       if (e.seq !== undefined && g.historySeq !== undefined && seqLeq(e.seq, g.historySeq)) return out(s);
       return out(withGraph(s, e.graph, { ...g, lastWindow: Math.max(g.lastWindow ?? -Infinity, e.batch.t) }), { k: "emit", graph: e.graph, event: { type: "windows", batch: e.batch } });
-    }
-    case "meta": {
-      const g = s.graphs[e.graph];
-      return g && g.gen === e.gen ? out(s, { k: "emit", graph: e.graph, event: { type: "meta", meta: e.meta } }) : out(s);
     }
     case "patches": {
       const g = s.graphs[e.graph];
@@ -255,7 +298,7 @@ function step(s: StreamState, e: Event): Out {
       const effects: Effect[] = [{ k: "reject", where: e.why === "history" ? `history of ${e.graph}` : `catch-up of ${e.graph}`, errors: [e.error] }];
       if (e.why === "history") {
         // the history could not be read: the sinks are told it is as far as it goes (no socket is opened for it)
-        return { state: withGraph(s, e.graph, { ...g, reading: false }), effects: [...effects, { k: "emit", graph: e.graph, event: { type: "caught-up" } }] };
+        return { state: withGraph(s, e.graph, { ...g, reading: false, initialPending: false }), effects: [...effects, { k: "emit", graph: e.graph, event: { type: "caught-up" } }] };
       }
       // nothing arrives for this graph until a catch-up works: the status says so, and the read is tried again
       const failures = g.failures + 1;
@@ -271,8 +314,9 @@ function step(s: StreamState, e: Event): Out {
 /** The patches and the windows of a read are in: the history is done (sinks are caught up, the socket follows), or a catch-up worked (the graph is not behind any more). */
 function finishRead(s: StreamState, graph: string, why: Why, effects: Effect[]): Out {
   const g = s.graphs[graph];
-  const done = withGraph(s, graph, { ...g, reading: false, failures: 0 });
-  if (why === "history") { const c = connect(done); return { state: c.state, effects: [...effects, { k: "emit", graph, event: { type: "caught-up" } }, ...c.effects] }; }
+  const initialDone = why === "history" || g.initialPending;
+  const done = withGraph(s, graph, { ...g, reading: false, failures: 0, initialPending: false });
+  if (initialDone) { const c = connect(done); return { state: c.state, effects: [...effects, { k: "emit", graph, event: { type: "caught-up" } }, ...c.effects] }; }
   const wasBehind = g.failures > 0;
   const stillBehind = Object.entries(done.graphs).some(([, x]) => x.failures > 0);
   if (wasBehind && !stillBehind && s.link.k === "open") effects.push({ k: "status", state: "live", detail: "caught up" });

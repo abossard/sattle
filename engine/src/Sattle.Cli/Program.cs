@@ -243,13 +243,23 @@ public static class Program
         var ropts = ReplayOptionsOf(o);
         var replay = new Replay(engine, cat.Spaces[spaceId], adapters, ropts);
         output.WriteLine($"capture {Path.GetFileName(capture.TrimEnd('/'))}, space {Ids.Name(spaceId)}, store {store}, speed {(ropts.Speed > 0 ? ropts.Speed + "x" : "max")}");
-        var stats = replay.Run(capture);
-        Report(engine, cat, stats, adapters, output);
-        if (engine.TrackAllocations) { output.WriteLine("operator kinds over the replay:"); Bench.KindTable(engine, output); }
-        if (o.Flags.Contains("census")) Bench.GcAndCensus(engine, output, ("canvas export", export), ("catalog", cat), ("adapters", adapters), ("replay", replay), ("replay stats", stats));
-        if (o.Get("out") is { } outDir) { export.WriteFiles(outDir, cat.Spaces[spaceId]); output.WriteLine($"wrote canvas files to {outDir}"); }
-        engine.Dispose();
-        return 0;
+        try
+        {
+            ReplayStats stats;
+            try { stats = replay.Run(capture); }
+            catch (ReplayRefusedException e)
+            {
+                ReportCapture(replay.Stats, output);
+                output.WriteLine("replay refused: " + e.Message);
+                return 1;
+            }
+            Report(engine, cat, stats, adapters, output);
+            if (engine.TrackAllocations) { output.WriteLine("operator kinds over the replay:"); Bench.KindTable(engine, output); }
+            if (o.Flags.Contains("census")) Bench.GcAndCensus(engine, output, ("canvas export", export), ("catalog", cat), ("adapters", adapters), ("replay", replay), ("replay stats", stats));
+            if (o.Get("out") is { } outDir) { export.WriteFiles(outDir, cat.Spaces[spaceId]); output.WriteLine($"wrote canvas files to {outDir}"); }
+            return 0;
+        }
+        finally { engine.Dispose(); }
     }
 
     public static ReplayOptions ReplayOptionsOf(Options o) => new()
@@ -260,13 +270,23 @@ public static class Program
         UntilNs = o.Get("until") is { } u && Norm.TryParseInstant(u, out var un) ? un : null,
     };
 
+    static void ReportCapture(ReplayStats s, TextWriter output)
+    {
+        var records = s.Records.Values.Sum();
+        var adapterRejected = Math.Max(0, s.Rejected - s.Malformed);
+        var span = records > 0 ? ((s.LastCaptureNs - s.FirstCaptureNs) / 1e9).ToString("F0", CultureInfo.InvariantCulture) + " s" : "n/a";
+        output.WriteLine($"replayed {records:N0} record(s) in {s.Elapsed.TotalSeconds:F1} s, capture span {span}, {s.Advances} logical-time advance(s), {s.Chunks} chunk(s)");
+        if (records == 0 && s.Malformed == 0) output.WriteLine("capture contained no non-empty records");
+        output.WriteLine("records by source: " + (records == 0 ? "(none)" : string.Join(", ", s.Records.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key}={x.Value:N0}"))) + (s.Skipped > 0 ? $" ({s.Skipped:N0} not consumed: no adapter in this slice)" : ""));
+        output.WriteLine("rows by source:    " + string.Join(", ", s.Rows.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key}={x.Value:N0}")));
+        output.WriteLine($"rejected records: {s.Rejected:N0} ({s.Malformed:N0} malformed capture line(s), {adapterRejected:N0} adapter rejection(s))");
+        foreach (var rejection in s.RejectionSamples) output.WriteLine("  " + rejection);
+    }
+
     static void Report(Engine e, Catalog cat, ReplayStats s, IReadOnlyList<ISourceAdapter> adapters, TextWriter output)
     {
-        output.WriteLine($"replayed {s.Records.Values.Sum():N0} record(s) in {s.Elapsed.TotalSeconds:F1} s, capture span {(s.LastCaptureNs - s.FirstCaptureNs) / 1e9:F0} s, {s.Advances} logical-time advance(s), {s.Chunks} chunk(s)");
-        output.WriteLine("records by source: " + string.Join(", ", s.Records.OrderBy(x => x.Key).Select(x => $"{x.Key}={x.Value:N0}")) + (s.Skipped > 0 ? $" ({s.Skipped:N0} not consumed: no adapter in this slice)" : ""));
-        output.WriteLine("rows by source:    " + string.Join(", ", s.Rows.OrderBy(x => x.Key).Select(x => $"{x.Key}={x.Value:N0}")));
+        ReportCapture(s, output);
         if (s.Dropped.Count > 0) output.WriteLine("dropped rows (no source of the space binds their type): " + string.Join(", ", s.Dropped.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key.Replace('|', ' ')}={x.Value:N0}")));
-        output.WriteLine($"rejected records: {s.Rejected}" + (s.RejectionSamples.Count > 0 ? " e.g. " + string.Join("; ", s.RejectionSamples.Take(3)) : ""));
         foreach (var g in e.Graphs)
         {
             var byType = g.State.Entities.GroupBy(x => Ids.Name(x.Type)).Select(x => $"{x.Key}={x.Count():N0}")

@@ -102,4 +102,47 @@ public class SourceProgressTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    /// <summary>A source rename also carries the historical progress which makes a filling series covered, rather than replaying the same rows without their coverage.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_renamed_source_keeps_historical_progress(bool durable)
+    {
+        var files = Files();
+        var module = JsonNode.Parse(files.Single(f => f.Path.EndsWith("acme.space.module.gkql.json", StringComparison.Ordinal)).Text)!;
+        var renamed = module.DeepClone();
+        renamed["space"]!["sources"]!.AsArray().Single(s => (string?)s!["name"] == "events")!["name"] = "renamedEvents";
+        renamed["space"]!["graphs"]!.AsArray().Single(g => (string?)g!["name"] == "master")!["inputs"]!["events"] = "renamedEvents";
+        var options = new HostOptions { Projections = Repo.Projections };
+        var store = new InMemoryGraphStore();
+        var host = durable ? SpaceHost.OpenDurable(store, files, options) : new SpaceHost(files, options);
+        try
+        {
+            host.StartLive(new ReplayOptions { AdvanceEveryNs = Min, LatenessNs = Min });
+            var position = 0L;
+            foreach (var line in Lines(reporting: true).Append(Heartbeat("EventRow", 20, At(10, 5))))
+            {
+                Assert.Equal(SpaceHost.LiveResult.Consumed, host.LiveEnvelope("progress", line, (++position).ToString()));
+                host.LiveFlush();
+            }
+            var before = host.Snapshot("quiet", null).ToJsonString();
+            Assert.Equal(Expected("off", "off"), States(host));
+
+            host.Commit("acme.space", renamed.ToJsonString(), host.CatalogRevision);
+
+            Assert.Equal(before, host.Snapshot("quiet", null).ToJsonString());
+            Assert.Equal(Expected("off", "off"), States(host));
+            if (durable)
+            {
+                var digest = host.StateDigest();
+                host.Dispose();
+                host = SpaceHost.OpenDurable(store, null, options);
+                Assert.Equal(digest, host.StateDigest());
+                Assert.Equal(before, host.Snapshot("quiet", null).ToJsonString());
+                Assert.Equal(Expected("off", "off"), States(host));
+            }
+        }
+        finally { host.Dispose(); }
+    }
 }

@@ -1,5 +1,6 @@
 using Sattle.Language;
 using Sattle.Cli;
+using Sattle.Core;
 using Sattle.Runtime;
 
 namespace Sattle.Tests;
@@ -134,6 +135,92 @@ public class LiveResumeTests
     [InlineData("\"not closed", "\"not closed")]               // no JSON string: kept, the host rejects it
     [InlineData("not json at all", "not json at all")]
     public void The_envelope_text_of_a_body(string body, string envelope) => Assert.Equal(envelope, LiveInput.EnvelopeText(body));
+
+    sealed class ObservedSource(IReadOnlyList<string> lines) : ILiveSource
+    {
+        public string Id => "eventhub:observed";
+        public int ReadEvents { get; private set; }
+        public IEnumerable<LiveEvent?> Read(string? after, CancellationToken ct)
+        {
+            var start = after is null ? 0 : System.Text.Json.JsonDocument.Parse(after).RootElement.GetProperty("n").GetInt32() + 1;
+            for (var i = start; i < lines.Count; i++)
+            {
+                ReadEvents++;
+                yield return new LiveEvent(lines[i], $"{{\"n\":{i}}}");
+            }
+        }
+    }
+
+    sealed class StoreFailure : Exception;
+
+    sealed class FailingStore : IDurableStore
+    {
+        readonly IDurableStore inner = new InMemoryGraphStore();
+        bool fail = true;
+        public HeadInfo Head(GraphKey g) => inner.Head(g);
+        public CommitResult Commit(CommitBatch batch)
+        {
+            if (fail) { fail = false; throw new StoreFailure(); }
+            return inner.Commit(batch);
+        }
+        public IReadOnlyList<ReadResult> Read(GraphKey g, long revision, IReadOnlyList<ElementKey> keys) => inner.Read(g, revision, keys);
+        public AdjacencyPage ScanAdjacency(GraphKey g, long revision, string endpoint, Direction dir, string? type, int pageSize, string? continuation) => inner.ScanAdjacency(g, revision, endpoint, dir, type, pageSize, continuation);
+        public IEnumerable<CommittedPatch> Follow(GraphKey g, long after) => inner.Follow(g, after);
+        public SealInfo Seal(GraphKey g, long revision) => inner.Seal(g, revision);
+        public IEnumerable<Element> OpenSnapshot(GraphKey g, long revision) => inner.OpenSnapshot(g, revision);
+        public long JournalCount => inner.JournalCount;
+        public void JournalAppend(string body) => inner.JournalAppend(body);
+        public IEnumerable<string> JournalRead(long after = 0) => inner.JournalRead(after);
+        public void SealPut(long position, string meta, byte[] data) => inner.SealPut(position, meta, data);
+        public SealRecord? SealLatest() => inner.SealLatest();
+        public void Dispose() => inner.Dispose();
+    }
+
+    sealed class RecordingFailure : Exception;
+
+    sealed class FailingRecording : ILiveRecording
+    {
+        bool fail = true;
+        public List<string> Lines { get; } = [];
+        public long Count => Lines.Count;
+        public void Append(string text)
+        {
+            if (fail) { fail = false; throw new RecordingFailure(); }
+            Lines.Add(text);
+        }
+    }
+
+    [Fact]
+    public void A_store_failure_escapes_without_retrying_or_reading_later_source_events()
+    {
+        var events = First.Value.Take(2).ToList();
+        var source = new ObservedSource(events);
+        var retries = 0;
+        using var store = new FailingStore();
+        using var h = SpaceHost.OpenDurable(store, Files, Options(0));
+
+        Assert.Throws<StoreFailure>(() => LiveInput.Run(h, source, Ro, CancellationToken.None,
+            flushEvery: TimeSpan.Zero, retry: (_, _) => { retries++; return TimeSpan.Zero; }));
+        Assert.Equal(0, retries);
+        Assert.Equal(1, source.ReadEvents);
+    }
+
+    [Fact]
+    public void A_recording_failure_is_not_retried_or_journaled_twice()
+    {
+        var events = First.Value.Take(2).ToList();
+        var source = new ObservedSource(events);
+        var recording = new FailingRecording();
+        var retries = 0;
+        using var h = SpaceHost.OpenDurable(new InMemoryGraphStore(), Files, Options(0));
+
+        Assert.Throws<RecordingFailure>(() => LiveInput.Run(h, source, Ro, CancellationToken.None, recording,
+            TimeSpan.FromHours(1), retry: (_, _) => { retries++; return TimeSpan.Zero; }));
+        Assert.Equal(0, retries);
+        Assert.Equal(1, source.ReadEvents);
+        Assert.Equal([events[0]], h.LiveEnvelopeTexts());
+        Assert.Empty(recording.Lines);
+    }
 
     /// <summary>A source over the events that, on its k-th read, throws when it reaches the event at `crashes[k]` (0: before it yields anything, -1: never), and records what happened in order.</summary>
     sealed class FlakySource(IReadOnlyList<string> lines, int[] crashes, List<string> log) : ILiveSource
