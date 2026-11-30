@@ -91,7 +91,7 @@ export type Event =
 
 export type Effect =
   | { k: "emit"; graph: string; event: StreamEvent }
-  /** reload once through whichever graph currently has an active public sink */
+  /** reload once through whichever graph currently has an active public sink, or through the next subscriber when none has */
   | { k: "resync"; reason: string }
   | { k: "readPatches"; graph: string; gen: number; why: Why; after: string }
   | { k: "readWindows"; graph: string; gen: number; why: Why; from: number | undefined }

@@ -400,6 +400,35 @@ describe("the engine source opens a space, delivers its history and stream in or
     src.dispose();
   });
 
+  it("a membership resync while no sink listens reaches the next subscriber", async () => {
+    FakeSocket.instances = [];
+    let current = space();
+    const src = new EngineSource(BASE, {
+      fetch: makeFetch(baseRoutes({
+        "GET /space": () => ({ body: current }),
+        "GET /graphs/catalog/patches?after=0&to=10": () => ({ body: "" }),
+        "GET /graphs/master/patches?after=0&to=3": () => ({ body: "" }),
+        "GET /graphs/master/windows?format=batches": () => ({ body: "" }),
+      })),
+      WebSocket: FakeSocket as never,
+    });
+    await src.open();
+    const first = collect(src, "master");
+    await settle();
+    expect(FakeSocket.instances).toHaveLength(1);
+    first.off();
+
+    current = space({ graphs: [space().graphs[0], { id: "empty", role: "projection", head: "0", ontology: "acme.ops", inputs: [], direction: "forward", editable: false }] });
+    FakeSocket.instances[0].push({ type: "activation", catalogRevision: "11", graphs: [] });
+    await settle(40);
+    expect(src.status.state).toBe("ended");
+
+    const next = collect(src, "catalog");
+    expect(next.events.filter((e) => e.type === "resync")).toHaveLength(1);
+    expect(collect(src, "catalog").events.filter((e) => e.type === "resync"), "a resync is delivered once").toHaveLength(0);
+    src.dispose();
+  });
+
   it("an activation whose authoritative space read transiently fails resyncs and closes the stale socket", async () => {
     FakeSocket.instances = [];
     let activationFailure = false;

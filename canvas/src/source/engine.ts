@@ -52,6 +52,8 @@ export class EngineSource implements GraphSource {
   private info: SpaceInfo | null = null;
   private snaps = new Map<string, { snapshot: Snapshot; descriptor: GraphInfo["descriptor"] }>();
   private sinks = new Map<string, Set<Sink>>();
+  /** the reason of a resync that came while no sink listened: the next subscriber gets it, and reloads */
+  private unheardResync: string | undefined;
   /** head revision of each graph when the space was opened: history up to it is read from immutable URLs */
   private heads = new Map<string, string>();
   /** what the stream is: see engine-stream.ts */
@@ -172,6 +174,9 @@ export class EngineSource implements GraphSource {
     let set = this.sinks.get(graph);
     if (!set) this.sinks.set(graph, (set = new Set()));
     set.add(sink);
+    const reason = this.unheardResync;
+    this.unheardResync = undefined;
+    if (reason !== undefined) sink({ type: "resync", reason });
     this.step({ t: "subscribed", graph });
     return () => {
       set!.delete(sink);
@@ -183,6 +188,7 @@ export class EngineSource implements GraphSource {
   private resync(reason: string): void {
     const active = [...this.sinks.values()].find((sinks) => sinks.size > 0);
     if (active) for (const sink of active) sink({ type: "resync", reason });
+    else this.unheardResync = reason;
   }
 
   /** Fold one event into the stream state and run what the transition asks for. */
