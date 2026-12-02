@@ -1,12 +1,12 @@
 # Appendix: Artifact
 
-This appendix is the only part of the paper that names programs, files and commands. It says where the software is, which part of it implements which chapter, and how to repeat each experiment of chapter 14.
+This appendix is the only part of the paper that names programs, files and commands. It says where the software is. It says which part of it implements which chapter. It says how to repeat each experiment of chapter 14.
 
 ## A.1 The release
 
-- **Repository:** the Sattle repository in which this paper lives (the folder `paper/`).
-- **Release:** *to be named at publication.* The experiments of chapter 14 are to be repeated on that release; its name will be entered here.
-- **License:** see the file `LICENSE` at the root of the repository.
+- **Repository:** the Sattle repository that holds this paper (the folder `paper/`).
+- **Release:** *to be named at publication.* A person must repeat the experiments of chapter 14 on that release. The name of the release goes here.
+- **License:** read the file `LICENSE` at the root of the repository.
 
 ## A.2 What is in the repository
 
@@ -31,8 +31,8 @@ This appendix is the only part of the paper that names programs, files and comma
 
 ## A.3 What can be repeated, and what cannot
 
-- **Can be repeated from the repository:** every test; every experiment on the samples in `lab/fixtures` and on the synthetic estate in `engine/tests/Sattle.Tests/fixtures/estate`; the comparison with the independent implementation; the synthetic benchmarks; the checks of the viewer.
-- **Cannot be repeated from the repository:** the experiments on the two real recordings. The recordings name real resources and are not published, and the cluster they were taken from no longer exists. For these the paper rests on the output files in `paper/evidence/`, in which real names are removed.
+- **A person can repeat these from the repository:** every test; every experiment on the samples in `lab/fixtures` and on the synthetic estate in `engine/tests/Sattle.Tests/fixtures/estate`; the comparison with the independent implementation; the synthetic benchmarks; the checks of the viewer.
+- **A person cannot repeat these from the repository:** the experiments on the two real recordings. The recordings name real resources, and the authors did not publish them. The cluster that they came from no longer exists. For these, the paper uses the output files in `paper/evidence/`, in which the authors removed the real names.
 
 ## A.4 Requirements
 
@@ -42,7 +42,7 @@ This appendix is the only part of the paper that names programs, files and comma
 
 ## A.5 Commands
 
-All engine commands run in the folder `engine/`; `sattle` stands for `dotnet src/Sattle.Cli/bin/Release/net11.0/sattle.dll`. All viewer commands run in the folder `canvas/`.
+Run all engine commands in the folder `engine/`. `sattle` stands for `dotnet src/Sattle.Cli/bin/Release/net11.0/sattle.dll`. Run all viewer commands in the folder `canvas/`.
 
 **Build.**
 
@@ -56,7 +56,7 @@ dotnet build -c Release
 sattle check
 ```
 
-**Tests of the engine** (chapter 14). The first command runs the default set; the others add the slow tests and the tests that need a real recording.
+**Tests of the engine** (chapter 14). The first command runs the default set. The others add the slow tests and the tests that need a real recording.
 
 ```bash
 dotnet test -c Release
@@ -76,9 +76,9 @@ dotnet test -c Release --settings tests/capture.runsettings
 dotnet test tests/Sattle.Differential -c Release
 ```
 
-**Submission review and kiln replay.** The [worked examples and acceptance commands](../engine/standard/README.md#design-and-verification-plan) run from the repository root. The trace test closes the same inputs in different arrival orders. The coverage tests count each item once per role and retain its receipts. The Canvas integration test publishes a receiver correction, reads the old revision and compares the result with a separate CLI replay. The kiln test repeats a recovery with the late readings delivered in reverse order.
+**Submission review and kiln replay.** Run the [worked examples and acceptance commands](../engine/standard/README.md#design-and-verification-plan) from the repository root. The trace test closes the same inputs in different arrival orders. The coverage tests count each item once for each role and keep its receipts. The Canvas integration test publishes a receiver correction, reads the old revision and compares the result with a separate CLI replay. The kiln test repeats a recovery with the late readings delivered in reverse order.
 
-**Replay of a recording** (chapter 14). `DIR` is a recording; `lab/fixtures` and the synthetic estate work without further files. The second form replays in batches of `N` records, which must give the same fingerprint. The third writes the resulting graphs as files.
+**Replay of a recording** (chapter 14). `DIR` is a recording. `lab/fixtures` and the synthetic estate work without more files. The second form replays in batches of `N` records. It must give the same fingerprint. The third form writes the resulting graphs as files.
 
 ```bash
 sattle replay DIR --cluster NAME
@@ -100,7 +100,7 @@ For the synthetic estate: `DIR` is `tests/Sattle.Tests/fixtures/estate` and `NAM
 sattle serve DIR --cluster NAME --port 5080
 ```
 
-**Restart from a store** (chapter 11): serve with a store, stop, and start again with the store alone.
+**Restart from a store** (chapter 11): serve with a store, stop, and start again with the store only.
 
 ```bash
 sattle serve DIR --cluster NAME --store sqlite=space.db
@@ -134,7 +134,7 @@ npm test
 npm run typecheck
 ```
 
-The next one needs a served engine (see above) and a development server of the viewer.
+The next command needs a served engine (see above) and a development server of the viewer.
 
 ```bash
 npm run a11y
@@ -142,11 +142,11 @@ npm run a11y
 
 ## A.6 Where each figure of chapter 14 comes from
 
-Each run that chapter 14 cites has an output file in `paper/evidence/`. The first line of a file says what was run. The file names carry a number that orders the runs in time; a later number is a later state of the software. Figures that were measured by others in the project and not repeated by the authors of the paper are marked as such in chapter 14.
+Each run that chapter 14 cites has an output file in `paper/evidence/`. The first line of a file says what the run was. The file names have a number that puts the runs in time order. A later number is a later state of the software. Chapter 14 marks the figures that other people in the project measured and that the authors of the paper did not repeat.
 
 ## A.7 State of the software when the paper was last revised
 
-These figures describe the software, not a result of the paper. They were obtained by the project's own checks before the revision of the text and were not repeated by the authors of the paper.
+These figures describe the software. They are not a result of the paper. The own checks of the project gave them before the revision of the text. The authors of the paper did not repeat them.
 
 - Comparison with the independent implementation: 194 of 194 cases agree.
 - Tests of the engine, every category: 755 passed, 2 skipped.
@@ -154,7 +154,7 @@ These figures describe the software, not a result of the paper. They were obtain
 
 ## A.8 Statements and the tests that exercise them
 
-The table maps each numbered statement to the tests of the engine that exercise it and to what remains open. Evidence classes: A, a proof in the paper; B, seeded random tests (4,000 cases per property); C, example or fixture tests; D, a benchmark; E, a replay of a real recording. Test names are those of the engine's test projects.
+The table maps each numbered statement to the tests of the engine that exercise it, and to what stays open. Evidence classes: A, a proof in the paper; B, seeded random tests (4,000 cases for each property); C, example or fixture tests; D, a benchmark; E, a replay of a real recording. The test names are those of the test projects of the engine.
 
 | Theorem | Paper | Test evidence | Open |
 |---|---|---|---|
@@ -196,7 +196,7 @@ The table maps each numbered statement to the tests of the engine that exercise 
 
 ## A.9 Evaluation log
 
-The paper was evaluated twelve times. In evaluations 1 to 9 the authors ran the experiments themselves on a clean copy of the recorded state. From evaluation 10 on they ran no test suite: the figures are those of set A, and the authors read the code. Each row says what the software contained, what the authors ran, and what they did not. The files are in `paper/evidence/`.
+There were twelve evaluations of the paper. In evaluations 1 to 9, the authors ran the experiments themselves on a clean copy of the recorded state. From evaluation 10 on, they ran no test suite. The figures are those of set A, and the authors read the code. Each row says what the software had in it, what the authors ran, and what they did not run. The files are in `paper/evidence/`.
 
 | No. | Date, and what the engine and the canvas contained | Run by this paper | Files | Not run |
 |---|---|---|---|---|
@@ -213,7 +213,7 @@ The paper was evaluated twelve times. In evaluations 1 to 9 the authors ran the 
 | 11 | 2026-11-11. Canvas: the `Lift` card, the references route, telemetry in the default source. Engine of evaluation 10 | nothing run by this paper; read: the canvas README and the committed default source (94 files, with meter declarations and references). From set A: clean `tsc`, 672 canvas tests, the accessibility script with all checks passing, walkthroughs strict on the `estate` 10 of 10, among them `lift-service-tree` (82 commands) and `lift-capabilities` (67 commands), both equal to the originals | none | everything |
 | 12 | 2026-11-11. Engine: the fixes of the defects found by the review and the differential harness, threshold episodes, the conflict rule, one identity per activity event. Canvas of evaluation 11 | one replay of each real capture and one with `--out` for the health model and the references, with the Release build of the working tree (nothing built by this paper). From set A: `Sattle.Differential` 149 of 149 (the engine's incremental result equals the reference evaluator's batch result in all 32 worlds, under every batch cut and under reordering inside a batch); `Sattle.Tests` 670 of 670 with the slow and capture categories; all 21 known-defect tests pass; the served engine answers a foreign origin with 403. Reported by set B and repeated by nobody: the 150-seed run of the harness, and the digests at chunk sizes 1, 50 and 100,000 | `replay-head16-105738.txt`, `replay-head16-140542.txt`, `health-head16.txt` | every test suite; chunk sizes other than the default; the estate and `lab/fixtures` digests; benchmarks; the canvas |
 
-Evaluation 11a is not an evaluation by this paper: it names the engine of evaluation 10 with the reference evaluator and the differential harness added and the defects they found not yet fixed (2026-11-11).
+Evaluation 11a is not an evaluation by this paper. It names the engine of evaluation 10 with the reference evaluator and the differential harness added. The defects that they found were not yet fixed (2026-11-11).
 
-Figures from other contributors, copied unchanged (`turn8` in a file name is set A's own name for its run at evaluation 5): set A's ten-run output at evaluation 4 (`perf-h5-memory-orch.txt`, `perf-h5-sqlite-orch.txt`, `perf-h7-orch.txt`, `perf-h8-orch.txt`, `perf-h10-orch.txt`) and at evaluation 5 (`perf-h8-orch-turn8.txt`, `perf-h10-1h-orch-turn8.txt`, `perf-h10-4h-orch-turn8.txt`, `perf-h10-1h-seal-orch-turn8.txt`, `perf-h10-4h-seal-orch-turn8.txt`, `cosmos-cap-orch-turn8.txt`). Figures of sets A and B at evaluation 6 are cited from `engine/PERF.md`.
-The cluster name is redacted in the evidence files. The captures and the space overlay they need are gitignored.
+Figures from other contributors, copied without change (`turn8` in a file name is set A's own name for its run at evaluation 5): set A's ten-run output at evaluation 4 (`perf-h5-memory-orch.txt`, `perf-h5-sqlite-orch.txt`, `perf-h7-orch.txt`, `perf-h8-orch.txt`, `perf-h10-orch.txt`) and at evaluation 5 (`perf-h8-orch-turn8.txt`, `perf-h10-1h-orch-turn8.txt`, `perf-h10-4h-orch-turn8.txt`, `perf-h10-1h-seal-orch-turn8.txt`, `perf-h10-4h-seal-orch-turn8.txt`, `cosmos-cap-orch-turn8.txt`). Figures of sets A and B at evaluation 6 are cited from `engine/PERF.md`.
+The authors removed the cluster name from the evidence files. Git ignores the captures and the space overlay that they need.

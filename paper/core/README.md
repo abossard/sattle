@@ -1,12 +1,12 @@
 # Core paper
 
-The reset of the paper (#2). Eight chapters on a domain-neutral engine that projects graphs to graphs, change by change. All eight are written. The old chapters 0, 1, 3, 4, 6 and 15 are removed; the other old chapters in the parent folder stay.
+This is the reset of the paper (#2). It has eight chapters on a domain-neutral engine. The engine projects graphs to graphs, change by change. All eight chapters are written. The old chapters 0, 1, 3, 4, 6 and 15 are removed. The other old chapters in the parent folder stay.
 
 ## Aim
 
-- Describe the concepts: a graph as data, input as changes, a projection from graphs and events to a graph, output as changes.
-- State what a projection language must guarantee, in mathematics, without describing a language.
-- Prove every statement in place, or cite it with its exact form.
+- Describe the concepts: a graph as data, input as changes, a projection from graphs and events to a graph, and output as changes.
+- Use mathematics to state what a projection language must guarantee. Do not describe a language.
+- Prove each statement in place, or cite it with its exact form.
 
 ```mermaid
 flowchart LR
@@ -33,23 +33,23 @@ flowchart LR
 
 ## Rules for the text
 
-- **Neutral.** No health, cloud or cluster vocabulary. One running example, the package registry of Ch. 7.
-- **Language-free.** No syntax and no named operator. Steps are named by their class only.
-- **Solid.** Defined before used, no forward references. One representation of change. A theorem is proved in place or cited with its exact statement. A check, a test or a measurement is not a proof and is not called a theorem.
-- **Plain.** Every term is defined once, in words a reader without an engineering background can follow. No file names, commits or measurements.
+- **Neutral.** Do not use health, cloud or cluster words. There is one running example: the package registry of Ch. 7.
+- **Language-free.** Do not use syntax or a named operator. Name a step only by its class.
+- **Solid.** Define a term before you use it. Do not use forward references. Use one representation of change. Prove a theorem in place, or cite it with its exact statement. A check, a test or a measurement is not a proof. Do not call it a theorem.
+- **Plain.** Define each term once, in words that a reader without an engineering background can follow. Do not use file names, commits or measurements.
 
 ## Outside the paper
 
-- **Conformance notes**, one per language, in the form of Ch. 7 Section 7.6. The first is for gkql.
-- **Engine note.** How the batches the runtime moves map to the weighted sets of Ch. 4 (#155).
-- **Use case reports.** A use case that needs a concept the paper lacks extends the paper first, then the engine, then the use case.
-- **Measurements.** Performance and scale evidence.
+- **Conformance notes**, one for each language, in the form of Ch. 7 Section 7.6. The first is for gkql.
+- **Engine note.** How the batches that the runtime moves map to the weighted sets of Ch. 4 (#155).
+- **Use case reports.** A use case can need a concept that the paper does not have. Then extend the paper first, then the engine, then the use case.
+- **Measurements.** Evidence of performance and scale.
 
 ## Defects of the old text to fix on reuse
 
 - "Projection" is defined only through 18 named operators.
-- Thm 6.1 is stated in a form the text restricts for two operators.
+- Thm 6.1 is stated in a form that the text restricts for two operators.
 - Prop 1.8 and Thm 6.2 cite each other.
-- Four representations of change with no map between them.
-- A removed operator is still used in Thm 5.1, Def 5.19 and Def 6.9.
-- Two vocabularies for measurements, two for the late policy, and six symbols with two meanings each.
+- There are four representations of change, with no map between them.
+- Thm 5.1, Def 5.19 and Def 6.9 still use a removed operator.
+- There are two vocabularies for measurements, two for the late policy, and six symbols that each have two meanings.

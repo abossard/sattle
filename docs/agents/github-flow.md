@@ -1,6 +1,6 @@
 # GitHub flow
 
-Since 2026-11-30 (D37 on #122) GitHub carries the test gate. The Mac runs only the tests a change touches.
+Since 2026-11-30 (D37 on #122) GitHub holds the test gate. The Mac runs only the tests that the change touches.
 
 ```mermaid
 flowchart LR
@@ -16,14 +16,14 @@ flowchart LR
 
 ## Worker
 
-- One issue, one branch `wip/<N>`, one worktree `../sattle--wip-<N>` made from `main`.
-- Before pushing: build, and run the tests the change reaches.
-- Open the PR with `Closes #N`. The body says what changed, which criteria it meets and which tests ran. Move the card to `review`.
+- Use one issue, one branch `wip/<N>` and one worktree `../sattle--wip-<N>` made from `main`.
+- Before you push, build. Then run the tests that the change reaches.
+- Open the PR with `Closes #N`. In the body, write what changed, which criteria it meets and which tests ran. Move the card to `review`.
 - Fix review findings on the same branch. Never merge.
 
 ## Orchestrator
 
-- Wait on the PR, not on mail: `gh event listen --resource <pr url> --event com.github.pull_request.state.changed.v1,com.github.pull_request.review.submitted.v1`. Read CI with `gh pr checks <N>`.
-- Heavy run, when the change reaches Slow tests: `gh workflow run heavy.yml -f ref=wip/<N> -f settings=slow`. Results are the run's artifact.
-- Review the diff with a subagent scoped to the issue's criteria. Findings go on the PR as comments.
-- Green CI and no open finding: `gh pr merge <N> --squash --delete-branch`, then remove the worktree.
+- Wait for the PR, not for mail: `gh event listen --resource <pr url> --event com.github.pull_request.state.changed.v1,com.github.pull_request.review.submitted.v1`. To read CI, use `gh pr checks <N>`.
+- If the change reaches Slow tests, do a heavy run: `gh workflow run heavy.yml -f ref=wip/<N> -f settings=slow`. The results are the artifact of the run.
+- Use a subagent to review the diff. Limit it to the criteria of the issue. Put the findings on the PR as comments.
+- If CI is green and no finding is open, do `gh pr merge <N> --squash --delete-branch`. Then remove the worktree.
