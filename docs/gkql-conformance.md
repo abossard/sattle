@@ -1,6 +1,6 @@
 # gkql conformance note
 
-The conformance note of gkql, in the form of Section 7.6 of the requirements chapter (`paper/core/ch07-requirements-on-a-projection-language.md`). Classes, keys and requirements (R1 to R8) are those of Ch. 7, Def. 7.3 and 7.4. Issue: #159.
+This is the conformance note of gkql. It has the form of Section 7.6 of the requirements chapter (`paper/core/ch07-requirements-on-a-projection-language.md`). The classes, keys and requirements (R1 to R8) are those of Ch. 7, Def. 7.3 and 7.4. Issue: #159.
 
 ```mermaid
 flowchart LR
@@ -16,16 +16,16 @@ flowchart LR
 
 | For | gkql |
 |---|---|
-| `⟦p⟧` (R1) | A program is a finite acyclic graph of verbs; wires carry weighted rows with named columns. `⟦p⟧` is the composition of the functions of its verbs along the wires (a loop in the wires is refused: recursion is the `fixpoint` verb). Every expression has a value on every row: a failing expression (division by zero, overflow, a missing property) is absent, absent propagates, a filter drops a row whose predicate is absent, and only `coalesce` and `isPresent` take an optional argument. |
-| `⊢ p` (R3) | Lowering refuses a malformed program; the checker then types the schema of every step, checks the wiring, and checks the sinks against the output ontology: declared, non abstract types and properties, required properties, edge endpoint types, one rule per property or relationship type where a rule is editable, window keys no finer than the identity. A program with an error is not run. |
-| presentation (R6) | The lowering writes the kernel graph (one kernel operator per step, its ports and wires) from the program alone; the engine compiles it to one physical operator per step. The key functions below are read from the verb's fields. |
-| values | Decimals are numbers: 2.5 and 2.50 are one value and one key, and an operator that keeps one of several equal decimals keeps the number without trailing zeros (G5, which is #161). |
+| `⟦p⟧` (R1) | A program is a finite acyclic graph of verbs. Wires carry weighted rows with named columns. `⟦p⟧` is the composition of the functions of its verbs along the wires. The engine refuses a loop in the wires: recursion is the `fixpoint` verb. Every expression has a value on every row. A failing expression (division by zero, overflow, a missing property) is absent. Absent propagates. A filter drops a row if its predicate is absent. Only `coalesce` and `isPresent` take an optional argument. |
+| `⊢ p` (R3) | Lowering refuses a malformed program. Then the checker types the schema of every step, checks the wiring and checks the sinks against the output ontology. These are the checks: declared, non abstract types and properties, required properties, edge endpoint types, one rule for each property or relationship type where a rule is editable, and window keys no finer than the identity. The engine does not run a program that has an error. |
+| presentation (R6) | The lowering writes the kernel graph (one kernel operator for each step, with its ports and wires) from the program alone. The engine compiles the kernel graph to one physical operator for each step. The key functions below come from the fields of the verb. |
+| values | Decimals are numbers: 2.5 and 2.50 are one value and one key. An operator that keeps one of several equal decimals keeps the number without trailing zeros (G5, which is #161). |
 | scalars | A scalar is a function of the values of its arguments. `round(x, digits)`: `x` an Integer or a Decimal, `digits` an Integer from 0 to 28; the Decimal that is the multiple of 10^−`digits` nearest to `x`, and of two equally near the one farther from zero, as KQL `round` rounds: `round(100.0 * 2 / 3, 2)` is 66.67, `round(2.5, 0)` is 3, `round(-2.5, 0)` is −3. Any other `digits` gives no value. `toint(t)`: `t` a Text; the Integer that `t` spells if `t` is a sign `+` or `-` or none, then one or more of the digits 0 to 9 and nothing else, and the number lies in the 64 bit Integer range; any other text gives no value, as KQL `toint` gives none for a text that is not an integer: "503" is 503, "5" is 5, "abc", "", " 5" and "5.0" have no value. KQL `toint` gives a 32 bit integer while `toint` here reads the 64 bit range, so a text such as "3000000000" has a value here. |
-| time (R8) | The clock is the only "now". A program declares a lateness where it reads events (Def. 6.1): a rows input its `time` column and its `lateness`, a `series` that a `fold` reads its `lateness`. The lateness decides when a result over a window is first shown (Cor. 6.6); with #186 it leaves no row out (see "Late rows, rule start and memory"). |
+| time (R8) | The clock is the only "now". A program declares a lateness where it reads events (Def. 6.1). A rows input declares its `time` column and its `lateness`. A `series` that a `fold` reads declares its `lateness`. The lateness decides when the engine first shows a result over a window (Cor. 6.6). With #186 it leaves no row out (see "Late rows, rule start and memory"). |
 
 ## Verbs
 
-One row per verb. "Fails" is the requirement that fails if the row is wrong.
+Each verb has one row. "Fails" is the requirement that fails if the row is wrong.
 
 | Verb | Steps and class | Keys, or `s` and `u` | Stores | Fails |
 |---|---|---|---|---|
@@ -63,7 +63,7 @@ One row per verb. "Fails" is the requirement that fails if the row is wrong.
 | `arg_max`, `arg_min` | no | the multiset of rows (order, values) | the greatest order, ties broken by the values |
 | `percentile(v, p)` | no | the multiset of values (Theorem 7.4 b) | nearest rank `max(1, ⌈p·n/100⌉)` over the rows of positive weight, each counted as often as its weight: `n` is the sum of their weights |
 
-Over windows only `count`, `sum`, `min`, `max` and `avg` are allowed.
+Over windows, you can use only `count`, `sum`, `min`, `max` and `avg`.
 
 ## Elements (R4, R2)
 
@@ -74,7 +74,7 @@ Over windows only `count`, `sum`, `min`, `max` and `avg` are allowed.
 | `edges` | `ι(c, source, target)` with the constant `c` = (program, edge key); the type is not part of the id |
 | other functions | none returns an id: `id(e)` reads an element as text; `identity` is allowed only in `nodes`, `edges` and `link` |
 
-Merge (Def. 7.4), per graph (one program writes a graph): fragments of positive weight count. Creates that disagree on type or endpoints: the element is absent (case 0). Two values of one property: that property is dropped, the rest stays (case `s′`). Several edges claim one (source, target, type): the smallest id is present. Each conflict is recorded.
+Merge (Def. 7.4) works for each graph (one program writes a graph). Fragments of positive weight count. If creates disagree on type or endpoints, the element is absent (case 0). If one property has two values, the engine drops that property and keeps the rest (case `s′`). If several edges claim one (source, target, type), the smallest id is present. The engine records each conflict.
 
 ## Recursion (R7)
 
@@ -83,11 +83,16 @@ Merge (Def. 7.4), per graph (one program writes a graph): fragments of positive 
 | `fixpoint` | `{⊥}` and the closed list `order`, least first; a value outside the list at run time is `⊥` and counted. Refused: an empty order, a repeated value, a value of another type than the value column, a value column that is not Text, Integer, Decimal or Boolean | `h_{a,k}` = the greatest of the node's own values and of the images of its dependencies' values; cycles allowed, the result is the least solution. Refused: an image list without one entry per value of the order, an entry outside the order, a list that goes down, a list chooser that is not a Text column of the edge rows | `V_a = V`, a chain; `ht_a = |order|` |
 | `traverse` | not F: a bounded J and K, at most 64 rounds | | |
 
-`traverse` stays (D26 in #122): fixpoint expresses reach only by keying on (start, node), one edge row per start per edge, so its work grows with starts times edges, where `traverse` walks only the starts a change reaches: an added edge lowers depths from its far end on, a lost edge walks again each start whose walk visited an end of it. There is no `rollup` verb: a roll-up over windows is `summarize`, and a roll-up over a tree is `fixpoint`.
+`traverse` stays (D26 in #122). Fixpoint can express reach only if it keys on (start, node), with one edge row for each start for each edge. Its work then grows with starts times edges. `traverse` walks only the starts that a change reaches. An added edge lowers depths from its far end on. A lost edge walks again each start whose walk visited an end of it. There is no `rollup` verb. A roll-up over windows is `summarize`. A roll-up over a tree is `fixpoint`.
 
-The checker also refuses a `fixpoint` (R3) whose inputs are not data rows or are windowed, that names a key, value, `from` or `to` column its inputs lack, whose key is a list, a null or a relationship, or whose `from` and `to` are not of the key's type.
+The checker also refuses a `fixpoint` (R3) in these cases:
 
-After a change `fixpoint` evaluates only the changed keys and the nodes that reach them over present edges (Theorem 7.6).
+- Its inputs are not data rows, or they are windowed.
+- It names a key, value, `from` or `to` column that its inputs do not have.
+- Its key is a list, a null or a relationship.
+- Its `from` and `to` are not of the type of the key.
+
+After a change, `fixpoint` evaluates only the changed keys and the nodes that reach them over present edges (Theorem 7.6).
 
 ## Time (R8)
 
@@ -104,19 +109,25 @@ After a change `fixpoint` evaluates only the changed keys and the nodes that rea
 
 ## Late rows, rule start and memory (#185, built in #186)
 
-Ch. 6 reads a late row like any other (Def. 6.1, Thm 6.3, Cor. 6.6), takes the start of a policy from its row (Def. 6.6), and bounds the memory of a fold by a cutoff and a drain (Def. 6.7, Thm 6.10), after #122 D36 and #182 D3. This supersedes the seed at the look-back (#122 D32, #172 D1) and the drop of a key (#180). Until #186, the engine does what the rows above call "today".
+After #122 D36 and #182 D3, Ch. 6 does these three things:
 
-The language gets three additions and nothing else:
+- It reads a late row like any other (Def. 6.1, Thm 6.3, Cor. 6.6).
+- It takes the start of a policy from its row (Def. 6.6).
+- It limits the memory of a fold with a cutoff and a drain (Def. 6.7, Thm 6.10).
 
-1. **Arrival time column.** Every row of a rows input has its arrival time `arr(e)` as a column (Def. 5.1). A program that leaves late rows out says so with a `where` on it and `time`; nothing else drops a row for being late. A replay keeps the recorded arrival times.
-2. **`since` column of policy rows.** A `fold` reads the tick from which a policy row holds from a column of the row; a row without one holds from the start of the data, `since = 0` (Def. 6.6). The clock no longer stamps policy rows.
-3. **Cutoff with its patterns, written in the projection.** A default cutoff and an ordered list of patterns, each naming a graph, a projection or keys, with its own cutoff; the first match wins. A cutoff counts from the window start and is never shorter than the window plus its lateness, else the program is refused (`cut_k(n) ≥ close(n)`, Def. 6.7). Windows past it and checkpoints go to the drain, which the deployment connects to storage or a cache.
+This replaces the seed at the look-back (#122 D32, #172 D1) and the drop of a key (#180). Until #186, the engine does what the rows above call "today".
+
+The language gets three additions and nothing else.
+
+1. **Arrival time column.** Every row of a rows input has its arrival time `arr(e)` as a column (Def. 5.1). A program that leaves late rows out says so with a `where` on it and `time`. Nothing else drops a row because it is late. A replay keeps the recorded arrival times.
+2. **`since` column of policy rows.** A `fold` reads, from a column of the row, the tick from which a policy row holds. A row without this column holds from the start of the data, `since = 0` (Def. 6.6). The clock no longer stamps policy rows.
+3. **Cutoff with its patterns, written in the projection.** A default cutoff and an ordered list of patterns. Each pattern names a graph, a projection or keys, and has its own cutoff. The first match wins. A cutoff counts from the window start. It is never shorter than the window plus its lateness. If it is shorter, the engine refuses the program (`cut_k(n) ≥ close(n)`, Def. 6.7). Windows past the cutoff and checkpoints go to the drain. The deployment connects the drain to storage or a cache.
 
 ## Gaps
 
-Fixed in #159: G1 link withdrawal (D4), G2 hysteresis rows per key and window, G3 series `since` (D3), G4 exact sums.
+Fixed in #159: G1 link withdrawal (D4), G2 hysteresis rows for each key and window, G3 series `since` (D3), G4 exact sums.
 
-Found by this note (second pass, listed on #159 before code):
+This note found these gaps (second pass, listed on #159 before code):
 
 | # | Construct | What was wrong | Requirement | Now |
 |---|---|---|---|---|

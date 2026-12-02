@@ -1,12 +1,18 @@
 # Ch. 11 Storage and scale
 
-**Question.** What must a database give the engine so that the log of versions stays one line without gaps, every version can be read back, and a stopped engine can start again in exactly the state it had? And how large can the data become before one machine is not enough?
+**Question.** What must a database give the engine? The log of versions must stay one line without gaps. Every version must be readable. A stopped engine must start again in exactly the state it had. And how large can the data become before one machine is not enough?
 
-**What you can state at the end.** The structural plane asks little of a store: an append that succeeds only if the head is the expected one, all or nothing, and reads at a version. Under five stated properties of a store, S1 to S5, the log is one line without gaps, a reader that follows it misses nothing and sees nothing twice, every version can be rebuilt, and processing the same inputs again writes the same log. An engine that writes every input to a journal before it acts on it restarts from the store alone, in the state of a run that was never stopped. A large estate stays within reach of one ordered log per graph only if flows are measurements on edges, not edges, and are summed before they arrive; that rests on an estimate, not on a measurement.
+**What you can state at the end.** The structural plane asks little of a store: an append that succeeds only if the head is the expected one, all or nothing, and reads at a version. Five properties of a store are stated, S1 to S5. Under these properties:
+- the log is one line without gaps;
+- a reader that follows the log misses nothing and sees nothing twice;
+- every version can be rebuilt;
+- if the same inputs are processed again, the same log is written.
+
+If an engine writes every input to a journal before it acts on it, it restarts from the store alone, in the state of a run that was never stopped. A large estate stays within reach of one ordered log per graph only if flows are measurements on edges, not edges, and are summed before they arrive. This rests on an estimate, not on a measurement.
 
 This chapter uses canonical form (Ch. 1), the graph, its log and the four clocks (Ch. 3), patches and deltas (Ch. 4), the evaluation of Ch. 6, and series and closed windows (Ch. 7).
 
-**Running example.** The shop's master graph has a log of versions in a store. A second program, the one that computes the service graph, follows that log. The engine is stopped in the middle of the day and started again.
+**Running example.** The master graph of the shop has a log of versions in a store. A second program computes the service graph and follows that log. The engine is stopped in the middle of the day and started again.
 
 **Kinds of numbers.** Every number in 11.4 and 11.5 carries one of these labels.
 
@@ -32,7 +38,7 @@ No number of 11.4 and 11.5 is measured. The prototype's own figures are in 11.3 
 
 *Example:* service `db` was created at version 3 without owner, and given owner `t1` at version 5. Its rows are `(db, a, [3, 5))` and `(db, b, [5, ∞))`. `Q(db, 4) = a`, and `Q(db, 2) = ⊥`.
 
-**Definition 11.3 (structural storage port).** The engine reaches a store only through six operations. How the store partitions, splits large records, tracks progress, splits busy elements, follows changes, lays out pages, compacts and retries is hidden behind them.
+**Definition 11.3 (structural storage port).** The engine uses a store only through six operations. These operations hide how the store partitions data, splits large records, tracks progress, splits busy elements, follows changes, lays out pages, compacts and tries again.
 
 | Operation | Input | Output | Guarantee |
 |---|---|---|---|
@@ -43,7 +49,14 @@ No number of 11.4 and 11.5 is measured. The prototype's own figures are in 11.3 
 | `Follow` | graph, a version | the commit records after it, with their frontiers, or `Gap(lastAvailable)` | Theorem 11.5 |
 | `Seal` / `OpenSnapshot` | graph, `r` | a seal, its pages | Theorem 11.7 |
 
-Not offered, on purpose: walks of several steps, queries by the value of a property, scans of a whole graph by type (those are projections), transactions across graphs, deletion of history (keeping or dropping old data is a setting of the store). Walks and their limits run in the engine over scans of one step, so that every store gives the same answers (Theorem 11.6).
+The port does not offer these, on purpose:
+- walks of several steps;
+- queries by the value of a property;
+- scans of a whole graph by type (those are projections);
+- transactions across graphs;
+- deletion of history (a setting of the store says if old data is kept or dropped).
+
+Walks and their limits run in the engine over scans of one step. Because of this, every store gives the same answers (Theorem 11.6).
 
 **Definition 11.4 (telemetry storage port).** Measurements have their own port, because they create no versions and must not share the guarantees of `Commit`.
 
@@ -53,15 +66,15 @@ Not offered, on purpose: walks of several steps, queries by the value of a prope
 | `ReadWindow` | `(t, g)`, keys, properties, `[τ₁, τ₂)`, resolution | per `(k, p)` a series with `Complete`, `Partial(reason)` or `Unavailable` | never drops a requested key silently; late data show as `Partial` |
 | `ClosedWindows` | `(t, g)`, properties, width, a position | the closed-window records after it (Def. 7.7) | each record once, in window order; the only measurements an input of the engine may carry |
 
-**Definition 11.5 (partition key, logical partition).** Many cloud databases spread data over machines by a *partition key*. A *logical partition* is the set of items that share one value of the full partition key. Items of one logical partition can be written all or nothing (S1). The keys here have up to three levels ([cosmos-hpk]).
+**Definition 11.5 (partition key, logical partition).** Many cloud databases put data on different machines by a *partition key*. A *logical partition* is the set of items that have one value of the full partition key. Items of one logical partition can be written all or nothing (S1). The keys here have up to three levels ([cosmos-hpk]).
 
 **Definition 11.6 (index set).** The state read model keeps, for each element: its current and past versions; for each relationship that touches an entity, an adjacency item (the other end, the direction, the type, the interval); a uniqueness item `(type, target)` with the source of a relationship; and the newest evidence.
 
-**Definition 11.7 (work budget, outcome of a bounded read).** A *work budget* is a fixed limit on the rows read or the edges followed by one read. A read ends with `Complete`, `MoreAvailable`, `BudgetExhausted` or `Unavailable`. A store read that was refused for load or failed gives `Unavailable`. It never gives absence, and a page that was cut short is never evidence of absence.
+**Definition 11.7 (work budget, outcome of a bounded read).** A *work budget* is a fixed limit on the rows read or the edges followed by one read. A read ends with `Complete`, `MoreAvailable`, `BudgetExhausted` or `Unavailable`. A store read that the store refused for load, or that failed, gives `Unavailable`. It never gives absence. A page that was cut short is never evidence of absence.
 
 **Definition 11.8 (seal).** Sort the elements of `G_r` by the text of their keys (Def. 3.5) and cut the list into consecutive pages of `pageSize` elements; `pageSize` is part of the seal's description. The digest of a page is `digest` of the canonical form `enc` (Ch. 1) of the array of its pairs. The seal is `(description, pageCount, sealDigest, φ_r)` with `sealDigest = digest(enc([pageSize, [page digests…]]))`, and it records the input frontier. A page alone is not a snapshot; a snapshot is published only with its seal.
 
-**Definition 11.9 (properties of a store).** The theorems below rely on five properties of a store. Each is a documented property of Cosmos DB for NoSQL, the cloud database this chapter was first written for, unless noted. Any store behind the port must have them.
+**Definition 11.9 (properties of a store).** The theorems below use five properties of a store. Unless a note says other, each is a documented property of Cosmos DB for NoSQL, the cloud database for which this chapter was first written. Any store behind the port must have them.
 - **S1.** A batch of at most 100 operations and 2 MB on items of **one** logical partition is applied all or nothing, and sees one consistent state ([cosmos-batch], [cosmos-limits]).
 - **S2.** Creating an item whose id exists in the same logical partition fails with a conflict.
 - **S3.** Replacing or deleting an item on condition that it is unchanged fails if it changed ([cosmos-occ]).
@@ -80,7 +93,7 @@ These S1 to S5 are properties of a store. They are not the checks S1 to S4 of a 
 
 *Proof.* A commit record `c_r` has the id `c:r` in the logical partition of its part of the log, and which part holds version `r` is a function of `r` (in the cloud store, `r` shifted right by 16 bits). So every create of `c_r` meets in one partition, and by S2 at most one of them succeeds. A writer with expected head `h'` creates `c_{h'+1}, …, c_{h'+n}` in one batch where they fit, and otherwise one by one in increasing order. If the actual head is `h > h'`, the first create conflicts, and in a batch the whole group is undone by S1. If `h' = h`, the creates extend the prefix. A writer never sees `h' > h`, because it learned `h'` from committed items. A crash after the `i`-th create leaves the prefix `{1, …, h'+i}`. The records written were checked against `G_{h'}` through `G_{h'+i-1}`, which are exactly the states of their predecessors. ∎
 
-A *lease* is an item that names one writer and must be renewed; it only avoids wasted work.
+A *lease* is an item that names one writer and must be renewed. It only prevents wasted work.
 
 **Theorem 11.3 (a reader sees whole versions).** Define `Read(r, k)` for `r ≤ h`: take `Q(k, min(r, w))`, then apply the edits on `k` from the log records `w+1 … r`, in order. Then `Read(r, k) = G_r(k)`, and no reader sees a part of a version.
 
@@ -98,11 +111,11 @@ A *lease* is an item that names one writer and must be renewed; it only avoids w
 
 **Theorem 11.6 (processing again writes the same log).** Assume (i) the evaluator is a deterministic function of the ordered inputs, the pinned definitions and the inputs of logical time (Theorem 6.3); (ii) every read of the store returns a value that is a function of `(graph, version, key)` (a read that answers `Unavailable` is not, so the adapter tries it again until it answers), with every result of several rows in the canonical order of keys and with places to continue that do not depend on how the store lays the data out; (iii) every writer of the graph evaluates the one recorded input sequence of the graph from the same initial state (in particular, when there is one writer). Then the sequence of commit records of the graph is a function of the ordered inputs, the pinned definitions and the inputs of logical time.
 
-The proof has been read, not checked by a program. A replicated state machine that is deterministic, started in the same state and given the same requests in the same order gives the same outputs ([schneider1990]); the proof below does not use that result. Hypothesis (ii) is a duty of each store adapter.
+A person has read the proof. A program has not checked it. A replicated state machine gives the same outputs if it is deterministic, starts in the same state and gets the same requests in the same order ([schneider1990]). The proof below does not use that result. Hypothesis (ii) is a duty of each store adapter.
 
 *Proof.* By induction on the number `n` of inputs consumed: the commit records `c_1 … c_{h_n}` and the state `σ_n` of the evaluator are functions of the first `n` inputs. For `n = 0` the log is empty and the state initial. Let the evaluator consume input `i_{n+1}` in state `σ_n`. The store reads of the step return `Read(r, k) = G_r(k)` (Theorem 11.3), and `G_r` is a function of `c_1 … c_r` (Theorem 3.1), hence of the first `n` inputs by the induction hypothesis. By (ii) a result of several rows arrives in canonical order and continues the same way whatever the layout, so the whole sequence of values that the evaluator sees in the step is a function of the first `n` inputs. By (i) the next state `σ_{n+1}` and the edit set are functions of `σ_n`, `i_{n+1}` and those values. If the edit set is empty there is no commit. Otherwise the writer creates `c_{h_n + 1}` with the expected head `h_n`. By Theorem 11.2 the create succeeds iff the head is `h_n`. If it fails with a conflict (S2), another writer created the record first; by (iii) and this induction that writer computed the same record, so the log holds the claimed record and the writer continues from it. A call to the store that fails for another reason is tried again, and S2 makes the retry harmless. In every case `c_{h_n + 1}` is the function claimed. ∎
 
-*Without (iii).* Two writers that are given different input sequences still build one line of versions (Theorem 11.2), but which writer's record lands at a version depends on timing, and the log is a function of neither sequence. The writer's lease is what keeps (iii) true in practice.
+*Without (iii).* Two writers that get different input sequences still build one line of versions (Theorem 11.2). But the timing decides which record of which writer is at a version, and the log is a function of neither sequence. In practice, the lease of the writer keeps (iii) true.
 
 **Theorem 11.7 (a seal depends on the state only).** `sealDigest` is a function of `G_r` and `pageSize` only. For equal `pageSize`, two seals have equal digests iff the graphs are equal, unless `H` has a collision.
 
@@ -114,9 +127,9 @@ The proof has been read, not checked by a program. A replicated state machine th
 
 ## 11.3 Journal and restart
 
-The log of commits says what the engine did. To start again in the same state, the engine also needs what it was given.
+The log of commits shows what the engine did. To start again in the same state, the engine also needs what it got as input.
 
-**Definition 11.10 (journal).** The *journal* of a space is the ordered sequence of everything that entered it: batches of input rows (as canonical JSON with their columns, weights and presence, so that they do not depend on the running program), advances of logical time, losses, commits of definitions, and an end marker. Each entry is written before the engine sees it, so a crash leaves at most one entry that the log of commits has not caught up with. The journal is kept in the same store as the log of commits.
+**Definition 11.10 (journal).** The *journal* of a space is the ordered sequence of everything that entered it: batches of input rows (as canonical JSON with their columns, weights and presence, so that they do not depend on the running program), advances of logical time, losses, commits of definitions, and an end marker. Each entry is written before the engine sees it. A crash thus leaves at most one entry that the log of commits has not caught up with. The journal is kept in the same store as the log of commits.
 
 **Proposition 11.9 (a restart reproduces the state).** Started on a store that has a journal, and given nothing else, a space processes the journal in order through a fresh engine. It computes every commit again, compares it with the stored commit at that version, and appends a computed commit that the stored log does not hold yet. A difference refuses the start, and so does a stored log that ends inside one computed group of patches. The space then serves the sequence numbers, heads, state digest and description of the space after the last entry of the journal. After a clean stop that is the state before the stop. After a kill it is the state that a run that was never killed has after that entry, provided the store writes a group of commits all or nothing; the kill may have cut short the writing of its commits. On the Cosmos store a group of more than 100 records, or one that spans two parts of the log, is written as several batches (11.6); a kill between them leaves a log that ends inside a computed group, and the start is refused.
 
@@ -127,13 +140,17 @@ The log of commits says what the engine did. To start again in the same state, t
 
 *Proof.* By J1 the journal is the recorded input sequence of the run up to the stop. By J2 and Theorem 6.3 the output log of every graph is a function of that sequence and of the pinned definitions, which the journal holds. A fresh engine that reads the journal in order therefore produces the same output log, and with J3 the same commits at the same versions. Heads, the state digest (Theorem 3.3), the description of the space and the sequence numbers are functions of the output log and of the journaled numbers of drafts, so they are the same. The comparison with the stored commits can fail only if the store and the journal disagree, and then the start is refused. ∎
 
-The proof has been read, not checked by a program. J1 is not tested under a kill of the process, and no test generates the points at which a run stops.
+A person has read the proof. A program has not checked it. J1 is not tested under a kill of the process, and no test generates the points at which a run stops.
 
-*Tested on examples,* on the fixtures, with the store in memory and on a file database: the digest, the description of the space and the sequence numbers are equal after a restart; a reader that resumes after event `N` receives exactly the events it missed, byte for byte; a commit of definitions survives a restart, and the space accepts input after it; a store whose journal lost its last input is refused (on the file database only).
+*Tested on examples,* on the fixtures, with the store in memory and on a file database. The tests show:
+- the digest, the description of the space and the sequence numbers are equal after a restart;
+- a reader that resumes after event `N` receives exactly the events it missed, byte for byte;
+- a commit of definitions survives a restart, and the space accepts input after it;
+- a store whose journal lost its last input is refused (on the file database only).
 
 *Measured,* by the authors, on a fixture of deployment health served with the file database, stopped, and started again from the store alone: all 17 entries of the journal are processed, 24 versions of 9 graphs are computed again and compared with the stored log, and the sequence number, the version of the catalog, the state digest, the description of the space and the report document with its digest are the same before and after, without a seal and with one taken at entry 10. The journals of both real recordings restart to a byte-equal description of the space in 6 to 8 s.
 
-Not stored: drafts (a draft is the workspace of one person; its numbers are kept so that later numbers do not move), the ring of recent measurements beyond what processing again computes, and the readers that follow the space. A recording is not resumed: a journal that ends before its end marker is closed on start. A live input (Ch. 10, 10.6) adds four kinds of entry: its start with its settings, each envelope with the position of its source, a position alone for a record that is a duplicate or not an envelope, and each cut between steps. Without a seal, a restart costs time in proportion to the length of the journal.
+Not stored: drafts (a draft is the workspace of one person; its numbers are kept so that later numbers do not move), the ring of recent measurements beyond what processing again computes, and the readers that follow the space. A recording is not resumed: a journal that ends before its end marker is closed on start. A live input (Ch. 10, 10.6) adds four kinds of entry: its start with its settings, each envelope with the position of its source, a position alone for a record that is a duplicate or not an envelope, and each cut between steps. Without a seal, the time for a restart is in proportion to the length of the journal.
 
 **Definition 11.11 (state seal).** A *state seal* at journal position `n` is a compressed copy of the whole state of the space after the first `n` entries: the engine's tables of strings and identities and its windows of measurements; for each graph its elements, its output and the state of every operator; the served history, the catalog history, the texts of the definitions, the state of the adapters and, in a live run, the positions and the last 20,000 delivery keys. It carries a description: `n`, the identity of the build of the engine, the digest of the kernel, the state digest, the digest of the catalog, the texts of the definitions and the heads. It is stored next to the journal, written so that an incomplete seal is no seal. The latest two are kept, and one is taken every 5,000 entries by default. A seal names its format, now version 2 (the pairs of a `mean` or a `last`, Ch. 7, 7.6, are part of the state); a seal of another format is refused with both versions named, and the journal is processed whole. It is not the seal of Def. 11.8, which is a set of pages of one graph at one version and is not built.
 
@@ -143,7 +160,7 @@ Not stored: drafts (a draft is the workspace of one person; its numbers are kept
 
 *Proof.* By Proposition 11.9 the state after `n` entries is a function of those entries. By SL1 the loaded state is that state, as far as the entries after `n` can see. Processing the rest from equal states with the same inputs gives equal results (Theorem 6.3), so the space at the end equals the space of a restart that processes the whole journal. ∎
 
-The proof has been read, not checked by a program. The engine checks SL1 only through the state digest, which covers the graph states and the measurements and not every part (the tables of strings and identities, the counts of support). SL1 is tested on examples; a generated test is wanted. *Tested:* a restart from a seal processes only the rest of the journal and gives the same space, in memory and on the file database; the space then continues as after a full restart; a seal that does not check out is refused and the journal is processed whole; a commit of definitions before the seal survives; the commits after the seal are checked against the store; and a copy loaded into a fresh engine saves to the same bytes, and the engine continues like the original, at several points of the fixtures. Tested refusals are a wrong sealed digest, another build, and bytes cut short. Damage that leaves the state digest equal was not tested.
+A person has read the proof. A program has not checked it. The engine checks SL1 only through the state digest, which covers the graph states and the measurements and not every part (the tables of strings and identities, the counts of support). SL1 is tested on examples; a generated test is wanted. *Tested:* a restart from a seal processes only the rest of the journal and gives the same space, in memory and on the file database; the space then continues as after a full restart; a seal that does not check out is refused and the journal is processed whole; a commit of definitions before the seal survives; the commits after the seal are checked against the store; and a copy loaded into a fresh engine saves to the same bytes, and the engine continues like the original, at several points of the fixtures. Tested refusals are a wrong sealed digest, another build, and bytes cut short. Damage that leaves the state digest equal was not tested.
 
 *What it does not check.* The commits at or before `n` are not computed again on a restart from a seal, so their agreement with the stored log rests on the state digest of the seal, not on a comparison. A seal written by one build is refused by every other build, so the first restart after a new build processes the whole journal. The authors showed this on a fixture journal of 17 entries with a seal at entry 10: deleting entry 5, an input before the seal, leaves a restart from the seal that succeeds and serves the same description of the space as before; its start message says how many versions came from the seal and that the 10 entries before it were not read. A separate check of the whole journal ignores seals: it processes every entry, compares every computed commit with the stored log, checks the state at the seal's position against the seal's digest, and refuses this journal at version 3 of the master graph. A full check of a journal therefore costs as much as a restart without a seal.
 
@@ -160,7 +177,7 @@ The proof has been read, not checked by a program. The engine checks SL1 only th
 | group with min or max | needs a multiset per group | `O(\|Δ\| log n)` | multiset per group |
 | traverse | nested streams | by iterations | in proportion to the iterations |
 
-**Fact 11.2 (what breaks "work in proportion to the change", lit).** With an index on the join key, the cost of `I(a) × Δb` is the sum of the numbers of matches of the keys in `Δb`. A flow that touches a *hub*, an element with very many edges (the name service, the entry point of a cluster, the Kubernetes interface), joins its whole neighbourhood. For conjunctive queries without self-joins, constant time per update with constant delay between answers exists exactly for the *q-hierarchical* queries; for the others, no algorithm has time per update `O(n^{1/2−ε})` together with delay `O(n^{1−ε})` between answers, under a standard conjecture of complexity theory, the OMv conjecture ([berkholz2017], [henzinger2015]). A pattern of two steps `(a)-[x]->(b)-[y]->(c)` reduced to `(a, c)` is not q-hierarchical. The checker should therefore classify the patterns it maintains and attach limits that depend on degree, instead of promising `O(|Δ|)`. This is not built.
+**Fact 11.2 (what breaks "work in proportion to the change", lit).** With an index on the join key, the cost of `I(a) × Δb` is the sum of the numbers of matches of the keys in `Δb`. A flow that touches a *hub*, an element with very many edges (the name service, the entry point of a cluster, the Kubernetes interface), joins its whole neighbourhood. For conjunctive queries without self-joins, constant time per update with constant delay between answers exists exactly for the *q-hierarchical* queries; for the others, no algorithm has time per update `O(n^{1/2−ε})` together with delay `O(n^{1−ε})` between answers, under a standard conjecture of complexity theory, the OMv conjecture ([berkholz2017], [henzinger2015]). A pattern of two steps `(a)-[x]->(b)-[y]->(c)` reduced to `(a, c)` is not q-hierarchical. The checker should therefore classify the patterns that it maintains and attach limits that depend on degree. It should not promise `O(|Δ|)`. This is not built.
 
 **Fact 11.3 (sharing, lit).** Maintained state that is indexed, shared and kept in several versions improved response time and resources for concurrent queries by about an order of magnitude on one system ([mcsherry2020]). Here the adjacency index of the hot graph is that shared state for the master graph. A stacked projection pays for the change of its input, not for the change of the master.
 
@@ -168,7 +185,7 @@ The proof has been read, not checked by a program. The engine checks SL1 only th
 
 **Consequences for the design.**
 - Relationships of containment (pod to machine, pod to namespace, resource to resource group) form a forest along customer, cluster or subscription, namespace or resource group. A key of locality along that forest leaves them nearly uncut. Relationships of flows are the cut: calls across namespaces and clusters, and hubs.
-- Engines shard by `(customer, cluster)` so that the state of joins stays local. Relationships across clusters travel as patches.
+- Engines shard by `(customer, cluster)`, so that the state of joins stays local. Relationships across clusters travel as patches.
 - Hubs split their adjacency list into buckets.
 
 ### Estimate for a large estate (assumption unless labelled)
@@ -206,12 +223,12 @@ Under A1 to A5 and the estimate, the master graph changes at tens of versions pe
 
 ## 11.5 Stores
 
-**Choice of store** (the evaluation of each store against its documentation is in the research notes):
+**Choice of store** (the research notes give the evaluation of each store against its documentation):
 - *Structural plane, in the cloud:* Cosmos DB for NoSQL, because it has S1 to S4: a batch that is all or nothing within one logical partition, a create that fails on an existing id, a replace on condition, a stream of changes, and partition keys of several levels led by the customer. Object storage holds sealed pages and archived parts of the log. A relational database (PostgreSQL) is the fallback: one transaction per commit, at the cost of one primary machine.
 - *Structural plane, locally:* SQLite, a database in one file, with one transaction per commit.
 - *Measurements:* a ring of recent values per series in memory; a database for time series (Azure Data Explorer) for history and roll-ups; and reading through to the measurement systems that already hold a series, for presentation only. A graph database that cannot commit several rows all or nothing, or that is read only, was rejected for the structural plane.
 
-**The commit in a cloud store.** The commit record of version `r` is an item `c:r` in the log's partition for the graph. Version `r` is committed when that item exists. Records for several versions go in one batch, all or nothing (S1). In this design the identity bindings that a commit creates are written before its record, and a binding without a record is treated as absent. A patch too large for one item is written first as chunks, which no reader sees without the record. Version rows are written after the commit, one batch per element (Theorem 11.4), and the version `w` up to which they are written moves forward afterwards. Readers of the engine never wait for that: the engine evaluates against its hot graph, and a reader of the store uses Theorem 11.3. Each output graph has its own log and commits independently; there is no atomicity across projections.
+**The commit in a cloud store.** The commit record of version `r` is an item `c:r` in the log's partition for the graph. Version `r` is committed when that item exists. Records for several versions go in one batch, all or nothing (S1). In this design the identity bindings that a commit creates are written before its record, and a binding without a record is treated as absent. A patch too large for one item is written first as chunks, which no reader sees without the record. Version rows are written after the commit, one batch per element (Theorem 11.4), and the version `w` up to which they are written moves forward afterwards. Readers of the engine do not wait for that. The engine evaluates against its hot graph, and a reader of the store uses Theorem 11.3. Each output graph has its own log and commits independently; there is no atomicity across projections.
 
 ```mermaid
 flowchart TD
@@ -239,7 +256,7 @@ flowchart TD
 
 **The hot graph** (design parameters, for the benchmarks of Ch. 13). Every id is mapped to a small integer through a table that only grows; strings appear only at the edges of the program. Entities are stored as columns, one per property, which avoids interpreting row by row (one to two orders of magnitude over earlier engines on a standard benchmark of queries, lit, [boncz2005]). Adjacency is a sorted base plus, per vertex, a log of changes whose entries carry the versions at which they were created and ended, merged into the base in the background ([zhu2020], [deleo2021]). A reader pins a version and filters the changes by `from ≤ r < to`, which copies nothing. Queues between the parts of the engine are bounded. Structural inputs are never dropped. The ring of measurements may drop the oldest values under overload, with a counter of losses that marks the affected windows `Partial` (Def. 7.7).
 
-None of the experiments that would settle the risks of this design on a real cloud account (rate of commits per partition, cost per write, delay before version rows are written, size of hubs, fault injection, two writers) has been run; they are listed in the research notes.
+No one has run the experiments that would settle the risks of this design on a real cloud account. These are the rate of commits per partition, the cost per write, the delay before version rows are written, the size of hubs, fault injection and two writers. The research notes list them.
 
 ## 11.6 What the prototype does differently
 

@@ -1,18 +1,23 @@
 # Ch. 13 Performance
 
-**Question.** How fast must the engine be, how much memory may it use, and how is a claim about speed decided rather than asserted?
+**Question.** How fast must the engine be? How much memory can it use? How does a rule decide a claim about speed, so that the claim is not only an assertion?
 
-**What you can state at the end.** The target of gate 1c is one million master nodes on one machine of 16 GB, with memory, throughput, collection pauses and latencies inside stated limits. A second run at one million master nodes, after the efficiency work, is within the limits for peak memory and collection pauses, about 13 percent over the limit for live memory and about 1.8 times over the limit for throughput; the close of a telemetry window is not within its limit yet. Before that target existed, fourteen hypotheses H1 to H14 were written against an estate of 750,000 entities, each with a benchmark and a rule that refutes it. A status is decided by a written rule and holds only for a named configuration: a store, a machine and its load. By that rule three hypotheses are supported, each for one configuration; one has no status for the store it names; the rest are met in one run, or not met, or not measured. Four cost statements are proved: a join costs in proportion to what it produces; grouping commits lowers the cost per commit; a chain of stages runs at most at the rate of its slowest stage; and latency budgets of stacked steps add up by a union bound.
+**What you can state at the end.** The target of gate 1c is one million master nodes on one machine of 16 GB. Memory, throughput, collection pauses and latencies must be inside stated limits. The authors did a second run at one million master nodes, after the efficiency work. It is within the limits for peak memory and collection pauses. It is about 13 percent over the limit for live memory. It is about 1.8 times over the limit for throughput. The close of a telemetry window is not yet within its limit. Before that target existed, the authors wrote fourteen hypotheses H1 to H14 against an estate of 750,000 entities. Each has a benchmark and a rule that refutes it. A written rule decides a status. A status is true only for a named configuration: a store, a machine and its load. By that rule, three hypotheses are supported, each for one configuration. One has no status for the store that it names. The rest are met in one run, or not met, or not measured. Four cost statements are proved:
+
+- A join costs in proportion to what it produces.
+- Grouping commits lowers the cost for each commit.
+- A chain of stages runs at most at the rate of its slowest stage.
+- Latency budgets of stacked steps add up by a union bound.
 
 This chapter uses the log of versions (Ch. 3), the size of patches (Ch. 4), the evaluation step by step (Ch. 6), closed windows and thresholds (Ch. 7), and the stores, the estimate of a large estate and the hot graph of Ch. 11.
 
-**Running example.** The shop's master graph receives the records of its cluster. How many records per second can it accept? How long after a record arrives is the new version there? How long does the service graph take to follow? How much memory does it take to hold everything?
+**Running example.** The master graph of the shop receives the records of its cluster. How many records each second can it accept? How long after a record arrives is the new version there? How long does the service graph take to follow? How much memory does it need to hold everything?
 
 ## 13.1 The target of gate 1c, and what the hypotheses are
 
-**The target.** Gate 1c of the research plan is 1 million master nodes on one machine of 8 cores and 16 GB, with persistence that does not depend on one store and that scales.
+**The target.** Gate 1c of the research plan is 1 million master nodes on one machine of 8 cores and 16 GB. The persistence must not depend on one store, and it must scale.
 
-**The limits.** The first statement of the target, in the study of compute and memory efficiency, gave budgets per unit derived from the machine: 2.2 KB of memory per master node (2.2 GB steady, 14 percent of the machine), 2 µs of work per input record (which assumed binary or pre-aggregated input) and 1 KB allocated per input record (a stand-in for the pressure on the collector). After the first run at one million master nodes they were replaced by the limits the machine and the user actually set. The budgets per structure of that study (bytes per hot element, per interned text, per telemetry window) remain as guidance for where to look, not as limits.
+**The limits.** The first statement of the target, in the study of compute and memory efficiency, gave budgets for each unit. They came from the machine: 2.2 KB of memory for each master node (2.2 GB steady, 14 percent of the machine), 2 µs of work for each input record (which assumed binary or pre-aggregated input) and 1 KB allocated for each input record (a stand-in for the pressure on the collector). After the first run at one million master nodes, the limits that the machine and the user actually set replaced them. The budgets for each structure in that study (bytes for each hot element, for each interned text, for each telemetry window) stay as guidance for where to look. They are not limits.
 
 | Limit | Value at 10⁶ master nodes | Why |
 |---|---|---|
@@ -25,7 +30,7 @@ This chapter uses the log of versions (Ch. 3), the size of patches (Ch. 4), the 
 | commit to an open view | p99 at most 500 ms | as above |
 | restart to live | at most 30 s | as above |
 
-**Two runs against them.** Both runs replay the same input of 1,000,006 master nodes: a synthetic estate of 55,046 namespaces, 240,001 active pod pairs and 220,184 endpoint flows per minute, ten minutes, 8.16 million records, with the memory store on a laptop of 10 cores and 64 GB. The first run was made before the limits were set, the second after the efficiency work that followed it. Other work on the machine was paused but not stopped (load average 20 to 94), so it is not the reference hardware, times are pessimistic, and one run is not a distribution; bytes do not depend on the load.
+**Two runs against them.** Both runs replay the same input of 1,000,006 master nodes. It is a synthetic estate of 55,046 namespaces, 240,001 active pod pairs and 220,184 endpoint flows each minute, for ten minutes, with 8.16 million records. The memory store ran on a laptop of 10 cores and 64 GB. The authors made the first run before they set the limits. They made the second run after the efficiency work that followed it. Other work on the machine was paused but not stopped (load average 20 to 94). The machine is therefore not the reference hardware, the times are pessimistic, and one run is not a distribution. Bytes do not depend on the load.
 
 | Limit | First run | Second run | Against the limit |
 |---|---|---|---|
@@ -35,9 +40,9 @@ This chapter uses the log of versions (Ch. 3), the size of patches (Ch. 4), the 
 | collection pauses | 4 percent | 1 percent; allocation 8.3 KB per record | met |
 | close of a telemetry window | 12 advances in 170 to 219 s | 12 advances in 177 to 190 s | not met; measured as a whole, not as a p99 |
 
-The largest shares of the bytes per master node in the second run are the telemetry store (1.0 KB), the state of joins (0.9 KB), the interned strings (0.8 KB), traversals (0.6 KB) and groups (0.5 KB). Between the runs every structure became smaller in the same way: a stored value takes the width it needs, a text is a code of the interner, an input read twice is stored once, and an operator keeps only what a change needs.
+In the second run, the largest shares of the bytes for each master node are the telemetry store (1.0 KB), the state of joins (0.9 KB), the interned strings (0.8 KB), traversals (0.6 KB) and groups (0.5 KB). Between the runs, every structure became smaller in the same way. A stored value takes the width that it needs. A text is a code of the interner. The system stores an input that it reads twice only once. An operator keeps only what a change needs.
 
-**What H1 to H14 are.** They were written before the gate, against a reference estate of about 750,000 entities (Ch. 11, 11.4), a machine of 8 cores and 32 GB, and Cosmos DB as the store. They and their measurements stay as the record against that estate. None of them is a budget per element.
+**What H1 to H14 are.** The authors wrote them before the gate. They are for a reference estate of about 750,000 entities (Ch. 11, 11.4), a machine of 8 cores and 32 GB, and Cosmos DB as the store. They and their measurements stay as the record against that estate. None of them is a budget for each element.
 
 | Hypothesis | Carries over to gate 1c | Why |
 |---|---|---|
@@ -52,17 +57,17 @@ The largest shares of the bytes per master node in the second run are the teleme
 | H11 time of a definition edit, H14 cost of a join | yes | figures of the engine, not measured |
 | H13 delay before version rows are written | no | it measures a step that no store of the prototype has |
 
-A hypothesis is neither a claim nor a result. 13.6 reports what the prototype measured against each.
+A hypothesis is not a claim and not a result. 13.6 reports what the prototype measured against each.
 
 ## 13.2 Definitions
 
-**Definition 13.1 (load).** Called the *load* here, to keep it apart from the workload of Ch. 7. `W = (E, ρ, Σ, f, d)` with
+**Definition 13.1 (load).** This chapter calls it the *load*, to keep it apart from the workload of Ch. 7. `W = (E, ρ, Σ, f, d)` with
 - `E`: the size of the estate (entities, relationships, projections);
-- `ρ`: the rate of events per source (pages and changes of the Azure resource list, the Kubernetes watch, flows of the network observer, network logs, measurements);
-- `Σ`: the number of series of measurements and their resolution;
+- `ρ`: the rate of events for each source (pages and changes of the Azure resource list, the Kubernetes watch, flows of the network observer, network logs, measurements);
+- `Σ`: the number of series of measurements, and their resolution;
 - `f`: the share of inputs that change graph data;
 - `d`: the depth of the stack, the longest path from the master in the graph space.
-The reference load is the estimate of Ch. 11 (11.4), in which every input is an assumption.
+The reference load is the estimate of Ch. 11 (11.4). Every input in it is an assumption.
 
 **Definition 13.2 (metrics).**
 
@@ -81,11 +86,11 @@ The reference load is the estimate of Ch. 11 (11.4), in which every input is an 
 | M11 | time of a definition edit | s |
 | M12 | delay before version rows are written (Ch. 11) | s |
 
-A *percentile* p99 is the value below which 99 percent of the measured times lie.
+A *percentile* p99 is the value that 99 percent of the measured times are below.
 
-**Definition 13.3 (tier).** A tier is `(scale factor over the reference load, reference machine, table of targets)`. Tier 1 is the reference load. Targets exist for tier 1 only.
+**Definition 13.3 (tier).** A tier is `(scale factor over the reference load, reference machine, table of targets)`. Tier 1 is the reference load. Only tier 1 has targets.
 
-**Definition 13.4 (reference machine).** One machine of 8 cores and 32 GB per graph space (assumption), and a Cosmos DB account with throughput bought in advance for the log of the master (Ch. 11, 11.5). The exact machine types, regions, throughput and consistency are to be fixed at the first run and written into every result. **No result is valid for this reference without them.** No run so far was on it.
+**Definition 13.4 (reference machine).** One machine of 8 cores and 32 GB for each graph space (assumption), and a Cosmos DB account with throughput that the user buys in advance for the log of the master (Ch. 11, 11.5). The authors must fix the exact machine types, regions, throughput and consistency at the first run and write them into every result. **No result is valid for this reference without them.** No run so far was on it.
 
 **Definition 13.5 (hypothesis).** `Hn = (target, benchmark Bn, rule of refutation)`. Its status is one of `hypothesis`, `supported`, `refuted`, `inconclusive` (13.5).
 
@@ -93,46 +98,46 @@ A *percentile* p99 is the value below which 99 percent of the measured times lie
 
 `cost(input) = parse + identity lookup + Σ_ops cost_op(Δ) + commit / groupSize`
 
-with `cost_op` from Fact 11.1, an identity lookup in constant time in the binding set, and `commit` one batch of the store per group of commits (Ch. 11).
+`cost_op` comes from Fact 11.1. An identity lookup takes constant time in the binding set. `commit` is one batch of the store for each group of commits (Ch. 11).
 
 ## 13.3 Cost theorems
 
-**Theorem 13.1 (a join costs in proportion to what it produces).** Let `a` and `b` be indexed by the join key, and let `d_a` and `d_b` be the largest numbers of rows of their integrals that share a key. One step of an incremental join on changes `Δa, Δb` costs `|Δa| + |Δb|` lookups in the indexes plus the number of rows produced, and the number of rows produced is at most `|Δa|·d_b + |Δb|·d_a + |Δa|·|Δb|`.
+**Theorem 13.1 (a join costs in proportion to what it produces).** Let `a` and `b` have indexes by the join key. Let `d_a` and `d_b` be the largest numbers of rows of their integrals that share a key. One step of an incremental join on changes `Δa, Δb` costs `|Δa| + |Δb|` lookups in the indexes plus the number of rows that it produces. The number of rows that it produces is at most `|Δa|·d_b + |Δb|·d_a + |Δa|·|Δb|`.
 
-It is proved relative to the rule of [budiu2023] for bilinear operators, cited in Theorem 6.1: `(a ⋈ b)^Δ = Δa ⋈ Δb + z⁻¹(I(a)) ⋈ Δb + Δa ⋈ z⁻¹(I(b))`, where `z⁻¹` delays a stream by one position.
+The proof is relative to the rule of [budiu2023] for bilinear operators, cited in Theorem 6.1: `(a ⋈ b)^Δ = Δa ⋈ Δb + z⁻¹(I(a)) ⋈ Δb + Δa ⋈ z⁻¹(I(b))`, where `z⁻¹` delays a stream by one position.
 
-*Proof.* Each of the three terms is a join between a change and an indexed set. An index finds the matching rows of the other side with one lookup per row of the change, and listing the matches costs their number. For a row `y` of a change with key `κ`, the number of matches in `I(a)` is `deg_a(κ) ≤ d_a`. Summing gives the stated bounds. ∎
+*Proof.* Each of the three terms is a join between a change and an indexed set. An index finds the matching rows of the other side with one lookup for each row of the change. The list of the matches costs their number. For a row `y` of a change with key `κ`, the number of matches in `I(a)` is `deg_a(κ) ≤ d_a`. The sum gives the stated bounds. ∎
 
-*Example:* a new call from a pod of `web` to `api` is one row of `Δa`. If `api` has 3 pods, the join with the `Backs` facts produces 3 rows at most. A change that touches a *hub*, an element with `d` edges, costs `Θ(d)` produced rows (Fact 11.2).
+*Example:* a new call from a pod of `web` to `api` is one row of `Δa`. If `api` has 3 pods, the join with the `Backs` facts produces at most 3 rows. A change that touches a *hub*, an element with `d` edges, costs `Θ(d)` produced rows (Fact 11.2).
 
-**Proposition 13.2 (grouping commits lowers the cost per commit).** Let a batch of the store with `n` versions cost `C(n) = α + β·n`, where `α` is the cost per batch and `β` the cost per version, for `n ≤ n_max = min(100, ⌊2 MB / size of a version⌋)` (S1, Ch. 11). Then the cost per version `β + α/n` decreases strictly in `n` and is smallest at `n_max`. The first version of a group waits until the group is full or a deadline passes, so the size of a group trades time against cost.
+**Proposition 13.2 (grouping commits lowers the cost per commit).** Let a batch of the store with `n` versions cost `C(n) = α + β·n`. `α` is the cost for each batch and `β` is the cost for each version, for `n ≤ n_max = min(100, ⌊2 MB / size of a version⌋)` (S1, Ch. 11). Then the cost for each version `β + α/n` decreases strictly in `n` and is smallest at `n_max`. The first version of a group waits until the group is full or a deadline passes. The size of a group therefore trades time against cost.
 
-*Proof.* With `α > 0`, `β + α/n` decreases strictly in `n`. ∎ This is proved arithmetic on a model of cost; `α` and `β` are not measured, so whether the model fits a store is open.
+*Proof.* With `α > 0`, `β + α/n` decreases strictly in `n`. ∎ This is proved arithmetic on a model of cost. No one measured `α` and `β`, so it is open if the model fits a store.
 
-**Theorem 13.3 (a chain of stages).** Consider stages `1 … m` (acceptance, evaluation, commit, each step of projection) with service rates `μ_i` records per second. With bounded queues that make their producers wait, the sustained rate is at most `min_i μ_i`. With unbounded queues, a stage whose arrival rate `λ_i` exceeds `μ_i` builds a backlog at a rate of at least `λ_i − μ_i`. A projection that processes its inputs one after another has `μ ≤ 1 / s̄`, where `s̄` is its mean service time per record or group.
+**Theorem 13.3 (a chain of stages).** Consider stages `1 … m` (acceptance, evaluation, commit, each step of projection) with service rates `μ_i` records each second. With bounded queues that make their producers wait, the sustained rate is at most `min_i μ_i`. With unbounded queues, a stage with an arrival rate `λ_i` that is more than `μ_i` builds a backlog at a rate of at least `λ_i − μ_i`. A projection that processes its inputs one after another has `μ ≤ 1 / s̄`. `s̄` is its mean service time for each record or group.
 
-*Proof.* What arrives either leaves or waits: the backlog of stage `i` changes at `λ_i` minus the rate of departure, which is at least `λ_i − μ_i`. With queues that make producers wait, a producer cannot go faster than its consumer leaves, so every stage runs at most at the slowest rate. One-at-a-time processing serves one record or group at a time, so its rate of departure is at most the reciprocal of the mean service time. ∎
+*Proof.* What arrives either leaves or waits. The backlog of stage `i` changes at `λ_i` minus the rate of departure, which is at least `λ_i − μ_i`. With queues that make producers wait, a producer cannot go faster than its consumer leaves. So every stage runs at most at the slowest rate. One-at-a-time processing serves one record or group at a time. Its rate of departure is therefore at most the reciprocal of the mean service time. ∎
 
-*Consequence for H1.* 5,000 records per second through one evaluator that works one record at a time needs a mean service time of at most 200 µs per record, the share of commits included. More speed comes from many graphs (one per customer and cluster, Ch. 11), not from inside one projection.
+*Consequence for H1.* 5,000 records each second through one evaluator that works one record at a time needs a mean service time of at most 200 µs for each record, with the share of commits included. More speed comes from many graphs (one for each customer and cluster, Ch. 11). It does not come from inside one projection.
 
-**Theorem 13.4 (budgets of stacked steps add up).** Let `L = X₁ + … + X_d` with `P(X_j > q_j) ≤ ε_j`. Then `P(L > q₁ + … + q_d) ≤ ε₁ + … + ε_d`. Hence, for a stack of `d` steps: if every step meets its budget `q` at the quantile `1 − 0.01/d`, then `d·q` is a budget for the whole stack at p99; and if every step meets `q` only at p99, then `d·q` is guaranteed only at the quantile `1 − 0.01·d`.
+**Theorem 13.4 (budgets of stacked steps add up).** Let `L = X₁ + … + X_d` with `P(X_j > q_j) ≤ ε_j`. Then `P(L > q₁ + … + q_d) ≤ ε₁ + … + ε_d`. Hence, for a stack of `d` steps: if every step meets its budget `q` at the quantile `1 − 0.01/d`, then `d·q` is a budget for the whole stack at p99. If every step meets `q` only at p99, then `d·q` is guaranteed only at the quantile `1 − 0.01·d`.
 
-*Proof.* If `L > Σ q_j`, then at least one `X_j > q_j`, since otherwise the sum would be at most `Σ q_j`. The union bound gives the claim. ∎
+*Proof.* If `L > Σ q_j`, then at least one `X_j > q_j`. If not, the sum is at most `Σ q_j`. The union bound gives the claim. ∎
 
-*Example:* take a stack of projections four deep. If each step meets 1 s at p99, the whole stack meets 4 s only at the 96th percentile. To have 4 s at p99, each step must meet 1 s at the quantile 0.9975.
+*Example:* take a stack of projections four deep. If each step meets 1 s at p99, the whole stack meets 4 s only at the 96th percentile. To get 4 s at p99, each step must meet 1 s at the quantile 0.9975.
 
-**Claim 13.5 (cost of a read of the hot graph).** Take the layout of the hot graph designed in Ch. 11 (11.5): small integer handles from a table of interned ids, one column per property in fixed segments, and adjacency as a sorted base plus, per vertex, a log of changes that only grows, each entry with an interval of versions.
-- (a) A read of one property of an element by its handle at the published base costs two array accesses, a segment and an offset. From an id it costs one lookup in the table first: a hash of the id, and an expected constant number of probes in a table whose load is bounded.
-- (b) A read at a pinned version also inspects the entries of that element's log that are not yet merged into the base: `O(1 + ℓ_k)` for `ℓ_k` such entries.
-- (c) A scan of the neighbours of a vertex `v` at a pinned version visits `deg_base(v) + L_v` entries, each tested against the pinned version in constant time, where `deg_base(v)` is the length of the slice of `v` in the base and `L_v` the length of its log. With the log kept below a merge threshold `θ`, that is `O(deg(v) + θ)`.
+**Claim 13.5 (cost of a read of the hot graph).** Take the layout of the hot graph in the design of Ch. 11 (11.5). It has small integer handles from a table of interned ids. It has one column for each property, in fixed segments. Adjacency is a sorted base plus, for each vertex, a log of changes that only grows. Each entry has an interval of versions.
+- (a) A read of one property of an element by its handle at the published base costs two array accesses, a segment and an offset. From an id, it first costs one lookup in the table: a hash of the id, and an expected constant number of probes in a table with a bounded load.
+- (b) A read at a pinned version also inspects the entries of the log of that element that the system did not yet merge into the base: `O(1 + ℓ_k)` for `ℓ_k` such entries.
+- (c) A scan of the neighbours of a vertex `v` at a pinned version visits `deg_base(v) + L_v` entries. It tests each one against the pinned version in constant time. `deg_base(v)` is the length of the slice of `v` in the base and `L_v` is the length of its log. If the log stays below a merge threshold `θ`, the cost is `O(deg(v) + θ)`.
 
-These are counts on a design, proved below. That the engine's hot graph has this layout, and what the constants are, is a hypothesis of gate 1c, settled by measurement and not by proof. A read is not constant time without a condition: an element edited `ℓ` times since the last merge, read at a version before those edits, costs `ℓ` tests of entries, which no constant bounds unless a merge threshold applies per element.
+These are counts on a design, and the proof is below. It is a hypothesis of gate 1c that the hot graph of the engine has this layout, and what the constants are. Measurement settles it, not proof. A read is not constant time without a condition. An element has `ℓ` edits since the last merge. A read at a version before those edits costs `ℓ` tests of entries. No constant bounds this, unless a merge threshold applies for each element.
 
-*Proof.* (a) A handle is a dense integer. A column lives in fixed segments of 2¹⁶ elements, so the value of handle `i` is at segment `⌊i / 2¹⁶⌋`, offset `i mod 2¹⁶`: two accesses. The table maps an id to its handle by hashing; with bounded load the expected number of probes is constant, and hashing reads the id once. (b) The base arrays never change once published, and a reader at version `r` filters the entries of the log by `from ≤ r < to`: the entries of the element are inspected once each. (c) The base is sorted by `(vertex, direction, type)`, so the edges of `v` are one contiguous slice, found by two offsets; each entry is tested once. The log of `v` is scanned once. ∎
+*Proof.* (a) A handle is a dense integer. A column lives in fixed segments of 2¹⁶ elements. The value of handle `i` is at segment `⌊i / 2¹⁶⌋`, offset `i mod 2¹⁶`: two accesses. The table maps an id to its handle by hashing. With a bounded load, the expected number of probes is constant, and the hash reads the id once. (b) The base arrays never change after publication. A reader at version `r` filters the entries of the log by `from ≤ r < to`. It inspects each entry of the element once. (c) The base is sorted by `(vertex, direction, type)`. The edges of `v` are therefore one contiguous slice, which two offsets find. The system tests each entry once. It scans the log of `v` once. ∎
 
 ## 13.4 Hypotheses
 
-All values are hypotheses. "Refuted if" follows the rule of 13.5. The results are in 13.6.
+All values are hypotheses. "Refuted if" follows the rule of 13.5. 13.6 has the results.
 
 | Id | Target (tier 1) | Benchmark | Refuted if |
 |---|---|---|---|
@@ -151,20 +156,20 @@ All values are hypotheses. "Refuted if" follows the rule of 13.5. The results ar
 | H13 delay before version rows | p99 at most 5 s at steady load | B13 | p99 above 5 s |
 | H14 cost of a join against the degree of a hub | time per change grows linearly in the matched degree (Theorem 13.1), with a slope within a factor of 2 over degrees 10 to 100,000 | B14: synthetic hubs and the first ten real projections | slope outside the factor, or faster than linear |
 
-Two comparisons have no target. One would run standard queries of streaming systems ([nexmark]) on this engine and on two incremental view engines, for the operators all three have. The other would run a standard stream of updates of a social network ([erling2015]) against the hot graph and two graph databases. Neither has been run, and no claim of superiority is made before results exist on fair hardware and settings.
+Two comparisons have no target. One would run standard queries of streaming systems ([nexmark]) on this engine and on two incremental view engines, for the operators that all three have. The other would run a standard stream of updates of a social network ([erling2015]) against the hot graph and two graph databases. No one has run either of them. The authors make no claim of superiority before results exist on fair hardware and settings.
 
 ## 13.5 Method
 
-- **The harness is deterministic.** Generators have fixed seeds; inputs come from the recordings where possible; harness and results are kept with the project.
-- **Runs.** A warm-up, then at least 10 independent runs per configuration. Reported: the median, p50, p99, the 95 percent confidence interval of the median across runs, and the variance.
-- **Rule of decision.** A target of time or size is *supported* iff the reported statistic is at or below the target in every run, *refuted* iff the median run is above the target, and *inconclusive* otherwise. A target of rate is supported iff the lower bound of the 95 percent interval is at or above the target, refuted iff the upper bound is below it, and inconclusive otherwise.
-- **Scope of a status.** The rule says nothing about the machine, and Def. 13.4 names a reference that no run used. A status is therefore stated for a *configuration*: a store, a machine and the load on it. The rule is applied to the runs of one configuration, and the status names it ("supported on SQLite on the laptop under load"). It is the status of the hypothesis itself only where the hypothesis names no store (H5 and H10 name none; H3 and H7 name Cosmos). For an upper bound on time, other load on the machine can only raise times, so a pass under load holds all the more for that configuration, while a failure under load is weak evidence. A `refuted` on the local emulator of Cosmos is reported as such and does not refute the hypothesis for a real account.
-- **What is recorded.** The machine, the build of the engine and the load actually used.
-- **Separate causes.** Benchmarks of the hot plane run without a store, so that the store does not enter H4, H6 and H8. B3 must run against a real Cosmos account, because the emulator does not count costs.
+- **The harness is deterministic.** Generators have fixed seeds. Inputs come from the recordings where possible. The project keeps the harness and the results.
+- **Runs.** A warm-up, then at least 10 independent runs for each configuration. The report has: the median, p50, p99, the 95 percent confidence interval of the median across runs, and the variance.
+- **Rule of decision.** A target of time or size is *supported* iff the reported statistic is at or below the target in every run. It is *refuted* iff the median run is above the target. Otherwise it is *inconclusive*. A target of rate is supported iff the lower bound of the 95 percent interval is at or above the target. It is refuted iff the upper bound is below the target. Otherwise it is inconclusive.
+- **Scope of a status.** The rule says nothing about the machine, and Def. 13.4 names a reference that no run used. A status is therefore stated for a *configuration*: a store, a machine and the load on it. The authors apply the rule to the runs of one configuration, and the status names it ("supported on SQLite on the laptop under load"). It is the status of the hypothesis itself only where the hypothesis names no store (H5 and H10 name none; H3 and H7 name Cosmos). For an upper bound on time, other load on the machine can only raise times. A pass under load is therefore true all the more for that configuration. A failure under load is weak evidence. The report states a `refuted` on the local emulator of Cosmos as such. It does not refute the hypothesis for a real account.
+- **What is recorded.** The machine, the build of the engine and the load that the test used.
+- **Separate causes.** Benchmarks of the hot plane run without a store, so that the store is not part of H4, H6 and H8. B3 must run against a real Cosmos account, because the emulator does not count costs.
 
 ## 13.6 Results
 
-**Setup.** One laptop with an Apple M1 Max processor (10 cores) and 64 GB of memory, a release build of the engine, the stores in memory and on SQLite and, for the Cosmos figures, the local emulator of Cosmos. One run per figure, except H5, H7, H8 and H10, which have ten runs per set. The machine always had other work running: its load average was between 14 and 115 in the ten-run sets, and 239 during one set of three restarts. **No run was on a machine without other load**, none on the reference of Def. 13.4, and none on a real cloud account. The ten-run sets were taken by the authors and in runs of the project that the authors did not repeat (Ch. 14, 14.1), at three successive states of the engine; the benchmarks were not repeated at later states.
+**Setup.** One laptop with an Apple M1 Max processor (10 cores) and 64 GB of memory. A release build of the engine. The stores in memory and on SQLite and, for the Cosmos figures, the local emulator of Cosmos. One run for each figure, except H5, H7, H8 and H10, which have ten runs for each set. Other work always ran on the machine. Its load average was between 14 and 115 in the ten-run sets, and 239 during one set of three restarts. **No run was on a machine without other load**, none on the reference of Def. 13.4, and none on a real cloud account. The authors took the ten-run sets, and they are in runs of the project that the authors did not repeat (Ch. 14, 14.1). They are at three successive states of the engine. The authors did not repeat the benchmarks at later states.
 
 | Id | Status under the rule of 13.5 | Measured |
 |---|---|---|
@@ -181,14 +186,14 @@ Two comparisons have no target. One would run standard queries of streaming syst
 | H12 | as H4 | p99 62.3 ms at 5,000 series; 1.5 to 1.7 s per close at 240,000 pairs |
 | H11, H13, H14 | not measured, or not applicable | `Join` is built and its cost not measured; H13 does not apply, because the stores of the prototype write version rows inside the commit |
 
-**Speed of evaluation.** The program that evaluates expressions on many rows at once handles 17.0 million rows per second, against 47.5 million for a loop written by hand for the same computation (the loop is 2.8 times faster); it uses 1.8 bytes per row. Closing one window takes 29.2 ms at p50 and 62.3 ms at p99.
+**Speed of evaluation.** The program that evaluates expressions on many rows at once handles 17.0 million rows each second. A loop that a person wrote for the same computation handles 47.5 million (the loop is 2.8 times faster). The program uses 1.8 bytes for each row. The close of one window takes 29.2 ms at p50 and 62.3 ms at p99.
 
-**What the figures do not say.** Three hypotheses are supported, each for a named configuration: H5 for the engine's part in memory and on SQLite, H8 for the plane in memory at the head, and H10 for a restart from SQLite after a clean stop. H10 is not the defined path in three respects: the stop is clean, the history is one recording repeated, and a seal is valid only for the build that wrote it. H7 has two labels on the emulator and none for a real account. Nothing here says anything about the reference machine of Def. 13.4, about the Cosmos store on a real account, or about a machine without other load. Ch. 14 (14.7) gives the figures of every set.
+**What the figures do not say.** Three hypotheses are supported, each for a named configuration: H5 for the part of the engine in memory and on SQLite, H8 for the plane in memory at the head, and H10 for a restart from SQLite after a clean stop. H10 is not the defined path in three ways: the stop is clean, the history is one recording that the test repeats, and a seal is valid only for the build that wrote it. H7 has two labels on the emulator and none for a real account. The figures say nothing about the reference machine of Def. 13.4, about the Cosmos store on a real account, or about a machine without other load. Ch. 14 (14.7) gives the figures of every set.
 
 ## 13.7 What the prototype does differently
 
-- **Method.** The benchmarks time with the program's own clock and memory counters, not with a library of micro-benchmarks, and each figure is one run, except the ten-run sets.
-- **Load.** The synthetic load has 1,000 pods, 5,000 pairs of pods and 100 services. The run at the size of the estate has 150,000 pods, 30,000 services, 300,000 Azure resources, 240,000 active pairs of pods, 1 million flow rows per window of 60 s, and 4 windows: one run, not a distribution, no p99.
-- **H4 and H12** were measured by one advance of logical time that closes windows of the master graph and commits the derived graph, not by a stack of three steps. At the size of the estate a close takes 1.5 to 1.7 s, above the target of 1 s; the plan still keeps up with a window of 60 s on one thread. The health model of Ch. 7 (7.4) was, in its earlier form, a stack of four projections, and its time per step was not measured.
-- **The earlier health model in the last sets of H5 and H10.** The benchmarks load the definitions kept with the project, not the local names of the real cluster that the processing of a recording adds. In the last sets those definitions bind the health model to invented names, so on the real recording the health graphs are almost empty there (3 signals, not 12). The earlier sets ran the whole model and are inside the targets too, so the statuses do not depend on it.
-- **Hot graph.** It differs from the design of Ch. 11 (11.5): adjacency is a linked list per entity, so a removal costs time in proportion to the degree; and the interface takes and returns strings, so a read assembles the element from columns (250 to 410 ns).
+- **Method.** The benchmarks time with the own clock and memory counters of the program. They do not use a library of micro-benchmarks. Each figure is one run, except the ten-run sets.
+- **Load.** The synthetic load has 1,000 pods, 5,000 pairs of pods and 100 services. The run at the size of the estate has 150,000 pods, 30,000 services, 300,000 Azure resources, 240,000 active pairs of pods, 1 million flow rows for each window of 60 s, and 4 windows. It is one run and not a distribution, so it has no p99.
+- **H4 and H12** were measured with one advance of logical time. It closes windows of the master graph and commits the derived graph. It is not a stack of three steps. At the size of the estate, a close takes 1.5 to 1.7 s. This is above the target of 1 s. The plan still keeps up with a window of 60 s on one thread. The health model of Ch. 7 (7.4) was, in its earlier form, a stack of four projections. No one measured its time for each step.
+- **The earlier health model in the last sets of H5 and H10.** The benchmarks load the definitions that the project keeps. They do not load the local names of the real cluster that the processing of a recording adds. In the last sets, those definitions bind the health model to invented names. On the real recording, the health graphs are therefore almost empty there (3 signals, not 12). The earlier sets ran the whole model and are also inside the targets. The statuses do not depend on it.
+- **Hot graph.** It is different from the design of Ch. 11 (11.5). Adjacency is a linked list for each entity, so a removal costs time in proportion to the degree. The interface takes and returns strings, so a read assembles the element from columns (250 to 410 ns).
