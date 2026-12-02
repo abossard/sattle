@@ -253,7 +253,8 @@ public sealed partial class SpaceHost
                     var ne = new Entity(id, src, Props.Of(props));
                     if (existing is not null)
                     {
-                        if (existing.Props.Text(view.Props.Values.First(p => p.Name == "status" && Ids.ModuleOf(p.Id) == Ids.ModuleOf(src)).Id) is not "retired" and not null) throw Reject("ConstraintViolation", $"{id} already exists", g, id);
+                        // a create revives only an element this lens deleted: it carries every mark the rule's delete sets
+                        if (policy.DeleteMode != "set" || !policy.DeleteSets.All(d => Equals(existing.Props.Get(d.PropId), DefaultValue(d.Value, null)))) throw Reject("ConstraintViolation", $"{id} already exists", g, id);
                         var merged = existing.Props; foreach (var (k, v) in ne.Props.Items) merged = merged.With(k, v);
                         ne = existing with { Props = merged };
                         overlay.Add(new Edit(existing.Key, existing, ne));
