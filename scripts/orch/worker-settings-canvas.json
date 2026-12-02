@@ -1,0 +1,50 @@
+{
+  "disableClaudeAiConnectors": true,
+  "disableArtifact": true,
+  "permissions": {
+    "deny": [
+      "NotebookEdit",
+      "EnterWorktree",
+      "ExitWorktree",
+      "Workflow"
+    ]
+  },
+  "enabledPlugins": {
+    "impeccable@impeccable": true,
+    "playwright@synced": false,
+    "supermatt@synced": false,
+    "cowork-plugin-management@synced": false
+  },
+  "skillOverrides": {
+    "context-engineering-collection": "off",
+    "find-skills": "off",
+    "frost-sequence-camera-orbit": "off",
+    "skill-creator": "off",
+    "artifact-emulator": "off",
+    "built-in-browser": "off",
+    "chrome-browser": "off",
+    "computer-use": "off",
+    "deep-research": "off",
+    "doc-coauthoring": "off",
+    "docs": "off",
+    "docx": "off",
+    "import-memory": "off",
+    "learn": "off",
+    "pdf": "off",
+    "pptx": "off",
+    "xlsx": "off",
+    "dataviz": "off",
+    "update-config": "off",
+    "keybindings-help": "off",
+    "code-review": "off",
+    "simplify": "off",
+    "fewer-permission-prompts": "off",
+    "loop": "off",
+    "schedule": "off",
+    "claude-api": "off",
+    "run": "off",
+    "plugin-authoring": "off",
+    "init": "off",
+    "security-review": "off"
+  }
+}
