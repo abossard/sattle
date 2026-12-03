@@ -9,6 +9,7 @@
 
 ## Change and check
 
+- Use the [Repowise skill](../../../.agents/skills/repowise/SKILL.md) to find affected files or select a small check. Verify the result on your branch.
 - Use one active issue in your fixed sibling worktree, one `wip/N` branch and one PR. Do not share your index. Check the worktree and branch before you edit. Change only files for your issue.
 - Stage and commit named paths only. Do not use a broad add, stash, reset, clean, force or direct push to `main`. Do not delete an index lock. Do not read authentication files.
 - Build only what changed. Run only small tests for that change. Do not run or request heavy tests. For new engine semantics, check the paper first. A separate session writes the reference from the paper, not from the engine.
