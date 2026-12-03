@@ -25,10 +25,24 @@ The script checks the branch and runs `freehand skills` in the exact sibling wor
 
 The script links the worktree's `tmp/orch/lead` to the main checkout's lead record. It starts `freehand -p` in a new tuios pane with the issue worktree as its start directory. This does not need a harness manifest. The worker claims the named card and reports its own pane state.
 
+## Complete an exited worker
+
+Keep the full pane ID printed by `start-worker.sh`. From the same lead pane and main checkout, run:
+
+```sh
+scripts/orch/finish-worker.py "$N" "$CARD" "$PANE_ID"
+```
+
+Do not finish an active worker to start a review. The command checks the launch record, pane owner, state, exit event, result, answer and held card. It checks the pane process group and open files in the worktree. Only then does it close that pane and check that tuios released its card. It returns the worker's exit status. A refusal reports `Cannot complete worker`; leave the pane and card alone and inspect the cause. The answer and result stay under the main checkout's ignored `tmp/orch/workers/`, by issue, card and pane. They do not establish that issue criteria passed.
+
+An empty process group and no visible open files do **not** rule out a detached child that left the group and closed its worktree files. Track known servers and jobs separately. Stop if ownership is unclear. Git's own file monitor can hold a worktree. Check it with `git -C "$tree" fsmonitor--daemon status`; if it is the identified owner, stop that monitor with `git -C "$tree" fsmonitor--daemon stop`. Do not change global settings or kill a process by PID to pass the check.
+
+To check the installed tools, run `scripts/orch/test-worker-lifecycle.py`. It needs Python 3, Git, jq, lsof, tuios and freehand. The check starts a named daemon in a temporary home, uses a local Git remote and issue data, and serves fixed model replies on loopback. It runs the launch and completion commands, including a resume with a context edit and a failed turn with a surviving child. It tests local lifecycle behavior, not model judgment, a live GitHub merge or detection of all detached processes. Keep diagnostic output private.
+
 ## Reuse after merge
 
 1. Record the full Freehand session ID from the worker. Keep this record private. Do not select the most recent session. One worker uses this directory and index at a time. Never move the directory to get trust.
-2. Wait for the previous PR to merge and its issue to close. Release the previous card. Leave the old branch checked out. Do not remove the worktree. Confirm that the old worker, its waiters, build processes and servers have stopped. A closed pane is not proof. If you cannot identify an owner, stop and ask the person.
+2. Wait for the previous PR to merge and its issue to close. Use the completion command above for the previous pane and card. Leave the old branch checked out. Do not remove the worktree. Confirm that the old worker, its waiters, build processes and servers have stopped. A closed pane is not proof. If you cannot identify an owner, stop and ask the person.
 3. Keep the proof with the old issue. Inspect local changes and ignored files. Move old briefs, logs, caches and other issue files to private storage for that issue. Do not delete them or stash changes to pass a check. Keep the lead link. Write a new `tmp/briefs/N.md` for the new card. Name its criteria and paths.
 4. From the root of the main checkout, run:
 
