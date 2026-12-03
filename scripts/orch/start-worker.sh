@@ -43,15 +43,34 @@ if [[ $old != "wip/$n" ]]; then
   # Run from main so this script does not hold the worker directory open.
   rc=0; busy=$(lsof -nP -t +D "$tree" 2>&1) || rc=$?
   [[ $rc == 1 && -z $busy ]] || fail 'A process uses this worktree, or the process check failed.'
-  tuios task ls --project . --json | jq -e --arg p "#$prev " \
-    '[.tasks[] | select(.title|startswith($p))] | length == 1 and .[0].holder == null' >/dev/null || fail 'Check release of the previous issue card.'
+  tuios task ls -s "$TUIOS_SESSION" --json | jq -e --arg p "#$prev " '
+    .success == true and ([.tasks[] | select(.project == "github.com/abossard/sattle" and (.title|startswith($p)))] |
+      length == 1 and (.[0] | has("holder") and .holder == null))' >/dev/null || fail 'Check release of the previous issue card.'
   [[ $(gh issue view "$prev" --json state -q .state) == CLOSED ]] || fail 'The previous issue is not closed.'
   merged=$(gh pr list --head "$old" --base main --state merged --json headRefOid,mergeCommit,isCrossRepository |
     jq -er --arg tip "$(g rev-parse HEAD)" 'map(select(.isCrossRepository == false and .headRefOid == $tip)) | if length == 1 then .[0].mergeCommit.oid else empty end') || fail 'No merged PR for the previous branch tip.'
   git fetch origin main:refs/remotes/origin/main
   base=$(git rev-parse origin/main)
   git merge-base --is-ancestor "$merged" "$base" || fail 'The merge is not on origin/main.'
-  g switch --no-overwrite-ignore --no-track -c "wip/$n" "$base"
+  # Freehand holds an exclusive flock for a turn. Keep the same lock through the branch switch.
+  lock=${FREEHAND_HOME:-$HOME/.freehand}/sessions/$session/.state/session.lock
+  python3 - "$lock" "$tree" "wip/$n" "$base" <<'PYTHON'
+import fcntl
+import subprocess
+import sys
+
+lock, tree, branch, base = sys.argv[1:]
+try:
+    guard = open(lock, "rb")
+except OSError:
+    sys.exit("Cannot check the named session lock.")
+with guard:
+    try:
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit("The named session is busy or its lock cannot be checked.")
+    subprocess.run(["git", "-C", tree, "switch", "--no-overwrite-ignore", "--no-track", "-c", branch, base], check=True)
+PYTHON
   g check-ignore -q "$brief" || fail 'The new branch does not ignore the brief.'
   check_trust
 fi
@@ -60,8 +79,21 @@ if [[ -n $session ]]; then
   base=$(g merge-base HEAD origin/main)
   prompt+=" Keep the project rules. Edit your context: replace the old task with issue #$n and its new brief. Before edits, report the criterion IDs, branch wip/$n and base commit $base. Do not use mail, proof or files from a previous issue."
 fi
-if [[ -n $handover ]]; then prompt+=" Read the handover at $handover. Report its commit, open criterion IDs and next action to the orchestrator before work."; fi
+if [[ -n $handover ]]; then
+  # Comment IDs are repository-wide. Check the API link, not just the supplied issue number.
+  comment=$(gh api "repos/abossard/sattle/issues/comments/${handover##*issuecomment-}")
+  body=$(jq -er --arg url "$handover" 'select(.html_url == $url) | .body' <<<"$comment") || fail 'The handover comment does not belong to this issue.'
+  for i in {1..8}; do grep -qE "^$i\. " <<<"$body" || fail "Missing section $i"; done
+  sha=$(awk '/^1\. / && match($0,/`[0-9a-f]{7,40}`/) {print substr($0,RSTART+1,RLENGTH-2); exit}' <<<"$body")
+  [[ -n $sha ]] || fail 'No commit in section 1.'
+  prompt+=" Read the handover at $handover. Report its commit, open criterion IDs and next action to the orchestrator before work."
+fi
 mkdir -p "$tree/tmp/orch"
 if [[ ! $tree/tmp/orch/lead -ef $lead ]]; then ln -s "$lead" "$tree/tmp/orch/lead" || fail 'Check the lead pane record.'; fi
-exec tuios new-window -s "${TUIOS_SESSION:?}" "issue-$n" --print-id --no-focus --keep-open --cwd "$tree" -- \
-  "${harness[@]}" -p "$prompt Carry out the brief."
+pane=$(tuios new-window -s "${TUIOS_SESSION:?}" "issue-$n" --print-id --no-focus --keep-open --cwd "$tree" -- \
+  "${harness[@]}" -p "$prompt Carry out the brief.")
+if [[ -n $handover ]]; then
+  mkdir -p tmp/orch/expect
+  printf '%s\n' "$sha" > "tmp/orch/expect/${pane:0:8}"
+fi
+printf '%s\n' "$pane"

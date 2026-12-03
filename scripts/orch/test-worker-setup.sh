@@ -8,7 +8,7 @@ testdir=$(mktemp -d "$PWD/tmp/worker-setup.XXXXXX")
 trap 'rm -r "$testdir"' EXIT
 cd "$testdir"
 mkdir bin
-export PATH="$PWD/bin:$PATH" TUIOS_SESSION=test TUIOS_PANE_ID=lead
+export PATH="$PWD/bin:$PATH" TUIOS_SESSION=test TUIOS_PANE_ID=lead FREEHAND_HOME="$PWD/harness"
 cat > bin/freehand <<'STUB'
 #!/usr/bin/env bash
 set -eu
@@ -24,9 +24,9 @@ cat > bin/tuios <<'STUB'
 #!/usr/bin/env bash
 set -eu
 if [[ $1 == task ]]; then
-  [[ $* == 'task ls --project . --json' ]] || exit 2
-  echo '{"tasks":[{"title":"#1 first", "holder":null}]}'
-  exit 0
+  [[ $* == 'task ls -s test --json' ]] || exit 2
+  jq -n --argjson holder "${card_holder:-null}" '{success:true,tasks:[{project:"github.com/abossard/sattle",title:"#1 first",holder:$holder}]}'
+  exit "${board_exit:-0}"
 fi
 [[ $1 == new-window && $2 == -s && $3 == test ]] || exit 2
 shift 4
@@ -49,10 +49,11 @@ case $1 in
   issue) [[ $* == 'issue view 1 --json state -q .state' ]]; echo "${issue_state:-CLOSED}"; exit ;;
   pr) [[ $* == 'pr list --head wip/1 --base main --state merged --json headRefOid,mergeCommit,isCrossRepository' ]]
       jq -n --arg tip "${pr_tip:-missing}" --arg merge "$merge" '[{headRefOid:$tip,mergeCommit:{oid:$merge},isCrossRepository:false}]'; exit ;;
-  api) [[ $* == 'api repos/abossard/sattle/issues/comments/123 -q .body' ]] ;;
+  api) [[ $* == 'api repos/abossard/sattle/issues/comments/123' ]] ;;
   *) exit 2 ;;
 esac
-printf '%s\n' '1. Commit `abcdef0`' '2. Criteria' '3. Commits' '4. Next' '5. Decisions' '6. Artifacts' '7. Pitfalls' '8. Links'
+jq -n --arg url "https://github.com/abossard/sattle/issues/${comment_issue:-2}#issuecomment-123" \
+  '{html_url:$url,body:"1. Commit `abcdef0`\n2. Criteria\n3. Commits\n4. Next\n5. Decisions\n6. Artifacts\n7. Pitfalls\n8. Links"}'
 STUB
 chmod +x bin/{freehand,tuios,gh}
 git init -qb main sattle
@@ -79,6 +80,10 @@ for cmd in start-worker handover; do
   [[ ! -e $two/tmp/launch ]]
 done
 echo 'PASS: both paths stop before launch without trust in the issue worktree.'
+if comment_issue=1 "$scripts/handover.sh" "$two" 2 t2 "$url" > denied 2>&1; then exit 1; fi
+grep -Fq 'handover comment does not belong to this issue' denied
+[[ ! -e $two/tmp/launch && ! -e tmp/orch/expect/01234567 ]]
+echo 'PASS: a handover comment on a different issue does not start a worker.'
 "$scripts/start-worker.sh" "$one" 1 t1 >/dev/null
 "$scripts/handover.sh" "$two" 2 t2 "$url" >/dev/null
 for n in 1 2; do
@@ -129,6 +134,21 @@ exec 9<&-
 issue_state=OPEN refuses 'previous issue is not closed' "${next[@]}"
 pr_tip=wrong refuses 'No merged PR' "${next[@]}"
 echo 'PASS: reuse stops for an unknown session, old ignored files, local work, a live owner, an open issue or an unmerged tip.'
+card_holder='{"window":"occupied"}' refuses 'Check release of the previous issue card' "${next[@]}"
+# Even valid output does not prove release if the board command exits with an error.
+board_exit=1 refuses 'Check release of the previous issue card' "${next[@]}"
+lock=$FREEHAND_HOME/sessions/worker-full-id/.state/session.lock
+mkdir -p "$(dirname "$lock")"
+: > "$lock"
+refuses 'named session is busy' python3 -c '
+import fcntl, subprocess, sys
+with open(sys.argv[1], "rb") as guard:
+    fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    sys.exit(subprocess.run(sys.argv[2:]).returncode)
+' "$lock" "${next[@]}"
+[[ $(git rev-parse --verify wip/1) == "$pr_tip" ]]
+if git show-ref --quiet --verify refs/heads/wip/3; then exit 1; fi
+echo 'PASS: a held card, a failed board command and an exclusive session lock outside the worktree block the switch and launch.'
 previous_index=$(index "$one")
 "${next[@]}" >/dev/null
 [[ $(index "$one") == "$previous_index" && $(git -C "$one" branch --show-current) == wip/3 ]]

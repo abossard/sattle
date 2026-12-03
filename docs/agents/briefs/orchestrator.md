@@ -36,8 +36,8 @@ The script links the worktree's `tmp/orch/lead` to the main checkout's lead reco
    scripts/orch/start-worker.sh "$tree" "$N" "$CARD" "$SESSION_ID"
    ```
 
-   The command checks the full session ID in that directory. Before it changes branches it checks the card release, closed issue, merged branch tip, index, files and open processes. It fetches `origin/main`, checks that it contains the merge and creates `wip/N` from that commit. It checks trust again and starts `freehand --resume` with the supplied ID. If a check fails, inspect the cause. Do not bypass it by switching branches yourself.
-5. Check the first status against the new brief: issue, criterion IDs, branch and base commit. The worker must replace the old task in its context before edits. Use a different worker for review, never this session with a different prompt.
+   The command checks the full session ID in that directory. Before it changes branches it checks the card release in this tuios session, closed issue, merged branch tip, index, files and open processes. It must hold the named Freehand session lock while it switches branches. It fetches `origin/main`, checks that it contains the merge and creates `wip/N` from that commit. It checks trust again and starts `freehand --resume` with the supplied ID. If a check fails, inspect the cause. Do not bypass it by switching branches yourself.
+5. Check the context edit separately from the launch. `--resume ID -p TEXT` adds a user message to the session. It does not edit previous context. Before launch, note the edit count from `freehand trace "$SESSION_ID"`. Before file edits, the worker must replace the old task in context. Check for a new edit in the trace after resume. Compare the resulting context with the new brief locally: keep the project rules and the new task, not the old assignment. Check the issue, criterion IDs, branch and base commit. Neither a launch prompt nor a worker report proves a context edit. Keep the trace and context private. Use a different worker for review, never this session with a different prompt.
 
 ## While the worker runs
 

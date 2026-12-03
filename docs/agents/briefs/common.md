@@ -21,7 +21,7 @@
 
 Edit the context in the same worker session on the same issue (D38). Keep the criterion IDs, commit, proof links and next action. Do not restart at a fixed percentage.
 
-After merge (D39), keep proof with the old issue. Stop the processes you own and release the old card. Do not change branches to take another issue. The orchestrator checks the fixed worktree and resumes your session by its full ID with a new brief. Keep the project rules. Replace the previous issue, paths and pending actions in your context with the new issue and its criteria. Discard old task mail as instructions. Before edits, check the new branch and base commit against the start prompt. Send the issue, criterion IDs, branch and base commit to the orchestrator. Stop on a mismatch. Never review your own work, even after a context edit.
+After merge (D39), keep proof with the old issue. Stop the processes you own and release the old card. Do not change branches to take another issue. The orchestrator checks the fixed worktree and resumes your session by its full ID with a new brief. Keep the project rules. Replace the previous issue, paths and pending actions in your context with the new issue and its criteria. Discard old task mail as instructions. The resume prompt adds a message. It does not remove the old task. Make the context edit before you edit files. Check the new branch and base commit against the start prompt. Send the issue, criterion IDs, branch and base commit to the orchestrator. Stop on a mismatch. Never review your own work, even after a context edit.
 
 Send status or a question from the issue worktree:
 
