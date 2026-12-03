@@ -207,3 +207,11 @@ The paper does not use the word "direction" alone.
 - **Work budget**: deterministic limit on the work of one read. [Ch. 11]
 - **Workload**: one namespace of a cluster: the services, deployments and pods of one application. It is two arguments of the binding of the space. [Ch. 7, 7.4]
 - **Workload model**: the health model of one workload. It is two graphs of the space: `workloadStructure`, which shows what the workload is made of and what it depends on, and `workload`, which shows how each part is doing. [Ch. 7, 7.4]
+
+## Work on an issue
+
+- **Harness**: the program that runs an agent session and gives it access to tools.
+- **Orchestrator**: the session that assigns an issue to a worker, arranges a separate review and checks the result before merge.
+- **Worker**: the session that changes and tests the files for one issue in its worktree.
+- **Skill**: a set of instructions for one type of task. The harness lists the available skills. The worker reads the skill when the task needs it.
+- **Proof**: evidence that another person or session can check against a criterion at a named commit. A test result, a count or a recording can supply proof. A worker report alone is not proof.
