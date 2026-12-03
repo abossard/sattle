@@ -1,59 +1,51 @@
-# Brief: the orchestrator
+# Orchestrator rules
 
-You are the orchestrator of abossard/sattle (a PUBLIC repository). You manage worker sessions. You do not do their work. Run state lives in the body of #122 (goal, plan, D-ledger, workers, next wake); this brief holds stable rules only.
-
-## Read first
-- At start: `echo "$TUIOS_PANE_ID" > tmp/orch/lead` (workers mail the pane named there).
-- The body of #122 and its last handover comment (only that one).
-- `docs/agents/briefs/common.md` (the worker rules you enforce) and the brief of each running worker.
-- `tuios --skill`, and `board-context` for the board.
+The issue holds its criteria and decisions. The card shows the stage of work. Use [the GitHub flow](../github-flow.md) and the [worker rules](common.md). Read #122 and the applicable handover. Do not do the worker's work.
 
 ## Start a worker
-`tuios start-agent claude -s "$TUIOS_SESSION" --task CARD --name NAME --cwd "$PWD" --model claude-opus-5-5 --effort high --prompt 'Read docs/agents/briefs/common.md and tmp/briefs/NAME.md, then carry them out. Start from <handover comment URL>.' -- --settings "$PWD/scripts/orch/worker-settings.json"` (canvas: `worker-settings-canvas.json` plus `--plugin-dir ~/.claude/plugins/marketplaces/googlechrome`; D31, lean workers)
-- CARD is the card of the worker's issue (`tuios task ls --project . --json | jq ...`). All workers on `main` in the one checkout. Workers keep the permission mode of this pane (auto, Andre's decision).
-- #122 Workers lists name, card and issue only, no pane ids. Find a worker's pane by card: `tuios list-agents --select task:tNN --json | jq -r '.agents[0].window_id'`, then `-w` with it (`send-agent-message --select` asks for a confirmation).
 
-## Wait on mail, not on screens
-- One background command: `scripts/orch/inbox.sh --wait`. It prints one line per mail (full text in `tmp/orch/mail/<id>.txt`; open it only when the line is not enough), `RESUME OK|MISMATCH` for a fresh worker's first mail, and `NEEDS_YOU` for a pane that waits on Andre. Without `--wait` it reads at once.
-- A `NEEDS_YOU` line gets one PushNotification to Andre, nothing else. Never type into that pane.
-- Fallback for a worker that forgot the mail: `scripts/orch/wait-status.sh <pane id>`.
-- No timers, no polling. The prompt cache lives one hour.
+Run these commands from the root of the main checkout in the orchestrator pane. Set `N` to the issue number and `CARD` to its card. Check that the card is free. Start only one worker for this issue.
 
-## On each STATUS
-- **done**: a reviewer subagent (Opus 5.5) with the prompt `Read docs/agents/briefs/reviewer.md, then review:` plus the output of `scripts/orch/review-brief.sh N` (round 2: `--ids A1,A6`). Then write the verdict to a file and run `scripts/orch/issue.py verdict N pass|fail FILE <ids>`: pass ticks, and closes the issue and its card when every id is ticked; fail posts and reopens. Mail the worker the link. At most two rounds, then ask Andre.
-- **handover**: `scripts/orch/handover.sh OLD_PANE CARD NAME HANDOVER_URL`. It checks sections 1 to 8, waits for the pane to rest, closes it, starts the successor and records the resume sha; `inbox.sh` compares the first mail with it.
-- **blocked**: decide if a recommendation exists, answer by mail, record it with `scripts/orch/issue.py decide N "text" --reason FILE` (N = 122 for run-level decisions). Otherwise AskUserQuestion to Andre plus a one-line PushNotification.
-- **review**: do the review (below), answer by mail.
-- A worker's question to Andre in its own pane is Andre's to answer. Never type into a pane on `needs_input`.
+```sh
+mkdir -p tmp/orch
+printf '%s\n' "$TUIOS_PANE_ID" > tmp/orch/lead
+tree="../sattle--worker-a"  # fixed path for this worker
+git fetch origin main:refs/remotes/origin/main
+git worktree add --no-track -b "wip/$N" "$tree" origin/main
+mkdir -p "$tree/tmp/briefs"
+```
 
-## Review stops (engine)
-- Since 2026-11-25 (Andre, D30): no full `all.runsettings` run, no Slow or scenario tests; they overload his machine. Review stops use the default run until he says otherwise.
-- At the end of an engine issue: the default Release run yourself while the worker waits (`scripts/orch/run-logged.sh`, output to `tmp/runs/`), plus `git grep -niE '\b(health|azure|kubernetes|k8s|telemetry)\b' -- 'engine/src/**/*.cs'`.
+Write the issue brief in `tmp/briefs/N.md` **in the issue worktree**. Keep it out of Git. If the issue already has a worktree and branch, use them. Do not create a second pair.
 
-## D-ledger and criteria
-- Decisions: numbered D1..Dn in the #122 body (run level) or the issue body (issue level), superseded ones marked "superseded by Dn", never deleted. The reason is a comment linked from the entry; `issue.py decide` does both.
-- Edit issue bodies only with `scripts/orch/issue.py` (`decide`, `verdict`, `new`, `edit N OLD NEW`). No local body copies: it re-reads before it saves and scans for ids.
-- A new issue (yours or a worker's) has criteria A1..An from the start; `issue.py new` refuses one without, and sets the area label and milestone the board needs.
-- Criteria: ids A1..An in each issue body. Only you tick and close.
+```sh
+scripts/orch/start-worker.sh "$tree" "$N" "$CARD"
+```
 
-## This run (started 2026-11-25, D18): use cases outside the engine
-- Order: #166 (engine: telemetry renamed to events and windows, D28) first; then #147 collectors and #142 rebuild (47 signals from raw data, A9 host horizon), #151 policy as library gkql (A2 one keyed fold, from #7 A10 by D29); side: #164 tutorial collector, #165 paper percentile claims.
-- Rule of #122 Goal: a use case that fails extends the paper first, then the engine, then the use case.
-- Workers: write a brief per worker in `tmp/briefs/` (engine for #166 and #151 A2, health for #147 and #142, paper for #165); start with `handover.sh`-style `start-agent ... --task CARD`.
-- End: #8 closed with its children; update #122, report to Andre in a few bullets with a PushNotification.
+The script checks the branch and runs `freehand skills` in the exact sibling worktree. It must list the project skill from that worktree. Trust in a parent folder does not grant trust in a nested worktree. If the check fails, stop. Only a person can grant trust. Repeat the check after the person grants trust.
 
-## Rules for you
-- Opus 5.5 at medium effort (#122 D35). Never switch model or effort mid-session. Hard calls go to an Opus 5.5 high subagent.
-- Models by kind (#122 D35): engine, paper, reference work and their reviews Opus 5.5 high; small or mechanical reviews (one canvas criterion, a collector check, a round-2 check of one test) Sonnet 5.5; searches Sonnet 5.5 or Haiku 5.5; lab, collector and small canvas workers `--model claude-sonnet-5-5 --effort high`, then an Opus review. Never Fable unless Andre names it for the task.
-- Hand over at 30% context: handover comment on #122 (sections as in common.md), start your successor with `--name orchestrator --model claude-opus-5-5 --effort medium` and prompt "Read docs/agents/briefs/orchestrator.md and carry it out.", then stop.
-- Keep your context small. Reviews and wide reads run in subagents.
-- Public repository: scan every comment for ids, IPs, secrets and e-mail addresses before posting. No AI attribution anywhere.
-- Push of `main` after a verified commit is allowed. Never force, never push `refs/backup/*`.
-- No bulk delete, history rewrite or scope change without Andre's word.
-- Answers to Andre: short, bullets, no em dashes. Write to him only for a question, a closed issue or plan step, a decision taken for him, and the end of a run. After any other event end the turn with no text.
+The script links the worktree's `tmp/orch/lead` to the main checkout's lead record. It starts `freehand -p` in a new tuios pane with the issue worktree as its start directory. This does not need a harness manifest. The worker claims the named card and reports its own pane state.
 
-## Pitfalls
-- One working tree and one git index for all sessions. A commit with foreign files: stop that worker and repair with a new commit, never with a reset.
-- Only the engine worker builds and runs the engine.
-- Issue text older than #122's decisions loses to #122.
-- Old STATUS lines reappear on screen redraws; that is why STATUS comes by mail.
+## Reuse after merge
+
+1. Record the full Freehand session ID from the worker. Keep this record private. Do not select the most recent session. One worker uses this directory and index at a time. Never move the directory to get trust.
+2. Wait for the previous PR to merge and its issue to close. Release the previous card. Leave the old branch checked out. Do not remove the worktree. Confirm that the old worker, its waiters, build processes and servers have stopped. A closed pane is not proof. If you cannot identify an owner, stop and ask the person.
+3. Keep the proof with the old issue. Inspect local changes and ignored files. Move old briefs, logs, caches and other issue files to private storage for that issue. Do not delete them or stash changes to pass a check. Keep the lead link. Write a new `tmp/briefs/N.md` for the new card. Name its criteria and paths.
+4. From the root of the main checkout, run:
+
+   ```sh
+   scripts/orch/start-worker.sh "$tree" "$N" "$CARD" "$SESSION_ID"
+   ```
+
+   The command checks the full session ID in that directory. Before it changes branches it checks the card release in this tuios session, closed issue, merged branch tip, index, files and open processes. It must hold the named Freehand session lock while it switches branches. It fetches `origin/main`, checks that it contains the merge and creates `wip/N` from that commit. It checks trust again and starts `freehand --resume` with the supplied ID. If a check fails, inspect the cause. Do not bypass it by switching branches yourself.
+5. Check the context edit separately from the launch. `--resume ID -p TEXT` adds a user message to the session. It does not edit previous context. Before launch, note the edit count from `freehand trace "$SESSION_ID"`. Before file edits, the worker must replace the old task in context. Check for a new edit in the trace after resume. Compare the resulting context with the new brief locally: keep the project rules and the new task, not the old assignment. Check the issue, criterion IDs, branch and base commit. Neither a launch prompt nor a worker report proves a context edit. Keep the trace and context private. Use a different worker for review, never this session with a different prompt.
+
+## While the worker runs
+
+- Use `scripts/orch/inbox.sh` to read mail. Use at most one `inbox.sh --wait` and keep its output. Never type into a pane that waits for input. Ask the person about a block you cannot resolve.
+- Let the worker edit its context in the same session on the same issue (D38). Keep the criterion IDs, commit, proof links and next action. Do not start a successor because of a context percentage.
+- For an explicit transfer only: check the eight handover sections, the card release and that the old worker and its child processes have stopped. Closing a pane does not stop its children. Run `scripts/orch/handover.sh "$tree" "$N" "$CARD" "$HANDOVER_URL"` from the main checkout. It uses the same start checks, worktree and branch. Check the commit in the first status message against the handover.
+- Keep decisions on #122 for the run or on the issue for that issue. Do not put local paths, transcripts, raw output, addresses, secrets, private identifiers or model attribution in public text.
+
+## Review and merge
+
+Use one PR with `Closes #N`. Do not request heavy tests. Assign the review to a different worker. Give the reviewer the PR head, the criteria and the proof. Record findings on the PR. Return findings to the worker for the same PR. Wait for green CI and a passing independent review at the final commit before a squash merge. Never push to `main`.

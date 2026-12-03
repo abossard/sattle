@@ -1,29 +1,11 @@
 # GitHub flow
 
-Since 2026-11-30 (D37 on #122) GitHub holds the test gate. The Mac runs only the tests that the change touches.
+Use one active issue per worker and per Git index. Each worker has a fixed sibling worktree. Each issue has one `wip/N` branch and one PR.
 
-```mermaid
-flowchart LR
-  I["Issue #N<br/>criteria"] --> B["Worker: worktree<br/>sattle--wip-N<br/>branch wip/N"]
-  B --> P["PR<br/>Closes #N"]
-  P --> C["CI: engine build<br/>default tests, canvas"]
-  P -. "if the change needs it" .-> H["Heavy tests<br/>dispatch: slow or all"]
-  C --> R["Orchestrator: subagent review<br/>against the criteria"]
-  H --> R
-  R -- "findings" --> B
-  R -- "green and no findings" --> M["Squash merge<br/>issue closes"]
-```
-
-## Worker
-
-- Use one issue, one branch `wip/<N>` and one worktree `../sattle--wip-<N>` made from `main`.
-- Before you push, build. Then run the tests that the change reaches.
-- Open the PR with `Closes #N`. In the body, write what changed, which criteria it meets and which tests ran. Move the card to `review`.
-- Fix review findings on the same branch. Never merge.
-
-## Orchestrator
-
-- Wait for the PR, not for mail: `gh event listen --resource <pr url> --event com.github.pull_request.state.changed.v1,com.github.pull_request.review.submitted.v1`. To read CI, use `gh pr checks <N>`.
-- If the change reaches Slow tests, do a heavy run: `gh workflow run heavy.yml -f ref=wip/<N> -f settings=slow`. The results are the artifact of the run.
-- Use a subagent to review the diff. Limit it to the criteria of the issue. Put the findings on the PR as comments.
-- If CI is green and no finding is open, do `gh pr merge <N> --squash --delete-branch`. Then remove the worktree.
+1. The orchestrator reads the criteria for issue `N`. For the first issue, create the worker worktree on `wip/N` from the current `origin/main`. Keep the worktree at that path. Give the worker the brief for `N`.
+2. The worker commits only the paths for the issue. Build only what changed. Run only the small tests that check the change. Do not run or request heavy tests, locally or in CI.
+3. Push only `wip/N`. Never push to `main`. Open a PR to `main` with `Closes #N`. In the PR, give the commit, the criterion IDs, the checks and their results. Keep local files and private data out of the PR. Move the card to `review`.
+4. The orchestrator checks CI with `gh pr checks PR`. A reviewer who did not do the work checks the diff and the proof against each criterion. A worker report is not proof.
+5. If a check fails or a finding is open, the worker fixes it on the same branch and updates the same PR. Check CI and the review again at the new commit.
+6. Only after CI passes and the separate review passes at the PR head can the orchestrator squash merge the PR. The merge closes the issue. Keep the worktree and the worker session. The worker never merges.
+7. After merge, release the old card, keep its proof with the old issue and check that no process owns the worktree. Preserve local work outside the worktree. Follow the [reuse checks](briefs/orchestrator.md#reuse-after-merge) before you start the next issue. Resume the same session by its full ID on a new branch from the current `origin/main`. Replace the old task in its context with the new brief. Do not reuse that worker for its own review.
