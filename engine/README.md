@@ -59,7 +59,7 @@ sattle serve --live --follow NDJSON [--from latest|earliest] [--seconds N] [--li
   - An envelope that is delivered again is dropped by its delivery key. The last 20,000 keys survive the restart.
 - Without `--store` there is no resume.
 - Every consumed envelope is also recorded to `<live-out>/live/stream.ndjson`. The command prints the state digest when it stops.
-- `sattle replay <live-out> --no-flush` reproduces the digest. If the live run set `--advance-every` and `--lateness`, add the same options.
+- `sattle replay <live-out> --no-flush` reproduces the digest. If the live run set `--advance-every`, use the same value for replay. If the live run set `--lateness`, use the same value for replay.
 - The recording is one file in arrival order. It is read in that order, and it does not flush at the end.
 - Tests check the guarantee on the fixtures and the captures, with shuffled arrival order and random flush points (`LiveReproducibilityTests`).
 - For each envelope the order is:

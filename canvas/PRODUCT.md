@@ -28,7 +28,7 @@ Each view is a function of an engine output at a revision. The views are increme
 - The graph renderer is WebGL with its own label placement. It stays.
 - Redux-style store, pure transitions, actions at the edges (repository design rules).
 - Terminology from the glossary (`paper/glossary.md`): source, envelope, row, ontology module, identity, projection, rule, graph, graph space, view, tree, revision, patch, roll-up, origin, cause relation, edge kinds (composition, dependency, communication, support).
-- Each example must answer a question of a user. Do not use toy chains, unconnected nodes or internal ids as labels.
+- Each example must answer a question of a user. Do not use toy chains or unconnected nodes. Do not use internal IDs as labels.
 
 ## Evidence on Hand
 - The synthetic estate demo (thirteen graphs, workload model with scenarios A to E).

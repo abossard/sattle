@@ -9,7 +9,7 @@ For adapter authors. A capture is `captures/<UTC timestamp>/<source dir>/*.ndjso
 - `v`: envelope version, 1.
 - `source`: producer, see the table below.
 - `capturedAt`: the UTC wall clock when the capture process received the record. It is not the event time. The event time is in the payload.
-- `seq`: 0-based arrival index in one wrapper process. It orders records of one file only. Files that several processes write (`kubernetes/watch.*`) have one sequence for each process.
+- `seq`: Correction: The capture code uses one sequence for each wrapper process, not one sequence for each file. Each process starts at 0 and numbers its records in arrival order. A new process can start at 0 in the same file (`kubernetes/watch.*`).
 - `key`: stable delivery key, `<source>/<natural id>`. The same record, delivered twice, gives the same key. The natural ids are in the list for each source. If the record has no natural id, the key is `<source>/sha256:<hash of payload and meta.hashSalt>`.
 - `meta`: capture-side context (query, page, resource version). It is not there when there is no context. It is never part of the data of the source.
 - `payload`: the native record.

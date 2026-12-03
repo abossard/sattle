@@ -329,7 +329,7 @@ Evidence: `tmp/health-analysis/scripts/` (`metric_parity.py`, `replay_la.py`, `c
 
 | Gap | Evidence |
 |---|---|
-| "No value" as a state. A keyed step gives no row on empty input. Azure gives 0 for counts and Unknown for ratios and percentiles. The paper needs the pattern "constant row for each key" to tell them apart. | Part 2 "Missing data", "Count on empty input" |
+| "No value" as a state. A keyed step gives no row on empty input. Azure gives 0 for counts and Unknown for ratios and percentiles. The paper needs the pattern "constant row per key" to tell them apart. | Part 2 "Missing data", "Count on empty input" |
 | Ordered states with a least element. Class F has this. The rollup example should name worst-of with Unknown as ⊥. | DP spec `WorstOf` order; 81/81 transitions |
 | A summarised K step does not cover time in state over a moving window (health objective). | Part 3, Health objective row |
 
