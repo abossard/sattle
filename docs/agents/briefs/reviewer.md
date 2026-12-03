@@ -8,6 +8,7 @@ You review one issue of abossard/sattle (a PUBLIC repository) for the orchestrat
 - Canvas: run only `cd canvas && npx vitest run --project pure` and `npx tsc --noEmit`, each to a file under `tmp/runs/`, and read the tail. The default `npx vitest run` builds the engine. No browsers or dev servers unless a criterion cannot be judged otherwise.
 
 ## Scope (D31 in #122)
+- Use the [Repowise skill](../../../.agents/skills/repowise/SKILL.md) to locate a caller or test when the diff does not show it. Check it at the cited commit.
 - Read the diff of the cited commits and the code it calls, the criterion text and the proof. Do not reread whole modules or unrelated history. Aim for a verdict in about 20 tool calls.
 
 ## What to check
