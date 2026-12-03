@@ -35,6 +35,8 @@ jobs:
       - name: Check guide and source references
         working-directory: brainstorm
         run: node --test tests/atlas.test.cjs tests/content-projection.test.cjs ../docs/learn/tests/graph-journey.test.cjs
+      - name: Check the two recorded walkthroughs
+        run: python3 -B docs/learn/tests/test_walkthroughs.py
       - name: Package the learning guides
         env:
           SOURCE_BASE: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/

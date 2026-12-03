@@ -1,29 +1,38 @@
-# From the master graph to system health
+# Two graph walkthroughs
 
-This is a record of a replay that the engine made before gkql became its only language. The definitions, fixtures and tests that it names are linked at commit [`fcf7725`](https://github.com/abossard/sattle/tree/fcf7725), where they were made.
+1. [Follow an observed call](index.html). Read the source and destination in two flow records. Follow their arrows from three pods to two workloads. [Opening exchange](graph/calls-opening.m4a) · [Captioned MP4](graph/calls.mp4)
+2. [What changed at 10:03?](pg-shop.html). Compare the database pod before and after one change. Look for the same link ID under two different states. [Opening exchange](graph/ready-opening.m4a) · [Captioned MP4](graph/ready.mp4)
 
-[Open the walkthrough](index.html) · [Read the dialogue](foundry/transcript.md)
+Each page has caption controls, buttons to seek to a figure, and a timed transcript. The figures illustrate rows from the public [deploy-health fixture](../../engine/tests/Sattle.Tests/fixtures/deploy-health/records/records.ndjson). Workload counts, states and identity come from the [recorded X12 result](foundry/gkql-example.js), not from a live cluster. The [ingest rule](../../engine/definitions/acme.ops.ingest.gkql.json) shows the endpoint match.
 
-1. **What is Sattle doing?** A refund for order O-104 is stuck. Start with 142 illustrative records. Match identities, group related software and choose one of five views. Pick a result to see which records support it. [Explore the shop](index.html#estate) · [Architecture and sources](foundry/sources.md)
-2. **Why is my webshop failing, and when did it start?** The last good database check was at 10:10 UTC. The first failed check was at 10:11. Follow the database branch to see why this is important to the shop. Step through the checks until the alarm clears. [Explore the Health Tree](index.html#rollup) · [Health query](https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.workload.workloadHealth.kql)
-3. **How does Redis show up in the API’s Health Tree?** Web already uses Redis. After the API pod calls it, Redis also appears under the API. Compare the branches. Examine the call, endpoint and DNS records for the new dependency. [Explore System Changes](index.html#discovery) · [Structure query](https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.workload.workloadStructure.kql)
-4. **How does GKQL turn pods and calls into a health graph?** Follow a drawn query from three pods to two workloads. Change the replay time to see what happens when the database pod loses readiness. Or pick an operation and follow its wires. [Explore GKQL](index.html#gkql) · [Executable query](https://github.com/abossard/sattle/blob/fcf7725/engine/experiments/X12-picture-c/acme.deployhealth.deploymentHealth.gkql.json)
+## What to check during playback
 
-[![The four chapter figures](foundry/chapters.jpg)](index.html)
+Times below are seconds from the start of each recording, not fixture times.
 
-A listener asks a question in each scene. The guide answers with a record or a measurement. Then the guide explains the idea behind it. Use the term buttons to keep a diagram on the screen. To find the dialogue and its edit link, open **Read this part of the narration**.
+| Recording | Time | Visible evidence |
+| --- | ---: | --- |
+| Observed call | 0.00 | r6 at 10:00:10 and r7 at 10:00:11 have different sources and the same destination. |
+| | 14.40 | The selected arrow and the row both say r6. Compare its endpoint names, site and namespaces. |
+| | 29.20 | The row highlights `verdict: FORWARDED`. It says nothing about an application response. |
+| | 39.48 | The two pod links remain on the left. On the right, the workload projection has one `web → db` link. |
+| Readiness | 0.00 | At 10:03, `Running` stays; `ready` changes from true to false. The db count falls from 1 to 0; web stays at 2. |
+| | 14.48 | Compare r5 and r8: both give the same site and pod UID. |
+| | 27.08 | The `Talks` link keeps its ID. Its status changes from `Healthy` to `Unhealthy`. |
 
-The Canvas developer guide has two small local exercises. In the first, follow a request, find what the ontology missed and correct the receiver in a draft. In the second, change the health policy of a kiln. Then trace a batch to the receipt that proves it finished. [Submission and coverage](../../engine/standard/README.md#try-it-in-canvas) · [Kiln and batch completion](../../engine/standard/README.md#replay-the-kiln-health-policy)
+## Edit the recordings
 
-## Start locally
-
-Open the [walkthrough](index.html) directly from disk. Or serve this checkout from the repository root.
+Edit the [dialogue](graph/lesson.json) and [figures](graph/panels.py) together. Use the existing Kokoro narrator and FFmpeg. On a fresh checkout, `sh docs/learn/film/setup-voice.sh` installs the narrator. The recorder also needs Node.js and `rsvg-convert` on the path. Run from the repository root:
 
 ```sh
-python3 -m http.server 8397 --bind 127.0.0.1
+voice=docs/learn/film/.narrator
+"$voice/venv/bin/python" -B docs/learn/graph/record.py --narrator "$voice"
 ```
 
-While the server runs, open the [local walkthrough](http://127.0.0.1:8397/docs/learn/).
+This records a listener and a guide for each exchange. It takes caption times from the voice model and holds one still per exchange. It writes the videos, captions, opening samples, posters and both pages. No engine replay or animation render is needed. Use `python3 -m http.server --bind 127.0.0.1` from the repository root to check the pages and their WebVTT tracks.
+
+## Earlier recordings
+
+The [earlier walkthrough](foundry/shop.mp4) and [recorded estate replay](sattle.mp4) remain available for reference. For their chapters, scripts, source links, and reproduction steps, see the [guide at its previous revision](https://github.com/abossard/sattle/blob/bb76825/docs/learn/README.md). For the local Canvas demo, see the [repository guide](../../README.md).
 
 ## Try the GQL replay
 
@@ -47,69 +56,3 @@ python3 -m http.server 8398 --bind 127.0.0.1 --directory "$preview"
 ```
 
 Open [the local GQL replay](http://127.0.0.1:8398/docs/learn/gql/).
-
-## The recorded pg-shop companion
-
-[Explore the replay](pg-shop.html) · [Read its transcript](transcript.md)
-
-The Sattle engine ran the bundled pg-shop estate. At the end of the replay, its master graph has **73 entities and 69 relationships**. Its structure query groups pod calls into service dependencies. The health query combines the resulting graph, meter readings and authored rules. [Master snapshot](../../canvas/public/demo/estate/master.final.snapshot.json) · [Eight replay figures](chapters.jpg)
-
-The database timeline comes from the [Azure meter readings of the synthetic shop](https://github.com/abossard/sattle/blob/fcf7725/engine/tests/Sattle.Tests/fixtures/estate/azure-metrics/shop.ndjson). The first zero belongs to the **10:11 UTC** sample. Its record arrived at **10:12:01**. The running model raised the alarm at **10:13 UTC**. The **10:14 UTC** sample is the first good sample after the outage. The **10:15 UTC** sample is the second good sample in a row and meets the recovery rule. The model cleared the alarm at **10:17 UTC**. Select a check to see what the model reported after it processed the check.
-
-The dependency chapters use local replay experiments with the same definitions and rules. Each experiment keeps the original fixture intact. It replays a temporary copy through **10:06:30 UTC**.
-
-| Experiment | Input difference | Engine result |
-| --- | --- | --- |
-| Existing cache | The API deployment gets a CACHE_HOST setting that names shopcache. | During the cache incident, API and gateway change from Healthy to Degraded. The workload structure graph records the configuration setting as evidence. |
-| New Azure cache | The API names offers-cache. In the comparison run, Azure Resource Graph also reports the new Redis resource. | With the matching resource row, offers-cache and its dependency appear. Its health is Unknown because this experiment has no readings for the new cache. |
-
-Refer to the [structure query](https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.workload.workloadStructure.kql), [health query](https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.workload.workloadHealth.kql), [authored thresholds](https://github.com/abossard/sattle/blob/fcf7725/engine/tests/Sattle.Tests/fixtures/estate/authoring/rules.ndjson) and [white paper](../../paper/README.md). To open the real Canvas next to the guide, follow the [getting-started steps of the repository](../../README.md) and run `scripts/demo-replay.sh`. For the exact revision numbers in the guide, choose the static synthetic estate. A live replay can put events in different revisions.
-
-## Reproduce the guides and films (record)
-
-These steps ran at commit [`fcf7725`](https://github.com/abossard/sattle/tree/fcf7725). The engine on main reads gkql only, so the steps do not run there.
-
-Both recordings are available as MP4 files with captions and chapter markers. [Four-chapter walkthrough](foundry/shop.mp4) · [Recorded pg-shop replay](sattle.mp4)
-
-The retail graph and projection are in [case.js](foundry/case.js) and [projection.js](foundry/projection.js). The recorded companion uses the .NET 11 engine and its estate fixture. To rebuild the evidence for the companion, use these commands:
-
-```sh
-dotnet build engine/src/Sattle.Cli -c Release
-python3 -B docs/learn/build_evidence.py
-python3 -B docs/learn/build_graph_cases.py
-python3 -B docs/learn/film/extract_master.py
-python3 -B docs/learn/replay_change.py
-```
-
-## Edit the narration
-
-Open the [retail narration script](foundry/lesson.json) or the [pg-shop narration script](film/lesson.json). Find the chapter by its title. Each entry in `cues` belongs to one moment in the animation. Edit `question` for the line of the listener. Edit `answer` for the reply of the guide. The **Five views** answer of the retail guide has one paragraph for each view. Keep the paragraphs in screen order. Then each diagram appears when the guide names it.
-
-The guide answers with something visible. Then the guide explains the graph idea behind it. For example, the “controlled by” edge shows which deployment owns the ReplicaSet. A highlight can start on a specific phrase in the recording. If you change the words of that phrase, update its `spokenAt` cue in the [master graph drawing](foundry/journey-scene.js), the [pg-shop drawings](foundry/replay-scenes.js) or the [GKQL drawing](foundry/gkql-scene.js).
-
-The main recording blends Michael with Fenrir for the listener. It blends Heart with Sarah for the guide. The pg-shop companion uses Michael and Heart. The [narration generator](film/build.py) has the voice blends, the speaking pace and the pauses.
-
-On a fresh checkout, install the narrator and the film tools one time. Make sure that Python 3.12, FFmpeg, Node.js and npm are installed. Run these commands from the repository root. The first command downloads the Kokoro model and the voices into `docs/learn/film/.narrator/`. [Kokoro ONNX](https://github.com/thewh1teagle/kokoro-onnx)
-
-```sh
-sh docs/learn/film/setup-voice.sh
-npm --prefix docs/learn/film ci
-```
-
-After you edit the retail script, run these commands to rebuild the recording and the film.
-
-```sh
-npm --prefix docs/learn/film run voice:retail
-npm --prefix docs/learn/film run check:retail
-npm --prefix docs/learn/film run render:retail
-```
-
-After you edit the pg-shop script, use the replay commands.
-
-```sh
-npm --prefix docs/learn/film run voice
-npm --prefix docs/learn/film run check
-npm --prefix docs/learn/film run render
-```
-
-The voice step writes the audio, the captions, the transcript and the animation timings. The render step puts that recording in the MP4. Commit the script and the rebuilt files together. Then the walkthrough and the MP4 use the same recording. The animation runtime that is included keeps its [license notice](film/vendor/gsap.min.js).

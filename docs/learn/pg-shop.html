@@ -2,54 +2,51 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="dark"><title>Sattle field guide · The pg-shop replay</title>
-  <link rel="stylesheet" href="film/theme.css?v=d7742c2b22da6acf">
-  <link rel="stylesheet" href="learn.css?v=686d908b288bad7c">
-  <script defer src="film/terms.js?v=5ef8885c87d02065"></script><script defer src="film/master-data.js?v=5e8a5a8104120784"></script><script defer src="film/model-scenes.js?v=0a52ab93c8e8b735"></script>
-  <script defer src="film/change-scenes.js?v=37ca1bea889d4f58"></script><script defer src="film/review-scenes.js?v=906de390e04c1451"></script>
-  <script defer src="film/figure.js?v=314d626b0200634c"></script><script defer src="film/shop-map.js?v=4c045e60e6849813"></script><script defer src="story-data.js?v=c06b572e581b7f04"></script><script defer src="change-data.js?v=44dba53d3604ebdf"></script>
-  <script defer src="replay-data.js?v=03ede87a50fb401e"></script><script defer src="guide-ui.js?v=2e06663cb6684eff"></script><script defer src="walkthrough.js?v=928aa3154efa432a"></script><script defer src="guide-player.js?v=25ff140b35924ae3"></script>
+  <meta name="color-scheme" content="dark"><title>What changed at 10:03? · Sattle field guide</title>
+  <link rel="stylesheet" href="film/theme.css"><link rel="stylesheet" href="learn.css">
+  <script defer src="graph/stops.js"></script>
 </head>
-<body data-case="The pg-shop replay">
+<body>
 <a href="#lesson" class="skip">Skip to the lesson</a>
-<header class="mast">
-  <div class="mast-inner">
-    <a class="brand" href="#origins" aria-label="Sattle field guide home"><span class="symbol" aria-hidden="true">∷</span>Sattle</a>
-    <nav class="contents" aria-label="Field guide chapters">
-      <button type="button" id="chapters-toggle" popovertarget="chapter-menu" aria-controls="chapter-menu">Chapters <span aria-hidden="true">▾</span></button>
-      <div id="chapter-menu" popover="auto">
-        <div id="chapters"></div>
-        <div class="guide-links"><a href="index.html">Retail architecture guide</a><a href="../../paper/README.md">Read the white paper ↗</a></div>
-      </div>
-    </nav>
-  </div>
-</header>
-<p class="record-note">A record made at commit <a href="https://github.com/abossard/sattle/tree/fcf7725">fcf7725</a>, before gkql became the engine's only language: its queries and commands do not run on the current engine.</p>
+<header class="mast"><div class="mast-inner">
+  <a class="brand" href="index.html"><span class="symbol" aria-hidden="true">∷</span>Sattle</a>
+  <nav id="chapters" class="chapter-strip" aria-label="Graph walkthroughs">
+    <a href="index.html"><span class="chapter-number">01</span>Observed calls</a>
+    <a href="pg-shop.html" aria-current="page"><span class="chapter-number">02</span>Readiness</a>
+  </nav>
+</div></header>
 <main id="lesson" tabindex="-1">
   <section id="animation" class="plate" aria-labelledby="title">
-    <header class="stage-heading">
-      <div class="stage-tools"><p id="eyebrow" class="eyebrow"></p><button type="button" class="enlarge-figure" aria-haspopup="dialog">Enlarge figure</button></div>
-      <h1 id="title" tabindex="-1"></h1>
-    </header>
-    <div id="map" data-responsive="true" data-asset-base="film/assets/"></div>
-    <div class="player"><button id="listen">▶ Play with narration</button><label for="scene-position" class="sr">Position in chapter</label><input type="range" id="scene-position" min="0" max="1000" value="0" step="1"><output id="elapsed">0:00</output><button id="mute" aria-pressed="false">Mute</button></div>
-    <dl class="concept-card" aria-live="polite" aria-atomic="true"><dt id="concept-term"></dt><dd id="concept-meaning"></dd></dl>
-    <nav class="chapter-pager" aria-label="Chapter navigation">
-      <div class="chapter-progress"><span id="count"></span><span id="chapter-status" role="status"></span><a id="back" hidden>← Previous chapter</a></div>
-      <a id="next" class="next-chapter"><span class="next-label"></span><strong class="next-title"></strong><span class="next-arrow" aria-hidden="true">→</span></a>
-    </nav>
+    <header class="stage-heading"><p class="eyebrow">Sattle field guide / 02</p><h1 id="title">What changed at 10:03?</h1></header>
+    <div class="options stage-stops" role="group" aria-label="Jump to a moment" hidden><button type="button" class="pick" data-start="0.000">Ready count</button>
+      <button type="button" class="pick" data-start="14.480">Pod identity</button>
+      <button type="button" class="pick" data-start="27.080">Link status</button></div>
+    <video controls playsinline width="960" height="540" preload="metadata" poster="graph/ready.png" src="graph/ready.mp4" aria-labelledby="title">
+      <track default kind="captions" src="graph/ready.vtt" srclang="en" label="English">
+    </video>
   </section>
-  <audio id="narrator" preload="metadata" src="film/assets/voice.m4a?v=0c1dad3b06f0cd7e"></audio>
   <div class="chapter-reading">
-    <div id="beat-buttons" class="options" role="group" aria-label="Jump to a moment"></div>
-    <p id="intro" class="intro"></p>
-    <div id="chapter-reference"></div>
-    <details class="passage"><summary>Read this part of the narration</summary>
-      <div id="spoken" class="spoken"></div>
-      <p><a href="https://github.com/abossard/sattle/edit/main/docs/learn/film/lesson.json">Edit the narration script on GitHub</a> · <a href="README.md#edit-the-narration">Record your edits locally</a></p>
+    <p class="intro">Compare the same database pod at two times. Check the input row, then check the status of the workload link.</p>
+    <details class="passage"><summary>Read the timed dialogue</summary>
+      <h2>00:00 · Ready count</h2>
+<p><strong>Listener:</strong> It still says Running. Why did the count drop?</p>
+<p><strong>Guide:</strong> It counts ready pods. Look just below Running. At 10:03, ready changes to false. That leaves no ready database pods. Both web pods are still ready.</p>
+      <h2>00:14 · Pod identity</h2>
+<p><strong>Listener:</strong> Hang on. Now it says r8 instead of r5. Is that a different pod?</p>
+<p><strong>Guide:</strong> No. A new row replaced the old one. Same site, same pod ID. Only the ready field changed.</p>
+      <h2>00:27 · Link status</h2>
+<p><strong>Listener:</strong> The arrow&#x27;s still there. Why does it say Unhealthy now?</p>
+<p><strong>Guide:</strong> Because db has no ready pods now. The two earlier flow records still support the arrow. Look at its ID. Same link, different status.</p>
     </details>
-    <div id="activity"></div><aside id="reading"></aside>
+    <details class="passage"><summary>Listen to the opening exchange</summary>
+      <audio controls preload="none" src="graph/ready-opening.m4a" aria-label="Opening exchange: What changed at 10:03?"></audio>
+    </details>
+    <aside id="reading"><div class="label">Check the evidence</div>
+      <a href="https://github.com/abossard/sattle/blob/bb76825/engine/tests/Sattle.Tests/fixtures/deploy-health/records/records.ndjson">Source records · deploy-health fixture</a>
+      <a href="https://github.com/abossard/sattle/blob/bb76825/engine/definitions/acme.ops.ingest.gkql.json">Identity rule · site, namespace and instance name</a>
+      <a href="https://github.com/abossard/sattle/blob/bb76825/docs/learn/foundry/gkql-example.js">Recorded X12 result · workload counts, states and link ID</a>
+    </aside>
+    <footer class="guide-footer"><a href="index.html">Follow an observed call →</a><a href="gql/">GQL health replay</a><a href="README.md#earlier-recordings">Earlier recordings</a><a href="../../paper/README.md">White paper ↗</a></footer>
   </div>
 </main>
-<noscript><p><a href="transcript.md">Read the walkthrough transcript</a>.</p></noscript>
 </body></html>

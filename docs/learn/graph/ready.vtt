@@ -1,0 +1,61 @@
+WEBVTT
+
+00:00:00.605 --> 00:00:01.955
+Listener: It still says Running.
+
+00:00:01.955 --> 00:00:03.505
+Listener: Why did the count drop?
+
+00:00:04.035 --> 00:00:05.560
+Guide: It counts ready pods.
+
+00:00:05.560 --> 00:00:07.210
+Guide: Look just below Running.
+
+00:00:07.210 --> 00:00:09.785
+Guide: At 10:03, ready changes to false.
+
+00:00:09.785 --> 00:00:12.135
+Guide: That leaves no ready database pods.
+
+00:00:12.135 --> 00:00:14.085
+Guide: Both web pods are still ready.
+
+00:00:15.085 --> 00:00:15.960
+Listener: Hang on.
+
+00:00:15.960 --> 00:00:18.535
+Listener: Now it says r8 instead of r5.
+
+00:00:18.535 --> 00:00:20.110
+Listener: Is that a different pod?
+
+00:00:20.665 --> 00:00:21.015
+Guide: No.
+
+00:00:21.015 --> 00:00:22.790
+Guide: A new row replaced the old one.
+
+00:00:22.790 --> 00:00:24.865
+Guide: Same site, same pod ID.
+
+00:00:24.865 --> 00:00:26.665
+Guide: Only the ready field changed.
+
+00:00:27.660 --> 00:00:29.135
+Listener: The arrow's still there.
+
+00:00:29.135 --> 00:00:31.110
+Listener: Why does it say Unhealthy now?
+
+00:00:31.615 --> 00:00:34.190
+Guide: Because db has no ready pods now.
+
+00:00:34.190 --> 00:00:37.065
+Guide: The two earlier flow records still support the arrow.
+
+00:00:37.065 --> 00:00:38.315
+Guide: Look at its ID.
+
+00:00:38.315 --> 00:00:40.190
+Guide: Same link, different status.

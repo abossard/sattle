@@ -1,0 +1,19 @@
+{
+  "calls": {
+    "title": "Follow an observed call",
+    "scenes": [
+      ["Two arrows", "Those arrows land on the same dot. Is that one call drawn twice?", "No. Each dot is a pod. Each arrow shows traffic. Follow them back: two different web pods sent traffic to the same database pod."],
+      ["Selected record", "That top arrow says r6. Where did it come from?", "From this flow record. The source names the sender. The destination names the receiver. Match each name in its site and namespace, and you get the two ends of the arrow."],
+      ["Network verdict", "Forwarded. Does that mean the database answered?", "No. That's a network verdict. It tells us the traffic went forward, not what the database did with it."],
+      ["Workload link", "Wait, now there's just one arrow. Where did the other one go?", "Both senders belong to web. The receiver belongs to db. Group the pods by workload and both calls support one link. This view of the graph is a projection."]
+    ]
+  },
+  "ready": {
+    "title": "What changed at 10:03?",
+    "scenes": [
+      ["Ready count", "It still says Running. Why did the count drop?", "It counts ready pods. Look just below Running. At 10:03, ready changes to false. That leaves no ready database pods. Both web pods are still ready."],
+      ["Pod identity", "Hang on. Now it says r8 instead of r5. Is that a different pod?", "No. A new row replaced the old one. Same site, same pod ID. Only the ready field changed."],
+      ["Link status", "The arrow's still there. Why does it say Unhealthy now?", "Because db has no ready pods now. The two earlier flow records still support the arrow. Look at its ID. Same link, different status."]
+    ]
+  }
+}

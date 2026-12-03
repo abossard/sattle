@@ -328,3 +328,8 @@ dialog p { margin:10px 0 0; font-size:14px; }
   .figure-zoom-caption { padding-inline:10px; }
   .figure-zoom #figure-pan-help { margin-inline:10px; }
 }
+
+/* The recorded panel has its own clock, captions and fullscreen control. */
+#animation video { display:block; width:min(100%, 960px); height:auto; margin-inline:auto; }
+.stage-stops[hidden] { display:none; }
+.passage audio { max-width:100%; }

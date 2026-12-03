@@ -77,7 +77,7 @@ def package_gql(site):
     (target / "replay.json").write_text(json.dumps(seed, separators=(",", ":")) + "\n", encoding="utf-8")
 
 
-def package(site, source_base):
+def package_walkthroughs(site, source_base):
     tracked = {
         Path(path) for path in subprocess.check_output(
             ["git", "ls-files", "-z", "--", str(GUIDE)], cwd=ROOT
@@ -92,11 +92,6 @@ def package(site, source_base):
                         ("foundry/shop.mp4", "foundry/poster.jpg", "sattle.mp4", "film/poster.jpg"))
     for folder in (GUIDE, GUIDE / "foundry"):
         assets.paths.update(folder / name for name in ("film-version.txt", "captions.vtt", "captions-local.js"))
-    # The replay opens Canvas captures when the reader reaches their chapter.
-    captures = GUIDE / "film/assets"
-    assets.paths.update(path for path in tracked if path.parent == captures and path.suffix == ".webp")
-    assets.paths.add(captures / "canvas-replay.mp4")
-
     for page in ("index.html", "pg-shop.html"):
         source = (ROOT / GUIDE / page).read_text()
         assets.feed(source)
@@ -120,12 +115,17 @@ def package(site, source_base):
         output.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, output)
 
+    return len(assets.paths)
+
+
+def package(site, source_base):
+    count = package_walkthroughs(site, source_base)
     package_gql(site)
 
     # Add the guides to the hosted atlas without changing its standalone download.
     home = site / "index.html"
     contents = home.read_text()
-    entries = ('<a href="docs/learn/">Retail walkthrough</a>',
+    entries = ('<a href="docs/learn/">Graph walkthroughs</a>',
                '<a href="docs/learn/gql/">GQL health replay</a>')
     missing = "".join(entry for entry in entries if entry not in contents)
     if missing:
@@ -133,7 +133,7 @@ def package(site, source_base):
         if navigation not in contents:
             raise ValueError("Missing atlas home navigation")
         home.write_text(contents.replace(navigation, navigation + missing, 1))
-    print(f"Packaged the guides, GQL replay, and {len(assets.paths)} playback assets in {target}")
+    print(f"Packaged the guides, GQL replay, and {count} playback assets in {site / GUIDE}")
 
 
 if __name__ == "__main__":

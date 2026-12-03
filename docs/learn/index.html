@@ -2,76 +2,55 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="dark"><title>From the master graph to system health · Sattle</title>
-  <link rel="stylesheet" href="film/theme.css?v=d7742c2b22da6acf">
-  <link rel="stylesheet" href="learn.css?v=686d908b288bad7c">
-  <script>
-    // Preserve links to the original eight replay chapters.
-    if (["origins","rules","layers","incident","dependency","azure","replay","inspect"].includes(location.hash.slice(1))) {
-      location.replace("pg-shop.html"+location.search+location.hash);
-    }
-    const previousChapter = {failure:"rollup",evolution:"discovery",proof:"discovery",dependencies:"estate",commerce:"estate",logistics:"estate",engagement:"estate",live:"estate",sandbox:"estate",jobs:"estate"}[location.hash.slice(1)];
-    if (previousChapter) history.replaceState(null, "", "#"+previousChapter);
-  </script>
-  <script defer src="foundry/terms.js?v=b2e0e1d8fd867564"></script>
-  <script defer src="foundry/case.js?v=edec1970f87d99af"></script>
-  <script defer src="foundry/projection.js?v=6c8298079ccbba4f"></script>
-  <script defer src="foundry/view-starts.js?v=6571a728fa81761d"></script>
-  <script defer src="foundry/graph-journey.js?v=a78bf18a696b8660"></script>
-  <script defer src="foundry/journey-scene.js?v=2c8c2097555398f3"></script>
-  <script defer src="foundry/replay-cases.js?v=94c530d6edf00c51"></script>
-  <script defer src="foundry/replay-scenes.js?v=33078f4b1d3b57d7"></script>
-  <script defer src="foundry/gkql-example.js?v=fc447e17c857fea9"></script>
-  <script defer src="foundry/gkql-scene.js?v=d732ff93aa54bccf"></script>
-  <script defer src="film/figure.js?v=314d626b0200634c"></script>
-  <script defer src="foundry/story-data.js?v=2751713672da09cd"></script>
-  <script defer src="foundry/chapters.js?v=2f6d02dcc46dce47"></script>
-  <script defer src="guide-ui.js?v=2e06663cb6684eff"></script>
-  <script defer src="foundry/journey-guide.js?v=3af77ed0bad88ea3"></script>
-  <script defer src="foundry/gkql-guide.js?v=bd0ed805c55069da"></script>
-  <script defer src="foundry/guide.js?v=cd03c4269e54db79"></script>
-  <script defer src="guide-player.js?v=25ff140b35924ae3"></script>
+  <meta name="color-scheme" content="dark"><title>Follow an observed call · Sattle field guide</title>
+  <link rel="stylesheet" href="film/theme.css"><link rel="stylesheet" href="learn.css">
+  <script defer src="graph/stops.js"></script>
 </head>
-<body class="retail" data-case="Sattle field guide">
+<body>
 <a href="#lesson" class="skip">Skip to the lesson</a>
-<header class="mast">
-  <div class="mast-inner">
-    <a class="brand" href="#estate" aria-label="Sattle field guide home"><span class="symbol" aria-hidden="true">∷</span>Sattle</a>
-    <nav id="chapters" class="chapter-strip" aria-label="Chapters">
-      <a href="#estate"><span class="chapter-number">01</span><span class="chapter-name">Master graph</span></a>
-      <a href="#rollup"><span class="chapter-number">02</span><span class="chapter-name">Health Tree</span></a>
-      <a href="#discovery"><span class="chapter-number">03</span><span class="chapter-name">System Changes</span></a>
-      <a href="#gkql"><span class="chapter-number">04</span><span class="chapter-name">GKQL</span></a>
-    </nav>
-  </div>
-</header>
-<p class="record-note">A record made at commit <a href="https://github.com/abossard/sattle/tree/fcf7725">fcf7725</a>, before gkql became the engine's only language: its queries and commands do not run on the current engine.</p>
+<header class="mast"><div class="mast-inner">
+  <a class="brand" href="index.html"><span class="symbol" aria-hidden="true">∷</span>Sattle</a>
+  <nav id="chapters" class="chapter-strip" aria-label="Graph walkthroughs">
+    <a href="index.html" aria-current="page"><span class="chapter-number">01</span>Observed calls</a>
+    <a href="pg-shop.html"><span class="chapter-number">02</span>Readiness</a>
+  </nav>
+</div></header>
 <main id="lesson" tabindex="-1">
   <section id="animation" class="plate" aria-labelledby="title">
-    <header class="stage-heading">
-      <div class="stage-tools"><p id="eyebrow" class="eyebrow"></p><button type="button" class="enlarge-figure" aria-haspopup="dialog">Enlarge figure</button></div>
-      <h1 id="title" tabindex="-1"></h1>
-    </header>
-    <div id="beat-buttons" class="options stage-stops" role="group" aria-label="Jump to a moment"></div>
-    <div id="map" data-responsive="true" data-asset-base="foundry/"></div>
-    <div class="player"><button id="listen">▶ Play with narration</button><label for="scene-position" class="sr">Position in chapter</label><input type="range" id="scene-position" min="0" max="1000" value="0" step="1"><output id="elapsed">0:00</output><button id="mute" aria-pressed="false">Mute</button></div>
-    <dl class="concept-card" aria-live="polite" aria-atomic="true"><dt id="concept-term"></dt><dd id="concept-meaning"></dd></dl>
-    <nav class="chapter-pager" aria-label="Chapter navigation">
-      <div class="chapter-progress"><span id="count"></span><span id="chapter-status" role="status"></span><a id="back" hidden>← Previous chapter</a></div>
-      <a id="next" class="next-chapter"><span class="next-label"></span><strong class="next-title"></strong><span class="next-arrow" aria-hidden="true">→</span></a>
-    </nav>
+    <header class="stage-heading"><p class="eyebrow">Sattle field guide / 01</p><h1 id="title">Follow an observed call</h1></header>
+    <div class="options stage-stops" role="group" aria-label="Jump to a moment" hidden><button type="button" class="pick" data-start="0.000">Two arrows</button>
+      <button type="button" class="pick" data-start="14.400">Selected record</button>
+      <button type="button" class="pick" data-start="29.200">Network verdict</button>
+      <button type="button" class="pick" data-start="39.480">Workload link</button></div>
+    <video controls playsinline width="960" height="540" preload="metadata" poster="graph/calls.png" src="graph/calls.mp4" aria-labelledby="title">
+      <track default kind="captions" src="graph/calls.vtt" srclang="en" label="English">
+    </video>
   </section>
-  <audio id="narrator" preload="metadata" src="foundry/voice.m4a?v=7600b635fcccc965"></audio>
   <div class="chapter-reading">
-    <p id="intro" class="intro"></p>
-    <div id="chapter-reference"></div>
-    <details class="passage"><summary>Read this part of the narration</summary>
-      <div id="spoken" class="spoken"></div>
-      <p><a href="https://github.com/abossard/sattle/edit/main/docs/learn/foundry/lesson.json">Edit the narration script on GitHub</a> · <a href="README.md#edit-the-narration">Record your edits locally</a></p>
+    <p class="intro">Trace two arrows to their source records. Then look for the same traffic in the workload view.</p>
+    <details class="passage"><summary>Read the timed dialogue</summary>
+      <h2>00:00 · Two arrows</h2>
+<p><strong>Listener:</strong> Those arrows land on the same dot. Is that one call drawn twice?</p>
+<p><strong>Guide:</strong> No. Each dot is a pod. Each arrow shows traffic. Follow them back: two different web pods sent traffic to the same database pod.</p>
+      <h2>00:14 · Selected record</h2>
+<p><strong>Listener:</strong> That top arrow says r6. Where did it come from?</p>
+<p><strong>Guide:</strong> From this flow record. The source names the sender. The destination names the receiver. Match each name in its site and namespace, and you get the two ends of the arrow.</p>
+      <h2>00:29 · Network verdict</h2>
+<p><strong>Listener:</strong> Forwarded. Does that mean the database answered?</p>
+<p><strong>Guide:</strong> No. That&#x27;s a network verdict. It tells us the traffic went forward, not what the database did with it.</p>
+      <h2>00:39 · Workload link</h2>
+<p><strong>Listener:</strong> Wait, now there&#x27;s just one arrow. Where did the other one go?</p>
+<p><strong>Guide:</strong> Both senders belong to web. The receiver belongs to db. Group the pods by workload and both calls support one link. This view of the graph is a projection.</p>
     </details>
-    <div id="activity"></div><aside id="reading"></aside>
-    <footer class="guide-footer"><a href="pg-shop.html">Recorded pg-shop replay</a><a href="gql/">GQL health replay</a><a href="../../paper/README.md">Read the white paper ↗</a></footer>
+    <details class="passage"><summary>Listen to the opening exchange</summary>
+      <audio controls preload="none" src="graph/calls-opening.m4a" aria-label="Opening exchange: Follow an observed call"></audio>
+    </details>
+    <aside id="reading"><div class="label">Check the evidence</div>
+      <a href="https://github.com/abossard/sattle/blob/bb76825/engine/tests/Sattle.Tests/fixtures/deploy-health/records/records.ndjson">Source records · deploy-health fixture</a>
+      <a href="https://github.com/abossard/sattle/blob/bb76825/engine/definitions/acme.ops.ingest.gkql.json">Identity rule · site, namespace and instance name</a>
+      <a href="https://github.com/abossard/sattle/blob/bb76825/docs/learn/foundry/gkql-example.js">Recorded X12 result · workload counts, states and link ID</a>
+    </aside>
+    <footer class="guide-footer"><a href="pg-shop.html">What changed at 10:03? →</a><a href="gql/">GQL health replay</a><a href="README.md#earlier-recordings">Earlier recordings</a><a href="../../paper/README.md">White paper ↗</a></footer>
   </div>
 </main>
-<noscript><p><a href="foundry/transcript.md">Read the walkthrough transcript</a>.</p></noscript>
 </body></html>

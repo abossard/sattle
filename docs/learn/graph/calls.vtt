@@ -1,0 +1,76 @@
+WEBVTT
+
+00:00:00.605 --> 00:00:03.030
+Listener: Those arrows land on the same dot.
+
+00:00:03.030 --> 00:00:05.255
+Listener: Is that one call drawn twice?
+
+00:00:05.810 --> 00:00:06.235
+Guide: No.
+
+00:00:06.235 --> 00:00:07.635
+Guide: Each dot is a pod.
+
+00:00:07.635 --> 00:00:09.435
+Guide: Each arrow shows traffic.
+
+00:00:09.435 --> 00:00:12.235
+Guide: Follow them back: two different web pods sent traffic
+
+00:00:12.235 --> 00:00:13.985
+Guide: to the same database pod.
+
+00:00:14.980 --> 00:00:17.080
+Listener: That top arrow says r6.
+
+00:00:17.080 --> 00:00:18.405
+Listener: Where did it come from?
+
+00:00:18.935 --> 00:00:20.360
+Guide: From this flow record.
+
+00:00:20.360 --> 00:00:22.185
+Guide: The source names the sender.
+
+00:00:22.185 --> 00:00:24.435
+Guide: The destination names the receiver.
+
+00:00:24.435 --> 00:00:26.935
+Guide: Match each name in its site and namespace,
+
+00:00:26.935 --> 00:00:28.785
+Guide: and you get the two ends of the arrow.
+
+00:00:29.805 --> 00:00:30.505
+Listener: Forwarded.
+
+00:00:30.505 --> 00:00:32.780
+Listener: Does that mean the database answered?
+
+00:00:33.335 --> 00:00:33.735
+Guide: No.
+
+00:00:33.735 --> 00:00:35.335
+Guide: That's a network verdict.
+
+00:00:35.335 --> 00:00:39.060
+Guide: It tells us the traffic went forward, not what the database did with it.
+
+00:00:40.110 --> 00:00:42.285
+Listener: Wait, now there's just one arrow.
+
+00:00:42.285 --> 00:00:43.985
+Listener: Where did the other one go?
+
+00:00:44.515 --> 00:00:46.440
+Guide: Both senders belong to web.
+
+00:00:46.440 --> 00:00:48.590
+Guide: The receiver belongs to db.
+
+00:00:48.590 --> 00:00:52.315
+Guide: Group the pods by workload and both calls support one link.
+
+00:00:52.315 --> 00:00:54.490
+Guide: This view of the graph is a projection.
