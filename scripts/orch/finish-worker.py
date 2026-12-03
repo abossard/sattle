@@ -50,8 +50,10 @@ def finish(issue, card, pane):
         require(data['success'] is True, 'The daemon did not confirm the read.')
         return data
 
-    window = tuios('get-window', pane)
-    require(window['window_id'] == pane and window['cwd'] == tree and window['started_by'] == {'session': s, 'window': lead},
+    matches = [w for w in tuios('list-windows')['windows'] if w['window_id'] == pane]
+    require(len(matches) == 1, 'Cannot identify one launched pane by its full ID.')
+    window = matches[0]
+    require(window['cwd'] == tree and window['started_by'] == {'session': s, 'window': lead},
             'Not the launched worker pane.')
     require(window['agent_state'] in {'idle', 'done', 'errored', 'none'}, 'The pane is not at rest.')
     # This event also matches an already exited --keep-open pane. A timeout is not an exit.
