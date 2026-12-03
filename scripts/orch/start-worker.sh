@@ -90,8 +90,13 @@ if [[ -n $handover ]]; then
 fi
 mkdir -p "$tree/tmp/orch"
 if [[ ! $tree/tmp/orch/lead -ef $lead ]]; then ln -s "$lead" "$tree/tmp/orch/lead" || fail 'Check the lead pane record.'; fi
+# The launcher and the pane write independent records. Neither can stand in for the other.
+umask 077
+runs="$main/tmp/orch/workers/$n/$card"
+mkdir -p "$runs"
 pane=$(tuios new-window -s "${TUIOS_SESSION:?}" "issue-$n" --print-id --no-focus --keep-open --cwd "$tree" -- \
-  "${harness[@]}" -p "$prompt Carry out the brief.")
+  "$(cd "$(dirname "$0")" && pwd)/finish-worker.py" --run "$runs" "${harness[@]}" -p "$prompt Carry out the brief.")
+(set -C; printf '%s\n' "$TUIOS_SESSION" "$TUIOS_PANE_ID" "$tree" "$pane" > "$runs/$pane.owner")
 if [[ -n $handover ]]; then
   mkdir -p tmp/orch/expect
   printf '%s\n' "$sha" > "tmp/orch/expect/${pane:0:8}"

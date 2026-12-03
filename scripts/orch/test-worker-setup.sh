@@ -7,7 +7,8 @@ mkdir -p tmp
 testdir=$(mktemp -d "$PWD/tmp/worker-setup.XXXXXX")
 trap 'rm -r "$testdir"' EXIT
 cd "$testdir"
-mkdir bin
+mkdir bin home
+export HOME="$PWD/home" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 export PATH="$PWD/bin:$PATH" TUIOS_SESSION=test TUIOS_PANE_ID=lead FREEHAND_HOME="$PWD/harness"
 cat > bin/freehand <<'STUB'
 #!/usr/bin/env bash
@@ -38,9 +39,10 @@ while [[ $1 != -- ]]; do
   esac
 done
 shift
-[[ $1 == freehand ]] || exit 2
-"$@"
-echo 01234567-test
+[[ ${1##*/} == finish-worker.py && $2 == --run && $4 == freehand ]] || exit 2
+export TUIOS_PANE_ID="01234567-test-$RANDOM"
+"$@" >/dev/null
+echo "$TUIOS_PANE_ID"
 STUB
 cat > bin/gh <<'STUB'
 #!/usr/bin/env bash
