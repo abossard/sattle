@@ -2,7 +2,7 @@
 
 Sattle turns what a cloud system reports into graphs that explain it. It keeps the graphs up to date when the input changes. The [glossary](paper/glossary.md) defines each word once.
 
-[Explore the narrated shop walkthrough](https://abossard.github.io/sattle/docs/learn/) · [Replay the recorded database outage](https://abossard.github.io/sattle/docs/learn/pg-shop.html#incident)
+[Follow an observed call](https://abossard.github.io/sattle/docs/learn/) · [See what changes when a pod is not ready](https://abossard.github.io/sattle/docs/learn/pg-shop.html)
 
 ## Architecture review dashboard
 
