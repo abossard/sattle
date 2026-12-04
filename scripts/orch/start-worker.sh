@@ -18,6 +18,9 @@ tree=$(cd -P "$1" && pwd)
 g() { git -C "$tree" "$@"; }
 [[ $tree != "$main" && ${tree%/*} == "${main%/*}" && $tree == "$(g rev-parse --show-toplevel)" &&
    $(g rev-parse --path-format=absolute --git-common-dir) == "$(git rev-parse --path-format=absolute --git-common-dir)" ]] || fail 'Use a sibling worktree of this repository.'
+if [[ ${SATTLE_HARNESS:-} == 1 ]]; then
+  harness=(python3 -BEs "$main/scripts/orch/freehand_harness.py" --worker)
+fi
 lead=$main/tmp/orch/lead
 [[ -s $lead && $(cat "$lead") == "${TUIOS_PANE_ID:?Run from the orchestrator pane.}" ]] || fail 'Set the lead pane record in the main checkout.'
 [[ -s $tree/$brief && ! -L $tree/$brief ]] && g check-ignore -q "$brief" || fail "Write the new ignored brief at $brief."

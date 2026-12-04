@@ -1,0 +1,6 @@
+{
+  "hooks": {
+    "on_session_start": ["if [ \"$SATTLE_WORKER\" = 1 ]; then exec python3 -BEs \"$HOME/.freehand/hooks/sattle/freehand_harness.py\"; fi"],
+    "pre_bash": ["if [ \"$SATTLE_WORKER\" = 1 ]; then exec python3 -BEs \"$HOME/.freehand/hooks/sattle/freehand_harness.py\"; fi"]
+  }
+}
