@@ -1,0 +1,12 @@
+schema_version = 1
+id = "freehand"
+display_name = "Freehand"
+
+[detect]
+comm = ["freehand"]
+argv0 = ["freehand"]
+argv_path = ["/bin/freehand"]
+
+# The screen is not a completion signal.
+[screen]
+enabled = false

@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import freehand_harness
 import issue
 from lifecycle import transition
 
@@ -37,6 +38,16 @@ class LifecycleTest(unittest.TestCase):
             with self.subTest(state=state, event=event):
                 self.assertEqual(transition('pane', state, event), result)
         self.assertIsNone(transition('other', 'idle', 'check_exit'))
+
+    def test_hook_requires_a_known_observation_from_this_pane(self):
+        row = dict(success=True, state='working', window_id='pane', agent_session_id='worker')
+        for change in [dict(state=None), dict(state='unknown'), dict(success=False), dict(window_id='elsewhere'),
+                       dict(agent_session_id='another worker')]:
+            with self.subTest(change=change), patch.dict(freehand_harness.os.environ, TUIOS_PANE_ID='pane',
+                    TUIOS_SESSION='run'), patch.object(freehand_harness.subprocess, 'check_output',
+                    return_value=json.dumps({**row, **change})), patch.object(freehand_harness.subprocess, 'run') as write:
+                freehand_harness.report('finish', 'worker', 'fixture result')
+                write.assert_not_called()
 
     def test_missing_criteria_do_not_close_an_issue(self):
         self.assertFalse(issue.all_ticked("No criteria."))
