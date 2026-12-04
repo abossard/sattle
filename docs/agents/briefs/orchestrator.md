@@ -63,3 +63,19 @@ To check the installed tools, run `scripts/orch/test-worker-lifecycle.py`. It ne
 ## Review and merge
 
 Use one PR with `Closes #N`. Do not request heavy tests. Assign the review to a different worker. Give the reviewer the PR head, the criteria and the proof. Record findings on the PR. Return findings to the worker for the same PR. Wait for green CI and a passing independent review at the final commit before a squash merge. Never push to `main`.
+
+## Check a lifecycle event
+
+Use `transition(machine, state, event)` from [lifecycle.py](../../../scripts/orch/lifecycle.py).
+The table in that file declares the states and events for `issue` and `pane`. Use its names
+as strings. The result is the next state, or `None` if there is no rule. On `None`, stop before
+acting. The function does not read a card, set a label, call a tool or save the result.
+
+- `issue.py verdict N pass` reads the issue card in the run session. It uses the card stage,
+  or `blocked` if the card has a block. `record_pass` checks permission to record the verdict.
+  The check does not establish a merge. The existing criterion checks still control issue closure.
+- `finish-worker.py` reads the state of the owned pane. The daemon spells “needs input”
+  `needs_input`. Its explicit `none` means there is no agent report; this is the initial
+  `starting` state for the check. A missing or unknown observation does not count as `none`.
+  `check_exit` only permits the caller to look for an exit. It does not change the pane state.
+  The exit event, saved result, owner, process, card and release checks still apply.
