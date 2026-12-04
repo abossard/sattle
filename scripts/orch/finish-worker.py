@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -B
 """From the lead pane: finish-worker.py ISSUE CARD FULL_PANE_ID. Never send keys."""
 import hashlib
 import json
@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+
+from lifecycle import transition
 
 
 def require(condition, reason):
@@ -55,7 +57,10 @@ def finish(issue, card, pane):
     window = matches[0]
     require(window['cwd'] == tree and window['started_by'] == {'session': s, 'window': lead},
             'Not the launched worker pane.')
-    require(window['agent_state'] in {'idle', 'done', 'errored', 'none'}, 'The pane is not at rest.')
+    # Translate only known daemon observations. In particular, 'unknown' is not 'none'.
+    state = {'none': 'starting', 'working': 'working', 'idle': 'idle', 'needs_input': 'needs_input',
+             'done': 'done', 'errored': 'errored'}.get(window['agent_state'])
+    require(transition('pane', state, 'check_exit') is not None, 'The pane is not at rest.')
     # This event also matches an already exited --keep-open pane. A timeout is not an exit.
     event = tuios('wait-for', 'window-exit', '-w', pane, '--timeout', '1000')
     r = json.loads((run / 'result.json').read_text())

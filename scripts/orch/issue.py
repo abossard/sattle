@@ -1,8 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -B
 """The one writer of abossard/sattle issue bodies and review verdicts.
 
   issue.py decide N "text" [--reason FILE]     post the reason, append the next D-id, print it
-  issue.py verdict N pass|fail FILE A1 A3 ...  post FILE; pass ticks the ids, closes when all
+  issue.py verdict N pass|fail FILE A1 A3 ...  post FILE; pass needs the review card, ticks ids, closes when all
                                                A-ids are ticked and marks the card done;
                                                fail reopens a closed issue
   issue.py new FILE --title T --area X [--milestone M]   new issue; refuses a body without A1
@@ -11,7 +11,9 @@
 Every write re-reads the body just before it saves and retries if someone else saved
 in between. Every outgoing text is scanned for ids, addresses and local paths.
 """
-import json, re, subprocess, sys, datetime
+import os, json, re, subprocess, sys, datetime
+
+from lifecycle import transition
 
 REPO = "repos/abossard/sattle"
 SECRET = [
@@ -73,7 +75,8 @@ def tick(body, ids):
     return body
 
 def all_ticked(body):
-    return re.search(r"^- \[ \] A\d+\b", body, re.M) is None
+    return (re.search(r"^- \[x\] A\d+\b", body, re.M) is not None and
+            re.search(r"^- \[ \] A\d+\b", body, re.M) is None)
 
 # ---- actions ----
 
@@ -92,14 +95,19 @@ def save(n, transform):
 def comment(n, text):
     return gh(f"{REPO}/issues/{n}/comments", "POST", {"body": scan(text)})["html_url"]
 
-def card_done(n):
-    out = subprocess.run(["tuios", "task", "ls", "--project", ".", "--json"],
-                         capture_output=True, text=True).stdout
-    for t in json.loads(out or "{}").get("tasks", []):
-        if t["title"].startswith(f"#{n} "):
-            subprocess.run(["tuios", "task", "done", t["id"], "-s", "sattle-run"])
-            return t["id"]
-    return None
+def review_card(n, session):
+    result = subprocess.check_output(["tuios", "task", "ls", "-s", session, "--json"],
+                                     text=True)
+    board = json.loads(result)
+    cards = [t for t in board["tasks"] if t["project"] == "github.com/abossard/sattle"
+             and t["title"].startswith(f"#{n} ")]
+    if board["success"] is not True or len(cards) != 1:
+        die("cannot identify one issue card")
+    card, = cards
+    state = "blocked" if card["blocked"] is not None else card["stage"]
+    if transition("issue", state, "record_pass") is None:
+        die(f"cannot record a pass for #{n} in state {state!r}")
+    return card["id"]
 
 def main(a):
     if not a:
@@ -119,13 +127,19 @@ def main(a):
         print(f"D{holder['d']}")
     elif verb == "verdict":
         n, kind, f, ids = a[1], a[2], a[3], a[4:]
-        url = comment(n, open(f).read())
+        if kind not in {"pass", "fail"}:
+            die("verdict must be pass or fail")
+        session = os.environ.get("TUIOS_SESSION", "sattle-run")
+        card = review_card(n, session) if kind == "pass" else None
+        with open(f) as report:
+            url = comment(n, report.read())
         state = gh(f"{REPO}/issues/{n}")["state"]
         if kind == "pass":
             body = save(n, lambda b: tick(b, ids)) if ids else gh(f"{REPO}/issues/{n}")["body"]
             if all_ticked(body):
                 gh(f"{REPO}/issues/{n}", "PATCH", {"state": "closed"})
-                print(f"closed #{n}, card {card_done(n)}")
+                subprocess.run(["tuios", "task", "done", card, "-s", session], check=True)
+                print(f"closed #{n}, card {card}")
         elif kind == "fail" and state == "closed":
             gh(f"{REPO}/issues/{n}", "PATCH", {"state": "open"})
             print(f"reopened #{n}")
