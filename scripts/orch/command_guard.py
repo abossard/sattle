@@ -5,7 +5,7 @@ import shlex
 
 
 def auth_path(word):
-    parts = Path(word.split('=', 1)[-1]).parts
+    parts = Path(word).parts
     return (bool(set(parts) & {'.ssh', '.aws', '.gnupg'}) or
             parts[-2:] in (('.docker', 'config.json'), ('.kube', 'config')) or
             bool(parts and parts[-1] in {'.env', '.pypirc', 'application_default_credentials.json', 'auth.json',
@@ -28,7 +28,7 @@ def refusal(command, cwd):
         tokens = list(lexer)
     except ValueError:
         return 'cannot check shell quoting'
-    if any(auth_path(token) for token in tokens):
+    if any(auth_path(token) or ('=' in token and auth_path(token.partition('=')[2])) for token in tokens):
         return 'authentication path'
     segments = [[]]
     for token in tokens:

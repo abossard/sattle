@@ -8,6 +8,12 @@ from command_guard import refusal
 
 
 class GuardTest(unittest.TestCase):
+    def test_equals_in_literal_and_assignment(self):
+        cwd = Path('synthetic')
+        self.assertEqual(refusal('cat example/.ssh/sample=one', cwd), 'authentication path')
+        self.assertEqual(refusal('SETTING=.ssh/sample tool', cwd), 'authentication path')
+        self.assertIsNone(refusal('cat example/public/sample=one', cwd))
+
     def test_literals(self):
         with tempfile.TemporaryDirectory() as directory:
             cwd = Path(directory)
