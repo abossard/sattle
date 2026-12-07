@@ -115,6 +115,13 @@ def package_walkthroughs(site, source_base):
         output.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, output)
 
+    flow_source = ROOT / GUIDE / "data-flow" / "index.html"
+    if not flow_source.is_file() or flow_source.is_symlink():
+        raise ValueError(f"Expected a standalone data flow page: {flow_source}")
+    flow_target = target / "data-flow" / "index.html"
+    flow_target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(flow_source, flow_target)
+
     return len(assets.paths)
 
 
@@ -126,6 +133,7 @@ def package(site, source_base):
     home = site / "index.html"
     contents = home.read_text()
     entries = ('<a href="docs/learn/">Graph walkthroughs</a>',
+               '<a href="docs/learn/data-flow/">Data flow map</a>',
                '<a href="docs/learn/gql/">GQL health replay</a>')
     missing = "".join(entry for entry in entries if entry not in contents)
     if missing:
@@ -133,7 +141,7 @@ def package(site, source_base):
         if navigation not in contents:
             raise ValueError("Missing atlas home navigation")
         home.write_text(contents.replace(navigation, navigation + missing, 1))
-    print(f"Packaged the guides, GQL replay, and {count} playback assets in {site / GUIDE}")
+    print(f"Packaged the guides, data flow map, GQL replay, and {count} playback assets in {site / GUIDE}")
 
 
 if __name__ == "__main__":

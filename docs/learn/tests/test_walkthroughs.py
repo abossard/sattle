@@ -23,6 +23,9 @@ class PublishedWalkthroughs(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             package(Path(tmp), 'https://github.com/abossard/sattle/blob/main/')
             site = Path(tmp)/'docs/learn'
+            flow = (site/'data-flow/index.html').read_text()
+            self.assertIn('<title>Sattle data flow', flow)
+            self.assertIn('id="record-to-tree"', flow)
             for key, page in [('calls', 'index.html'), ('ready', 'pg-shop.html')]:
                 with self.subTest(page=page):
                     html = (site/page).read_text()
