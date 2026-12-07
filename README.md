@@ -4,29 +4,6 @@ Sattle turns what a cloud system reports into graphs that explain it. It keeps t
 
 [Follow an observed call](https://abossard.github.io/sattle/docs/learn/) · [See what changes when a pod is not ready](https://abossard.github.io/sattle/docs/learn/pg-shop.html)
 
-## Architecture review dashboard
-
-The [architecture review dashboard](architecture-review/README.md) ranks unclear decisions, conflicting direction, naming gaps and leaky boundaries. It gives source evidence and feedback that GitHub stores. It runs independently of the graph engine.
-
-Install once from the repository root:
-
-```bash
-npm --prefix architecture-review ci
-```
-
-Build it and start it on a free HTTP port:
-
-```bash
-npm --prefix architecture-review run build
-npm --prefix architecture-review run pages:dev -- --ip 0.0.0.0 --port 59314 --local-protocol http
-```
-
-Open `http://localhost:59314`. From another device, open `http://<this-machine-LAN-IP>:59314`. If `59314` is in use, choose another port that is not in use.
-
-To submit reviews, set `GITHUB_TOKEN` (Issues read/write for this repository) and a random `REVIEW_KEY` in the gitignored `architecture-review/.dev.vars`. Then restart the server. Enter the review key in the form. Use HTTP only on a trusted LAN. The key is not encrypted in transit.
-
-GitHub issues store the answers. They are the only durable decision record. The selected issue refreshes every 30 seconds. Assistant notifications need an active review-monitor session. The [dashboard README](architecture-review/README.md) tells you about credentials, how to add questions, checks and Cloudflare Pages deployment.
-
 ## Developer tutorial
 
 Two local Canvas exercises use synthetic records. In the first exercise, trace one submission, look at what the ontology missed and preview a receiver correction. In the second exercise, change the health policy of the kiln and find the receipt that proves a batch finished. [Submission and coverage](engine/standard/README.md#try-it-in-canvas) · [Kiln health policy](engine/standard/README.md#follow-a-kiln-reading-through-a-health-policy)
@@ -322,7 +299,6 @@ How the engine is tested:
 
 React 19, Fluent UI v9, Zustand, WebGL. Start at [canvas/README.md](canvas/README.md).
 
-- Architecture review and decision feedback: [`architecture-review`](architecture-review/README.md). It is a generated Cloudflare Pages dashboard. It links each concern to GitHub issues. A server-side Pages Function posts accepted responses back.
 - Graph core and rendering: [`core/graph.ts`](canvas/src/core/graph.ts), [`render/renderer.ts`](canvas/src/render/renderer.ts).
 - State as actions and a reducer: [`state/reducer.ts`](canvas/src/state/reducer.ts).
 - Graph sources: the live engine over one resumable event stream ([`source/engine.ts`](canvas/src/source/engine.ts)) and static files that the engine writes ([`source/static.ts`](canvas/src/source/static.ts)).
