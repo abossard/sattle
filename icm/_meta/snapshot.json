@@ -1,0 +1,41 @@
+{
+  "type": "source",
+  "status": "generated",
+  "accuracy": 99,
+  "confidence": 97,
+  "assessed_at": "2026-12-07T13:22:32.431631Z",
+  "assessment_basis": "Git and gh metadata were copied at the source. A complete review classifies every issue and comment.",
+  "repository_revision": "d2b772f300132bd830a0850357d6e17730a4f619",
+  "issue_count": 214,
+  "issue_comment_count": 663,
+  "issue_review_count": 214,
+  "issue_state_count": {
+    "OPEN": 48,
+    "CLOSED": 166
+  },
+  "issue_class_count": {
+    "related": 70,
+    "domain-only": 129,
+    "direct": 15
+  },
+  "issue_universe_count": {
+    "live": 102,
+    "leftover": 68,
+    "ghost": 44
+  },
+  "file_count": 1990,
+  "file_class_count": {
+    "domain-only": 1770,
+    "direct": 58,
+    "related": 162
+  },
+  "file_universe_count": {
+    "live": 1986,
+    "leftover": 4
+  },
+  "ledgers": [
+    "sources/github/issues.csv",
+    "sources/repository/files.csv",
+    "_meta/issue-review.csv"
+  ]
+}
