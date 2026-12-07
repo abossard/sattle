@@ -10,6 +10,10 @@
 
 Use the [Repowise skill](.agents/skills/repowise/SKILL.md) when a worker or reviewer needs to locate affected code, a decision or a focused check.
 
+# Process map
+
+Read the [Sattle process ICM](icm/AGENTS.md) (Interpretable Context Methodology) when a task changes issue rules, worker setup, checks, reviews, release, CI, or publication. Open one object card or one process card. Do not load the full map.
+
 # Web code
 
 - Any HTML, CSS or client-side JavaScript work (the canvas, the editors, the game) runs the `modern-web-guidance:modern-web-guidance` skill first and follows it: use the platform's current features over libraries and old patterns.
