@@ -42,7 +42,7 @@ def replay(case, folder, count, rejected=0):
 
 
 @contextmanager
-def host(case, n, folder=None):
+def host(case, n, folder=None, options=OPTIONS):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -54,7 +54,7 @@ def host(case, n, folder=None):
             return json.load(response)
 
     folder = folder or case / str(n)
-    cmd = ["dotnet", CLI, "serve", folder, "--defs", case / "definitions", "--port", str(port), *OPTIONS]
+    cmd = ["dotnet", CLI, "serve", folder, "--defs", case / "definitions", "--port", str(port), *options]
     log = case / f"{folder.name}.log"
     with log.open("w") as stream:
         server = subprocess.Popen(cmd, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
@@ -90,6 +90,7 @@ def properties(element):
     for pair in element["properties"]:
         field = pair["property"]["value"]
         key = {"minute.name": "name", "minute.threshold": "threshold"}.get(field, field)
+        assert field == {"name": "minute.name", "threshold": "minute.threshold"}.get(key, key), field
         assert key not in result
         kind = "decimal" if key in {"mean", "total", "count", "threshold"} else "instant" if key == "at" else "text"
         assert pair["value"]["kind"] == kind, pair
@@ -116,6 +117,8 @@ def logical_graph(replica, ids):
 
 def apply_patch(replica, patch, g, rev):
     assert patch["from"] == version(g, rev) and patch["to"] == version(g, rev + 1)
+    assert patch["schemaVersion"] == "1.0" and patch["profile"] == "extensionalFinite"
+    assert patch["cause"]["configurationVersion"] == "2"
     assert patch["projection"]["value"] == GRAPHS[g]
     changed = set()
     for edit in patch["edits"]:
@@ -206,7 +209,7 @@ def lineage(get, ids):
     return answers
 
 
-def check_cut(get, cuts, inputs, ids, history):
+def check_cut(get, cuts, inputs, ids, history, evidence=None):
     current = cuts[-1]
     info, status = get("space"), get("health")
     assert status["done"] and info["input"]["logicalTime"] == current["frontier"]
@@ -220,13 +223,26 @@ def check_cut(get, cuts, inputs, ids, history):
     assert get("graphs/master/windows?format=batches", lines=True) == []
     assert loss == ([{"windowStart": "2026-11-25T09:39:00Z", "count": str(current["lost"]),
                       "reason": "sourceLoss"}] if current["lost"] else [])
-    assert get("graphs/health/windows")["partialWindows"] == []
+    other = get("graphs/health/windows")["partialWindows"]
+    assert other == []
     actual = {}
     for graph in GRAPHS:
         history[graph], actual[graph] = check_history(get, graph, cuts, ids, history[graph])
     state = actual["health"]["entities"].get("Signal", {}).get("state", "Unknown")
     assert state == current["state"]
+    assert [p["cause"] for p in history["master"]] == [p["cause"] for p in history["health"]]
+    mismatch = []
+    if evidence:
+        assert evidence["frontier"] == current["frontier"]
+        for graph, gaps in (("master", loss), ("health", other)):
+            if evidence[graph] != actual[graph]:
+                mismatch.append(graph)
+            if evidence["gap"][graph] != bool(gaps):
+                mismatch.append(graph + ".gap")
+        if state != evidence["state"]:
+            mismatch.append("state")
     return {
+        "evidenceDifferences": mismatch, "healthPartialWindows": other,
         "time": info["input"]["logicalTime"], "rows": rows, "late": int(counters["lateRows"]),
         "partialWindows": loss, "state": state, "digest": status["digest"],
         "revisions": {g: len(history[g]) for g in GRAPHS},
@@ -244,7 +260,7 @@ def heartbeat_control(case, inputs, expected, ids, history, measured):
     alternate = expected[:-1] + [dict(expected[-1], lost=0)]
     with host(case, len(rows), folder) as (get, _):
         result = check_cut(get, alternate, rows, ids, history.copy())
-    assert result == dict(measured, partialWindows=[])
+    assert result == dict(measured, partialWindows=[], evidenceDifferences=[])
     assert replay(case, folder, len(rows)) == result["digest"]
     return result
 
@@ -254,6 +270,10 @@ def run(work, pictures):
     assert digest(frozen) == "5f275fc356dd5b113285574604e21892c0cf2dbaa2255e2316b4568b706d11ff"
     assert subprocess.check_output([sys.executable, "-B", HERE / "oracle.py"]) == frozen.read_bytes()
     oracle = json.loads(frozen.read_bytes())
+    subprocess.run([sys.executable, "-B", HERE / "oracle.py", "--self-test"], check=True)
+    target = subprocess.check_output([sys.executable, "-B", HERE / "oracle.py", "--evidence"])
+    assert target == (HERE / "evidence-model.json").read_bytes()
+    authority = json.loads(target)
     cases = prepare(work)
     assert cases.keys() == oracle.keys()
     files = [SOURCE, SOURCE.parent.parent / "streams.json", *sorted(RULES.glob("*.json"))]
@@ -276,7 +296,7 @@ def run(work, pictures):
             (prefix / "rows.ndjson").write_bytes(b"".join(inputs[:n]))
             replay_digest = replay(case, prefix, n)
             with host(case, n) as (get, port):
-                cut = check_cut(get, expected[:n], inputs[:n], ids, history)
+                cut = check_cut(get, expected[:n], inputs[:n], ids, history, authority[name][n-1])
                 assert cut["digest"] == replay_digest
                 observed[name].append(cut)
                 if cut["state"] != "Unknown":
@@ -291,8 +311,8 @@ def run(work, pictures):
                         assert error.code == 404 and json.load(error)["error"]["code"] == "UnknownElement"
                     else:
                         raise AssertionError("Examine the lineage of the removed signal.")
-                if pictures and name in ("base", "withdraw", "marked") and n == len(inputs):
-                    env = dict(os.environ, WITHDRAWAL=str(int(name == "withdraw")), MARKED=str(int(name == "marked")))
+                if pictures and name in ("base", "withdraw", "marked", "late", "late_delete", "lost", "expiry") and n == len(inputs):
+                    env = dict(os.environ, TEST_CASE=name, WITHDRAWAL="0", MARKED="0")
                     subprocess.run(["node", HERE / "canvas.mjs", str(port), pictures],
                                    env=env, check=True, cwd=ROOT, timeout=150)
         if name in ("lost", "marked"):
@@ -304,11 +324,13 @@ def run(work, pictures):
             (invalid / "rows.ndjson").write_bytes(inputs[0] + bad)
             assert replay(case, invalid, 2, rejected=1) == observed[name][1]["digest"]
     assert observed["base"][0]["digest"] == observed["marked"][-1]["digest"]
-    # Compare the second interpretation in expected.md with the measured states.
-    applicable = {"late": ["Unhealthy"], "late_delete": ["Unhealthy", "Unknown", "Unknown"]}
-    differences = [(case, i) for case, states in applicable.items()
-                   for i, state in enumerate(states, 1) if observed[case][i-1]["state"] != state]
-    assert differences == [("late", 1), ("late_delete", 2)]
+    assert observed["late"][0]["digest"] == observed["lost"][0]["digest"]
+    differences = {(case, n): cut["evidenceDifferences"] for case, cuts in observed.items()
+                   for n, cut in enumerate(cuts, 1) if cut["evidenceDifferences"]}
+    assert differences == {
+        ("late", 1): ["master", "health", "state"], ("late_delete", 2): ["master", "health", "state"],
+        ("lost", 1): ["health.gap"], ("marked", 2): ["health.gap"],
+    }, differences
     return results
 
 

@@ -108,7 +108,8 @@ Completed [offline corrections and independent recheck](research/phase-1/follow-
 | [x] | [2.5](research/phase-2/README.md) Reconcile and rank | Tie each disputed law to source locations, observations, a reproducible check, impact and recommended resolution. Separate mathematical, implementation and workload claims. Rank decisions for review. |
 | [x] | [2.6](research/phase-2/audit.md) Audit and stop | Audit candidate 2e2fbe6 with fresh independent, Rubber Duck and MAI Code 2 reviews. Resolve or bound objections including host deduplication, correction admission and cursor ties, rerun from a clean GitHub checkout, check links, scope, remote and handoff. Stop for user review. |
 
-**Review boundary.** Phase 2 ends here. The [ranked decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions) await user review. Phase 3 is unstarted and requires separate authorization.
+**Previous review boundary.** The [ranked decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions) were proposals.
+The user subsequently gave approval for the Phase 3 investigation.
 
 ### Phase 2 review after commit 222a151
 
@@ -120,13 +121,13 @@ Completed [offline corrections and independent recheck](research/phase-1/follow-
 
 ## Phase 3 checklist
 
-**12 December 2026.** The user gave approval for Phase 3 only. Use the [launch prompt](#start-phase-3).
+**12 and 13 December 2026.** The user gave approval for Phase 3 only. See the [launch prompt](#start-phase-3).
 Each task needs the result of the previous task. Independent agents can examine the inputs at the same time.
 
 | Done | Task and input | Acceptance test |
 | --- | --- | --- |
-| [x] | 3.0 Check the starting point and previous reports. | Compare 291761e with GitHub. Check c43e056, the launch prompt, the Phase 2 evidence and the previous changes. |
-| [x] | 3.1 Select one public platform observation. | Check the source history, times, fields and limits. Reproduce the collector output and identify one record by its key. |
+| [x] | [3.0](research/phase-3/audit.md#starting-point) Check the starting point and previous reports. | Compare 291761e with GitHub. Check c43e056, the launch prompt, the Phase 2 evidence and the previous changes. |
+| [x] | [3.1](research/phase-3/expected.md#source-and-scope) Select one public platform observation. | Check the source history, times, fields and limits. Reproduce the collector output and identify one record by its key. |
 | [x] | [3.2](research/phase-3/expected.md) Specify the claim and the test oracle. | Commit the expected graphs and health states for all cuts before the first engine test. Use only the public input and the test conditions for the calculation. |
 | [x] | [3.3](research/phase-3/README.md#changes-at-each-cut) Replay the record and the controls. | Check the adapter, the clock and both projections. Apply each patch. Compare the graphs and health states at each common cut. Identify the first difference for each control. |
 | [x] | [3.4](research/phase-3/README.md#canvas) Examine the result in Canvas. | Use a browser and the local host. Check the changes, lineage, property sources, threshold and evidence limits. Record each missing item. |

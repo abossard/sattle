@@ -50,6 +50,8 @@ See the [pod replacement test](research/phase-2/replacement.md).
 | Model | A description of a system and the rules for its operation. |
 | Language model | Software that uses text as input and makes new text. |
 | Git | Software that keeps the history of files. |
+| Git index | The set of files and file versions that Git will use for the next commit. |
+| Terminal | A program that lets a user enter commands and see the results. |
 | GitHub | A service that keeps Git repositories. |
 | GitHub Copilot | Software that uses a language model to help with software development and inspection. |
 
@@ -155,6 +157,7 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Receipt | Evidence that a specified part of the system received a record. |
 | Capture | A set of records that a collector keeps for checks or replay. |
 | Collector | Software that gets data from one or more sources. |
+| Payload | The part of an envelope that contains the data or control input for the receiver. |
 | Envelope | A record that contains source data and information about its delivery. |
 | Receipt group | All the changes that one receipt supplies. A receipt group can contain more than one envelope after conversion. |
 | Receipt group ID | An identifier that connects all the changes of one receipt. |
@@ -185,6 +188,9 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Rule | An instruction that tells the engine how to get a result from input data. |
 | Static rule | A rule that the investigator sets before the test. The rule stays the same during the test. |
 | Projection | A calculation that uses rules to make a graph from inputs. |
+| Kernel | The part of Sattle that specifies the types and operations for graph definitions. |
+| Inspector | The part of Canvas that shows the properties, changes and lineage of a selected element. |
+| State digest | A digest of specified data in the graph space at a cut. The digest can exclude coverage information. |
 | GKQL module | A set of GKQL definitions with a name and a version. |
 | Row weight | An integer that gives the number of occurrences of a row or the change to that number. A negative change removes occurrences. |
 | Partial window | A window for which a loss marker identifies a possible gap in the evidence. |
@@ -317,6 +323,7 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Processor core | A part of a processor that can do a sequence of instructions. |
 | Nanocore | A unit of processor use. One billion nanocores are equivalent to the use of one full processor core. |
 | Arithmetic mean | The sum of the values divided by the number of values. The number of values must be more than zero. |
+| Poll overlap | A time interval before the last source position that a collector examines again. |
 | Poll | One operation in which a collector requests data from a source. |
 | Azure Monitor | An Azure service that collects and supplies measurements and other data about resources. |
 | Azure Event Hubs | An Azure service that receives and supplies streams of events. |

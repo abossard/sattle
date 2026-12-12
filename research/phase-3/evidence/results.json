@@ -57,6 +57,8 @@
   "cuts": {
     "base": [
       {
+        "evidenceDifferences": [],
+        "healthPartialWindows": [],
         "time": "2026-11-25T09:59:00Z",
         "rows": 1,
         "late": 0,
@@ -74,6 +76,8 @@
     ],
     "equal": [
       {
+        "evidenceDifferences": [],
+        "healthPartialWindows": [],
         "time": "2026-11-25T09:59:00Z",
         "rows": 1,
         "late": 0,
@@ -91,6 +95,8 @@
     ],
     "above": [
       {
+        "evidenceDifferences": [],
+        "healthPartialWindows": [],
         "time": "2026-11-25T09:59:00Z",
         "rows": 1,
         "late": 0,
@@ -108,6 +114,8 @@
     ],
     "limit": [
       {
+        "evidenceDifferences": [],
+        "healthPartialWindows": [],
         "time": "2026-11-25T10:04:00Z",
         "rows": 1,
         "late": 0,
@@ -125,6 +133,12 @@
     ],
     "late": [
       {
+        "evidenceDifferences": [
+          "master",
+          "health",
+          "state"
+        ],
+        "healthPartialWindows": [],
         "time": "2026-11-25T10:05:00Z",
         "rows": 1,
         "late": 1,
@@ -140,6 +154,8 @@
     ],
     "withdraw": [
       {
+        "evidenceDifferences": [],
+        "healthPartialWindows": [],
         "time": "2026-11-25T09:59:00Z",
         "rows": 1,
         "late": 0,
@@ -155,6 +171,8 @@
         ]
       },
       {
+        "evidenceDifferences": [],
+        "healthPartialWindows": [],
         "time": "2026-11-25T10:01:00Z",
         "rows": 2,
         "late": 0,
@@ -173,6 +191,8 @@
     ],
     "late_delete": [
       {
+        "evidenceDifferences": [],
+        "healthPartialWindows": [],
         "time": "2026-11-25T09:59:00Z",
         "rows": 1,
         "late": 0,
@@ -188,6 +208,12 @@
         ]
       },
       {
+        "evidenceDifferences": [
+          "master",
+          "health",
+          "state"
+        ],
+        "healthPartialWindows": [],
         "time": "2026-11-25T10:05:00Z",
         "rows": 2,
         "late": 1,
@@ -203,6 +229,8 @@
         ]
       },
       {
+        "evidenceDifferences": [],
+        "healthPartialWindows": [],
         "time": "2026-11-25T10:09:00Z",
         "rows": 2,
         "late": 1,
@@ -221,6 +249,8 @@
     ],
     "expiry": [
       {
+        "evidenceDifferences": [],
+        "healthPartialWindows": [],
         "time": "2026-11-25T09:59:00Z",
         "rows": 1,
         "late": 0,
@@ -236,6 +266,8 @@
         ]
       },
       {
+        "evidenceDifferences": [],
+        "healthPartialWindows": [],
         "time": "2026-11-25T10:08:00Z",
         "rows": 1,
         "late": 0,
@@ -251,6 +283,8 @@
         ]
       },
       {
+        "evidenceDifferences": [],
+        "healthPartialWindows": [],
         "time": "2026-11-25T10:09:00Z",
         "rows": 1,
         "late": 0,
@@ -269,6 +303,10 @@
     ],
     "lost": [
       {
+        "evidenceDifferences": [
+          "health.gap"
+        ],
+        "healthPartialWindows": [],
         "time": "2026-11-25T09:59:00Z",
         "rows": 0,
         "late": 0,
@@ -290,6 +328,8 @@
     ],
     "marked": [
       {
+        "evidenceDifferences": [],
+        "healthPartialWindows": [],
         "time": "2026-11-25T09:59:00Z",
         "rows": 1,
         "late": 0,
@@ -305,6 +345,10 @@
         ]
       },
       {
+        "evidenceDifferences": [
+          "health.gap"
+        ],
+        "healthPartialWindows": [],
         "time": "2026-11-25T10:01:00Z",
         "rows": 1,
         "late": 0,
@@ -329,6 +373,8 @@
   },
   "withoutLoss": {
     "lost": {
+      "evidenceDifferences": [],
+      "healthPartialWindows": [],
       "time": "2026-11-25T09:59:00Z",
       "rows": 0,
       "late": 0,
@@ -342,6 +388,8 @@
       "causes": []
     },
     "marked": {
+      "evidenceDifferences": [],
+      "healthPartialWindows": [],
       "time": "2026-11-25T10:01:00Z",
       "rows": 1,
       "late": 0,

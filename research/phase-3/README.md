@@ -1,12 +1,13 @@
 # From one Azure Monitor record to Canvas
 
-[Phase 3 checklist](../../PLAN.md#phase-3-checklist) · [Independent checks](audit.md) · [Expected results](expected.md) · [Measured results](evidence/results.json)
+[Phase 3 checklist](../../PLAN.md#phase-3-checklist) · [Independent checks](audit.md) · [Expected results](expected.md) · [Measured results](evidence/results.json) · [Additional controls](controls.md)
 
 **The arithmetic mean was 1,200,634 nanocores.** The test threshold was 1,200,000.
 Canvas showed `Unhealthy` for this measurement. The observation gives no evidence that an application failed.
 
 The engine and the test oracle agreed at all 16 cuts for admitted rows.
-Two answers differ if all late evidence is valid. Canvas also lost information about a withdrawal and a gap.
+Two answers differ if all late evidence is valid. At two other cuts, the health graph has no indication of a known gap.
+Canvas also lost information about a withdrawal.
 A person can check the calculation with the public recording and the rules. Canvas alone cannot supply the full explanation.
 
 ## From the source to the signal
@@ -39,6 +40,12 @@ A person can check the calculation with the public recording and the rules. Canv
 
 The [lineage results](evidence/results.json) include the four IDs, rules, operators and the reverse connection.
 The Signal has one source, the Reading in role `m`. The threshold is a constant in the rule.
+The Signal properties give no resource ID or event time. Use the Reading to identify both.
+Only Reading has the collector key as a property. The standard [collector module](../../lab/collector/definitions/collector.module.gkql.json) omits this field.
+The test oracle uses the property names in the GKQL files.
+The [export](../../engine/src/Sattle.Runtime/Export.cs#L37-L42) and Canvas use `minute.name` and `minute.threshold`.
+The [kernel](../../engine/src/Sattle.Core/Kernel.cs#L74-L82) uses the same two names. The module name distinguishes them.
+The tests require both exact names before comparison.
 The [lineage reader](../../engine/src/Sattle.Runtime/LineageReader.cs#L22) gives `complete=true` for each master element.
 It gives `MetricRow` and zero source elements. There is no map from each property to its source.
 The table above uses the definitions and source records. The test module explicitly keeps the collector key as a property.
@@ -75,13 +82,27 @@ The [result file](evidence/results.json) gives all cuts, the causes in master an
 | lost | 09:59 · 0 Unknown | Cut 1 has a loss marker without a measurement. No row enters the engine. |
 | marked | 09:59 · 1 Unhealthy → 10:01 · 1 Unhealthy | At cut 2 the marker changes the coverage information. The row stays. |
 
-**Two differences from the evidence model.** For a valid late reading the answer at 10:05 in `late` is Unhealthy.
+**Two differences in health state.** The [second calculation](evidence/evidence-model.json) uses all valid changes.
+It also requires an indication of each known gap for each affected graph. For a valid late reading the answer at 10:05 in `late` is Unhealthy.
 For an authoritative withdrawal at 10:05 in `late_delete` the answer is Unknown.
 The port excludes either sign after 10:04. A late row count alone cannot identify which claim needs a correction.
 Expiry removes the old result at 10:09. It does not correct the earlier history.
-The [test script](evidence/inputs.py) supplies the control inputs after collection.
+In the original ten cases the [test script](evidence/inputs.py) supplies the control inputs after collection.
 The poll procedure does not supply these withdrawal and loss records. A failed poll can give no output.
 These controls do not establish that Azure lost or withdrew the recorded observation.
+
+### Loss and the state digest
+
+The [engine](../../engine/src/Sattle.Runtime/Engine.cs#L508-L515) marks a partial window on master only.
+At cut 1 of `lost` and cut 2 of `marked`, `/graphs/master/windows` gives one loss for 09:39.
+The response from `/graphs/health/windows` gives an empty `partialWindows` list in both cases.
+The test requires a gap indication for both graphs under the evidence model.
+An empty list does not establish full coverage.
+
+The [state digest](../../engine/src/Sattle.Runtime/Engine.cs#L673-L687) from `/health` covers the graph space.
+It includes graph elements and window samples. It excludes the partial window list.
+The digest agrees for `base` and `marked`. It also agrees for `late` and `lost`.
+The [heartbeat controls](audit.md#additional-expected-results) compare the same clock and graphs with different loss information.
 
 ## Canvas
 
@@ -92,9 +113,14 @@ It also compares the two GKQL definitions in the Projection editor with the file
 * [Reading](evidence/screens/base-reading.png). The inspector includes the total, count, time and collector key. The right side of the picture cuts off part of the key. The browser test reads the full text of the property.
 * [Signal](evidence/screens/base-signal.png). The inspector gives the mean, threshold, state, `compareMean` and one source. Select the master link to examine the Reading. [Canvas](../../canvas/src/app/workspace.ts#L389) stops the forward lineage check at the master graph.
 * [Previous Signal](evidence/screens/withdraw-signal.png) and [removal](evidence/screens/withdraw-removal.png). After withdrawal, the user can select revision 1. The properties are still available. The [request](../../canvas/src/source/engine-protocol.ts#L24) has no revision. The [host](../../engine/src/Sattle.Runtime/LineageReader.cs#L39) checks the current graph and gives HTTP 404, `UnknownElement`. The [inspector](../../canvas/src/ui/Inspector.tsx#L143) reports no correspondence data. This does not show the previous support.
-* [Loss marker](evidence/screens/marked-signal.png). The logical time is 10:01. The last graph revision is still at 09:59. The inspector gives the same source and no loss indication. The [engine](../../engine/src/Sattle.Runtime/Engine.cs#L508) records one loss at 09:39 in `/graphs/master/windows`. The [batch response](../../engine/src/Sattle.Runtime/Host.cs#L1003) for [Canvas](../../canvas/src/source/engine-protocol.ts#L21) has no values in this test. The graph digest does not change.
-  The [heartbeat controls](audit.md#additional-expected-results) give the same graphs at the same times without a loss marker.
+* [Loss marker](evidence/screens/marked-signal.png). The host gives 10:01 as logical time. The Data graph view shows only the last graph revision at 09:59. [Canvas](../../canvas/src/source/engine-protocol.ts#L21) requests [batches](../../engine/src/Sattle.Runtime/Host.cs#L1006-L1010). These are empty in this test. Even a [batch with values](../../engine/src/Sattle.Runtime/Host.cs#L742-L754) has no field for the loss marker.
+* [Source link](evidence/screens/base-link.png). After selection, the inspector shows the master Reading. The Graph control, element list and time control stay on health. The [link](../../canvas/src/ui/Inspector.tsx#L22-L25) changes the selection. The [active graph](../../canvas/src/state/reducer.ts#L42-L44) has a separate control.
+* [Resource](evidence/screens/base-resource.png). The reverse lineage request succeeds with an empty list. The inspector gives the same message about missing correspondence data as for a failed request. The [inspector](../../canvas/src/ui/Inspector.tsx#L139-L143) does not show the input row type.
+* [Late delivery](evidence/screens/late-empty.png) and [lost delivery](evidence/screens/lost-empty.png). Both views show empty graphs at `0 s`, revision 0. The host gives 10:05 with one input row and 09:59 with no input row respectively. Canvas did not request `/health` in the tested views. The browser did not show the late row count. The indication `Rejected: 0` does not verify adapter admission.
+* [Late withdrawal](evidence/screens/late_delete-removal.png) and [expiry](evidence/screens/expiry-removal.png). The time control omits the middle cut without a patch. Both removals occur at 10:09. The displayed causes are `advance#5` and `advance#4`. In these two tests and in `withdraw`, the earlier Reading also gives HTTP 404 for [reverse lineage](../../engine/src/Sattle.Runtime/LineageReader.cs#L113).
 
+The [workspace](../../canvas/src/app/workspace.ts#L385-L400) uses graph, kind and element ID for a lineage lookup.
+The key has no revision. These tests open a completed replay. They do not establish whether a previous response stays in use during a live change.
 The browser checks apply to the specified views in Chrome. They give no evidence of use by a new operator.
 The tests identify missing evidence for complete inspection. They do not give approval for product release.
 
@@ -106,6 +132,7 @@ The commands use previously downloaded packages. Keep the output outside the rep
 
 ```sh
 set -euo pipefail
+cd -P .
 d=$(mktemp -d)
 e=research/phase-3/evidence
 test -z "$(git status --porcelain)"
@@ -113,11 +140,13 @@ git diff --exit-code 291761e HEAD -- engine canvas lab
 python3 -B "$e/oracle.py" | cmp - "$e/expected.json"
 dotnet build engine/src/Sattle.Cli -c Release -p:NuGetAudit=false
 cli=engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll
-dotnet "$cli" check --defs "$e/definitions" --space metricTest
+dotnet "$cli" check --defs "$e/definitions" --plan
 npm ci --prefix canvas --offline --ignore-scripts --no-fund --no-audit
 npm install --prefix "$d/browser" --offline --ignore-scripts --no-save --no-audit --no-fund playwright@1.65.2
 NODE_PATH="$d/browser/node_modules" python3 -B "$e/check.py" --output "$d/results.json" --pictures "$d/screens"
 cmp "$d/results.json" "$e/results.json"
+python3 -B "$e/extra.py" "$d/extra.json"
+cmp "$d/extra.json" "$e/extra.json"
 test -z "$(git status --porcelain)"
 ```
 

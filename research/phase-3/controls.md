@@ -48,3 +48,32 @@ For the original tests, calculate the [second answer](expected.md#cuts-and-contr
 Require a visible gap for each affected graph after a loss marker.
 The known reading still supports the narrow claim in `marked`.
 Expect the implementation to give the marker for master only. Compare this result with the evidence requirement for both graphs.
+
+## Results
+
+The [seven tests](evidence/extra.py) matched the table at all 19 cuts.
+The [results](evidence/extra.json) include the input digests, edits for each graph, state digests, rows, late rows and rejections.
+Use the [reproduction commands](README.md#reproduction) with the original tests.
+
+* **Collector limit.** The [control inputs](evidence/controls.py) use the actual poll function.
+  After the full first poll, the cursor is at 09:57:41.115. The first event at 09:45:27.765 is outside the 300 second overlap.
+  Another poll with that event and the correction gives a heartbeat and `outside overlap: 4`. No correction reaches the adapter.
+  To test admission of the correction, use only the first event in the initial poll.
+  Its four output envelopes agree with the first four of the full poll. This restriction keeps the position in the overlap.
+* **Value correction.** At 10:01 the correction changes one Reading and one Signal. Each patch gives both the previous and the new properties.
+  The same Signal changes from Unhealthy to Healthy and back to Unhealthy at 10:02. Both changes keep the IDs.
+  At 10:05 the late correction gives two late rows, one for each sign.
+  At 10:06 the adapter gives the withdrawal. The late count increases to three.
+  The original Unhealthy Signal stays at both cuts. An authoritative correction would give Healthy and then Unknown.
+* **Repeat delivery and conflict.** The unchanged poll gives a heartbeat.
+  The duplicate test repeats the reading after collection and changes its capture time. No second row enters the engine.
+  The conflict test gives the two different values at one capture time. The first remains and the adapter rejects the second.
+* **Four records.** The first four cuts give four master patches and three health patches.
+  The third mean keeps its fractional part. D has a Reading and no Signal.
+  The withdrawal removes one Reading, one edge and one Signal. Expiry removes D and its edge.
+  The Resource, B and C remain. The two separate filter controls give empty graphs.
+  The zero count with a positive total is an intentionally incorrect input.
+* **CLI defaults.** Both comparisons gave the expected result.
+  The [final advance](../../engine/src/Sattle.Runtime/Replay.cs#L364-L369) changed the last result of the two-input expiry test.
+  The default batch combined the same-minute addition and withdrawal. At threshold 1 both patches were available for each graph.
+  The original case uses `--chunk 1 --no-flush` to keep each cut available for inspection.

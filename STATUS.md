@@ -1,18 +1,32 @@
 # Sattle handoff
 
-**Phase 3 is in progress.** 13 December 2026 · [Checklist](PLAN.md#phase-3-checklist)
+**Phase 3 is in progress.** 13 December 2026 · [Checklist](PLAN.md#phase-3-checklist) · [Report](research/phase-3/README.md) · [Review](research/phase-3/audit.md)
 
-The user gave approval for Phase 3 research, commits on main and Git pushes to abossard/sattle.
-The local and GitHub branches agreed at 291761e. The previous changes have the [original digest](research/phase-0/baseline.md).
-Keep these changes separate. Do not start Phase 4.
+The recorded Azure Monitor measurement has an arithmetic mean of **1,200,634 nanocores**.
+The test threshold of 1,200,000 gives `Unhealthy`. This state applies only to the measurement.
+There is no evidence of a user outcome.
 
-Commit fbe054a gives the [expected results](research/phase-3/expected.md) before the engine test.
-[The replay](research/phase-3/README.md) agreed at all 16 cuts for admitted rows.
-Two results differed for valid late evidence. Canvas did not show a loss marker or the lineage of a removed Signal at a previous revision.
-The tests passed in a clean checkout of 15f4c1b from GitHub.
-The [independent review](research/phase-3/audit.md) identified a missing check for adapter rejection. The new test detects this rejection.
-Complete the Gemini review and repeat the tests in the clean checkout.
-Check the published commits before you repeat a Git push. Do not change the product, archive or GitHub issues.
+The [test oracle](research/phase-3/expected.md) and the engine agreed at all 16 cuts for admitted rows.
+Two results differ if all late evidence is valid. A late reading can be absent. A late withdrawal can leave a result until expiry.
+[Canvas](research/phase-3/README.md#canvas) showed the properties and the current source.
+After withdrawal, the earlier Signal had no lineage in the inspector. The browser did not show a known loss.
+Use the source record, GKQL files and host window response for these checks.
+
+## Phase 3 checkpoint
+
+| Commit | Result |
+| --- | --- |
+| 291761e | Local main and GitHub agreed. The history included c43e056 and the launch prompt. |
+| fbe054a | The coordinator published the expected graphs and health states before the engine test. |
+| 15f4c1b | The coordinator and a fresh reviewer reproduced the [patch and browser tests](research/phase-3/README.md#reproduction). |
+| 221c30b and eeaf068 | The [additional checks](research/phase-3/audit.md) detect a rejected control input and six incorrect patches. The independent reviewer checked the corrections. The clean GitHub replay passed. |
+
+The [Gemini review](research/phase-3/audit.md#items-from-the-review-of-15f4c1b) led to [seven additional controls](research/phase-3/controls.md).
+The expected results at facd174 agreed at 19 cuts. Repeat the complete procedure in the GitHub checkout.
+Keep the [previous changes](research/phase-0/baseline.md) separate. Do not change the archive or GitHub issues.
+Check `git log -1 --format=%H -- STATUS.md` against `git ls-remote origin refs/heads/main` before you continue.
+If a Git push stopped, check the history on GitHub before you repeat the Git push.
+Do not start Phase 4.
 
 ## Phase 2 review
 

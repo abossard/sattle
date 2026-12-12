@@ -81,3 +81,16 @@ There is no independent evidence of a correction or loss in the recording. The c
 The independent agent calculated the results from the public record and these conditions.
 The test oracle uses no collector, engine, projection code or reference evaluator.
 Run `python3 -B research/phase-3/evidence/oracle.py` and compare the output with the expected results.
+
+## Clarification after review
+
+The [poll procedure](../../lab/collector/collect.py#L99-L112) gives records or a heartbeat after a successful read.
+It cannot supply the withdrawals and loss markers for this metric. Those controls start at the adapter.
+The Signal has no property for the resource or event interval.
+The [additional tests](controls.md) check collector corrections separately.
+
+Commit fbe054a contains the original test oracle. Its expected output is unchanged.
+The current oracle also calculates [all valid evidence](evidence/evidence-model.json) with `--evidence`.
+This calculation uses the previous two expectations for late evidence.
+The requirement to show a gap for each graph was added at facd174 after review.
+The [test script](evidence/check.py) compares both graphs, the health state and both gap indications at all 16 cuts.

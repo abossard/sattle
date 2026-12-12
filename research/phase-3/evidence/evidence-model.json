@@ -1,0 +1,574 @@
+{
+  "base": [
+    {
+      "frontier": "2026-11-25T09:59:00Z",
+      "lateRows": 0,
+      "lost": 0,
+      "state": "Unhealthy",
+      "master": {
+        "entities": {
+          "Resource": {
+            "name": "/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac"
+          },
+          "Reading": {
+            "name": "UsageNanoCores",
+            "at": "2026-11-25T09:39:00Z",
+            "total": 2401268,
+            "count": 2,
+            "receiptKey": "app-metrics/[\"/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac\",\"UsageNanoCores\",\"2026-11-25T09:39:00.000000Z\",60.0]"
+          }
+        },
+        "relationships": [
+          [
+            "Reports",
+            "Resource",
+            "Reading"
+          ]
+        ]
+      },
+      "health": {
+        "entities": {
+          "Signal": {
+            "name": "UsageNanoCores",
+            "mean": 1200634,
+            "threshold": 1200000,
+            "state": "Unhealthy"
+          }
+        },
+        "relationships": []
+      },
+      "gap": {
+        "master": false,
+        "health": false
+      }
+    }
+  ],
+  "equal": [
+    {
+      "frontier": "2026-11-25T09:59:00Z",
+      "lateRows": 0,
+      "lost": 0,
+      "state": "Unhealthy",
+      "master": {
+        "entities": {
+          "Resource": {
+            "name": "/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac"
+          },
+          "Reading": {
+            "name": "UsageNanoCores",
+            "at": "2026-11-25T09:39:00Z",
+            "total": 2401268,
+            "count": 2,
+            "receiptKey": "app-metrics/[\"/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac\",\"UsageNanoCores\",\"2026-11-25T09:39:00.000000Z\",60.0]"
+          }
+        },
+        "relationships": [
+          [
+            "Reports",
+            "Resource",
+            "Reading"
+          ]
+        ]
+      },
+      "health": {
+        "entities": {
+          "Signal": {
+            "name": "UsageNanoCores",
+            "mean": 1200634,
+            "threshold": 1200634,
+            "state": "Unhealthy"
+          }
+        },
+        "relationships": []
+      },
+      "gap": {
+        "master": false,
+        "health": false
+      }
+    }
+  ],
+  "above": [
+    {
+      "frontier": "2026-11-25T09:59:00Z",
+      "lateRows": 0,
+      "lost": 0,
+      "state": "Healthy",
+      "master": {
+        "entities": {
+          "Resource": {
+            "name": "/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac"
+          },
+          "Reading": {
+            "name": "UsageNanoCores",
+            "at": "2026-11-25T09:39:00Z",
+            "total": 2401268,
+            "count": 2,
+            "receiptKey": "app-metrics/[\"/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac\",\"UsageNanoCores\",\"2026-11-25T09:39:00.000000Z\",60.0]"
+          }
+        },
+        "relationships": [
+          [
+            "Reports",
+            "Resource",
+            "Reading"
+          ]
+        ]
+      },
+      "health": {
+        "entities": {
+          "Signal": {
+            "name": "UsageNanoCores",
+            "mean": 1200634,
+            "threshold": 1200635,
+            "state": "Healthy"
+          }
+        },
+        "relationships": []
+      },
+      "gap": {
+        "master": false,
+        "health": false
+      }
+    }
+  ],
+  "limit": [
+    {
+      "frontier": "2026-11-25T10:04:00Z",
+      "lateRows": 0,
+      "lost": 0,
+      "state": "Unhealthy",
+      "master": {
+        "entities": {
+          "Resource": {
+            "name": "/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac"
+          },
+          "Reading": {
+            "name": "UsageNanoCores",
+            "at": "2026-11-25T09:39:00Z",
+            "total": 2401268,
+            "count": 2,
+            "receiptKey": "app-metrics/[\"/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac\",\"UsageNanoCores\",\"2026-11-25T09:39:00.000000Z\",60.0]"
+          }
+        },
+        "relationships": [
+          [
+            "Reports",
+            "Resource",
+            "Reading"
+          ]
+        ]
+      },
+      "health": {
+        "entities": {
+          "Signal": {
+            "name": "UsageNanoCores",
+            "mean": 1200634,
+            "threshold": 1200000,
+            "state": "Unhealthy"
+          }
+        },
+        "relationships": []
+      },
+      "gap": {
+        "master": false,
+        "health": false
+      }
+    }
+  ],
+  "late": [
+    {
+      "frontier": "2026-11-25T10:05:00Z",
+      "lateRows": 1,
+      "lost": 0,
+      "state": "Unhealthy",
+      "master": {
+        "entities": {
+          "Resource": {
+            "name": "/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac"
+          },
+          "Reading": {
+            "name": "UsageNanoCores",
+            "at": "2026-11-25T09:39:00Z",
+            "total": 2401268,
+            "count": 2,
+            "receiptKey": "app-metrics/[\"/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac\",\"UsageNanoCores\",\"2026-11-25T09:39:00.000000Z\",60.0]"
+          }
+        },
+        "relationships": [
+          [
+            "Reports",
+            "Resource",
+            "Reading"
+          ]
+        ]
+      },
+      "health": {
+        "entities": {
+          "Signal": {
+            "name": "UsageNanoCores",
+            "mean": 1200634,
+            "threshold": 1200000,
+            "state": "Unhealthy"
+          }
+        },
+        "relationships": []
+      },
+      "gap": {
+        "master": false,
+        "health": false
+      }
+    }
+  ],
+  "withdraw": [
+    {
+      "frontier": "2026-11-25T09:59:00Z",
+      "lateRows": 0,
+      "lost": 0,
+      "state": "Unhealthy",
+      "master": {
+        "entities": {
+          "Resource": {
+            "name": "/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac"
+          },
+          "Reading": {
+            "name": "UsageNanoCores",
+            "at": "2026-11-25T09:39:00Z",
+            "total": 2401268,
+            "count": 2,
+            "receiptKey": "app-metrics/[\"/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac\",\"UsageNanoCores\",\"2026-11-25T09:39:00.000000Z\",60.0]"
+          }
+        },
+        "relationships": [
+          [
+            "Reports",
+            "Resource",
+            "Reading"
+          ]
+        ]
+      },
+      "health": {
+        "entities": {
+          "Signal": {
+            "name": "UsageNanoCores",
+            "mean": 1200634,
+            "threshold": 1200000,
+            "state": "Unhealthy"
+          }
+        },
+        "relationships": []
+      },
+      "gap": {
+        "master": false,
+        "health": false
+      }
+    },
+    {
+      "frontier": "2026-11-25T10:01:00Z",
+      "lateRows": 0,
+      "lost": 0,
+      "state": "Unknown",
+      "master": {
+        "entities": {},
+        "relationships": []
+      },
+      "health": {
+        "entities": {},
+        "relationships": []
+      },
+      "gap": {
+        "master": false,
+        "health": false
+      }
+    }
+  ],
+  "late_delete": [
+    {
+      "frontier": "2026-11-25T09:59:00Z",
+      "lateRows": 0,
+      "lost": 0,
+      "state": "Unhealthy",
+      "master": {
+        "entities": {
+          "Resource": {
+            "name": "/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac"
+          },
+          "Reading": {
+            "name": "UsageNanoCores",
+            "at": "2026-11-25T09:39:00Z",
+            "total": 2401268,
+            "count": 2,
+            "receiptKey": "app-metrics/[\"/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac\",\"UsageNanoCores\",\"2026-11-25T09:39:00.000000Z\",60.0]"
+          }
+        },
+        "relationships": [
+          [
+            "Reports",
+            "Resource",
+            "Reading"
+          ]
+        ]
+      },
+      "health": {
+        "entities": {
+          "Signal": {
+            "name": "UsageNanoCores",
+            "mean": 1200634,
+            "threshold": 1200000,
+            "state": "Unhealthy"
+          }
+        },
+        "relationships": []
+      },
+      "gap": {
+        "master": false,
+        "health": false
+      }
+    },
+    {
+      "frontier": "2026-11-25T10:05:00Z",
+      "lateRows": 1,
+      "lost": 0,
+      "state": "Unknown",
+      "master": {
+        "entities": {},
+        "relationships": []
+      },
+      "health": {
+        "entities": {},
+        "relationships": []
+      },
+      "gap": {
+        "master": false,
+        "health": false
+      }
+    },
+    {
+      "frontier": "2026-11-25T10:09:00Z",
+      "lateRows": 1,
+      "lost": 0,
+      "state": "Unknown",
+      "master": {
+        "entities": {},
+        "relationships": []
+      },
+      "health": {
+        "entities": {},
+        "relationships": []
+      },
+      "gap": {
+        "master": false,
+        "health": false
+      }
+    }
+  ],
+  "expiry": [
+    {
+      "frontier": "2026-11-25T09:59:00Z",
+      "lateRows": 0,
+      "lost": 0,
+      "state": "Unhealthy",
+      "master": {
+        "entities": {
+          "Resource": {
+            "name": "/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac"
+          },
+          "Reading": {
+            "name": "UsageNanoCores",
+            "at": "2026-11-25T09:39:00Z",
+            "total": 2401268,
+            "count": 2,
+            "receiptKey": "app-metrics/[\"/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac\",\"UsageNanoCores\",\"2026-11-25T09:39:00.000000Z\",60.0]"
+          }
+        },
+        "relationships": [
+          [
+            "Reports",
+            "Resource",
+            "Reading"
+          ]
+        ]
+      },
+      "health": {
+        "entities": {
+          "Signal": {
+            "name": "UsageNanoCores",
+            "mean": 1200634,
+            "threshold": 1200000,
+            "state": "Unhealthy"
+          }
+        },
+        "relationships": []
+      },
+      "gap": {
+        "master": false,
+        "health": false
+      }
+    },
+    {
+      "frontier": "2026-11-25T10:08:00Z",
+      "lateRows": 0,
+      "lost": 0,
+      "state": "Unhealthy",
+      "master": {
+        "entities": {
+          "Resource": {
+            "name": "/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac"
+          },
+          "Reading": {
+            "name": "UsageNanoCores",
+            "at": "2026-11-25T09:39:00Z",
+            "total": 2401268,
+            "count": 2,
+            "receiptKey": "app-metrics/[\"/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac\",\"UsageNanoCores\",\"2026-11-25T09:39:00.000000Z\",60.0]"
+          }
+        },
+        "relationships": [
+          [
+            "Reports",
+            "Resource",
+            "Reading"
+          ]
+        ]
+      },
+      "health": {
+        "entities": {
+          "Signal": {
+            "name": "UsageNanoCores",
+            "mean": 1200634,
+            "threshold": 1200000,
+            "state": "Unhealthy"
+          }
+        },
+        "relationships": []
+      },
+      "gap": {
+        "master": false,
+        "health": false
+      }
+    },
+    {
+      "frontier": "2026-11-25T10:09:00Z",
+      "lateRows": 0,
+      "lost": 0,
+      "state": "Unknown",
+      "master": {
+        "entities": {},
+        "relationships": []
+      },
+      "health": {
+        "entities": {},
+        "relationships": []
+      },
+      "gap": {
+        "master": false,
+        "health": false
+      }
+    }
+  ],
+  "lost": [
+    {
+      "frontier": "2026-11-25T09:59:00Z",
+      "lateRows": 0,
+      "lost": 1,
+      "state": "Unknown",
+      "master": {
+        "entities": {},
+        "relationships": []
+      },
+      "health": {
+        "entities": {},
+        "relationships": []
+      },
+      "gap": {
+        "master": true,
+        "health": true
+      }
+    }
+  ],
+  "marked": [
+    {
+      "frontier": "2026-11-25T09:59:00Z",
+      "lateRows": 0,
+      "lost": 0,
+      "state": "Unhealthy",
+      "master": {
+        "entities": {
+          "Resource": {
+            "name": "/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac"
+          },
+          "Reading": {
+            "name": "UsageNanoCores",
+            "at": "2026-11-25T09:39:00Z",
+            "total": 2401268,
+            "count": 2,
+            "receiptKey": "app-metrics/[\"/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac\",\"UsageNanoCores\",\"2026-11-25T09:39:00.000000Z\",60.0]"
+          }
+        },
+        "relationships": [
+          [
+            "Reports",
+            "Resource",
+            "Reading"
+          ]
+        ]
+      },
+      "health": {
+        "entities": {
+          "Signal": {
+            "name": "UsageNanoCores",
+            "mean": 1200634,
+            "threshold": 1200000,
+            "state": "Unhealthy"
+          }
+        },
+        "relationships": []
+      },
+      "gap": {
+        "master": false,
+        "health": false
+      }
+    },
+    {
+      "frontier": "2026-11-25T10:01:00Z",
+      "lateRows": 0,
+      "lost": 1,
+      "state": "Unhealthy",
+      "master": {
+        "entities": {
+          "Resource": {
+            "name": "/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac"
+          },
+          "Reading": {
+            "name": "UsageNanoCores",
+            "at": "2026-11-25T09:39:00Z",
+            "total": 2401268,
+            "count": 2,
+            "receiptKey": "app-metrics/[\"/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac\",\"UsageNanoCores\",\"2026-11-25T09:39:00.000000Z\",60.0]"
+          }
+        },
+        "relationships": [
+          [
+            "Reports",
+            "Resource",
+            "Reading"
+          ]
+        ]
+      },
+      "health": {
+        "entities": {
+          "Signal": {
+            "name": "UsageNanoCores",
+            "mean": 1200634,
+            "threshold": 1200000,
+            "state": "Unhealthy"
+          }
+        },
+        "relationships": []
+      },
+      "gap": {
+        "master": true,
+        "health": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,277 @@
+{
+  "controls": {
+    "revision": {
+      "input": "5b830e910b7e68cd3b30d28bbe5a08cb19408decfbb62bb5f751ccd0dbb60d84",
+      "cuts": [
+        {
+          "time": "09:59",
+          "rows": 1,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 3,
+            "health": 1
+          },
+          "readings": "A",
+          "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1"
+        },
+        {
+          "time": "10:01",
+          "rows": 3,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 1,
+            "health": 1
+          },
+          "readings": "R",
+          "digest": "sha256:167b808bab959106de67eb9377bb86af7dca2d86b7609d7c3bd686a8386fabfa"
+        },
+        {
+          "time": "10:02",
+          "rows": 5,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 1,
+            "health": 1
+          },
+          "readings": "A",
+          "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1"
+        }
+      ]
+    },
+    "late_revision": {
+      "input": "a7279d7a3bca524f2fb566453516acc889a67ce04dc75a04dc6e045089624644",
+      "cuts": [
+        {
+          "time": "09:59",
+          "rows": 1,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 3,
+            "health": 1
+          },
+          "readings": "A",
+          "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1"
+        },
+        {
+          "time": "10:05",
+          "rows": 3,
+          "late": 2,
+          "rejected": 0,
+          "edits": {
+            "master": 0,
+            "health": 0
+          },
+          "readings": "A",
+          "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1"
+        },
+        {
+          "time": "10:06",
+          "rows": 4,
+          "late": 3,
+          "rejected": 0,
+          "edits": {
+            "master": 0,
+            "health": 0
+          },
+          "readings": "A",
+          "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1"
+        }
+      ]
+    },
+    "duplicate": {
+      "input": "a9b7aade5f35cc987f79750d416225b2f933db2cdbc882dc5ca355c88a0eb072",
+      "cuts": [
+        {
+          "time": "09:59",
+          "rows": 1,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 3,
+            "health": 1
+          },
+          "readings": "A",
+          "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1"
+        },
+        {
+          "time": "10:00",
+          "rows": 1,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 0,
+            "health": 0
+          },
+          "readings": "A",
+          "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1"
+        },
+        {
+          "time": "10:01",
+          "rows": 2,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 3,
+            "health": 1
+          },
+          "readings": "",
+          "digest": "sha256:52b1802941be441bf17be59a1edf1deef0526b67379a242ceb0d22a4e86afb5d"
+        }
+      ]
+    },
+    "conflict": {
+      "input": "e5f89cbf94cf315fd007a8440b85c0174ab66274a377ab3d92b26b525029666a",
+      "cuts": [
+        {
+          "time": "09:59",
+          "rows": 1,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 3,
+            "health": 1
+          },
+          "readings": "A",
+          "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1"
+        },
+        {
+          "time": "09:59",
+          "rows": 1,
+          "late": 0,
+          "rejected": 1,
+          "edits": {
+            "master": 0,
+            "health": 0
+          },
+          "readings": "A",
+          "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1"
+        }
+      ]
+    },
+    "group": {
+      "input": "182d7d9171bd9e8ffc27ed69dbf72b6c058fefe333700a6e39acab25c951bc7a",
+      "cuts": [
+        {
+          "time": "09:59",
+          "rows": 1,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 3,
+            "health": 1
+          },
+          "readings": "A",
+          "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1"
+        },
+        {
+          "time": "09:59",
+          "rows": 2,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 2,
+            "health": 1
+          },
+          "readings": "AB",
+          "digest": "sha256:38742ed43bbafcbfe5446fabc4850eaeace8bf9b1e874b71c8e45c8a4094a8ea"
+        },
+        {
+          "time": "09:59",
+          "rows": 3,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 2,
+            "health": 1
+          },
+          "readings": "ABC",
+          "digest": "sha256:164d13f57924c843cdf89b3522e9f27bd824f2e54362fa183ef3b5788625dd53"
+        },
+        {
+          "time": "09:59",
+          "rows": 4,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 2,
+            "health": 0
+          },
+          "readings": "ABCD",
+          "digest": "sha256:5b9c329c5894b87b44260bff33e666d3773b9b4699d510abb7a8c3e6bca6e86c"
+        },
+        {
+          "time": "10:01",
+          "rows": 5,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 2,
+            "health": 1
+          },
+          "readings": "BCD",
+          "digest": "sha256:dac1439e8325b928cf8922e7bcae01cf328adf2a2652ddac0da842c8b5bb7efa"
+        },
+        {
+          "time": "10:09",
+          "rows": 5,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 2,
+            "health": 0
+          },
+          "readings": "BC",
+          "digest": "sha256:fdc2bba0a657b5007e406367ec4ebe19637ec0455a0f84dd2c137ff7649fbeac"
+        }
+      ]
+    },
+    "zero": {
+      "input": "a50462d55c66e59ffb2a8a8ef53e57afcadc5fae8fee028eb0273df68af7c801",
+      "cuts": [
+        {
+          "time": "09:59",
+          "rows": 1,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 0,
+            "health": 0
+          },
+          "readings": "",
+          "digest": "sha256:52b1802941be441bf17be59a1edf1deef0526b67379a242ceb0d22a4e86afb5d"
+        }
+      ]
+    },
+    "grain": {
+      "input": "e48622acb89c596912f1fae0138756a25f8407ea84976a06baab26cdc0eb1829",
+      "cuts": [
+        {
+          "time": "09:59",
+          "rows": 1,
+          "late": 0,
+          "rejected": 0,
+          "edits": {
+            "master": 0,
+            "health": 0
+          },
+          "readings": "",
+          "digest": "sha256:52b1802941be441bf17be59a1edf1deef0526b67379a242ceb0d22a4e86afb5d"
+        }
+      ]
+    }
+  },
+  "defaults": {
+    "expiry": {
+      "clock": "2026-11-25T10:11:00Z",
+      "patchesPerGraph": 2
+    },
+    "withdraw": {
+      "clock": "2026-11-25T09:59:00Z",
+      "patchesPerGraph": 0
+    }
+  }
+}

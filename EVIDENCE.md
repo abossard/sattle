@@ -9,6 +9,9 @@ Commit fbe054a gives the expected results before the engine test.
 The [graphs and health states](research/phase-3/README.md#changes-at-each-cut) agree for admitted rows at 16 cuts.
 The [browser test](research/phase-3/README.md#canvas) shows limits on the inspection of loss and previous revisions.
 The health policy applies only to one measurement.
+The [independent review](research/phase-3/audit.md) identified a missing check for adapter rejection.
+The [corrected tests](research/phase-3/evidence/check.py) detect the rejection and six incorrect patches.
+A loss marker and a heartbeat gave the same graphs and different coverage information at the same logical time.
 
 ## Phase 2
 

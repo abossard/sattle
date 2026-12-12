@@ -79,3 +79,12 @@ The user gave approval for Phase 3 research and publication on main. Keep the pr
 Compare the result for admitted rows with the result for all applicable evidence.
 The [Phase 2 model](research/phase-2/model.md) distinguishes these questions.
 A late withdrawal can change the second answer only.
+
+## Phase 3 review on 13 December 2026
+
+Keep the [result for admitted rows](research/phase-3/README.md#changes-at-each-cut) separate from a result for all valid evidence.
+The late controls give different answers for these conditions.
+Use the loss information and the rule version with the graph for inspection.
+Two [controls at the same logical time](research/phase-3/audit.md#additional-expected-results) gave the same graph with different evidence of loss.
+The [browser test](research/phase-3/README.md#canvas) shows the limits of the current explanation.
+Keep the product unchanged for user review.
