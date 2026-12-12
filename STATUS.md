@@ -1,8 +1,10 @@
 # Sattle handoff
 
-**Phase 2 review, 12 December 2026.** See the [checklist](PLAN.md#phase-2-review-after-commit-222a151).
+**The coordinator completed the Phase 2 review. Do not start Phase 3 without user approval.** 12 December 2026 · [Phase 3 launch prompt](PLAN.md#start-phase-3)
 
-The [Gemini 4 Neon review](research/phase-2/neon.md) identified six items. The corrections are in the research records and tests. Do the tests again in a clean checkout before you give the Phase 3 launch prompt. Do not start Phase 3.
+The [Gemini 4 Neon review](research/phase-2/neon.md) identified six items. Commit [c43e056](https://github.com/abossard/sattle/commit/c43e0565009f5ae36ba2e987ac1eb25e9b2f9615) includes the corrections to the Phase 2 records and tests.
+A second reviewer examined the corrections. The coordinator did the tests again in a clean checkout from GitHub.
+The product code did not change.
 
 **Phase 2 results.** [Ranked decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions) · [Model](research/phase-2/model.md) · [Audit](research/phase-2/audit.md) · [Checklist](PLAN.md#phase-2-checklist)
 
@@ -16,7 +18,11 @@ A corrected relist distinguishes pod generations. Its empty middle revision can 
 | 8adeac7 → 2e2fbe6 | [Pod matrix](research/phase-2/replacement.md), [model](research/phase-2/model.md), [runtime](research/phase-2/runtime.md), [publication](research/phase-2/publication.md) and published review candidate. |
 | e4d1ee2 → e25c8b0 → 81a3f90 | [Audit corrections and clean GitHub checks](research/phase-2/audit.md#coordinator-verification-from-github), including Rubber Duck and MAI Code 2 challenges. The final handoff changes documentation only. |
 
-**Next action.** Review the five proposed decisions, starting with generation identity and the cut at which an assertion is justified. No implementation or Phase 3 work is authorized. To resume, verify branch and remote, resolve this handoff with `git log -1 --format=%H -- STATUS.md`, compare with `git ls-remote origin refs/heads/main` and verify the [unrelated diff](research/phase-2/README.md#starting-receipt). If interrupted during publication, check ancestry before retrying. Do not repeat archive or issue operations. [Reproduction commands](research/phase-2/README.md#reproduce-by-question) require a full Git clone.
+**Next step.** Wait for user approval. Use [GLOSSARY.md](GLOSSARY.md) and ASD-STE100 for new text.
+Before you start again, compare `git log -1 --format=%H -- STATUS.md` with `git ls-remote origin refs/heads/main`.
+Examine the [working tree](research/phase-2/README.md#starting-receipt). Keep the previous changes in the working tree.
+If a Git push stopped, examine the history on GitHub before you do the Git push again.
+Do not change the archive or the GitHub issues.
 
 ## Phase 1 and authorized offline follow-up
 

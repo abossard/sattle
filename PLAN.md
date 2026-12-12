@@ -116,9 +116,65 @@ Completed [offline corrections and independent recheck](research/phase-1/follow-
 | --- | --- | --- |
 | [x] | Add the text rule and the [Sattle glossary](GLOSSARY.md). | Examine the definitions. Correct the eight review items. Make sure that each term has one entry. |
 | [x] | Use GitHub Copilot with [Gemini 4 Neon](research/phase-2/neon.md) to examine 222a151. | Compare each review item with the source code and the evidence. Record the result of each check. |
-| [ ] | Prepare the Phase 3 launch prompt after the review. | Do the applicable tests in a clean checkout. Give the user the prompt. Do not start Phase 3. |
+| [x] | Prepare the [Phase 3 launch prompt](#start-phase-3) after the review. | Do the applicable tests in a clean checkout. Give the user the prompt. Do not start Phase 3. |
 
 ## Session prompts
+
+### Start Phase 3
+
+Use this prompt only when you give approval for Phase 3.
+
+```text
+I give approval for Phase 3 only.
+
+Work in /Users/abossard/Desktop/projects/sattle as principal investigator and coordinator.
+Use ASD-STE100 and GLOSSARY.md for all new text.
+Add necessary technical terms to GLOSSARY.md.
+
+Read AGENTS.md, CHARTER.md, PLAN.md, STATUS.md, DECISIONS.md and EVIDENCE.md.
+Read the reports, audits and corrections for Phases 0, 1 and 2.
+Include research/phase-2/neon.md.
+
+Compare the local branch with main on GitHub.
+Make sure that the history includes commit c43e056 and this launch prompt.
+Keep the previous changes in the working tree.
+Use one checklist in PLAN.md with an acceptance test for each task.
+Give independent agents the source checks, the test oracle and the Canvas checks.
+
+Select one recorded platform observation from a known source.
+Use public data for offline replay.
+Do not replace the observation with synthetic data.
+Keep private data and credentials out of Git.
+
+Identify the claim, scope, time interval and evidence limits.
+Record the expected result before you examine the engine output.
+The test oracle must not use the engine or the reference evaluator.
+
+Follow the observation through the collector, adapter, engine and projections to Canvas.
+Record the input and rule versions.
+Use the patches to make each subsequent graph.
+Compare each graph and health state with the expected result at each common cut.
+Examine Canvas in a browser.
+Show the source records, property sources, rules, thresholds and gaps.
+Identify the claims that the evidence cannot support.
+
+Use control tests for late data, withdrawal, expiry and loss.
+Record the first difference and its cause if known.
+Keep the inputs, commands, results and decisions in Git.
+
+I give approval for commits to main and Git pushes to abossard/sattle.
+Do the acceptance tests in a clean checkout from GitHub.
+Get an independent review.
+Correct the review items.
+If a product problem prevents acceptance, record the problem and the missing evidence.
+
+Do not use live Azure services.
+Do not change the product design or repository structure.
+Do not change the GitHub archive or issues.
+Do not start Phase 4.
+Record the results in STATUS.md.
+Stop for my review.
+```
 
 ### Start Phase 2
 

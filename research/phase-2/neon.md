@@ -30,7 +30,7 @@ The review did not use a live service for the tests. It did not include the Git 
 | Item | Result of the check | Correction |
 | --- | --- | --- |
 | 1. Coverage conflict | The two calculations at 222a151 gave different results for a gap and full coverage at one version. | [The test oracle](model.md#coverage-and-policy-checks) now includes the two possible coverage values. The calculations agree at all 322,560 cuts in the new test. |
-| 1. Policy start | The model test stopped if there was no applicable start. The engine kept a previous state during a conflict without a rejection. | The model now shows missing policies and conflicts. [Eight engine tests](runtime.md#policy-conflict) identify the difference at 32 cuts. |
+| 1. Policy start | The model test stopped if there was no applicable start. The engine kept a previous state during a conflict without a rejection. | The model now shows missing policies and conflicts. [Eight engine tests](runtime.md#policy-conflict) examine 32 cuts. At 11 cuts, there is no applicable policy start. At 3 cuts, the policies disagree. |
 | 2. Property source | The host gave `complete=true` for an entity without the source of a property. | [The test](publication.md#the-source-of-a-property) adds and removes the property through an extension rule. The report identifies the limit of the result. |
 | 2. Seal data | With one incorrect byte in place of the seal data, journal replay gave `SealChecked=true`. Normal restart rejected the seal. | [The report](publication.md#journal-check-and-seal-data) identifies the data that each procedure examines. |
 | 2. Cursor and page limits | The sequence of sources with the same role and ID is not specified. A missing source does not show that this sequence changes between test runs. | [The client tests](publication.md#a-third-failure-at-the-client-limit) now include reverse lineage, references and HTTP 500 on page 2. The reference result has no cursor field. |
@@ -39,6 +39,16 @@ The review did not use a live service for the tests. It did not include the Git 
 | 4. Loss marker | A loss from one source prevented a fill value for a different source. The marker did not remove an input value. | [The test](runtime.md#loss-of-data-from-a-different-source) compares the same window and the next window. Keep the source ID with a loss marker. |
 | 5. Version sequence | The general claim that Kubernetes cannot supply a version sequence is incorrect. Its rules permit some comparisons. | The [model](model.md#version-sequence) gives the conditions and the API source. The test of a partial order examines 600 cuts. |
 | 6. Receipt group | At threshold 50, the effect of 49 other pods depends on the cluster and the sequence of records. | [20 tests](replacement.md#batch-threshold-and-receipt-groups) show why a batch threshold cannot keep all receipt groups together. |
+
+## Independent check of the corrections
+
+A reviewer examined [commit c43e056](https://github.com/abossard/sattle/commit/c43e0565009f5ae36ba2e987ac1eb25e9b2f9615) and confirmed the corrections for all six items.
+The reviewer requested a more accurate count for the policy test.
+Of 32 cuts, 18 had one applicable policy value, 11 had no applicable start and 3 had a conflict.
+The engine and the reference evaluator agreed at all 32 cuts.
+
+The coordinator did the tests again in a clean checkout of c43e056 from GitHub.
+The Git tree ID for `research/phase-2/evidence` was `8b9ac9052a676c22cbf08bb13ee18b74665230ab`.
 
 ## Test commands
 

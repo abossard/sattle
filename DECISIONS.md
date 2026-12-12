@@ -68,4 +68,4 @@ The evidence shows that a batch threshold cannot keep all changes of a receipt t
 The source of an entity can differ from the source of a property.
 The journal check does not examine the seal data.
 These results change the [proposed decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions).
-The user has not given approval for product changes or Phase 3.
+Do not change the product or start Phase 3 without user approval.

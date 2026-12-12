@@ -58,6 +58,7 @@ See the [pod replacement test](research/phase-2/replacement.md).
 | Term | Definition |
 | --- | --- |
 | Sattle | Software that uses observations and rules to make graphs of a workload. |
+| Platform observation | An observation that the cloud platform or a service of that platform supplies. |
 | Workload | The applications and resources that do a specified task. |
 | Application | Software that does a task for a user or for other software. |
 | Service | A part of a workload that supplies a specified function to other parts or to a user. |
@@ -293,6 +294,10 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Launch prompt | A prompt that gives an agent authority to start a specified phase. |
 | Repository | The files of a project and their history in Git. |
 | Commit | A set of changes that Git records together. |
+| Git push | The operation that sends local commits to a repository on a different computer. |
+| GitHub issue | A record of a problem or task on GitHub. Sattle keeps the previous issues in an archive. |
+| GitHub archive | The copy of previous issues and related evidence in the Sattle repository. |
+| Product design | The specification of the parts of Sattle and their operation. |
 | Commit ID | The identifier of a commit. |
 | Branch | A name in Git that identifies a commit. The commit can change when you add work to the branch. |
 | Working tree | The files of a repository that a user or agent can change. |
