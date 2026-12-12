@@ -9,13 +9,14 @@ import sys
 import tempfile
 import time
 from contextlib import contextmanager
+from copy import deepcopy
 from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, build_opener
 
-from inputs import HERE, ROOT, RULES, SOURCE, prepare
+from inputs import HERE, ROOT, RULES, SOURCE, encode, prepare
 
 CLI = ROOT / "engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll"
 OPTIONS = ["--space", "metricTest", "--chunk", "1", "--advance-every", "60s", "--lateness", "60s", "--no-flush"]
@@ -29,8 +30,19 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
+def replay(case, folder, count, rejected=0):
+    # The host can advance the clock for an envelope that the adapter rejects.
+    cmd = ["dotnet", CLI, "replay", folder, "--defs", case / "definitions", *OPTIONS]
+    report = subprocess.check_output(cmd, cwd=ROOT, text=True, timeout=60).splitlines()
+    assert f"records by source: records:MetricRow={count}" in report, report
+    assert (f"rejected records: {rejected} (0 malformed capture line(s), "
+            f"{rejected} adapter rejection(s))") in report, report
+    assert "conflicts: 0 property, 0 element, 0 window, 0 uniqueness" in report
+    return next(line.removeprefix("state digest ") for line in report if line.startswith("state digest "))
+
+
 @contextmanager
-def host(case, n):
+def host(case, n, folder=None):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -41,8 +53,9 @@ def host(case, n):
                 return [json.loads(line) for line in response if line.strip()]
             return json.load(response)
 
-    cmd = ["dotnet", CLI, "serve", case / str(n), "--defs", case / "definitions", "--port", str(port), *OPTIONS]
-    log = case / f"{n}.log"
+    folder = folder or case / str(n)
+    cmd = ["dotnet", CLI, "serve", folder, "--defs", case / "definitions", "--port", str(port), *OPTIONS]
+    log = case / f"{folder.name}.log"
     with log.open("w") as stream:
         server = subprocess.Popen(cmd, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
         try:
@@ -122,9 +135,32 @@ def compare_snapshot(get, replica, graph, rev):
     snap = get(f"graphs/{graph}/snapshot?revision={rev}")
     assert snap["descriptor"]["version"] == version(graph, rev)
     extent = snap["extent"]
+    assert all(item["id"]["value"].startswith("e:") for item in extent["entities"])
+    assert all(item["id"]["value"].startswith("r:") for item in extent["relationships"])
     items = extent["entities"] + extent["relationships"]
     assert not extent["references"] and len(items) == len(replica)
     assert {item["id"]["value"]: item for item in items} == replica
+
+
+def challenge_patches(history):
+    for g, (add, remove) in history.items():
+        present = {}
+        apply_patch(present, add, g, 0)
+        for fault in ("before", "duplicate", "revision"):
+            bad = deepcopy(remove)
+            if fault == "before":
+                bad["edits"][0]["before"] = None
+            elif fault == "duplicate":
+                bad["edits"].append(bad["edits"][0])
+            else:
+                bad["from"] = version(g, 0)
+            try:
+                apply_patch(present.copy(), bad, g, 1)
+            except AssertionError:
+                continue
+            raise AssertionError((g, fault))
+        apply_patch(present, remove, g, 1)
+        assert not present
 
 
 def check_history(get, g, cuts, ids, previous):
@@ -181,6 +217,7 @@ def check_cut(get, cuts, inputs, ids, history):
     assert int(counters["lateRows"]) == current["lateRows"]
     assert int(counters["identity"]["conflicts"]) == 0
     loss = get("graphs/master/windows")["partialWindows"]
+    assert get("graphs/master/windows?format=batches", lines=True) == []
     assert loss == ([{"windowStart": "2026-11-25T09:39:00Z", "count": str(current["lost"]),
                       "reason": "sourceLoss"}] if current["lost"] else [])
     assert get("graphs/health/windows")["partialWindows"] == []
@@ -197,6 +234,21 @@ def check_cut(get, cuts, inputs, ids, history):
     }
 
 
+def heartbeat_control(case, inputs, expected, ids, history, measured):
+    # Use the same clock and envelope. Remove only the marker.
+    last = dict(json.loads(inputs[-1]), payload={})
+    rows = inputs[:-1] + [encode(last)]
+    folder = case / "heartbeat"
+    folder.mkdir()
+    (folder / "rows.ndjson").write_bytes(b"".join(rows))
+    alternate = expected[:-1] + [dict(expected[-1], lost=0)]
+    with host(case, len(rows), folder) as (get, _):
+        result = check_cut(get, alternate, rows, ids, history.copy())
+    assert result == dict(measured, partialWindows=[])
+    assert replay(case, folder, len(rows)) == result["digest"]
+    return result
+
+
 def run(work, pictures):
     frozen = HERE / "expected.json"
     assert digest(frozen) == "5f275fc356dd5b113285574604e21892c0cf2dbaa2255e2316b4568b706d11ff"
@@ -206,11 +258,15 @@ def run(work, pictures):
     assert cases.keys() == oracle.keys()
     files = [SOURCE, SOURCE.parent.parent / "streams.json", *sorted(RULES.glob("*.json"))]
     ids, observed = {}, {}
-    results = {"files": {str(f.relative_to(ROOT)): digest(f) for f in files}, "ids": ids, "cuts": observed}
+    versions, controls = {}, {}
+    results = {"files": {str(f.relative_to(ROOT)): digest(f) for f in files}, "ids": ids,
+               "versions": versions, "cuts": observed, "withoutLoss": controls}
     for name, inputs in cases.items():
         expected = oracle[name]
         assert len(inputs) == len(expected)
         case = work / name
+        versions[name] = {"input": digest(case / "capture/rows.ndjson"),
+                          "policy": digest(case / "definitions/minute.policy.gkql.json")}
         history = {g: [] for g in GRAPHS}
         observed[name] = []
         for n in range(1, len(inputs) + 1):
@@ -218,13 +274,16 @@ def run(work, pictures):
             prefix = case / str(n)
             prefix.mkdir()
             (prefix / "rows.ndjson").write_bytes(b"".join(inputs[:n]))
+            replay_digest = replay(case, prefix, n)
             with host(case, n) as (get, port):
                 cut = check_cut(get, expected[:n], inputs[:n], ids, history)
+                assert cut["digest"] == replay_digest
                 observed[name].append(cut)
                 if cut["state"] != "Unknown":
                     answers = lineage(get, ids)
                     assert results.setdefault("lineage", answers) == answers
                 if name == "withdraw" and n == 2:
+                    challenge_patches(history)
                     results["withdrawal"] = history
                     try:
                         get("graphs/health/lineage?element=" + ids["Signal"])
@@ -236,6 +295,14 @@ def run(work, pictures):
                     env = dict(os.environ, WITHDRAWAL=str(int(name == "withdraw")), MARKED=str(int(name == "marked")))
                     subprocess.run(["node", HERE / "canvas.mjs", str(port), pictures],
                                    env=env, check=True, cwd=ROOT, timeout=150)
+        if name in ("lost", "marked"):
+            controls[name] = heartbeat_control(case, inputs, expected, ids, history, observed[name][-1])
+        if name == "expiry":
+            invalid = case / "invalid"
+            invalid.mkdir()
+            bad = encode(dict(json.loads(inputs[1]), payload={"invalid": 1}))
+            (invalid / "rows.ndjson").write_bytes(inputs[0] + bad)
+            assert replay(case, invalid, 2, rejected=1) == observed[name][1]["digest"]
     assert observed["base"][0]["digest"] == observed["marked"][-1]["digest"]
     # Compare the second interpretation in expected.md with the measured states.
     applicable = {"late": ["Unhealthy"], "late_delete": ["Unhealthy", "Unknown", "Unknown"]}

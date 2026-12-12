@@ -1,6 +1,6 @@
 # From one Azure Monitor record to Canvas
 
-[Phase 3 checklist](../../PLAN.md#phase-3-checklist) · [Expected results](expected.md) · [Measured results](evidence/results.json)
+[Phase 3 checklist](../../PLAN.md#phase-3-checklist) · [Independent checks](audit.md) · [Expected results](expected.md) · [Measured results](evidence/results.json)
 
 **The arithmetic mean was 1,200,634 nanocores.** The test threshold was 1,200,000.
 Canvas showed `Unhealthy` for this measurement. The observation gives no evidence that an application failed.
@@ -14,11 +14,11 @@ A person can check the calculation with the public recording and the rules. Canv
 1. Open [line 1](../../lab/collector/recordings/app-metrics.ndjson#L1). Find `eventhub:metrics/0/3338`.
    Use the first record for the minute from 09:39 to 09:40 UTC on 25 November 2026.
    The [source check](expected.md#source-and-scope) identifies the four times and the limit of the claim.
-2. The [collector](../../lab/collector/collect.py#L103) reads both recorded polls for `app-metrics`.
+2. The [collector](../../lab/collector/collect.py#L99-L111) reads both recorded polls for `app-metrics`.
    Partition 0 has sequence numbers 3338 to 3347 and 3344 to 3349.
    Of 64 records, 16 are duplicates. The collector gives 40 and 8 new records.
    The [test](evidence/inputs.py) selects the first output envelope without changes. It checks its SHA-256 and fields against the source.
-3. The [adapter](../../engine/src/Sattle.Runtime/RecordAdapter.cs#L45) reads `records:MetricRow`.
+3. The [adapter](../../engine/src/Sattle.Runtime/RecordAdapter.cs#L80) reads `records:MetricRow`.
    It uses the payload key for `$recordKey`. The [test module](evidence/definitions/minute.module.gkql.json) requires the total and count.
    It omits the recorded average, minimum, maximum and position from the row.
 4. The [first projection](evidence/definitions/minute.ingest.gkql.json) requires a 60 second interval and a positive count.
@@ -46,10 +46,14 @@ This key does not identify the event hub delivery. Use the [recording](expected.
 
 ## Changes at each cut
 
-The [expected results](https://github.com/abossard/sattle/commit/fbe054a134e1b0f58cb80de263aa531cb9d0a595) were in GitHub before the first engine test.
+The coordinator published the [expected results](https://github.com/abossard/sattle/commit/fbe054a134e1b0f58cb80de263aa531cb9d0a595) before the first engine test for this case.
 The test oracle uses the source and the specified conditions. It calculates each answer again from all inputs through that cut.
-The [check](evidence/check.py) starts a local host for each prefix of the input sequence.
-It checks the logical time, row count, late rows and loss markers. It starts with empty graphs at revision 0.
+The [check](evidence/check.py) starts a new local host for each cut. Each host gets all inputs through that cut.
+The [module](evidence/definitions/minute.module.gkql.json) has version 1.0.0 in all tests.
+Use the SHA-256 values in [versions](evidence/results.json) to identify each test input and policy.
+The two threshold controls change only the constant in the policy file. They use separate runs.
+A separate CLI replay of each input sequence gave zero rejected records and the same state digest as the host.
+The test script checks the logical time, row count, late rows and loss markers. It starts with empty graphs at revision 0.
 For each patch it checks both revisions and each previous value. It applies the edits and checks the result against the snapshot and the test oracle.
 A cut without edits must keep the previous graph. The test also checks that previous patches stay the same.
 
@@ -65,7 +69,7 @@ The [result file](evidence/results.json) gives all cuts, the causes in master an
 | above | 09:59 · 1 Healthy | Cut 1 changes the threshold to 1,200,635. The source is identical. |
 | limit | 10:04 · 1 Unhealthy | Arrival at the limit passes admission. |
 | late | 10:05 · 0 Unknown | At cut 1 the port excludes the row. The late row count is 1. |
-| withdraw | 09:59 · 1 Unhealthy → 10:01 · 2 Unknown | At cut 2 the adapter gives the previous row with a negative weight. `metrics#4` removes the result. |
+| withdraw | 09:59 · 1 Unhealthy → 10:01 · 2 Unknown | At cut 2 the [adapter](../../engine/src/Sattle.Runtime/RecordAdapter.cs#L97) gives the previous row with a negative row weight. `metrics#4` removes the result. |
 | late_delete | 09:59 · 1 Unhealthy → 10:05 · 1 Unhealthy → 10:09 · 2 Unknown | At cut 2 the port excludes the withdrawal. The late row count is 1. At cut 3 `advance#5` causes expiry. |
 | expiry | 09:59 · 1 Unhealthy → 10:08 · 1 Unhealthy → 10:09 · 2 Unknown | The value stays until cut 3. At the exact limit `advance#4` causes expiry. |
 | lost | 09:59 · 0 Unknown | Cut 1 has a loss marker without a measurement. No row enters the engine. |
@@ -75,7 +79,9 @@ The [result file](evidence/results.json) gives all cuts, the causes in master an
 For an authoritative withdrawal at 10:05 in `late_delete` the answer is Unknown.
 The port excludes either sign after 10:04. A late row count alone cannot identify which claim needs a correction.
 Expiry removes the old result at 10:09. It does not correct the earlier history.
-These controls change delivery conditions. They do not establish that Azure lost or withdrew the recorded observation.
+The [test script](evidence/inputs.py) supplies the control inputs after collection.
+The poll procedure does not supply these withdrawal and loss records. A failed poll can give no output.
+These controls do not establish that Azure lost or withdrew the recorded observation.
 
 ## Canvas
 
@@ -87,6 +93,7 @@ It also compares the two GKQL definitions in the Projection editor with the file
 * [Signal](evidence/screens/base-signal.png). The inspector gives the mean, threshold, state, `compareMean` and one source. Select the master link to examine the Reading. [Canvas](../../canvas/src/app/workspace.ts#L389) stops the forward lineage check at the master graph.
 * [Previous Signal](evidence/screens/withdraw-signal.png) and [removal](evidence/screens/withdraw-removal.png). After withdrawal, the user can select revision 1. The properties are still available. The [request](../../canvas/src/source/engine-protocol.ts#L24) has no revision. The [host](../../engine/src/Sattle.Runtime/LineageReader.cs#L39) checks the current graph and gives HTTP 404, `UnknownElement`. The [inspector](../../canvas/src/ui/Inspector.tsx#L143) reports no correspondence data. This does not show the previous support.
 * [Loss marker](evidence/screens/marked-signal.png). The logical time is 10:01. The last graph revision is still at 09:59. The inspector gives the same source and no loss indication. The [engine](../../engine/src/Sattle.Runtime/Engine.cs#L508) records one loss at 09:39 in `/graphs/master/windows`. The [batch response](../../engine/src/Sattle.Runtime/Host.cs#L1003) for [Canvas](../../canvas/src/source/engine-protocol.ts#L21) has no values in this test. The graph digest does not change.
+  The [heartbeat controls](audit.md#additional-expected-results) give the same graphs at the same times without a loss marker.
 
 The browser checks apply to the specified views in Chrome. They give no evidence of use by a new operator.
 The tests identify missing evidence for complete inspection. They do not give approval for product release.
@@ -124,6 +131,17 @@ dotnet "$cli" serve "$d/base/capture" --defs "$d/base/definitions" --space metri
   --chunk 1 --advance-every 60s --lateness 60s --no-flush --port 50631
 ```
 
-The [replay clock](../../engine/src/Sattle.Runtime/Replay.cs#L299) advances before the adapter reads an envelope.
+In a second terminal at the repository root, start Canvas. Open the address below.
+
+```sh
+cd canvas
+VITE_CANVAS_EXAMPLES=off ENGINE_PORT=50631 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Use `http://127.0.0.1:5173/#source=engine&view=data`.
+Select **Elements**, **health** and **Signal**. Examine the source link in the inspector.
+Stop each local server with Control+C.
+
+The [replay clock](../../engine/src/Sattle.Runtime/Replay.cs#L301-L319) advances before the adapter reads an envelope.
 The CLI option `--lateness` sets the clock difference. The port has its own limit in the GKQL file.
 To examine a control, use its name in place of `base` in both paths.

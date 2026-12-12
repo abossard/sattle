@@ -12,6 +12,48 @@
     "Reports": "r:73ypkash6qklf4qzulmi6l3jh6",
     "Signal": "e:yt6c5jei7lzl34m4wcgf7hxdkm"
   },
+  "versions": {
+    "base": {
+      "input": "16ec81de0255eebe4df893a991dec6c7a20e9dcbc3ee3ac72a117a81b818dcb1",
+      "policy": "df48ea473406d6bc72a20c4afb1290e2faade2ca7074a47e34c67868ec1b81d6"
+    },
+    "equal": {
+      "input": "16ec81de0255eebe4df893a991dec6c7a20e9dcbc3ee3ac72a117a81b818dcb1",
+      "policy": "beb7af9157dc23fec2dcc696fa816f71dea12b04718f4a372090150e1dd776a8"
+    },
+    "above": {
+      "input": "16ec81de0255eebe4df893a991dec6c7a20e9dcbc3ee3ac72a117a81b818dcb1",
+      "policy": "480b01cfd51b3e45841938ec84be1ed9f2ebb659e2b5bcd95f86903655b2bced"
+    },
+    "limit": {
+      "input": "907ac707f55cbcbf7fdbeec3b0aa6ec20363563881798b44bfc1d7c06d37274a",
+      "policy": "df48ea473406d6bc72a20c4afb1290e2faade2ca7074a47e34c67868ec1b81d6"
+    },
+    "late": {
+      "input": "347e7ddf91dbdfb9679421a74461f699cb587392b0905307be0c575604c1489c",
+      "policy": "df48ea473406d6bc72a20c4afb1290e2faade2ca7074a47e34c67868ec1b81d6"
+    },
+    "withdraw": {
+      "input": "01633c1370c6a07794b47ece92a8d77fcd136af86781616634a3ea78cf9c21d7",
+      "policy": "df48ea473406d6bc72a20c4afb1290e2faade2ca7074a47e34c67868ec1b81d6"
+    },
+    "late_delete": {
+      "input": "de60d1c13e7448ba72cbc00eb19a06ea4862b554c7c5266cc5a3cfc62b62793a",
+      "policy": "df48ea473406d6bc72a20c4afb1290e2faade2ca7074a47e34c67868ec1b81d6"
+    },
+    "expiry": {
+      "input": "86da918c0a8c587a03e979547b09baed93ee1b40022c6cca7b41d2f244b9dfd3",
+      "policy": "df48ea473406d6bc72a20c4afb1290e2faade2ca7074a47e34c67868ec1b81d6"
+    },
+    "lost": {
+      "input": "623d33f2cbbf313c26910518fcd71aa89e7ec8101ac652354e0a9e52ab4080df",
+      "policy": "df48ea473406d6bc72a20c4afb1290e2faade2ca7074a47e34c67868ec1b81d6"
+    },
+    "marked": {
+      "input": "7e1ac02fe6651e22f8781c138270321f9bb388a86ab5dda7faaaf593d51034c3",
+      "policy": "df48ea473406d6bc72a20c4afb1290e2faade2ca7074a47e34c67868ec1b81d6"
+    }
+  },
   "cuts": {
     "base": [
       {
@@ -284,6 +326,36 @@
         ]
       }
     ]
+  },
+  "withoutLoss": {
+    "lost": {
+      "time": "2026-11-25T09:59:00Z",
+      "rows": 0,
+      "late": 0,
+      "partialWindows": [],
+      "state": "Unknown",
+      "digest": "sha256:52b1802941be441bf17be59a1edf1deef0526b67379a242ceb0d22a4e86afb5d",
+      "revisions": {
+        "master": 0,
+        "health": 0
+      },
+      "causes": []
+    },
+    "marked": {
+      "time": "2026-11-25T10:01:00Z",
+      "rows": 1,
+      "late": 0,
+      "partialWindows": [],
+      "state": "Unhealthy",
+      "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1",
+      "revisions": {
+        "master": 1,
+        "health": 1
+      },
+      "causes": [
+        "metrics#2"
+      ]
+    }
   },
   "lineage": {
     "Reading": {

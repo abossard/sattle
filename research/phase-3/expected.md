@@ -23,7 +23,7 @@ Use the metric name to interpret the unit. The record has no separate unit field
 | --- | --- |
 | 09:39:00 to 09:40:00 | Use the recorded time as the start. Use `PT1M` for the interval. Exclude the end. The times of the two samples are unknown. |
 | 09:45:27.765 | Time in `enqueuedTimeUtc` for partition 0, sequence number 3338. The collector uses this time for its position. |
-| 10:00:18.394725 | Start of the [poll](../../lab/collector/collect.py#L189). The collector uses this time for the output envelope. |
+| 10:00:18.394725 | Start of the [poll](../../lab/collector/collect.py#L193-L202). The collector uses this time for the output envelope. |
 | 10:00:22.953 | Capture time from the [event hub reader](../../lab/capture/eh-consume.mjs). This time is 4.558275 seconds after the start of the poll. |
 
 The [collector report](../../lab/collector/README.md#recordings) identifies recordings from live runs.
@@ -33,9 +33,9 @@ The public file cannot confirm the original names, the deployment, the collector
 The [earlier reader](https://github.com/abossard/sattle/blob/b930361/lab/capture/eh-consume.mjs#L29-L51) could report success after an error.
 There is no proof of full coverage. The time differences do not give a bound on delivery latency.
 
-The [collector](../../lab/collector/sources.py#L295) changes the resource ID to lower case.
+The [collector](../../lab/collector/sources.py#L305-L315) changes the resource ID to lower case.
 It uses UTC with six digits after the decimal point and an interval in seconds.
-The [output key](../../lab/collector/collect.py#L104) includes the stream, resource ID, metric, start and interval.
+The [output key](../../lab/collector/collect.py#L102) includes the stream, resource ID, metric, start and interval.
 The key does not include the event hub position. Keep the native record for this connection.
 The [existing projection](../../lab/collector/definitions/collector.ingest.gkql.json) calculates a mean. It has no health rule.
 Use a separate GKQL test fixture. Do not change the product definitions.
@@ -55,7 +55,7 @@ Keep revisions and edits for the check of actual delivery.
 
 Use the start of the capture minute minus 60 seconds for the logical time.
 Compare after each envelope. Do not add a final clock advance.
-Use the [25 minute limit](../../lab/collector/definitions/collector.ingest.gkql.json#L14) for both signs.
+Use the [25 minute limit](../../lab/collector/definitions/collector.ingest.gkql.json#L15) for both signs.
 Include the limit. Use a test period of 30 minutes from event time for expiry.
 The first cut with the original record has logical time 09:59. All times in the table are logical times in UTC.
 

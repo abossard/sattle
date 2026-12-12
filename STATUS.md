@@ -1,6 +1,6 @@
 # Sattle handoff
 
-**Phase 3 is in progress.** 12 December 2026 · [Checklist](PLAN.md#phase-3-checklist)
+**Phase 3 is in progress.** 13 December 2026 · [Checklist](PLAN.md#phase-3-checklist)
 
 The user gave approval for Phase 3 research, commits on main and Git pushes to abossard/sattle.
 The local and GitHub branches agreed at 291761e. The previous changes have the [original digest](research/phase-0/baseline.md).
@@ -10,7 +10,8 @@ Commit fbe054a gives the [expected results](research/phase-3/expected.md) before
 [The replay](research/phase-3/README.md) agreed at all 16 cuts for admitted rows.
 Two results differed for valid late evidence. Canvas did not show a loss marker or the lineage of a removed Signal at a previous revision.
 The tests passed in a clean checkout of 15f4c1b from GitHub.
-Continue with the [review and additional tests](research/phase-3/audit.md). Repeat the tests after the corrections.
+The [independent review](research/phase-3/audit.md) identified a missing check for adapter rejection. The new test detects this rejection.
+Complete the Gemini review and repeat the tests in the clean checkout.
 Check the published commits before you repeat a Git push. Do not change the product, archive or GitHub issues.
 
 ## Phase 2 review

@@ -28,7 +28,21 @@ def collect(work):
     assert sha256(b"".join(lines)).hexdigest() == "0e795c90da0074142ffb127e7d9873d26bc6f817cb50740f47be77546f908ce7"
     first = lines[0]
     assert sha256(first).hexdigest() == "16ec81de0255eebe4df893a991dec6c7a20e9dcbc3ee3ac72a117a81b818dcb1"
-    poll = json.loads(SOURCE.read_bytes().splitlines()[0])
+    poll, second = map(json.loads, SOURCE.read_bytes().splitlines())
+    unique = {}
+    for response, start, stop, count in [(poll, 3338, 3348, 40), (second, 3344, 3350, 8)]:
+        events = response["response"]
+        assert [x["meta"]["sequenceNumber"] for x in events] == list(range(start, stop))
+        assert all(x["meta"]["partitionId"] == "0" for x in events)
+        assert sum(json.loads(line)["capturedAt"] == response["capturedAt"] for line in lines) == count
+        for item in events:
+            records = item["payload"]["records"]
+            assert len(records) == 4
+            for index, value in enumerate(records):
+                identity = item["key"], index
+                content = item["meta"]["enqueuedTimeUtc"], value
+                assert unique.setdefault(identity, content) == content
+    assert len(unique) == 48
     event = poll["response"][0]
     record = event["payload"]["records"][0]
     assert event["key"] == "eventhub:metrics/0/3338"
