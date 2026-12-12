@@ -1,0 +1,39 @@
+setup: catalog load (parse, check, lower, type every module) 4683 ms, engine construction (plans for 13 graphs) 1488 ms
+graph preparation: worker limit 1, ranges prepared 0, off writer 0, ranges replayed on writer 0
+# phases of the replay of n1m: 8,159,533 records, 8,966,511 rows in 444,636 ingests, 12 advances, canvas export not attached; detailed counters off; load average at start 49.66 77.40 110.06
+cpu: writer 314.41 s (38.53 us/record), process 358.06 s (43.88 us/record); peak resident set during replay 11445 MB
+total wall 353.38 s, allocated (all threads) 61300 MB (7513 bytes per record, 6837 per row), GC pause 6.59 s (2 %)
+window close (progress records and advance, to committed graphs) | frontier | wall ms | writer CPU ms | process CPU ms | allocated MB (all threads) | GC pause ms | telemetry window changes | series held | prepared ranges (total / off writer) | longest graphs, ms
+close 0 | 09:59:00 | 69 | 67 | 67 | 0 | 0 | 0 | 0 | 0 / 0 | 
+close 1 | 10:00:00 | 11 | 8 | 8 | 0 | 0 | 0 | 0 | 0 / 0 | 
+close 2 | 10:01:00 | 62071 | 57543 | 70223 | 11348 | 1307 | 1,985,732 | 1,985,732 | 0 / 0 | 
+close 3 | 10:02:00 | 3597 | 3575 | 3593 | 764 | 0 | 1,985,742 | 1,986,843 | 0 / 0 | 
+close 4 | 10:03:00 | 3487 | 3474 | 3486 | 756 | 0 | 1,985,742 | 1,987,944 | 0 / 0 | 
+close 5 | 10:04:00 | 3504 | 3491 | 3520 | 761 | 0 | 1,985,742 | 1,989,045 | 0 / 0 | 
+close 6 | 10:05:00 | 4269 | 4085 | 5314 | 1381 | 58 | 1,989,048 | 1,993,452 | 0 / 0 | 
+close 7 | 10:06:00 | 4094 | 4005 | 4009 | 783 | 0 | 1,989,048 | 1,994,553 | 0 / 0 | 
+close 8 | 10:07:00 | 4195 | 3803 | 5312 | 777 | 336 | 1,989,048 | 1,995,654 | 0 / 0 | 
+close 9 | 10:08:00 | 4584 | 4135 | 4143 | 760 | 0 | 1,985,742 | 1,996,755 | 0 / 0 | 
+close 10 | 10:09:00 | 5170 | 4237 | 4851 | 1422 | 146 | 1,985,742 | 1,997,856 | 0 / 0 | 
+close 11 | 10:11:00 | 4666 | 4086 | 5055 | 778 | 90 | 1,985,732 | 1,998,957 | 0 / 0 | 
+window close all: 12 closes, p50 4094 ms, p99 62071 ms, max 62071 ms; series held at the last 1,998,957
+window close before telemetry: 2 closes, p50 11 ms, p99 69 ms, max 69 ms; series held at the last 0
+window close first populated: 1 close, p50 62071 ms, p99 62071 ms, max 62071 ms; series held at the last 1,985,732
+window close steady (after first populated): 9 closes, p50 4195 ms, p99 5170 ms, max 5170 ms; series held at the last 1,998,957
+peak resident set through state digest 11445 MB
+live managed bytes after forced compaction 7,669,500,344
+graph | entities | relationships | head revision | telemetry windows
+master | 1,814,696 | 2,091,390 | 441,007 | 11,786,876
+authored | 14 | 5 | 3 | 0
+deploymentHealth | 110,092 | 55,046 | 110,231 | 0
+deploymentReport | 110,096 | 0 | 110,231 | 0
+serviceTree | 220,184 | 220,184 | 110,232 | 3,302,760
+capabilities | 4 | 3 | 3 | 30
+treeSignals | 239,638 | 0 | 5 | 2,388,666
+treeStructure | 1,064,230 | 1,064,229 | 110,515 | 0
+treeRollup | 1,064,230 | 1,064,229 | 110,515 | 0
+healthTree | 1,319,837 | 1,319,836 | 110,539 | 2,388,666
+healthReport | 2,764 | 0 | 110,520 | 0
+workloadStructure | 34 | 58 | 11 | 80
+workload | 52 | 63 | 12 | 240
+state digest sha256:5b266957eeef0dd0b0e14291b30bd01bbbd60105653c7c52375c88ce8f8477f5

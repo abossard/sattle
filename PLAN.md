@@ -30,6 +30,8 @@ See the [baseline and deployment checks](research/phase-0/baseline.md).
 
 ### B. Investigate in parallel
 
+All five investigations used the [same product baseline](research/phase-0/baseline.md). Results by assignment are [science](research/phase-0/science.md), [runtime](research/phase-0/runtime.md), [journeys](research/phase-0/experience.md), [Azure](research/phase-0/observations.md) and [history](research/phase-0/history.md).
+
 Each investigation returns a concise inventory with primary references, what was actually checked, contrary evidence, gaps and the implications for the four pillars. Read the underlying records. Treat existing summaries as leads.
 
 | Investigation | Start here | Question to settle |
@@ -54,16 +56,33 @@ See the [snapshot](archive/github/README.md), [verification scope](archive/githu
 
 ### D. Synthesize and review
 
-- [ ] Produce a linked inventory of research questions, proofs, verified features, unverified behavior, experiments, proposals, discarded approaches, defects, historical assets and operational tooling. Distinguish original artifacts from generated copies. Include a coverage check for omitted areas.
-- [ ] Map the current architecture from ingestion through transformations, graph differences and presentation. Assess each pillar against the charter. For each significant claim, link the strongest evidence, known contradictions and what remains unknown.
-- [ ] Propose a simpler repository layout. Identify what to retain, consolidate, move or retire and how links and provenance would survive. Leave the moves for the approved redesign.
-- [ ] Prepare a dependency-ordered Phase 1 checklist. Give each task a specific question, inputs, acceptance test and expected evidence. For example, construct two workloads with identical permission records but different database use and identify which additional source could distinguish them.
+See the [inventory and proposed changes](research/phase-0/README.md).
+
+- [x] Produce a linked inventory of research questions, proofs, verified features, unverified behavior, experiments, proposals, discarded approaches, defects, historical assets and operational tooling. Distinguish original artifacts from generated copies. Include a coverage check for omitted areas.
+- [x] Map the current architecture from ingestion through transformations, graph differences and presentation. Assess each pillar against the charter. For each significant claim, link the strongest evidence, known contradictions and what remains unknown.
+- [x] Propose a simpler repository layout. Identify what to retain, consolidate, move or retire and how links and provenance would survive. Leave the moves for the approved redesign.
+- [x] Prepare a dependency-ordered Phase 1 checklist. Give each task a specific question, inputs, acceptance test and expected evidence. For example, construct two workloads with identical permission records but different database use and identify which additional source could distinguish them.
 - [ ] Give a fresh reviewer the primary sources and the inventory. Ask them to find omissions, unsupported conclusions, archive discrepancies and overlooked counterexamples. Resolve findings or record them explicitly with their impact.
 - [ ] Update [status](STATUS.md) with actual results, checks, outstanding risks and the next action. Present findings and recommendations to the user. **Stop for review before beginning the redesign.**
+
+## Phase 1 proposed checklist
+
+**Pending user review. No Phase 1 task has started.** These tasks specify the observation experiment. No product changes or live deployment are assumed. Each row depends on the preceding row except where indicated. Retain one dated record per result and index it in [evidence](EVIDENCE.md).
+
+| Task and question | Prerequisite and inputs | Acceptance test and evidence |
+| --- | --- | --- |
+| 1.1 What is the unit of a claim? | User approval, [charter](CHARTER.md), [observations](research/phase-0/observations.md) and [runtime](research/phase-0/runtime.md) | Write a claim table for resource, instance, directed service pair, operation, message, time window and user outcome. Every row states subject, predicate, interval, allowed evidence, assumptions, abstention, policy owner and retraction. Identify each authored threshold. |
+| 1.2 What could a generic deployment observe? | 1.1, collector schemas, lab manifests, public recordings and current platform source documentation | Produce a field-level matrix for inventory/permissions, Kubernetes, flows, metrics, logs, probes and queue evidence. Separate present, generically enableable, app-dependent and unavailable fields. Trace an example to native resolution and state identity lifetime, clocks, delay, loss, permission, cost and privacy assumptions. Flag model-selected and sample-derived fields. |
+| 1.3 Which answers are identifiable? | 1.1–1.2 and the six pairs in the charter | For permission vs use, forwarding vs response, shared queue vs processing, readiness vs correctness, silence vs missing observation and network vs user latency, construct paired worlds or justify why the pair cannot exist. Save observations, hidden truth and comparison. For each negative result require byte-equal normalized allowed inputs with distinct truths and test the smallest proposed distinguishing signal or mark it unavailable. Include resource replacement and a conflicting observation. |
+| 1.4 How should a conclusion change? | 1.3, explicit time model, coverage and loss information, [known history dependence](research/phase-0/science.md#three-executable-challenges) | Specify hand-checkable expected results at every logical cut of one positive case and one abstention. Vary duplication, reordering, withdrawal, expiry, late data, corrections and clock steps. Name the first divergence, supporting records and the conditions for recovery. Separate contractual behavior from baseline limitations. |
+| 1.5 How can the test avoid leaking answers? | 1.2–1.4, unchanged sample source and manifests pinned separately from inference | Draft independent truth collection and scoring rules for the full AKS Store candidate. Trace every rule input back to its source. Remove name, route and model hints, isolate truth and tuning data, identify failures to collect truth and define immutable hashes for the future frozen run. Include a trivial constant predictor and a no-declarations control. No deployment in this task. |
+| 1.6 What would count as success or refutation? | 1.5, charter faults and baseline comparisons | Pre-register denominators, thresholds and uncertainty for precision, recall, health errors, latency and quality error, coverage, abstention, detection and recovery lag, provenance, overhead and cost. Specify inventory-only, network-only, conventional health and leave-one-source-out comparisons. Require missing truth to be counted, all-abstain to fail coverage and the wrong-receiver shortcut to lose credit. Have a fresh reviewer attack the protocol. Record unresolved human choices before architecture reconciliation. |
 
 ## Session prompts
 
 ### Start Phase 0
+
+Historical launch prompt only. The archive and closures have already been verified. Never rerun the prompt against the live backlog.
 
 > Work in my existing Sattle checkout. Read AGENTS.md, CHARTER.md, STATUS.md and PLAN.md. Execute Phase 0 only. Use independent read-only subagents for the five investigations and a fresh reviewer for the audit. You own the synthesis. I authorize you to commit and push the project records and issue archive to abossard/sattle, verify the remote archive, then close all verified open issues as specified in the plan. Leave pull requests and unrelated changes untouched. Record the outcome and stop for my review before redesign.
 

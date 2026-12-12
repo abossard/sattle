@@ -1,0 +1,72 @@
+--- a/engine/tests/Sattle.Differential/TypeSoundnessTests.cs
++++ b/engine/tests/Sattle.Differential/TypeSoundnessTests.cs
+@@ -211,2 +211,16 @@
+     }
++
++    [Fact]
++    public void ObserveR3Conflict()
++    {
++        var catalog = EngineRun.Load(Module([Verb("a", "rows", "\"source\": \"a\"")], [], new Rel("a", new() { ["k"] = ("Text", true), ["g"] = ("Text", true) })));
++        using var e = new Engine(catalog, catalog.Spaces.Keys.Single());
++        Sattle.Reference.RowInput item = new("a", Row(("k", Value.Text("k0")), ("g", Value.Text("g0")), ("n", Value.Integer(1)), ("d", Value.Null), ("t", Value.Instant(Origin))), 1);
++        EngineRun.Ingest(e, [item], 1);
++        var view = catalog.OntologyOf(e.Master.Typed.OutputModule);
++        var bad = Conformance.Check(e.Master.State, view).Where(d => d.IsError).ToList();
++        Console.WriteLine("PropertyConflicts="+e.Master.Out.Counts.PropertyConflicts+" Graph="+e.Master.State.Encode()+" Errors="+string.Join(",",bad));
++        Assert.Single(e.Master.State.Entities);
++        Assert.Contains(bad, d => d.Code == "RequiredProperty");
++    }
+ }
+--- a/engine/tests/Sattle.Differential/SilenceTests.cs
++++ b/engine/tests/Sattle.Differential/SilenceTests.cs
+@@ -116,2 +116,21 @@
+     }
++
++    [Fact]
++    public void FillOnlyObservation()
++    {
++        var w = Worlds.Fill;
++        Input[] a = [Item("k0"), Advance(60), Advance(120), Reported(120)];
++        Input[] b = [Item("k0"), Advance(120), Reported(120)];
++        var ea = EngineRun.Final(w.Catalog, a, Chunking.OneByOne);
++        var eb = EngineRun.Final(w.Catalog, b, Chunking.OneByOne);
++        var ra = ReferenceEvaluator.Evaluate(w.Catalog, w.Catalog.Spaces.Keys.Single(), a);
++        var rb = ReferenceEvaluator.Evaluate(w.Catalog, w.Catalog.Spaces.Keys.Single(), b);
++        foreach(var row in new[] {ea,eb,ra,rb}) Console.WriteLine("master=" + string.Join(",",row.Graphs["master"].Lines())+" view="+string.Join(",",row.Graphs["view"].Lines()));
++        Assert.Equal(ea.Frontier, eb.Frontier);
++        Assert.True(ea.Graphs["master"].Lines().SequenceEqual(eb.Graphs["master"].Lines()));
++        Assert.True(ra.Graphs["view"].Lines().SequenceEqual(ea.Graphs["view"].Lines()));
++        Assert.True(rb.Graphs["view"].Lines().SequenceEqual(eb.Graphs["view"].Lines()));
++        Assert.Single(ea.Graphs["view"].Lines());
++        Assert.Empty(eb.Graphs["view"].Lines());
++    }
+ }
+--- a/engine/tests/Sattle.Differential/worlds/fill-and-no-data/w.view.v.gkql.json
++++ b/engine/tests/Sattle.Differential/worlds/fill-and-no-data/w.view.v.gkql.json
+@@ -1,25 +1 @@
+-{
+-  "graph": "v",
+-  "ontology": "w.view",
+-  "history": 0,
+-  "inputs": [{"name": "master", "ontology": "w.base"}],
+-  "parameters": [],
+-  "verbs": [
+-    {"id": "emit_1", "verb": "nodes", "target": {"nodes": [{"var": "n", "label": "Signal", "id": {"identity": "signal", "args": [{"ref": "c"}]}, "props": {"k": {"ref": "c"}, "state": {"ref": "state"}}}]}},
+-    {"id": "signal_1", "verb": "graph-match", "graph": "master", "pattern": {"nodes": [{"var": "i", "label": "Item"}], "edges": []}},
+-    {"id": "signal_2", "verb": "project", "columns": {"i": {"ref": "i"}, "c": {"ref": "i.k"}, "n": {"ref": "i.n"}}},
+-    {"id": "signal_3", "verb": "series", "graph": "master", "series": {"element": "i", "property": "hits", "lookback": "30m", "lateness": "3m", "freshness": "3m", "fill": 0.0}},
+-    {"id": "signal_4Policy", "verb": "extend", "columns": {"above": {"lit": 3}, "below": {"lit": 1}, "enterAfter": {"lit": 1}, "exitAfter": {"lit": 2}, "gap": {"lit": 3}}},
+-    {"id": "signal_4Fold", "verb": "fold", "fold": {"by": ["c"], "observe": {"n": {"fn": "count", "args": [{"ref": "hits"}]}, "v": {"fn": "max", "args": [{"ref": "hits"}]}}, "policy": ["above", "below", "enterAfter", "exitAfter", "gap"], "state": {"state": {"start": {"lit": "off"}, "next": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "n"}, {"lit": 0}]}, {"fn": "iff", "args": [{"fn": ">=", "args": [{"fn": "+", "args": [{"ref": "quiet"}, {"lit": 1}]}, {"ref": "gap"}]}, {"lit": "silent"}, {"ref": "state"}]}, {"fn": "iff", "args": [{"fn": "and", "args": [{"fn": "iff", "args": [{"fn": "==", "args": [{"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "state"}, {"lit": "silent"}]}, {"lit": "off"}, {"ref": "state"}]}, {"lit": "off"}]}, {"fn": ">=", "args": [{"fn": "coalesce", "args": [{"ref": "v"}, {"lit": 0}]}, {"ref": "above"}]}, {"fn": "<=", "args": [{"fn": "coalesce", "args": [{"ref": "v"}, {"lit": 0}]}, {"ref": "below"}]}]}, {"fn": "iff", "args": [{"fn": "==", "args": [{"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "state"}, {"lit": "silent"}]}, {"lit": "off"}, {"ref": "state"}]}, {"lit": "off"}]}, {"fn": ">=", "args": [{"fn": "+", "args": [{"ref": "streak"}, {"lit": 1}]}, {"ref": "enterAfter"}]}, {"fn": ">=", "args": [{"fn": "+", "args": [{"ref": "streak"}, {"lit": 1}]}, {"ref": "exitAfter"}]}]}]}, {"fn": "iff", "args": [{"fn": "==", "args": [{"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "state"}, {"lit": "silent"}]}, {"lit": "off"}, {"ref": "state"}]}, {"lit": "off"}]}, {"lit": "on"}, {"lit": "off"}]}, {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "state"}, {"lit": "silent"}]}, {"lit": "off"}, {"ref": "state"}]}]}]}}, "streak": {"start": {"lit": 0}, "next": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "n"}, {"lit": 0}]}, {"lit": 0}, {"fn": "iff", "args": [{"fn": "iff", "args": [{"fn": "==", "args": [{"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "state"}, {"lit": "silent"}]}, {"lit": "off"}, {"ref": "state"}]}, {"lit": "off"}]}, {"fn": ">=", "args": [{"fn": "coalesce", "args": [{"ref": "v"}, {"lit": 0}]}, {"ref": "above"}]}, {"fn": "<=", "args": [{"fn": "coalesce", "args": [{"ref": "v"}, {"lit": 0}]}, {"ref": "below"}]}]}, {"fn": "iff", "args": [{"fn": "iff", "args": [{"fn": "==", "args": [{"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "state"}, {"lit": "silent"}]}, {"lit": "off"}, {"ref": "state"}]}, {"lit": "off"}]}, {"fn": ">=", "args": [{"fn": "+", "args": [{"ref": "streak"}, {"lit": 1}]}, {"ref": "enterAfter"}]}, {"fn": ">=", "args": [{"fn": "+", "args": [{"ref": "streak"}, {"lit": 1}]}, {"ref": "exitAfter"}]}]}, {"lit": 0}, {"fn": "+", "args": [{"ref": "streak"}, {"lit": 1}]}]}, {"lit": 0}]}]}}, "quiet": {"start": {"lit": 0}, "next": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "n"}, {"lit": 0}]}, {"fn": "iff", "args": [{"fn": ">=", "args": [{"fn": "+", "args": [{"ref": "quiet"}, {"lit": 1}]}, {"ref": "gap"}]}, {"ref": "gap"}, {"fn": "+", "args": [{"ref": "quiet"}, {"lit": 1}]}]}, {"lit": 0}]}}}, "show": "state"}},
+-    {"id": "signal_4", "verb": "summarize", "by": {"c": {"ref": "c"}}, "aggregates": {"state": {"fn": "arg_max", "args": [{"ref": "windowStart"}, {"ref": "to"}]}}}
+-  ],
+-  "wires": [
+-    {"from": "signal_4", "to": "emit_1"},
+-    {"from": "signal_1", "to": "signal_2"},
+-    {"from": "signal_2", "to": "signal_3"},
+-    {"from": "signal_3", "to": "signal_4Fold"},
+-    {"from": "signal_2", "to": "signal_4Policy"},
+-    {"from": "signal_4Policy", "to": "signal_4Fold", "port": "policy"},
+-    {"from": "signal_4Fold", "to": "signal_4"}
+-  ]
+-}
++{"graph": "v", "ontology": "w.view", "history": 0, "inputs": [{"name": "master", "ontology": "w.base"}], "parameters": [], "verbs": [{"id": "emit_1", "verb": "nodes", "target": {"nodes": [{"var": "n", "label": "Signal", "id": {"identity": "signal", "args": [{"ref": "c"}]}, "props": {"k": {"ref": "c"}, "state": {"lit": "covered"}}}]}}, {"id": "signal_1", "verb": "graph-match", "graph": "master", "pattern": {"nodes": [{"var": "i", "label": "Item"}], "edges": []}}, {"id": "signal_2", "verb": "project", "columns": {"i": {"ref": "i"}, "c": {"ref": "i.k"}, "n": {"ref": "i.n"}}}, {"id": "signal_3", "verb": "series", "graph": "master", "series": {"element": "i", "property": "hits", "lookback": "30m", "fill": 0.0, "freshness": "3m"}}], "wires": [{"from": "signal_3", "to": "emit_1"}, {"from": "signal_1", "to": "signal_2"}, {"from": "signal_2", "to": "signal_3"}]}

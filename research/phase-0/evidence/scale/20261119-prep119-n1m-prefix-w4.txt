@@ -1,0 +1,31 @@
+setup: catalog load (parse, check, lower, type every module) 4525 ms, engine construction (plans for 13 graphs) 1528 ms
+graph preparation: worker limit 4, ranges prepared 1,585, off writer 1,132, ranges replayed on writer 65
+# phases of the replay of n1m: 8,159,533 records, 3,179,489 rows in 441,699 ingests, 4 advances, canvas export not attached; detailed counters off; load average at start 27.69 53.92 85.20
+cpu: writer 251.04 s (30.77 us/record), process 302.50 s (37.07 us/record); peak resident set during replay 11608 MB
+total wall 273.29 s, allocated (all threads) 50932 MB (6242 bytes per record, 16019 per row), GC pause 3.90 s (1 %)
+window close (progress records and advance, to committed graphs) | frontier | wall ms | writer CPU ms | process CPU ms | allocated MB (all threads) | GC pause ms | telemetry window changes | series held | prepared ranges (total / off writer) | longest graphs, ms
+close 0 | 09:59:00 | 82 | 71 | 72 | 0 | 0 | 0 | 0 | 0 / 0 | 
+close 1 | 10:00:00 | 8 | 7 | 7 | 0 | 0 | 0 | 0 | 0 / 0 | 
+close 2 | 10:01:00 | 50443 | 44204 | 72185 | 11406 | 1063 | 1,985,732 | 1,985,732 | 1,513 / 1,078 | 
+close 3 | 10:03:00 | 3998 | 3983 | 3995 | 562 | 0 | 1,912,377 | 1,986,833 | 0 / 0 | 
+window close all: 4 closes, p50 82 ms, p99 50443 ms, max 50443 ms; series held at the last 1,986,833
+window close before telemetry: 2 closes, p50 8 ms, p99 82 ms, max 82 ms; series held at the last 0
+window close first populated: 1 close, p50 50443 ms, p99 50443 ms, max 50443 ms; series held at the last 1,985,732
+window close steady (after first populated): 1 close, p50 3998 ms, p99 3998 ms, max 3998 ms; series held at the last 1,986,833
+peak resident set through state digest 11608 MB
+live managed bytes after forced compaction 7,955,756,280
+graph | entities | relationships | head revision | telemetry windows
+master | 1,800,378 | 2,077,072 | 440,989 | 2,320,024
+authored | 14 | 5 | 3 | 0
+deploymentHealth | 110,092 | 55,046 | 110,231 | 0
+deploymentReport | 110,096 | 0 | 110,231 | 0
+serviceTree | 220,184 | 220,184 | 110,232 | 660,582
+capabilities | 4 | 3 | 3 | 9
+treeSignals | 238,536 | 0 | 1 | 458,722
+treeStructure | 1,064,230 | 1,064,229 | 110,515 | 0
+treeRollup | 1,064,230 | 1,064,229 | 110,515 | 0
+healthTree | 1,304,968 | 1,304,967 | 110,518 | 458,722
+healthReport | 6 | 0 | 110,516 | 0
+workloadStructure | 34 | 58 | 11 | 18
+workload | 42 | 53 | 11 | 32
+state digest sha256:419843593d7f750e394931966b6b5cf67257af254695102a54637e314b52eae2

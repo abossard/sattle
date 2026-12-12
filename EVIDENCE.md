@@ -1,38 +1,25 @@
 # Sattle evidence index
 
-Use this page to find the primary evidence behind a claim. The entries below are starting points for [Phase 0](PLAN.md#phase-0--recover-the-project). They do not certify the engine, the research or the completeness of the archive.
+Start with the [findings and coverage](research/phase-0/README.md). All product observations refer to [5ea2db8](research/phase-0/baseline.md) unless a different revision is given. The linked reports contain inputs, commands, counterevidence and limitations. Keep subsequent results versioned and distinguish statements in a proof from conformance of a running implementation.
 
-For each research result record the precise claim, scope and assumptions, status, revision, primary artifact, reproduction command or proof, observed result, counterevidence and remaining uncertainty. Label proof, measured behavior, implementation without verification, proposal, refutation and open question separately. Keep detailed runs with their sources.
+## Research results
+
+| Status | Narrowest supported conclusion | Check and remaining question |
+| --- | --- | --- |
+| Conditional proof | Signed changes add. Guarded graph patches compose in order. A legal sequence with a known base reconstructs the final state. | [Arguments and premises](research/phase-0/science.md#premises-that-survive-a-change-of-implementation), [statement locations](research/phase-0/evidence/claims.csv). No blanket GKQL conformance result. |
+| Measured | Three cuts of a 2,831-record estate produced the same end digest. An independent application of 245 patches and 601 edits reconstructed 18 structural snapshots. | [Runtime checks](research/phase-0/runtime.md#checks-on-clean-inputs). Revision paths differed. This does not prove semantic equivalence at every logical cut. |
+| Counterexamples | A checked program can lose a required property on conflict. Series fill can depend on an earlier advance. Two input tuples collide in the reference evaluator. | [Three reproducible witnesses](research/phase-0/science.md#three-executable-challenges). The last example favors the engine. The first two depend on the specified input and conflict contracts. |
+| Implemented with gaps | A synthetic flow contributes to a lifted service edge and a policy state. The lineage record stops short of individual receipt keys. | [Follow r57](research/phase-0/runtime.md#a-trace-with-a-known-stopping-point). Strict import checking and live replay handle missing pins differently. |
+| Historical measurement | Five later full synthetic runs fell below the live managed memory threshold and exceeded the process CPU budget. There are nine steady closes per run. | [Original reports and denominator](research/phase-0/runtime.md#scale-evidence). No present-day million-node p99 or current binary comparison. |
+| Contrary observation | For 209 selected forwarded TCP observations, every one had a nearby ingress drop on the same ordered tuple. | [Aggregate reproduction](research/phase-0/observations.md#one-network-event-has-several-observers). Individual packet identity and business success remain unknown. |
+| Measured with supplied knowledge | Six public checkpoint cases replayed from a clean copy. Two retained private evaluations matched their supplied model. A trivial endpoint assignment ties the curated flow score. | [Separate populations](research/phase-0/observations.md#three-different-health-experiments), [control](research/phase-0/observations.md#why-four-out-of-five-is-misleading). Generic discovery, degraded-state accuracy and message completion remain open. |
+| Verified journey and failure | The real receiver preview works. Static and live graphs differ. A kiln edit can change intermediate windows while preserving the final digest. | [Browser, generator and replay results](research/phase-0/experience.md). No newcomer study. |
+| Proposal | A visual case runner could score solutions over changing inputs. A separate experiment could measure independent deployment discovery. | [Original game intent](research/phase-0/experience.md#recover-the-game-without-losing-its-test) and [proposed checklist](PLAN.md#phase-1-proposed-checklist). Neither outcome is established. |
 
 ## GitHub inventory
 
-The [frozen issue index](archive/github/README.md), [manifest](archive/github/manifest.json) and [verification record](archive/github/verification.md) confirm the counts below. See the [baseline](research/phase-0/baseline.md) for revision and writer checks.
-
-A preliminary paginated read on 2026-12-12 returned **214 issues** in `abossard/sattle`, including **48 open** and **166 closed**, with **663 issue comments** after excluding pull requests. Counts matched the per-issue comment totals in that read. The [earlier inventory](icm/sources/github/issues.csv) also contains 214 issue rows.
-
-Recount using the current API. These read-only commands give an initial comparison.
-
-```sh
-gh api --paginate 'repos/abossard/sattle/issues?state=all&per_page=100' \
-  --jq '.[] | select(.pull_request == null) | [.number, .state, .comments] | @tsv' \
-  | awk '{count[$2]++; comments += $3} END {print NR, count["open"], count["closed"], comments}'
-```
-
-This sums reported comment counts. Verify actual comment IDs and bodies separately. The CSV and the preliminary read cannot replace a durable copy of issue bodies, discussion, links and histories. Follow the [archive checklist](PLAN.md#c-migrate-the-issue-record).
+The [pre-closure snapshot](archive/github/README.md) has 214 issues, 48 then open and 166 then closed, and 663 issue comments. See [normalization, privacy and CSV comparison](archive/github/verification.md), the [manifest](archive/github/manifest.json), the [correction to the seven redacted texts](archive/github/ERRATA.md) and the [separate closure audit](archive/github/closure.md). Zero open issues were left. [History](research/phase-0/history.md) preserves transfers and unresolved work.
 
 ## Architecture review
 
-At revision `5ea2db8` the [root README](README.md#architecture-review-dashboard) describes an issue-backed decision workflow. The [dashboard README](architecture-review/README.md) describes a static weekly review. The [historical worker workflow](docs/agents/github-flow.md) also depends on issues.
-
-Inspect [the site code](architecture-review/), [deployment workflow](.github/workflows/architecture-review-pages.yml), [issue writer](scripts/orch/issue.py), Git history and any accessible deployment record. Establish which mechanisms remain active and where older decisions are stored.
-
-## Research leads
-
-| Question to verify | Primary material to inspect |
-| --- | --- |
-| Which graph laws hold, under which premises? | [Formal core](paper/core/), [inventory](paper/inventory.md), [reference evaluator](engine/tests/Sattle.Reference/ReferenceEvaluator.cs), [differential tests](engine/tests/Sattle.Differential/DifferentialTests.cs) |
-| What do the scale runs establish about memory, CPU and latency? | [Performance records](engine/PERF.md), [evaluation](paper/ch14-evaluation.md), [paper evidence](paper/evidence/) and the original run files they cite |
-| What can be inferred from source observations alone? | [Capture format](lab/CAPTURE-FORMAT.md), [flow discovery](docs/flow-discovery-and-ontology-coverage.md), [health mirror](lab/health-mirror/README.md) and actual input records kept locally |
-| Do the walkthroughs use today's graph space? | [Space definition](engine/definitions/acme.space.module.gkql.json), [tutorial script](scripts/tutorial.sh), [walkthrough sources](docs/learn/README.md) and a fresh replay |
-
-A link identifies where to investigate. Replace leads with checked results and reproduction instructions as the project progresses.
+The [root README](README.md#architecture-review-dashboard) describes the earlier writer. The [dashboard README](architecture-review/README.md) describes the later static review. [Implementation, deployment and replacement checks](research/phase-0/baseline.md#decision-paths-and-writer-check) explain both accounts. Independent private copies and feedback remain unverified.

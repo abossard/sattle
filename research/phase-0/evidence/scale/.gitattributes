@@ -1,0 +1,3 @@
+# The measuring program terminates empty timing columns with a pipe and space.
+# Keep these original reports byte-for-byte, including final-column padding.
+20261119-*.txt -text whitespace=-blank-at-eol

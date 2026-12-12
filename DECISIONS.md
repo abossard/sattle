@@ -12,3 +12,12 @@ These decisions record the project direction agreed on 2026-12-12. Implementatio
 | Complete the inventory and independent review before redesign. | The original work spans multiple revisions and conflicting descriptions. The user reviews the findings before structural changes begin. |
 
 For future decisions, record the date, choice, reason, affected work and link to supporting evidence. Mark superseded decisions explicitly so a reader can reconstruct the change.
+
+## Phase 0 on 2026-12-12
+
+| Decision | Reason and evidence |
+| --- | --- |
+| Freeze product observations at 5ea2db8. Compare separate releases explicitly. | The [working tree](research/phase-0/baseline.md) includes unrelated changes. [Older walkthroughs](research/phase-0/experience.md) and [measurements](research/phase-0/runtime.md) use different graph spaces. Neither an unmerged branch nor a local artifact defines the released behavior. |
+| Keep the public issue snapshot immutable and retirement separate. Supersede issue 122, worker briefs and issue-driven decisions for this project. | [Verification](archive/github/verification.md) documents narrow privacy exclusions. [Receipts](archive/github/closure.md) record administrative retirement without claiming delivery. Use [replacement paths](research/phase-0/baseline.md#replacement-paths). No PR merge, external settings change or migration of historical files follows from this decision. |
+| Report formal statements, executable witnesses and empirical limits independently. | The [reference mismatch](research/phase-0/science.md#three-executable-challenges), [overlapping network verdicts](research/phase-0/observations.md) and [receiver control](research/phase-0/observations.md#why-four-out-of-five-is-misleading) show how apparently successful checks can miss the question under study. |
+| Defer adoption of the proposed layout, sample and scoring rules. | [The recovery proposal](research/phase-0/README.md#proposed-reorganization) is for user review. No implementation or Phase 1 investigation is authorized by recording it. |
