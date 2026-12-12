@@ -6,7 +6,7 @@
              [--resources FILE]
   collect.py --streams FILE --out FILE --replay DIR
 
-A stream is one query of one plugin (sources.py) and the row type its records feed. Each poll writes the new
+A stream is one query of one plugin (sources.py) and the row type its records feed. Each successful poll writes the new
 records of a stream to the end of --out, or a heartbeat when there are none. The output is also the collector's
 state: on start it is read back to find, per stream, the last source position written and the keys written
 within the stream's overlap behind it, with a digest of their values: a reading the source revises inside the
@@ -100,7 +100,14 @@ def poll(stream, cursor, captured_at, response):
     """Envelopes for one source response and the stream's cursor after them."""
     # the stream name keeps the keys of two streams of one row type apart
     readings = [{**r, "key": stream["name"] + "/" + r["key"]} for r in sources.readings(stream, response)]
-    fresh, cursor = admit(cursor, setting(stream, "overlap"), readings)
+    overlap = setting(stream, "overlap")
+    if cursor.last is not None:
+        floor = cursor.last - overlap
+        skipped = sum(r["position"] <= floor for r in readings)
+        if skipped:
+            # Returned samples outside the cursor horizon may be duplicate or late.
+            print(f"{label(stream)}: outside overlap: {skipped}", file=sys.stderr)
+    fresh, cursor = admit(cursor, overlap, readings)
     envelopes = [envelope(stream, captured_at, r) for r in fresh] or [heartbeat(stream, captured_at)]
     return envelopes, cursor
 
@@ -162,14 +169,20 @@ def run(streams, out, ticks):
     """ticks yields (stream, capturedAt, get) and get(window) returns the source response for that window."""
     repair(out)
     cursors = resume(streams, written(out))
+    retry_from = {}
     for stream, captured_at, get in ticks:
         name = stream["name"]
+        start, end = window(stream, cursors[name], instant(captured_at))
+        # Before the first reading, the backfill window would otherwise slide past a failed poll.
+        start = min(start, retry_from.get(name, start))
         try:
-            response = get(window(stream, cursors[name], instant(captured_at)))
+            response = get((start, end))
+            envelopes, cursors[name] = poll(stream, cursors[name], captured_at, response)
         except ReadError as error:
+            retry_from[name] = start
             print(f"{label(stream)}: {error}", file=sys.stderr)
             continue
-        envelopes, cursors[name] = poll(stream, cursors[name], captured_at, response)
+        retry_from.pop(name, None)
         append(out, envelopes)
 
 

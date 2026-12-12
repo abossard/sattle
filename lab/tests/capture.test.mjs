@@ -2,6 +2,7 @@
 // stop rule. Run: node --test lab/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { checkList } from '../capture/lib/watch.mjs';
 import { sink } from '../capture/lib/sink.mjs';
 import { drainState } from '../capture/lib/drain.mjs';
 import { clusterName, envelope, withCluster } from '../capture/lib/envelope.mjs';
@@ -113,3 +114,15 @@ for (const [what, input, expected] of [
     else assert.equal(clusterName(input), expected);
   });
 }
+
+
+test('only a complete list of the requested kind can certify an empty relist', () => {
+  const path = '/api/v1/pods';
+  const ok = { kind: 'PodList', metadata: { resourceVersion: '42' }, items: [] };
+  checkList(path, ok);
+  for (const bad of [{ ...ok, kind: 'ServiceList' }, { ...ok, items: null }, { ...ok, metadata: {} },
+                     { ...ok, metadata: { ...ok.metadata, continue: 'more' } }]) {
+    assert.throws(() => checkList(path, bad), /incomplete/);
+  }
+  assert.throws(() => checkList(path + '?limit=1', ok), /incomplete/);
+});

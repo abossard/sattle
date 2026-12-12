@@ -488,8 +488,11 @@ class GqlHealthLab:
         cursors = {stream["name"]: collect.Cursor(None, {}) for stream in streams}
         output = []
         for stream, captured_at, get in collect.replay_ticks(streams, recordings):
-            fresh, cursors[stream["name"]] = collect.poll(
-                stream, cursors[stream["name"]], captured_at, get((None, None)))
+            try:
+                fresh, cursors[stream["name"]] = collect.poll(
+                    stream, cursors[stream["name"]], captured_at, get((None, None)))
+            except collect.ReadError as exc:
+                raise LabError(f"incomplete collector replay: {exc}") from None
             output.extend(fresh)
         self.load_envelopes([(f"collector-replay:{index}", index, env)
                              for index, env in enumerate(output, 1)], paths=True)
@@ -520,8 +523,9 @@ class GqlHealthLab:
             entry.captured_ns, entry.path,
             entry.envelope.get("seq", 0) if isinstance(entry.envelope.get("seq"), int) else 0,
             entry.line))
-        native = [entry for entry in prepared if not str(entry.envelope["source"]).startswith("records:")]
         capture, _collect = _collector_modules()
+        capture.order_partitions(prepared)
+        native = [entry for entry in prepared if not str(entry.envelope["source"]).startswith("records:")]
         converted = {}
         if native:
             try:
@@ -588,7 +592,7 @@ class GqlHealthLab:
             raise LabError(f"{source} from {entry.path}:{entry.line} has no object payload")
         operation = (
             "delete" if payload.get("deleted") is True else
-            "loss" if row_type == "FlowRow" and "lost" in payload else
+            "loss" if "lost" in payload else
             "marker" if payload == {} else
             "upsert"
         )

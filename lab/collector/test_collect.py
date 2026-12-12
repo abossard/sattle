@@ -4,12 +4,15 @@ The recordings under recordings/ are scrubbed source responses of a live run (co
 lab/fixtures/scrub.mjs recording). Replaying them must give every source reading exactly once, also across a
 restart and across a crash in the middle of a write.
 """
+from contextlib import redirect_stderr
 from datetime import datetime, timedelta, timezone
 import importlib.util
+from io import StringIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import collect
 import sources
@@ -145,11 +148,92 @@ def prometheus(*points):
         {"metric": {"pod": "a"}, "values": [[at(m).timestamp(), v] for m, v in points]}]}}
 
 
+class LogQueryTests(unittest.TestCase):
+    STREAM = next(s for s in STREAMS if s["plugin"] == "log-analytics")
+    ERROR = {"code": "PartialError", "message": "private query", "details": [{"message": "private detail"}]}
+
+    def setUp(self):
+        _, self.captured, get = ticks(self.STREAM)[0]
+        self.full = get(None)
+        self.empty = {"tables": [{**self.full["tables"][0], "rows": []}]}
+
+    def test_partial_query_never_returns_a_heartbeat_or_records(self):
+        cursor = collect.Cursor(None, {})
+        for result in (self.empty, self.full):
+            with self.subTest(rows=len(result["tables"][0]["rows"])):
+                with self.assertRaisesRegex(sources.ReadError, "^PartialError$"):
+                    collect.poll(self.STREAM, cursor, self.captured, {**result, "error": self.ERROR})
+                self.assertEqual(cursor, collect.Cursor(None, {}))
+        rows, state = collect.poll(self.STREAM, cursor, self.captured, self.empty)
+        self.assertEqual(rows, [collect.heartbeat(self.STREAM, self.captured)])
+        self.assertEqual(state, cursor)
+
+    def test_invalid_queries_are_read_errors_with_no_source_text(self):
+        table = self.full["tables"][0]
+        cases = {
+            "null": None, "absent": {}, "no result": {"tables": []}, "wrong result": {"tables": [{"name": "Other"}]},
+            "missing column": {"tables": [{**table, "columns": table["columns"][:-1], "rows": []}]},
+            "truncated row": {"tables": [{**table, "rows": [table["rows"][0][:-1]]}]},
+            "malformed error": {**self.full, "error": "private"},
+            "malformed code": {**self.full, "error": {"code": "private\ntext"}},
+        }
+        for case, response in cases.items():
+            with self.subTest(case), self.assertRaisesRegex(sources.ReadError, "^(InvalidResponse|QueryError)$"):
+                collect.poll(self.STREAM, collect.Cursor(None, {}), self.captured, response)
+
+    def test_missing_keys_and_mistyped_booleans_invalidate_the_whole_query(self):
+        table = self.full["tables"][0]
+        names = [c["name"] for c in table["columns"]]
+        for field, bad in (("_ItemId", None), ("_ItemId", ""), ("_ItemId", []), ("Success", "false"), ("Success", 0)):
+            index = names.index(field)
+            rows = [row[:index] + [bad] + row[index + 1:] for row in table["rows"]]
+            with self.subTest(field=field, bad=bad), self.assertRaisesRegex(sources.ReadError, "^InvalidResponse$"):
+                collect.poll(self.STREAM, collect.Cursor(None, {}), self.captured, {"tables": [{**table, "rows": rows}]})
+        for value in (True, False, None):
+            self.assertIs(sources.log_analytics_value("bool", value), value)
+
+    def test_live_and_replay_skip_partial_polls_and_recover_the_first_window(self):
+        first = sources.instant(self.captured)
+        times = [first + timedelta(minutes=m) for m in range(3)]
+        responses = [{**r, "error": self.ERROR} for r in (self.empty, self.full)] + [self.full]
+        streams = [self.STREAM]
+        with TemporaryDirectory() as d:
+            live, recorded, replayed = (Path(d) / name for name in ("live", "recorded", "replayed"))
+            with patch.object(sources, "now", side_effect=times), \
+                    patch.object(sources, "az_rest", side_effect=responses) as request, redirect_stderr(StringIO()) as err:
+                collect.run(streams, live, collect.live_ticks(streams, {"workspace": "test"}, 0, 3, recorded))
+            self.assertEqual(err.getvalue(), (collect.label(self.STREAM) + ": PartialError\n") * 2)
+            start = first - collect.setting(self.STREAM, "backfill")
+            self.assertEqual([call.kwargs["body"]["query"] for call in request.call_args_list],
+                             [sources.log_analytics_query(self.STREAM, (start, end)) for end in times])
+            rows = [json.loads(line) for line in collect.written(live)]
+            self.assertEqual(len(rows), len(self.full["tables"][0]["rows"]))
+            self.assertEqual({row["capturedAt"] for row in rows}, {sources.iso(times[-1])})
+            with redirect_stderr(StringIO()) as replay_err:
+                collect.run(streams, replayed, collect.replay_ticks(streams, recorded))
+            self.assertEqual(replayed.read_bytes(), live.read_bytes())
+            self.assertEqual(replay_err.getvalue(), err.getvalue())
+
+    def test_partial_poll_preserves_the_saved_cursor_and_other_streams_continue(self):
+        first, (_, captured, get), recovery = ticks(self.STREAM)[:3]
+        partial = (self.STREAM, captured, lambda w: {**get(w), "error": self.ERROR})
+        other = ticks(next(s for s in STREAMS if s["plugin"] == "prometheus"))[0]
+        with TemporaryDirectory() as d:
+            out = Path(d) / "out"
+            replay(out, [first])
+            saved = collect.resume([self.STREAM], collect.written(out))
+            with redirect_stderr(StringIO()):
+                replay(out, [partial, other])
+            self.assertEqual(collect.resume([self.STREAM], collect.written(out)), saved)
+            self.assertEqual(replay(out, [recovery]), replay(Path(d) / "expected", [first, other, recovery]))
+
+
 class MissingStaysMissingTests(unittest.TestCase):
     PROMETHEUS = {"name": "p", "plugin": "prometheus", "rows": "SampleRow", "labels": ["pod"]}
     LOGS = {"name": "l", "plugin": "log-analytics", "rows": "RequestRow", "key": ["id"]}
     METRICS = {"name": "k", "plugin": "kubernetes-metrics", "rows": "UsageRow", "kind": "pods"}
     PLATFORM = {"name": "a", "plugin": "azure-metrics", "rows": "MetricRow", "resource": "r"}
+    HUB = {"name": "h", "plugin": "azure-monitor-hub", "rows": "MetricRow"}
 
     def platform(self, *points):
         return platform(*points)
@@ -186,6 +270,75 @@ class MissingStaysMissingTests(unittest.TestCase):
 
     def test_an_empty_platform_bucket_is_no_reading(self):
         self.assertEqual(sources.readings(self.PLATFORM, self.platform({"timeStamp": "2026-11-25T10:00:00Z"})), [])
+
+    def test_a_valid_empty_result_or_no_scheduled_sample_is_a_heartbeat(self):
+        cases = [(self.PROMETHEUS, None), (self.PLATFORM, None), (self.PLATFORM, {"value": []}),
+                 (self.METRICS, {"items": []}), (self.HUB, []),
+                 (self.HUB, [{"meta": {"enqueuedTimeUtc": sources.iso(at(0))}, "payload": {"records": []}}]),
+                 (self.PROMETHEUS, {"status": "success", "data": {"resultType": "matrix", "result": []}})]
+        for stream, response in cases:
+            with self.subTest(plugin=stream["plugin"], response=response):
+                when = sources.iso(at(5))
+                rows, state = collect.poll(stream, collect.Cursor(None, {}), when, response)
+                self.assertEqual(rows, [collect.heartbeat(stream, when)])
+                self.assertEqual(state, collect.Cursor(None, {}))
+
+    def test_a_null_service_reply_differs_from_a_skipped_query(self):
+        stream = {**self.PROMETHEUS, "query": "up"}
+        options = {"prometheus": "https://example.invalid"}
+        with patch.object(sources.subprocess, "run") as request:
+            request.return_value.returncode = 0
+            request.return_value.stdout = "null"
+            self.assertIsNone(sources.fetch(stream, (at(0), at(0)), options))
+            request.assert_not_called()
+            with self.assertRaisesRegex(sources.ReadError, "^InvalidResponse$"):
+                sources.fetch(stream, (at(0), at(5)), options)
+            request.assert_called_once()
+
+    def test_source_errors_reject_the_whole_poll_and_retry(self):
+        prom = self.prometheus((0, "3"))
+        kube = self.pod({"cpu": "10m"})
+        metric = platform({"timeStamp": sources.iso(at(0)), "count": 2})
+        event = {"meta": {"enqueuedTimeUtc": sources.iso(at(0))}, "payload": {"records": [
+            {"metricName": "m", "resourceId": "r", "time": sources.iso(at(0)), "timeGrain": "PT1M", "count": 0}]}}
+        failed_event = {**event, "payload": {"error": {"code": "PartialError", "message": "private"}}}
+        cases = [
+            (self.PROMETHEUS, {**prom, "status": "error", "error": "private"}, prom),
+            (self.METRICS, {"kind": "Status", "status": "Failure", "message": "private"}, kube),
+            (self.METRICS, {**kube, "metadata": {"continue": "private"}}, kube),
+            (self.PLATFORM, {**metric, "error": {"message": "private"}}, metric),
+            (self.PLATFORM, {**metric, "errorCode": "private"}, metric),
+            (self.PLATFORM, {"value": [*metric["value"], {"errorCode": "private"}]}, metric),
+            (self.HUB, [failed_event], [event]),
+            (self.HUB, [event, failed_event], [event]),
+        ]
+        for stream, failed, good in cases:
+            with self.subTest(plugin=stream["plugin"]), TemporaryDirectory() as d:
+                out = Path(d) / "out"
+                retry = (stream, sources.iso(at(2)), lambda w: good)
+                with redirect_stderr(StringIO()) as err:
+                    collect.run([stream], out, [(stream, sources.iso(at(1)), lambda w: failed), retry])
+                self.assertRegex(err.getvalue(), "^" + collect.label(stream) + ": (QueryError|PartialError)\n$")
+                [row] = map(json.loads, collect.written(out))
+                self.assertEqual(row["capturedAt"], retry[1])
+                self.assertIn("values", row["payload"])
+
+    def test_malformed_results_do_not_certify_progress(self):
+        cases = [
+            (self.PROMETHEUS, {"status": "unknown"}),
+            (self.PROMETHEUS, {"status": "success", "data": {"resultType": "matrix", "result": {}}}),
+            (self.PROMETHEUS, {"status": "success", "data": {"resultType": "vector", "result": []}}),
+            (self.METRICS, {"items": {}}),
+            (self.METRICS, {"kind": "Other", "items": []}),
+            (self.METRICS, {"items": [{"metadata": {"name": "a"}, "timestamp": sources.iso(at(0))}]}),
+            (self.PLATFORM, {"value": {}}),
+            (self.PLATFORM, {"value": [{"id": "x", "name": {"value": "x"}}]}),
+            (self.HUB, None), (self.HUB, {}),
+            (self.HUB, [{"meta": {"enqueuedTimeUtc": sources.iso(at(0))}, "payload": {}}]),
+        ]
+        for stream, response in cases + [(s, {}) for s in (self.PROMETHEUS, self.METRICS, self.PLATFORM)]:
+            with self.subTest(plugin=stream["plugin"], response=response), self.assertRaises(sources.ReadError):
+                collect.poll(stream, collect.Cursor(None, {}), sources.iso(at(5)), response)
 
     def test_a_gap_in_the_source_is_no_record_and_no_zero(self):
         stream = self.PROMETHEUS
@@ -243,6 +396,14 @@ class RevisionTests(unittest.TestCase):
                 return self.ANSWER[stream["plugin"]](
                     sorted((m, v) for m, v in held.items() if span and span[0] <= at(m).timestamp() < span[1]))
             yield stream, sources.iso(at(now)), get
+
+    def test_overlap_boundary_excludes_and_reports_only_the_old_reading(self):
+        stream = self.STREAMS[0]
+        cursor = collect.Cursor(at(10), {})
+        with redirect_stderr(StringIO()) as errors:
+            rows, _ = collect.poll(stream, cursor, sources.iso(at(12)), prometheus((5, '3'), (6, '4')))
+        self.assertEqual([r["payload"]["values"]["value"] for r in rows], [4])
+        self.assertEqual(errors.getvalue(), "prometheus:p: outside overlap: 1\n")
 
     def test_one_poll_writes_the_latest_reading_of_a_key(self):
         def reading(minute, value):

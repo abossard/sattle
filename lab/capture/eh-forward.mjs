@@ -22,7 +22,7 @@ import { clusterName, envelope, hubEnvelope, withCluster } from './lib/envelope.
 import { sink } from './lib/sink.mjs';
 import { newSamples } from './lib/metrics-poll.mjs';
 import { startChild, supervise, sleep } from './lib/supervise.mjs';
-import { watchKind } from './lib/watch.mjs';
+import { watchKind, watchPaths } from './lib/watch.mjs';
 
 const { values: a } = parseArgs({
   options: {
@@ -65,12 +65,14 @@ const route = (record) => {
   if (e.source === 'hubble' && a['mirror-hubble']) hubbleSink.add(ev); // doubles the volume: off by default
 };
 const emit = (source, payload, meta) => route(envelope({ source, capturedAt: new Date().toISOString(), seq: 0, payload, meta }));
-const marker = (payload) => { emit('sattle-forwarder', { at: new Date().toISOString(), ...payload }); console.error('marker', JSON.stringify(payload).slice(0, 200)); };
+const marker = (payload) => { emit('sattle-forwarder', { at: new Date().toISOString(), ...payload }, payload.path && cluster ? { cluster } : undefined); console.error('marker', JSON.stringify(payload).slice(0, 200)); };
 let badLines = 0; // lines that were not JSON: counted, and reported by a marker with the next flush
 const forwardLine = (source) => (line) => { // a line from a child: JSON native record
   let rec; try { rec = JSON.parse(line); } catch { badLines++; return; }
   emit(source, rec);
 };
+
+marker({ event: 'start', pid: process.pid, hub: a.hub, cluster: cluster || null, hubbleFilter: process.env.HUBBLE_FILTER ?? '--namespace sattle-demo --namespace demo' });
 
 // ---- authoring records: the rules of the model travel in the stream, so an engine that reads from this start has them
 if (a.authoring) for (const line of readFileSync(a.authoring, 'utf8').split('\n')) if (line.trim()) emit('authoring', JSON.parse(line));
@@ -83,9 +85,7 @@ const isStopping = () => stopping;
 const loops = [];
 
 // ---- Kubernetes: a list-then-watch loop per kind
-const kinds = ['/api/v1/namespaces', '/api/v1/nodes', '/api/v1/pods', '/api/v1/services', '/api/v1/events',
-  '/apis/apps/v1/deployments', '/apis/apps/v1/replicasets', '/apis/discovery.k8s.io/v1/endpointslices'];
-for (const path of kinds) {
+for (const path of watchPaths.keys()) {
   loops.push(watchKind({ path, kubeconfig: a.kubeconfig, emit, marker, isStopping, register, startRv: path.endsWith('/pods') ? a['debug-start-rv'] : undefined }));
 }
 
@@ -194,8 +194,6 @@ const statsTimer = setInterval(() => {
   const s = { event: 'stats', uptimeSeconds: Math.round((Date.now() - startedAt) / 1000), ingest: ingest.stats(), hubble: hubbleSink.stats(), counts, rssMB: Math.round(process.memoryUsage().rss / 1e6) };
   marker(s);
 }, 60_000);
-
-marker({ event: 'start', pid: process.pid, hub: a.hub, cluster: cluster || null, hubbleFilter: process.env.HUBBLE_FILTER ?? '--namespace sattle-demo --namespace demo' });
 
 // ---- clean shutdown: stop producers, drain the queues (bounded wait), say goodbye, close
 const stop = async (why) => {

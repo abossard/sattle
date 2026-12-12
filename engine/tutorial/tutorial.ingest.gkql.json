@@ -92,7 +92,7 @@
           {
             "var": "object",
             "label": "Pod",
-            "id": {"identity": "pod", "args": [{"ref": "cluster"}, {"ref": "namespace"}, {"ref": "name"}]}
+            "id": {"identity": "pod", "args": [{"ref": "cluster"}, {"ref": "uid"}]}
           }
         ],
         "edges": [{"var": "contains", "label": "NamespaceContainsPod", "from": "ns", "to": "object"}]
@@ -141,6 +141,7 @@
               "linkedId": {"ref": "linkedId"},
               "clientId": {"ref": "clientId"},
               "principalId": {"ref": "principalId"},
+              "roleDefinitionId": {"ref": "roleDefinitionId"},
               "scope": {"ref": "scope"}
             }
           }
@@ -598,7 +599,7 @@
           {
             "var": "out",
             "label": "Pod",
-            "id": {"identity": "pod", "args": [{"ref": "cluster"}, {"ref": "namespace"}, {"ref": "name"}]},
+            "id": {"identity": "pod", "args": [{"ref": "cluster"}, {"ref": "uid"}]},
             "props": {
               "cluster": {"ref": "cluster"},
               "namespace": {"ref": "namespace"},
@@ -726,7 +727,38 @@
       },
       "rule": "kubernetes"
     },
-    {"id": "podOwners", "verb": "where", "condition": {"fn": "==", "args": [{"ref": "kind"}, {"lit": "podOwner"}]}},
+    {
+      "id": "podOwners",
+      "verb": "where",
+      "condition": {
+        "fn": "and",
+        "args": [
+          {"fn": "==", "args": [{"ref": "kind"}, {"lit": "podOwner"}]},
+          {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "uid"}, {"lit": ""}]}, {"lit": ""}]},
+          {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "target"}, {"lit": ""}]}, {"lit": ""}]}
+        ]
+      }
+    },
+    {
+      "id": "ownerPodIds",
+      "verb": "project",
+      "columns": {
+        "cluster": {"ref": "cluster"},
+        "namespace": {"ref": "namespace"},
+        "uid": {"fn": "coalesce", "args": [{"ref": "uid"}, {"lit": ""}]},
+        "target": {"fn": "coalesce", "args": [{"ref": "target"}, {"lit": ""}]}
+      }
+    },
+    {
+      "id": "ownedPods",
+      "verb": "join",
+      "kind": "inner",
+      "on": [
+        {"left": "cluster", "right": "podCluster"},
+        {"left": "namespace", "right": "podNamespace"},
+        {"left": "uid", "right": "podUid"}
+      ]
+    },
     {
       "id": "replicaSetOwners",
       "verb": "edges",
@@ -735,7 +767,7 @@
           {
             "var": "source",
             "label": "Pod",
-            "id": {"identity": "pod", "args": [{"ref": "cluster"}, {"ref": "namespace"}, {"ref": "name"}]}
+            "id": {"identity": "pod", "args": [{"ref": "cluster"}, {"ref": "uid"}]}
           },
           {
             "var": "target",
@@ -745,7 +777,7 @@
               "args": [
                 {"ref": "cluster"},
                 {"ref": "namespace"},
-                {"fn": "coalesce", "args": [{"ref": "target"}, {"lit": ""}]}
+                {"ref": "target"}
               ]
             }
           }
@@ -767,7 +799,7 @@
           {
             "var": "source",
             "label": "Pod",
-            "id": {"identity": "pod", "args": [{"ref": "cluster"}, {"ref": "namespace"}, {"ref": "name"}]}
+            "id": {"identity": "pod", "args": [{"ref": "cluster"}, {"ref": "uid"}]}
           },
           {
             "var": "target",
@@ -894,7 +926,6 @@
       "columns": {
         "podCluster": {"ref": "cluster"},
         "podNamespace": {"ref": "namespace"},
-        "podName": {"ref": "name"},
         "podUid": {"ref": "uid"}
       }
     },
@@ -912,7 +943,7 @@
           {
             "var": "source",
             "label": "Pod",
-            "id": {"identity": "pod", "args": [{"ref": "podCluster"}, {"ref": "podNamespace"}, {"ref": "podName"}]}
+            "id": {"identity": "pod", "args": [{"ref": "podCluster"}, {"ref": "podUid"}]}
           },
           {
             "var": "target",
@@ -930,13 +961,39 @@
       "condition": {
         "fn": "and",
         "args": [
-          {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "srcNamespace"}, {"lit": ""}]}, {"lit": ""}]},
-          {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "srcPod"}, {"lit": ""}]}, {"lit": ""}]},
-          {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "dstNamespace"}, {"lit": ""}]}, {"lit": ""}]},
-          {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "dstPod"}, {"lit": ""}]}, {"lit": ""}]},
+          {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "srcUid"}, {"lit": ""}]}, {"lit": ""}]},
+          {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "dstUid"}, {"lit": ""}]}, {"lit": ""}]},
+          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "isReply"}, {"lit": true}]}, {"lit": false}]},
           {"fn": "==", "args": [{"ref": "verdict"}, {"lit": "FORWARDED"}]}
         ]
       }
+    },
+    {
+      "id": "callPodIds",
+      "verb": "project",
+      "columns": {
+        "cluster": {"ref": "cluster"},
+        "srcUid": {"fn": "coalesce", "args": [{"ref": "srcUid"}, {"lit": ""}]},
+        "dstUid": {"fn": "coalesce", "args": [{"ref": "dstUid"}, {"lit": ""}]},
+        "dstAddress": {"ref": "dstAddress"}
+      }
+    },
+    {
+      "id": "currentCallSources",
+      "verb": "join",
+      "kind": "inner",
+      "on": [{"left": "cluster", "right": "podCluster"}, {"left": "srcUid", "right": "podUid"}]
+    },
+    {
+      "id": "destinationPodIds",
+      "verb": "project",
+      "columns": {"destinationCluster": {"ref": "cluster"}, "destinationUid": {"ref": "uid"}}
+    },
+    {
+      "id": "currentPodCalls",
+      "verb": "join",
+      "kind": "inner",
+      "on": [{"left": "cluster", "right": "destinationCluster"}, {"left": "dstUid", "right": "destinationUid"}]
     },
     {
       "id": "hubblePodCalls",
@@ -946,26 +1003,12 @@
           {
             "var": "source",
             "label": "Pod",
-            "id": {
-              "identity": "pod",
-              "args": [
-                {"ref": "cluster"},
-                {"fn": "coalesce", "args": [{"ref": "srcNamespace"}, {"lit": ""}]},
-                {"fn": "coalesce", "args": [{"ref": "srcPod"}, {"lit": ""}]}
-              ]
-            }
+            "id": {"identity": "pod", "args": [{"ref": "cluster"}, {"ref": "srcUid"}]}
           },
           {
             "var": "target",
             "label": "Pod",
-            "id": {
-              "identity": "pod",
-              "args": [
-                {"ref": "cluster"},
-                {"fn": "coalesce", "args": [{"ref": "dstNamespace"}, {"lit": ""}]},
-                {"fn": "coalesce", "args": [{"ref": "dstPod"}, {"lit": ""}]}
-              ]
-            }
+            "id": {"identity": "pod", "args": [{"ref": "cluster"}, {"ref": "dstUid"}]}
           }
         ],
         "edges": [{"var": "edge", "label": "PodCalls", "from": "source", "to": "target"}]
@@ -1000,14 +1043,7 @@
           {
             "var": "source",
             "label": "Pod",
-            "id": {
-              "identity": "pod",
-              "args": [
-                {"ref": "cluster"},
-                {"fn": "coalesce", "args": [{"ref": "dstNamespace"}, {"lit": ""}]},
-                {"fn": "coalesce", "args": [{"ref": "dstPod"}, {"lit": ""}]}
-              ]
-            }
+            "id": {"identity": "pod", "args": [{"ref": "cluster"}, {"ref": "dstUid"}]}
           },
           {
             "var": "target",
@@ -1075,7 +1111,10 @@
     {"from": "replicaSets", "to": "replicaSetControllers"},
     {"from": "replicaSetControllers", "to": "deploymentOwners"},
     {"from": "kubeLinks", "to": "podOwners"},
-    {"from": "podOwners", "to": "replicaSetOwners"},
+    {"from": "podOwners", "to": "ownerPodIds"},
+    {"from": "ownerPodIds", "to": "ownedPods", "port": "left"},
+    {"from": "podIds", "to": "ownedPods", "port": "right"},
+    {"from": "ownedPods", "to": "replicaSetOwners"},
     {"from": "pods", "to": "scheduledPods"},
     {"from": "scheduledPods", "to": "nodeAssignments"},
     {"from": "kubeLinks", "to": "azureNodeHosts"},
@@ -1090,8 +1129,14 @@
     {"from": "podIds", "to": "observedEndpointPods", "port": "right"},
     {"from": "observedEndpointPods", "to": "serviceBacking"},
     {"from": "flows", "to": "callsBetweenPods"},
-    {"from": "callsBetweenPods", "to": "hubblePodCalls"},
-    {"from": "callsBetweenPods", "to": "withObservedIp"},
+    {"from": "callsBetweenPods", "to": "callPodIds"},
+    {"from": "callPodIds", "to": "currentCallSources", "port": "left"},
+    {"from": "podIds", "to": "currentCallSources", "port": "right"},
+    {"from": "pods", "to": "destinationPodIds"},
+    {"from": "currentCallSources", "to": "currentPodCalls", "port": "left"},
+    {"from": "destinationPodIds", "to": "currentPodCalls", "port": "right"},
+    {"from": "currentPodCalls", "to": "hubblePodCalls"},
+    {"from": "currentPodCalls", "to": "withObservedIp"},
     {"from": "withObservedIp", "to": "hubbleIps"},
     {"from": "withObservedIp", "to": "hubblePodIps"}
   ]

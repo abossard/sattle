@@ -6,16 +6,20 @@
 Every *.ndjson under CAPTURE_DIR becomes the file of the same relative path under OUT_DIR, holding the records
 its native envelopes give. A native object (a Kubernetes object, a Resource Graph resource) owns the rows it
 gives; when it changes or is deleted, the rows it no longer gives are withdrawn. Samples (flows, metric points)
-own nothing and are never withdrawn. A record keeps the native capturedAt, so a replay keeps its logical time.
+own nothing and are never withdrawn. Physical capture time remains in meta.position. Successive changes to
+one Kubernetes key use increasing logical capturedAt values even when a batch shares a receipt time.
 """
 from argparse import ArgumentParser
 from collections import namedtuple
+from datetime import timedelta
+import hashlib
 import ipaddress
+import re
 import json
 from pathlib import Path
 import sys
 
-from sources import compact, instant
+from sources import compact, instant, iso
 
 Line = namedtuple("Line", "path envelope")
 Labelled = namedtuple("Labelled", "kind name labels")  # a Service selector or a Deployment's pod template labels
@@ -60,6 +64,13 @@ def time_text(value):
     return value
 
 
+def event_order(timestamp):
+    """Order source instants through nanoseconds, including times within one Python microsecond."""
+    fraction = re.search(r"\.(\d+)", timestamp)
+    residual = (fraction[1] if fraction else "").ljust(9, "0")[6:9]
+    return instant(timestamp), int(residual)
+
+
 def host_of(value):
     """The host a value names, lowercased, without scheme, user, port or path; None when it names none."""
     if not isinstance(value, str):
@@ -96,13 +107,18 @@ def kubernetes_object(env):
     payload, meta = env.get("payload"), env.get("meta") or {}
     cluster = filled(text(meta, "cluster"))
     if env["source"] == "kubernetes-list":
-        kind, obj, deleted = (text(meta, "list", "kind") or "").replace("List", ""), payload, False
+        listed = text(meta, "list", "kind") or ""
+        kind, obj, deleted = listed.removesuffix("List"), payload, False
+        if not listed.endswith("List") or text(obj, "kind") not in (None, kind):
+            return None
     else:
-        if text(payload, "type") in ("BOOKMARK", "ERROR") or not isinstance(at(payload, "object"), dict):
+        if text(payload, "type") not in ("ADDED", "MODIFIED", "DELETED") or not isinstance(at(payload, "object"), dict):
             return None
         obj = payload["object"]
         kind, deleted = text(obj, "kind") or "", text(payload, "type") == "DELETED"
-    if cluster is None or text(obj, "metadata", "uid") is None or text(obj, "metadata", "name") is None:
+    if cluster is None or not text(obj, "metadata", "uid") or not text(obj, "metadata", "name"):
+        return None
+    if not kind or (kind not in ("Node", "Namespace") and not text(obj, "metadata", "namespace")):
         return None
     return cluster, kind, deleted, obj
 
@@ -211,7 +227,7 @@ def kubernetes_rows(cluster, kind, obj):
     link = link_of(cluster, ns, kind, name, obj)
     if link:
         rows["KubernetesLinkRow", key] = {"cluster": cluster, "namespace": ns, "kind": link[0], "name": name,
-                                          "target": link[1]}
+                                          "target": link[1], "uid": uid}
     return rows
 
 
@@ -259,7 +275,7 @@ def resource_values(row):
     v = {"id": rid, "name": name, "type": kind, "location": filled(text(row, "location")),
          "resourceGroup": filled(text(row, "resourceGroup")), "subscriptionId": filled(text(row, "subscriptionId")),
          "parentId": managed_cluster(row), "address": None, "linkedId": None, "clientId": None, "principalId": None,
-         "scope": None}
+         "scope": None, "roleDefinitionId": None}
     kind = kind.lower()
     if kind == "microsoft.network/privateendpoints":
         dns = items(at(p, "customDnsConfigs"))
@@ -280,6 +296,7 @@ def resource_values(row):
         v["clientId"], v["principalId"] = filled(text(p, "clientId")), filled(text(p, "principalId"))
     elif kind == "microsoft.authorization/roleassignments":
         v["principalId"], v["scope"] = filled(text(p, "principalId")), filled(text(p, "scope"))
+        v["roleDefinitionId"] = filled(text(p, "roleDefinitionId"))
     return v
 
 
@@ -391,7 +408,7 @@ def resource_rows(row):
 
 # Calculations: samples
 
-def flow_rows(env):
+def flow_rows(env, inventory=None):
     payload, meta = env["payload"], env.get("meta") or {}
     flow = at(payload, "flow")
     if not isinstance(flow, dict):
@@ -400,18 +417,34 @@ def flow_rows(env):
     verdict = text(flow, "verdict")
     if time is None or verdict is None:
         return {}
-    # an answer runs from the callee back to the caller; a row runs from the caller to the callee
-    src_end, dst_end, names = (("destination", "source", "source_names") if at(flow, "is_reply") is True
+    # Orient known replies consistently with the request. Unknown direction keeps wire order.
+    reply = at(flow, "is_reply")
+    transport = next((p for p in ("TCP", "UDP", "SCTP") if isinstance(at(flow, "l4", p), dict)), None)
+
+    def port(end):
+        value = at(flow, "l4", transport, end + "_port")
+        return value if type(value) is int and 0 <= value <= 65535 else None
+
+    src_end, dst_end, names = (("destination", "source", "source_names") if reply is True
                                else ("source", "destination", "destination_names"))
     src, dst = at(flow, src_end), at(flow, dst_end)
     cluster = text(src, "cluster_name") if isinstance(at(src, "cluster_name"), str) else text(dst, "cluster_name")
     cluster = filled(cluster) or filled(text(meta, "cluster"))
     if cluster is None:
         return {}
+    def pod_uid(end, endpoint):
+        if inventory is None or filled(text(endpoint, "cluster_name")) not in (None, cluster):
+            return None
+        return inventory.pod_uid(cluster, endpoint, text(flow, "IP", end), time, env["capturedAt"])
+
     first_name = items(at(flow, names))
     key = filled(text(flow, "uuid")) or env["key"]
     return {("FlowRow", key): {
         "time": time, "cluster": cluster, "verdict": verdict,
+        "isReply": reply if type(reply) is bool else None, "trafficDirection": text(flow, "traffic_direction"),
+        "observationPoint": text(flow, "trace_observation_point"), "transport": transport,
+        "srcPort": port(src_end), "dstPort": port(dst_end),
+        "srcUid": pod_uid(src_end, src), "dstUid": pod_uid(dst_end, dst),
         "srcNamespace": filled(text(src, "namespace")), "srcPod": filled(text(src, "pod_name")),
         "dstNamespace": filled(text(dst, "namespace")), "dstPod": filled(text(dst, "pod_name")),
         "dstAddress": filled(text(flow, "IP", dst_end)), "dstName": host_of(first_name[0]) if first_name else None}}
@@ -436,17 +469,10 @@ def metric_rows(env):
 
 # Calculations: native envelope to owned rows
 
-def observations(env):
+def observations(env, inventory=None):
     """[(owner, rows)] of a native envelope: the rows each object it describes gives now. An owner of None
     marks samples, which are never withdrawn."""
     source = env.get("source")
-    if source in ("kubernetes-list", "kubernetes-watch"):
-        seen = kubernetes_object(env)
-        if seen is None:
-            return []
-        cluster, kind, deleted, obj = seen
-        return [("kubernetes/" + cluster + "/" + obj["metadata"]["uid"],
-                 {} if deleted else kubernetes_rows(cluster, kind, obj))]
     if source == "arg":
         row, query = env.get("payload"), text(env.get("meta"), "query") or ""
         if query.endswith("changes"):
@@ -456,20 +482,49 @@ def observations(env):
             return []
         return [("arg/" + row["id"].lower(), resource_rows(row))]
     if source == "hubble":
-        return [(None, flow_rows(env))]
+        return [(None, flow_rows(env, inventory))]
     if source == "azure-metrics":
         return [(None, metric_rows(env))]
     return []
 
 
 def losses(env):
-    """Hubble lost_events as a loss mark of FlowRow: the count (0 when unknown) at the record's time."""
+    """Loss is a RecordAdapter control, not a value row. Preserve unknown counts separately."""
+    if env.get("source") == "sattle-forwarder":
+        event = text(env, "payload", "event")
+        if event in ("watch-expired", "watch-error", "relist-failed", "hubble-reconnect", "poll-failed"):
+            path = text(env, "payload", "path")
+            kind = LIST_KINDS.get(path)
+            row = {"Pod": "PodRow", "Deployment": "DeploymentRow", "Service": "ServiceRow",
+                   "Node": "NodeRow", "EndpointSlice": "EndpointRow"}.get(kind, "KubernetesLinkRow")
+            if event == "hubble-reconnect":
+                row = "FlowRow"
+            if event == "poll-failed":
+                row = "ResourceRow" if text(env, "payload", "poll") == "resource-graph" else "ResourceMetricRow"
+            mark = envelope(env, row, "gap/" + env["key"], {"lost": 0, "reason": event})
+            mark["meta"].update(path=path, cluster=text(env, "meta", "cluster"), countKnown=False)
+            return [mark]
+    if env.get("source") == "sattle-forwarder" and text(env, "payload", "event") == "dropped":
+        # The mixed queue does not identify affected record types. Mark potential
+        # flow loss with an unknown flow count, keeping the actual envelope count apart.
+        payload = env["payload"]
+        out = envelope(env, "FlowRow", "lost/" + env["key"], {"lost": 0, "reason": "forwarderDropped"})
+        out["meta"]["countKnown"] = False
+        out["meta"].update({k: payload[k] for k in ("count", "from", "to", "reason") if k in payload})
+        return [out]
     if env.get("source") != "hubble" or at(env["payload"], "lost_events") is None:
         return []
     n = at(env["payload"], "lost_events", "num_events_lost")
-    count = n if number(n) else int(n) if isinstance(n, str) and n.isascii() and n.isdigit() else 0
+    if isinstance(n, str) and len(n) <= 19 and n.isascii() and n.isdigit():
+        n = int(n)
+    known = type(n) is int and 0 <= n <= 2**63 - 1
     time = time_text(at(env["payload"], "time"))
-    return [envelope(env, "FlowRow", "lost/" + env["key"], {"lost": count, **({"time": time} if time else {})})]
+    data = {"lost": n if known else 0, **({"time": time} if time else {})}
+    if not known:
+        data["reason"] = "unknownLossCount"
+    mark = envelope(env, "FlowRow", "lost/" + env["key"], data)
+    mark["meta"]["countKnown"] = known
+    return [mark]
 
 
 def envelope(native, row_type, key, payload):
@@ -483,28 +538,266 @@ def changes(native, before, now):
     return out + [envelope(native, t, k, {"key": k, "deleted": True}) for t, k in before if (t, k) not in now]
 
 
+# Only the forwarder's unfiltered, cluster-wide paths certify absence.
+LIST_KINDS = {
+    "/api/v1/namespaces": "Namespace", "/api/v1/nodes": "Node",
+    "/api/v1/pods": "Pod", "/api/v1/services": "Service",
+    "/apis/apps/v1/deployments": "Deployment", "/apis/apps/v1/replicasets": "ReplicaSet",
+    "/apis/discovery.k8s.io/v1/endpointslices": "EndpointSlice",
+}
+
+
+class KubernetesInventory:
+    """Buffer a marked relist until its membership is known. Keep streams and kinds independent."""
+
+    def __init__(self):
+        self.pending = {}
+        self.live = {}       # (cluster, kind) -> {uid: (namespace, name)}
+        self.occupant = {}   # (cluster, kind, namespace, name) -> uid
+        self.rows = {}
+        self.labels = {}
+        self.cluster = None  # legacy forwarder markers only carried cluster on process start
+        self.starting = set()
+        self.completed = set()
+        self.watch_versions = set()
+        self.retired = set()  # a Kubernetes UID cannot be reused in this capture
+        self.pods = {}       # (cluster, uid) -> (binding observed since, addresses)
+        self.gaps = set()
+
+    def pod_uid(self, cluster, endpoint, address, time, captured):
+        """Current binding only. No backdating across replacement, missing coverage or an IP change."""
+        scope = (cluster, "Pod")
+        if scope in self.pending or scope in self.gaps:
+            return None
+        uid = self.occupant.get((*scope, text(endpoint, "namespace"), text(endpoint, "pod_name")))
+        if uid:
+            since, ips = self.pods[cluster, uid]
+            if ip(address) in ips and since <= event_order(time) <= event_order(captured):
+                return uid
+        return None
+
+    def apply(self, env, scope, removed, objects):
+        cluster, kind = scope
+        live = self.live.setdefault(scope, {})
+        before = {}
+        out = []
+
+        def set_labels(ns, uid, entry):
+            if kind not in ("Deployment", "Service"):
+                return
+            group = (cluster, ns)
+            labels = self.labels.setdefault(group, {})
+            if group not in before:
+                before[group] = selects(group, labels.values())
+            if entry is None:
+                labels.pop(uid, None)
+            else:
+                labels[uid] = entry
+
+        # Never resurrect an old generation or allow a malformed UID move to sweep another slot.
+        for uid, obj in objects.items():
+            slot = (text(obj, "metadata", "namespace") or "", obj["metadata"]["name"])
+            if (*scope, uid) in self.retired or (uid in live and live[uid] != slot):
+                return []
+
+        # Remove all stale contributions first, including owner links and endpoint rows.
+        for uid in sorted(removed):
+            self.retired.add((*scope, uid))
+            if kind == "Pod":
+                self.pods.pop((cluster, uid), None)
+            slot = live.pop(uid, None)
+            if slot is not None:
+                self.occupant.pop((*scope, *slot), None)
+                set_labels(slot[0], uid, None)
+                out += changes(env, self.rows.pop((*scope, uid), {}), {})
+        for uid, obj in objects.items():
+            slot = (text(obj, "metadata", "namespace") or "", obj["metadata"]["name"])
+            live[uid] = slot
+            self.occupant[(*scope, *slot)] = uid
+            if kind == "Pod":
+                addresses = {ip(text(a, "ip")) for a in items(at(obj, "status", "podIPs"))}
+                addresses.add(ip(text(obj, "status", "podIP")))
+                addresses.discard(None)
+                since = event_order(env["capturedAt"])
+                previous = self.pods.get((cluster, uid))
+                if previous and previous[1] == addresses and scope not in self.gaps:
+                    since = previous[0]
+                self.pods[cluster, uid] = since, addresses
+            now = kubernetes_rows(cluster, kind, obj)
+            out += changes(env, self.rows.get((*scope, uid), {}), now)
+            self.rows[(*scope, uid)] = now
+            label = labelled(cluster, kind, False, obj)
+            if label:
+                set_labels(slot[0], uid, label[2])
+        # A selection key uses names. Diff once to avoid delete/add at the same instant.
+        for group, old in before.items():
+            out += changes(env, old, selects(group, self.labels[group].values()))
+        if text(env, "payload", "event") == "relist-end":
+            self.gaps.discard(scope)
+        return out
+
+    def interrupt(self):
+        self.gaps.update(self.live)
+        self.pending.clear()
+        self.starting.clear()
+
+    def step(self, env):
+        source, data, meta = env["source"], env.get("payload"), env.get("meta")
+        cluster = filled(text(meta, "cluster"))
+        if source == "sattle-forwarder":
+            event, path = text(data, "event"), text(data, "path")
+            if event in ("start", "stop", "dropped"):
+                # In pre-fix captures the first relist starts precede the process marker.
+                starts = self.starting.copy()
+                self.interrupt()
+                if event != "dropped":
+                    self.cluster = filled(text(data, "cluster")) if event == "start" else None
+                if event == "start" and self.cluster:
+                    for initial in starts:
+                        self.pending[self.cluster, initial] = ("start", {}, True)
+                return []
+            kind = LIST_KINDS.get(path)
+            if kind and not cluster and event == "relist-start" and text(data, "reason") == "start":
+                self.starting.add(kind)
+            cluster = cluster or filled(text(data, "cluster")) or self.cluster
+            if not kind:
+                return []
+            if not cluster:
+                return []
+            scope = (cluster, kind)
+            if event == "relist-start":
+                incomplete = scope in self.gaps
+                self.gaps.add(scope)
+                self.pending.pop(scope, None)
+                if text(data, "reason") in ("start", "expired"):
+                    self.pending[scope] = (data["reason"], {}, incomplete)
+            elif event in ("relist-failed", "watch-expired", "watch-error"):
+                self.gaps.add(scope)
+                self.pending.pop(scope, None)
+            elif event == "relist-end" and scope in self.pending:
+                reason, entries, incomplete = self.pending.pop(scope)
+                count, version = at(data, "count"), filled(text(data, "resourceVersion"))
+                if (type(count) is not int or count != len(entries) or not version
+                        or text(data, "reason") != reason or at(data, "continue")
+                        or any(rv != version for rv, obj in entries.values())):
+                    return []
+                # A retry can have a different outer sequence number. Never reapply an
+                # earlier snapshot over a subsequent watch change.
+                receipt = (scope, version, env.get("key"))
+                if receipt in self.completed:
+                    if not incomplete:
+                        self.gaps.discard(scope)
+                    return []
+                objects = {uid: obj for uid, (rv, obj) in entries.items()}
+                slots = {(text(obj, "metadata", "namespace") or "", obj["metadata"]["name"])
+                         for obj in objects.values()}
+                if len(slots) != count:
+                    return []
+                self.completed.add(receipt)
+                return self.apply(env, scope, self.live.get(scope, {}).keys() - objects.keys(), objects)
+            return []
+
+        seen = kubernetes_object(env)
+        path = text(meta, "path")
+        scope = (cluster, LIST_KINDS.get(path))
+        if source == "kubernetes-list" and (scope in self.pending or at(meta, "relist") is not None):
+            if scope not in self.pending:
+                return []  # missing start or interrupted snapshot
+            reason, entries, _ = self.pending[scope]
+            if not seen or seen[1] != scope[1] or text(meta, "relist") != reason or at(meta, "list", "continue"):
+                self.pending.pop(scope)
+                return []
+            item = (text(meta, "list", "resourceVersion"), data)
+            uid = data["metadata"]["uid"]
+            if uid in entries and entries[uid] != item:
+                self.pending.pop(scope)
+            else:
+                entries[uid] = item
+            return []
+        if not seen:
+            return []
+        cluster, kind, deleted, obj = seen
+        scope = (cluster, kind)
+        uid = obj["metadata"]["uid"]
+        rv = text(obj, "metadata", "resourceVersion")
+        if source == "kubernetes-watch" and rv:
+            identity = (scope, uid, rv, data["type"])
+            if identity in self.watch_versions:
+                return []
+            self.watch_versions.add(identity)
+        self.pending.pop(scope, None)  # never overwrite a newer watch with an unfinished list
+        if deleted:
+            return self.apply(env, scope, {uid}, {})
+        slot = (text(obj, "metadata", "namespace") or "", obj["metadata"]["name"])
+        old = self.occupant.get((*scope, *slot))
+        return self.apply(env, scope, {old} if old and old != uid else set(), {uid: obj})
+
+
 def convert(envelopes):
     """(native envelope, its records) for native envelopes in capture order. The rows each owner gives and the
     labels of each namespace are local to this fold."""
     held = {}
-    scopes = {}
-    for env in envelopes:
+    inventory = KubernetesInventory()
+    last_sequence = {}
+    last_change = None
+    changed_keys = set()
+    flow_keys = {}
+    for original in envelopes:
+        env = original
+        if env.get("source") == "eventhub:sattle-ingest":
+            partition = text(env, "meta", "partitionId")
+            seq = at(env, "meta", "sequenceNumber")
+            if partition is not None and type(seq) is int:
+                previous = last_sequence.get(partition)
+                if previous is not None and seq <= previous:
+                    yield original, []
+                    continue
+                if previous is not None and seq != previous + 1:
+                    inventory.interrupt()
+                last_sequence[partition] = seq
+            body = env.get("payload")
+            # Only the forwarder supplies cluster-qualified Kubernetes observations here.
+            # Do not import duplicate copies of direct metric, inventory or Hubble streams.
+            if at(body, "v") == 1 and text(body, "source") in (
+                    "kubernetes-list", "kubernetes-watch", "sattle-forwarder"):
+                env = {**body, "capturedAt": original["capturedAt"]}
         out = []
-        for name, now in observations(env):
+        if env.get("source") in ("kubernetes-list", "kubernetes-watch", "sattle-forwarder"):
+            out = inventory.step(env)
+            if out:
+                # RecordAdapter versions keyed values by capturedAt. A hub batch can
+                # have one physical timestamp for several successive state changes.
+                observed = instant(env["capturedAt"])
+                keys = {r["key"] for r in out}
+                if last_change is not None and (observed < last_change or
+                                                observed == last_change and keys & changed_keys):
+                    observed = last_change + timedelta(microseconds=1)
+                    for record in out:
+                        record["capturedAt"] = iso(observed)
+                if observed != last_change:
+                    changed_keys.clear()
+                changed_keys.update(keys)
+                last_change = observed
+                if original is not env:
+                    for record in out:
+                        record["meta"].update(partitionId=partition, sequenceNumber=seq)
+        if env.get("source") == "hubble" and at(env, "payload", "flow") is not None:
+            # Compare source contents, not redelivery time or a later identity mapping.
+            key = text(env, "payload", "flow", "uuid") or env["key"]
+            value = hashlib.sha256(json.dumps(env["payload"]["flow"], sort_keys=True).encode()).digest()
+            if key in flow_keys:
+                if flow_keys[key] != value:
+                    raise ValueError("conflicting Hubble observations for one delivery key")
+                yield original, []
+                continue
+            flow_keys[key] = value
+        for name, now in observations(env, inventory):
             out += changes(env, held.get(name, {}), now)
             if name is not None and now:
                 held[name] = now
             elif name is not None:
                 held.pop(name, None)
-        seen = kubernetes_object(env) if env.get("source") in ("kubernetes-list", "kubernetes-watch") else None
-        label = labelled(*seen) if seen else None
-        if label:
-            scope, uid, entry = label
-            before = selects(scope, scopes.get(scope, {}).values())
-            scopes[scope] = {**scopes.get(scope, {}), uid: entry} if entry else {
-                u: e for u, e in scopes.get(scope, {}).items() if u != uid}
-            out += changes(env, before, selects(scope, scopes[scope].values()))
-        yield env, out + losses(env)
+        yield original, out + losses(env)
 
 
 def capture_order(line):
@@ -525,12 +818,27 @@ def main(argv):
     a = parser.parse_args(argv)
     capture, out = a.capture, a.out
     lines = sorted(read(capture), key=capture_order)
+    order_partitions(lines)
     files = {f.relative_to(capture): [] for f in capture.rglob("*.ndjson")}
     for line, (_, records) in zip(lines, convert(line.envelope for line in lines)):
         files[line.path] += records
     for path, records in files.items():
         (out / path).parent.mkdir(parents=True, exist_ok=True)
         (out / path).write_text("".join(compact(r) + "\n" for r in records), encoding="utf-8")
+
+
+def order_partitions(lines):
+    # The native broker order is authoritative within a captured partition.
+    # Preserve the positions of independent streams, including direct Hubble data.
+    partitions = {}
+    for index, line in enumerate(lines):
+        env = line.envelope
+        if env.get("source") == "eventhub:sattle-ingest" and type(at(env, "meta", "sequenceNumber")) is int:
+            partitions.setdefault(text(env, "meta", "partitionId"), []).append(index)
+    for indices in partitions.values():
+        ordered = sorted((lines[i] for i in indices), key=lambda line: line.envelope["meta"]["sequenceNumber"])
+        for index, line in zip(indices, ordered):
+            lines[index] = line
 
 
 if __name__ == "__main__":

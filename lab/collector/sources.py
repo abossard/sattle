@@ -27,6 +27,26 @@ class ReadError(Exception):
     """A failed source read. Only an error code, never the source's text."""
 
 
+def check_query(response):
+    """Reject errors before reading any rows. Some services include data on failure."""
+    if not isinstance(response, dict):
+        raise ReadError("InvalidResponse")
+    if "error" in response:
+        error = response["error"]
+        if isinstance(error, dict) and error.get("code") == "PartialError":
+            raise ReadError("PartialError")
+        raise ReadError("QueryError")
+    if response.get("errorCode", "Success") != "Success" or response.get("errorMessage"):
+        raise ReadError("QueryError")
+
+
+def result_list(response, field):
+    """Only an explicit empty list represents an empty result."""
+    if not isinstance(response, dict) or not isinstance(response.get(field), list):
+        raise ReadError("InvalidResponse")
+    return response[field]
+
+
 def now():
     return datetime.now(timezone.utc)
 
@@ -70,9 +90,12 @@ def _run(args):
         done = subprocess.run(args, text=True, capture_output=True, timeout=120)
         if done.returncode == 0:
             try:
-                return json.loads(done.stdout)
+                result = json.loads(done.stdout)
             except json.JSONDecodeError as exc:
                 raise ReadError("InvalidResponse") from exc
+            if result is None:  # None is reserved for a local decision to skip a query.
+                raise ReadError("InvalidResponse")
+            return result
         if attempt < 2 and re.search(r"TooManyRequests|429|ServiceUnavailable|GatewayTimeout|503|504", done.stderr):
             time.sleep(2 ** attempt)
             continue
@@ -108,23 +131,35 @@ def log_analytics_value(kind, value):
     if kind in ("real", "decimal"):
         number = float(value)
         return number if math.isfinite(number) else None
-    if kind == "bool":
-        return bool(value)
+    if kind == "bool" and not isinstance(value, bool):
+        raise ReadError("InvalidResponse")
+    if kind == "string" and not isinstance(value, str):
+        raise ReadError("InvalidResponse")
     if kind == "dynamic" and not isinstance(value, str):
         return compact(value)
     return value
 
 
 def log_analytics_readings(stream, response):
-    table = next((t for t in response.get("tables", []) if t.get("name") == "PrimaryResult"), None)
-    if table is None:
-        return []
-    columns = [(c["name"], c["type"]) for c in table["columns"]]
+    # Even HTTP 200 can contain partial tables. Admitting any of them could move the
+    # overlap past omitted rows.
+    check_query(response)
+    [table] = [t for t in result_list(response, "tables") if t["name"] == "PrimaryResult"]
+    columns = [(c["name"], c["type"]) for c in result_list(table, "columns")]
+    names = {name for name, _ in columns}
+    required = {"_position", *stream.get("columns", []), *stream.get("key", [])}
+    if len(names) != len(columns) or not required.issubset(names):
+        raise ReadError("InvalidResponse")
     out = []
-    for row in table["rows"]:
-        values = {name: log_analytics_value(kind, v) for (name, kind), v in zip(columns, row)}
+    for row in result_list(table, "rows"):
+        if not isinstance(row, list):
+            raise ReadError("InvalidResponse")
+        values = {name: log_analytics_value(kind, v) for (name, kind), v in zip(columns, row, strict=True)}
         position = instant(values.pop("_position"))
-        key = "/".join(str(values[k]) for k in stream["key"]) if stream.get("key") else digest(values)
+        parts = [values[k] for k in stream.get("key", [])]
+        if any(v is None or not str(v).strip() for v in parts):
+            raise ReadError("InvalidResponse")
+        key = "/".join(map(str, parts)) if parts else digest(values)
         out.append({"key": key, "position": position, "values": values})
     return out
 
@@ -154,13 +189,19 @@ def prometheus_number(text):
 
 
 def prometheus_readings(stream, response):
-    if not response or response.get("status") != "success":
+    if response is None:
         return []
+    check_query(response)
+    if response.get("status") != "success" or "errorType" in response:
+        raise ReadError("QueryError")
+    data = response["data"]
+    if data.get("resultType") != "matrix":
+        raise ReadError("InvalidResponse")
     out = []
-    for series in response["data"]["result"]:
+    for series in result_list(data, "result"):
         labels = series["metric"]
         identity = compact(sorted(labels.items()))
-        for ts, text in series.get("values", []):
+        for ts, text in result_list(series, "values"):
             at = datetime.fromtimestamp(float(ts), timezone.utc)
             values = {"metric": stream["name"], "at": iso(at), "value": prometheus_number(text)}
             values.update({name: labels.get(name) for name in stream.get("labels", [])})
@@ -202,11 +243,19 @@ def kubernetes_metrics_fetch(stream, window, options):
 
 
 def kubernetes_metrics_readings(stream, response):
+    check_query(response)
+    if response.get("kind") == "Status" or "status" in response:
+        raise ReadError("QueryError")
+    expected = {"pods": "PodMetricsList", "nodes": "NodeMetricsList"}[stream["kind"]]
+    if response.get("kind", expected) != expected:
+        raise ReadError("InvalidResponse")
+    if response.get("metadata", {}).get("continue"):
+        raise ReadError("PartialError")
     out = []
-    for item in (response or {}).get("items", []):
+    for item in result_list(response, "items"):
         meta = item["metadata"]
-        kind = "node" if "usage" in item else "pod"
-        containers = [{"name": None, "usage": item["usage"]}] if kind == "node" else item.get("containers", [])
+        kind = "node" if stream["kind"] == "nodes" else "pod"
+        containers = [{"name": None, "usage": item["usage"]}] if kind == "node" else result_list(item, "containers")
         at = instant(item["timestamp"])
         for c in containers:
             usage = c.get("usage") or {}
@@ -246,10 +295,16 @@ def azure_monitor_hub_fetch(stream, window, options):
 
 
 def azure_monitor_hub_readings(stream, response):
+    if not isinstance(response, list):
+        raise ReadError("InvalidResponse")
     out = []
-    for event in response or []:
+    for event in response:
+        check_query(event)
+        payload = event.get("payload")
+        check_query(payload)
         position = instant(event["meta"]["enqueuedTimeUtc"])
-        for r in (event.get("payload") or {}).get("records", []):
+        for r in result_list(payload, "records"):
+            check_query(r)
             if "metricName" not in r:
                 continue
             values = {"resourceId": r["resourceId"].lower(), "metric": r["metricName"], "at": iso(instant(r["time"])),
@@ -294,17 +349,22 @@ def azure_metrics_fetch(stream, window, options):
 
 def azure_metrics_readings(stream, response):
     """A bucket without any aggregate is no reading; a bucket with count 0 is a measured zero."""
+    if response is None:
+        return []
+    check_query(response)
     out = []
-    for metric in (response or {}).get("value", []):
+    for metric in result_list(response, "value"):
+        check_query(metric)
         resource = metric["id"].lower().split("/providers/microsoft.insights/metrics/")[0]
-        for series in metric.get("timeseries", []):
+        name = metric["name"]["value"]
+        for series in result_list(metric, "timeseries"):
             dims = {d["name"]["value"]: d["value"] for d in series.get("metadatavalues", [])}
-            for point in series.get("data", []):
+            for point in result_list(series, "data"):
+                at = instant(point["timeStamp"])
                 aggregates = {a: point.get(a) for a in AGGREGATES}
                 if all(v is None for v in aggregates.values()):
                     continue
-                at = instant(point["timeStamp"])
-                values = {"resourceId": resource, "resource": stream["resource"], "metric": metric["name"]["value"], "at": iso(at),
+                values = {"resourceId": resource, "resource": stream["resource"], "metric": name, "at": iso(at),
                           "grain": grain(stream.get("grain", "PT1M")), **aggregates}
                 key = compact([resource, values["metric"], sorted(dims.items()), values["at"]])
                 out.append({"key": key, "position": at, "values": values})
@@ -325,4 +385,10 @@ def fetch(stream, window, options):
 
 
 def readings(stream, response):
-    return PLUGINS[stream["plugin"]][1](stream, response)
+    parse = PLUGINS[stream["plugin"]][1]
+    try:
+        return parse(stream, response)
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError, OSError):
+        # Incomplete schemas and malformed values invalidate the entire poll.
+        # Parser exceptions can include source data, so report only the code.
+        raise ReadError("InvalidResponse") from None

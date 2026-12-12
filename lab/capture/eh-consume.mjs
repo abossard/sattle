@@ -13,6 +13,8 @@ const { values: a } = parseArgs({
 const client = consumer(a.namespace, a.hub);
 const startPosition = a.from === 'latest' ? latestEventPosition : a.from === 'earliest' ? earliestEventPosition : { enqueuedOn: new Date(a.from) };
 
+let failed = false;
+const fromTime = a.from === 'latest' ? Date.now() : startPosition.enqueuedOn?.getTime();
 let seq = 0;
 let lastEventAt = Date.now();
 const seen = new Map(); // partition id -> last sequence number received
@@ -26,12 +28,12 @@ const sub = client.subscribe(
       }
       if (events.length) lastEventAt = Date.now();
     },
-    processError: async (err) => console.error('consume error', err.message),
+    processError: async () => { failed = true; console.error('consume error'); },
   },
   { startPosition, maxBatchSize: 1000, maxWaitTimeInSeconds: 5 },
 );
 
-const stop = async () => { await sub.close(); await client.close(); console.error(`eh-consume ${a.hub}: ${seq} events`); process.exit(0); };
+const stop = async () => { await sub.close(); await client.close(); console.error(`eh-consume ${a.hub}: ${seq} events`); process.exit(failed ? 1 : 0); };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 // --seconds ends the window. Then read what the hub held at that moment and stop. Quiet is not waited for (a forwarder
@@ -41,11 +43,12 @@ const endOfWindow = async () => {
   const targets = new Map();
   for (const id of await client.getPartitionIds()) {
     const p = await client.getPartitionProperties(id);
-    targets.set(id, p.isEmpty ? -1 : p.lastEnqueuedSequenceNumber);
+    const beforeWindow = fromTime !== undefined && p.lastEnqueuedOnUtc?.getTime() < fromTime;
+    targets.set(id, p.isEmpty || beforeWindow ? -1 : p.lastEnqueuedSequenceNumber);
   }
   const t = setInterval(() => {
     const { done, reason } = drainState({ targets, seen, now: Date.now(), windowEnd, lastEventAt });
-    if (done) { clearInterval(t); console.error(`eh-consume ${a.hub}: drained (${reason})`); stop(); }
+    if (done) { if (reason !== 'reached') failed = true; clearInterval(t); console.error(`eh-consume ${a.hub}: drained (${reason})`); stop(); }
   }, 500);
 };
-if (a.seconds) setTimeout(() => endOfWindow().catch((e) => { console.error('end of window failed', e.message); stop(); }), Number(a.seconds) * 1000);
+if (a.seconds) setTimeout(() => endOfWindow().catch(() => { failed = true; console.error('end of window failed'); stop(); }), Number(a.seconds) * 1000);

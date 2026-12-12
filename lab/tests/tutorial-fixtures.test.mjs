@@ -174,8 +174,9 @@ test('tutorial builder keeps the full valid inventory, scrubbed network referenc
   assert.equal(slice.endpoints[0].targetRef.uid, callee.metadata.uid);
   assert.equal(slice.endpoints[0].targetRef.name, callee.metadata.name);
   const calls = read('hubble/flows.ndjson');
-  assert.equal(calls.length, 2);
-  const [reply, drop] = calls.map((row) => row.payload.flow);
+  assert.equal(calls.length, 3);
+  const [unknown, reply, drop] = calls.map((row) => row.payload.flow);
+  assert.equal(unknown.is_reply, undefined);
   assert.equal(reply.time, '2026-01-01T12:12:10.456Z');
   assert.equal(reply.is_reply, true);
   assert.equal(reply.destination.pod_name, caller.metadata.name);

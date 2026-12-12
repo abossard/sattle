@@ -94,13 +94,13 @@ async function readCalls(file, readLines, pods, first, end) {
     if (cluster && clusterName && cluster !== clusterName) continue;
     if (clusterName) cluster ??= clusterName;
     const direction = flow.is_reply ? [to, from] : [from, to];
-    const key = JSON.stringify([...direction, flow.verdict]);
+    const key = JSON.stringify([...direction, flow.verdict, flow.is_reply ?? null]);
     if (!calls.has(key) || calls.get(key).time < time) calls.set(key, { row, time });
   }
   return { calls, cluster };
 }
 
-// The replay keeps one real representative per caller, callee and observed verdict.
+// The replay keeps one real representative per ordered pair, verdict and reply status.
 function retainCalls(calls, cluster, alias) {
   const endpoint = ({ namespace, pod_name: name }) => ({
     namespace: platformNamespaces.has(namespace) ? namespace : alias.name(namespace), pod_name: alias.name(name), cluster_name: cluster,

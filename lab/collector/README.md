@@ -64,3 +64,27 @@ sequenceDiagram
 ## Recordings
 
 `recordings/` holds source responses of live runs (`--record`). `node lab/fixtures/scrub.mjs recording RAW lab/collector/recordings` scrubs them (names in `SCRUB_NAMES`, one for each line). The salt is next to the output (`lab/collector/.scrub-salt`, git-ignored). So recordings of different runs give one resource one alias, and the hub readings and platform readings join. The tests replay the recordings.
+
+## Incomplete reads
+
+A partial Log Analytics result, failed Prometheus query, incomplete Kubernetes metrics list, or explicit error in a hub or platform metric response rejects the poll. The runner logs a sanitized error code to stderr, emits no normal heartbeat and keeps the old position. It preserves the failed lower bound in memory for the retry. If the process restarts before any reading has been written, normal backfill applies. The overlap diagnostic counts returned readings outside the admission horizon. These can include duplicates. Preserve logs with the capture. Absence of output cannot distinguish a failed query from a stopped collector.
+
+## Native Kubernetes and network replay
+
+`capture.py` consumes direct cluster-qualified Kubernetes envelopes and their versions inside the lab's `eventhub:sattle-ingest` stream. The latter uses partition sequence to order inventory updates. It does not import duplicate mirrored streams. A bare list without cluster metadata cannot establish which cluster owns an object.
+
+A completed, unfiltered relist replaces one cluster and kind. Its items take effect at completion. Retire absent UIDs first and update derived selectors once. A failed or unfinished relist cannot delete unseen objects. A watch delete affects only its UID. An authoritative new occupant at the same name retires the previous UID. A restored list tells us current membership, leaving the missing interval open.
+
+Rows preserve physical receipt time in `meta.position`. Where successive Kubernetes changes would reuse a record timestamp or move backwards, the normalized checkpoint advances by one microsecond for adapter ordering. Never use that adjustment to measure latency. Resource versions are opaque. This offline converter keeps version, delivery and retired-UID history for the capture. Its memory use can grow with history.
+
+Reconvert native sources and replay from an empty store when switching from the old name-based tutorial identity. Pod relations now use cluster and UID. A directed tutorial call needs a forwarded explicit non-reply with both name and address bindings present at the event, under ordered, continuous observations and comparable clocks. Missing evidence leaves the association absent. This rule reports a transport observation. It cannot certify application success. Legacy rows lacking UID evidence cannot support a call.
+
+Run from the repository root with no cloud credentials. Set the CLI variable to exercise the actual tutorial graph.
+
+```sh
+dotnet build engine/src/Sattle.Cli -c Release
+export SATTLE_TEST_CLI="$PWD/engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll"
+python3 -B -m unittest discover -s lab/collector -p 'test_*.py'
+npm --prefix lab/capture ci --ignore-scripts --no-audit
+node --test lab/tests/*.test.mjs
+```

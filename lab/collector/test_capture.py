@@ -96,17 +96,17 @@ class MappingTests(unittest.TestCase):
              {"cluster": "aks-example", "namespace": "shop", "service": "web", "address": "10.1.0.4",
               "podUid": "pod-1"}),
             ("KubernetesLinkRow podOwner", [listed("Pod", POD)], "KubernetesLinkRow/aks-example/pod-1",
-             {"cluster": "aks-example", "namespace": "shop", "kind": "podOwner", "name": "web-7d9f-abcde",
+             {"cluster": "aks-example", "namespace": "shop", "kind": "podOwner", "uid": "pod-1", "name": "web-7d9f-abcde",
               "target": "web-7d9f"}),
             ("KubernetesLinkRow replicaSet", [listed("ReplicaSet", REPLICA_SET)], "KubernetesLinkRow/aks-example/rs-1",
-             {"cluster": "aks-example", "namespace": "shop", "kind": "replicaSet", "name": "web-7d9f",
+             {"cluster": "aks-example", "namespace": "shop", "kind": "replicaSet", "uid": "rs-1", "name": "web-7d9f",
               "target": "web"}),
             ("KubernetesLinkRow azureHost", [listed("Node", NODE)], "KubernetesLinkRow/aks-example/node-1",
-             {"cluster": "aks-example", "namespace": "", "kind": "azureHost", "name": "node-a",
+             {"cluster": "aks-example", "namespace": "", "kind": "azureHost", "uid": "node-1", "name": "node-a",
               "target": (SUB + "/resourceGroups/MC_EXAMPLE/providers/Microsoft.Compute/"
                          "virtualMachineScaleSets/aks-system").lower()}),
             ("KubernetesLinkRow namespace", [listed("Namespace", NAMESPACE)], "KubernetesLinkRow/aks-example/ns-1",
-             {"cluster": "aks-example", "namespace": "", "kind": "namespace", "name": "shop", "target": None}),
+             {"cluster": "aks-example", "namespace": "", "kind": "namespace", "uid": "ns-1", "name": "shop", "target": None}),
             ("SelectsRow", [listed("Service", SERVICE), listed("Deployment", DEPLOYMENT)],
              "SelectsRow/aks-example/shop/web/web",
              {"cluster": "aks-example", "namespace": "shop", "service": "web", "deployment": "web"}),
@@ -114,7 +114,7 @@ class MappingTests(unittest.TestCase):
              {"id": NIC["id"], "name": "nic-a", "type": "microsoft.network/networkinterfaces",
               "location": "westeurope", "resourceGroup": "rg-example",
               "subscriptionId": "00000000-0000-0000-0000-000000000001", "parentId": None, "address": None,
-              "linkedId": None, "clientId": None, "principalId": None, "scope": None}),
+              "linkedId": None, "clientId": None, "principalId": None, "scope": None, "roleDefinitionId": None}),
             ("ResourceRow in a node resource group",
              [native("arg", {"id": SUB + "/resourceGroups/MC_rg-example_aks-example_westeurope/providers/"
                              "Microsoft.Compute/disks/d", "name": "d", "type": "microsoft.compute/disks",
@@ -128,7 +128,7 @@ class MappingTests(unittest.TestCase):
               "subscriptionId": "00000000-0000-0000-0000-000000000001",
               "parentId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourcegroups/rg-example/providers/"
                           "microsoft.containerservice/managedclusters/aks-example",
-              "address": None, "linkedId": None, "clientId": None, "principalId": None, "scope": None}),
+              "address": None, "linkedId": None, "clientId": None, "principalId": None, "scope": None, "roleDefinitionId": None}),
             ("AzureNetworkRow", [native("arg", NIC, {"query": "resources"})],
              "AzureNetworkRow/" + NIC_KEY + "/ip/10.2.0.4",
              {"resourceId": NIC_KEY, "kind": "ip", "target": "10.2.0.4", "resolvedAddress": None}),
@@ -138,6 +138,8 @@ class MappingTests(unittest.TestCase):
               "value": 12.5}),
             ("FlowRow", [native("hubble", FLOW)], "FlowRow/flow-1",
              {"time": "2026-01-01T00:00:30.123456789Z", "cluster": "aks-example", "verdict": "FORWARDED",
+              "isReply": True, "trafficDirection": None, "observationPoint": None,
+              "transport": None, "srcPort": None, "dstPort": None, "srcUid": None, "dstUid": None,
               "srcNamespace": "shop", "srcPod": "client", "dstNamespace": "shop", "dstPod": "web-7d9f-abcde",
               "dstAddress": "10.1.0.4", "dstName": "web.shop.example"}),
         ]
@@ -209,7 +211,9 @@ class MappingTests(unittest.TestCase):
                         "time": "2026-01-01T00:00:10Z"}
                 [record] = converted(native("hubble", lost, key="hubble/lost:node-a:t"))
                 self.assertEqual(record["source"], "records:FlowRow")
-                self.assertEqual(record["payload"], {"lost": count, "time": "2026-01-01T00:00:10Z"})
+                self.assertEqual(record["meta"]["countKnown"], n is not None)
+                self.assertEqual(record["payload"], {"lost": count, "time": "2026-01-01T00:00:10Z",
+                                                     **({"reason": "unknownLossCount"} if n is None else {})})
 
 
 KINDS = {"Text": lambda v: isinstance(v, str), "Integer": lambda v: isinstance(v, int) and not isinstance(v, bool),

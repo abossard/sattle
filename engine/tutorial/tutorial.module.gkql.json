@@ -25,6 +25,7 @@
         {"name": "linkedId", "type": "Text", "optional": true},
         {"name": "clientId", "type": "Text", "optional": true},
         {"name": "principalId", "type": "Text", "optional": true},
+        {"name": "roleDefinitionId", "type": "Text", "optional": true},
         {"name": "scope", "type": "Text", "optional": true}
       ]
     },
@@ -273,8 +274,7 @@
       "type": "Pod",
       "components": [
         {"name": "cluster", "type": "Text", "normalize": "exact"},
-        {"name": "namespace", "type": "Text", "normalize": "exact"},
-        {"name": "name", "type": "Text", "normalize": "exact"}
+        {"name": "uid", "type": "Text", "normalize": "exact"}
       ]
     },
     {
@@ -338,6 +338,7 @@
         {"name": "linkedId", "type": "Text", "optional": true},
         {"name": "clientId", "type": "Text", "optional": true},
         {"name": "principalId", "type": "Text", "optional": true},
+        {"name": "roleDefinitionId", "type": "Text", "optional": true},
         {"name": "scope", "type": "Text", "optional": true}
       ]
     },
@@ -408,6 +409,7 @@
       "name": "KubernetesLinkRow",
       "fields": [
         {"name": "cluster", "type": "Text"},
+        {"name": "uid", "type": "Text", "optional": true},
         {"name": "namespace", "type": "Text"},
         {"name": "kind", "type": "Text"},
         {"name": "name", "type": "Text"},
@@ -439,10 +441,18 @@
         {"name": "time", "type": "Instant"},
         {"name": "cluster", "type": "Text"},
         {"name": "verdict", "type": "Text"},
+        {"name": "isReply", "type": "Boolean", "optional": true},
+        {"name": "trafficDirection", "type": "Text", "optional": true},
+        {"name": "observationPoint", "type": "Text", "optional": true},
+        {"name": "transport", "type": "Text", "optional": true},
+        {"name": "srcPort", "type": "Integer", "optional": true},
+        {"name": "dstPort", "type": "Integer", "optional": true},
         {"name": "srcNamespace", "type": "Text", "optional": true},
         {"name": "srcPod", "type": "Text", "optional": true},
+        {"name": "srcUid", "type": "Text", "optional": true},
         {"name": "dstNamespace", "type": "Text", "optional": true},
         {"name": "dstPod", "type": "Text", "optional": true},
+        {"name": "dstUid", "type": "Text", "optional": true},
         {"name": "dstAddress", "type": "Text", "optional": true},
         {"name": "dstName", "type": "Text", "optional": true}
       ]
