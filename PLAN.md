@@ -42,15 +42,15 @@ Each investigation returns a concise inventory with primary references, what was
 
 ### C. Migrate the issue record
 
-See the [snapshot](archive/github/README.md) and [verification scope](archive/github/verification.md). The coordinator owns the sequence below. Use the live authorization in the launch request. On resumption, inspect the existing manifest, remote commit and closure report first. Preserve the original pre-closure state.
+See the [snapshot](archive/github/README.md), [verification scope](archive/github/verification.md) and [closure report](archive/github/closure.md). The coordinator owns the sequence below. Use the live authorization in the launch request. On resumption, inspect the existing manifest, remote commit and closure report first. Preserve the original pre-closure state.
 
 - [x] Use `gh` with paginated REST and GraphQL requests to enumerate all open and closed issues in `abossard/sattle`. Exclude pull requests from the issue set. Compare with [the historical CSV](icm/sources/github/issues.csv) and the [earlier observed totals](EVIDENCE.md). Explain differences.
 - [x] Build `archive/github/` with per-issue machine-readable records, a searchable human index and a dated verification manifest. Preserve original IDs, URLs, titles, bodies, authors, timestamps, labels, assignments, milestones, state and reason, comments, accessible timeline events, parent and child relationships, dependencies, linked decisions and evidence. Preserve referenced material where possible. Identify gaps and inaccessible attachments.
 - [x] Reconcile unique issue and comment IDs and per-issue counts against GitHub. Check pagination, relationships, readable bodies, timestamps, hashes and original states. Inspect for private data before publishing. Document redactions and unresolved omissions. A partial export must never be reported as complete.
-- [ ] Commit only the intended project records and verified archive. Push to the authorized repository through its normal Git workflow. Retrieve the published commit from GitHub and verify its files against the manifest independently of the working tree. Record the commit and checks.
-- [ ] Refresh GitHub immediately before closure. If issues, comments or decisions changed, capture the changes, publish and verify again. Close only verified open issues. Use `not_planned` for administrative retirement and preserve unfinished work in the repository. Keep already closed issues and all pull requests unchanged.
-- [ ] Requery GitHub. Reconcile every expected closure by ID, verify the remaining open count, record exceptions and commit the outcome separately from the original snapshot. If interrupted, resume only outstanding work. Never repeat a closure solely because a checkbox is empty.
-- [ ] Identify the replacement for each issue-dependent planning or decision path. Record how active writers will be retired or migrated. Flag any continuing source of decisions outside Git. Do not re-enable the legacy worker process.
+- [x] Commit only the intended project records and verified archive. Push to the authorized repository through its normal Git workflow. Retrieve the published commit from GitHub and verify its files against the manifest independently of the working tree. Record the commit and checks.
+- [x] Refresh GitHub immediately before closure. If issues, comments or decisions changed, capture the changes, publish and verify again. Close only verified open issues. Use `not_planned` for administrative retirement and preserve unfinished work in the repository. Keep already closed issues and all pull requests unchanged.
+- [x] Requery GitHub. Reconcile every expected closure by ID, verify the remaining open count, record exceptions and commit the outcome separately from the original snapshot. If interrupted, resume only outstanding work. Never repeat a closure solely because a checkbox is empty.
+- [x] Identify the replacement for each issue-dependent planning or decision path. Record how active writers will be retired or migrated. Flag any continuing source of decisions outside Git. Do not re-enable the legacy worker process.
 
 ### D. Synthesize and review
 

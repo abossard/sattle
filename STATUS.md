@@ -1,7 +1,7 @@
 # Sattle handoff
 
-**Phase 0 in progress on 2026-12-12.** [Baseline and writer check](research/phase-0/baseline.md) at `5ea2db8`. Preserve 496 unrelated changes. The [checklist](PLAN.md#phase-0--recover-the-project) controls work. Five read-only investigations assigned in two batches. Reconciliation and independent review pending.
+**Phase 0 synthesis in progress on 2026-12-12.** [Baseline](research/phase-0/baseline.md) at `5ea2db8`. Preserve 496 unrelated working changes. Five read-only investigations returned against that commit. The [checklist](PLAN.md#phase-0--recover-the-project) controls work.
 
-The [pre-closure record](archive/github/README.md) passed REST, GraphQL, historical CSV and offline checks. 214 issues, 48 open, 663 comments and 3,491 timeline entries. See [redactions and gaps](archive/github/verification.md). No issues closed by this checkpoint.
+[Snapshot 5140a3f](https://github.com/abossard/sattle/commit/5140a3f07cf84a78d047e210a18fe7719b859254) verified from GitHub. [All 48 closures reconciled](archive/github/closure.md), zero open issues, all PRs left alone. Seven [partial redactions](archive/github/verification.md). Do not repeat closure or overwrite the original states.
 
-Next verify the published snapshot from a clean remote fetch, refresh the live record and reconcile any drift before closure. On interruption inspect remote history and closure receipts first. Never recreate this snapshot from post-closure state. Stay in Phase 0.
+Next reconcile findings and reproduce the strongest failures, then audit the proposed reorganization and stop for user review. Preserve scratch-only tests separately from the product. Stay in Phase 0.
