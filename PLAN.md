@@ -110,6 +110,14 @@ Completed [offline corrections and independent recheck](research/phase-1/follow-
 
 **Review boundary.** Phase 2 ends here. The [ranked decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions) await user review. Phase 3 is unstarted and requires separate authorization.
 
+### Phase 2 review after commit 222a151
+
+| Done | Task | Acceptance test |
+| --- | --- | --- |
+| [x] | Add the text rule and the [Sattle glossary](GLOSSARY.md). | Examine the definitions. Correct the eight review items. Make sure that each term has one entry. |
+| [ ] | Use GitHub Copilot with Gemini 4 Neon to examine 222a151. | Compare each review item with the source code and the evidence. Record the result of each check. |
+| [ ] | Prepare the Phase 3 launch prompt after the review. | Do the applicable tests in a clean checkout. Give the user the prompt. Do not start Phase 3. |
+
 ## Session prompts
 
 ### Start Phase 2

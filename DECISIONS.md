@@ -54,3 +54,9 @@ For future decisions, record the date, choice, reason, affected work and link to
 | Keep the [ranked resolutions](research/phase-2/README.md#discrepancies-and-proposed-decisions) as proposals. | The tests establish bounded consequences and counterexamples. They do not authorize changes to service contracts or support deployment claims. |
 | Require both a pinned support cut and a total cursor order. Define policy conflicts at the greatest eligible start, without fallback. | [Fixed-cut pagination failure](research/phase-2/publication.md#a-second-failure-without-concurrent-change) and [tied-policy control](research/phase-2/evidence/contracts.py) refine the model during audit. |
 | Close Phase 2 research for user review only. | [Independent audit](research/phase-2/audit.md). The added probes qualify conformance, delivery and recovery. Product choices, live activity and Phase 3 remain outside this authorization. |
+
+## Sattle text, 12 December 2026
+
+Use ASD-STE100 and the [Sattle glossary](GLOSSARY.md) for all new Sattle text. The user gave approval to add technical terms.
+Keep [the paper glossary](paper/glossary.md) for previous versions of the paper.
+See the [instructions](AGENTS.md#sattle-text).

@@ -1,6 +1,11 @@
 # Sattle handoff
 
-**Phase 2 complete, 12 December 2026. Stopped for user review.** [Ranked decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions) · [Model](research/phase-2/model.md) · [Audit](research/phase-2/audit.md) · [Checklist](PLAN.md#phase-2-checklist)
+**Phase 2 review, 12 December 2026.** See the [checklist](PLAN.md#phase-2-review-after-commit-222a151).
+
+The GitHub Copilot review of commit 222a151 continues. Use [GLOSSARY.md](GLOSSARY.md) and ASD-STE100 for new text.
+Examine each review item before you prepare the Phase 3 launch prompt. Do not start Phase 3.
+
+**Phase 2 results.** [Ranked decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions) · [Model](research/phase-2/model.md) · [Audit](research/phase-2/audit.md) · [Checklist](PLAN.md#phase-2-checklist)
 
 A corrected relist distinguishes pod generations. Its empty middle revision can be an artifact of batching. The one-ID oracle matched 2,550 consumed boundaries. A joined result can survive an on-time withdrawal, and a claim can stay unchanged while its supporting records change. Neither a matching graph digest nor evaluator agreement proves a correct explanation.
 

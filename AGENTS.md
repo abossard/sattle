@@ -10,6 +10,12 @@ For the research and reorganization project, start with [current status](STATUS.
 | Why was a choice made? | [DECISIONS.md](DECISIONS.md) |
 | What supports or contradicts a claim? | [EVIDENCE.md](EVIDENCE.md) |
 
+## Sattle text
+
+Use ASD-STE100 for all new Sattle text. Use [GLOSSARY.md](GLOSSARY.md) for Sattle technical terms.
+If a necessary technical term is missing, add the term and its definition to that file.
+Use ASD-STE100 for the definition. Do not change names, commands, file paths, identifiers or source data to obey this rule.
+
 ## Working agreement
 
 - Check the repository root, remote, branch, revision and working tree before changing files. Protect unrelated changes. Inspect the actual artifacts behind the last checkpoint.

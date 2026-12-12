@@ -4,6 +4,11 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 ## Phase 2
 
+The [Sattle glossary](GLOSSARY.md) includes corrections from an independent review.
+The [batch threshold](engine/src/Sattle.Runtime/Replay.cs#L319) can be less than the number of rows in a batch.
+A [withdrawal](research/phase-2/runtime.md) can leave the previous result in the graph.
+The [quality example](GLOSSARY.md#quality-example) includes a trial with an unknown result.
+
 [Independent audit, corrections and clean reproduction](research/phase-2/audit.md) · [Ranked decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions)
 
 [Starting receipt and public reproduction](research/phase-2/README.md#starting-receipt) · 69ddfcd · 2026-12-12
