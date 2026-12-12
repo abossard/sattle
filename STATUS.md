@@ -1,6 +1,6 @@
 # Sattle handoff
 
-**Phase 3 is in progress.** 13 December 2026 · [Checklist](PLAN.md#phase-3-checklist) · [Report](research/phase-3/README.md) · [Review](research/phase-3/audit.md)
+**Phase 3 research is complete. Stop for user review.** 13 December 2026 · [Checklist](PLAN.md#phase-3-checklist) · [Report](research/phase-3/README.md) · [Review](research/phase-3/audit.md)
 
 The recorded Azure Monitor measurement has an arithmetic mean of **1,200,634 nanocores**.
 The test threshold of 1,200,000 gives `Unhealthy`. This state applies only to the measurement.
@@ -21,8 +21,18 @@ Use the source record, GKQL files and host window response for these checks.
 | 15f4c1b | The coordinator and a fresh reviewer reproduced the [patch and browser tests](research/phase-3/README.md#reproduction). |
 | 221c30b and eeaf068 | The [additional checks](research/phase-3/audit.md) detect a rejected control input and six incorrect patches. The independent reviewer checked the corrections. The clean GitHub replay passed. |
 
-The [Gemini review](research/phase-3/audit.md#items-from-the-review-of-15f4c1b) led to [seven additional controls](research/phase-3/controls.md).
-The expected results at facd174 agreed at 19 cuts. Repeat the complete procedure in the GitHub checkout.
+The [Gemini 4 Neon review](research/phase-3/audit.md#items-from-the-review-of-15f4c1b) led to [seven additional controls](research/phase-3/controls.md).
+Commit facd174 gives the expected results. At [b924127](https://github.com/abossard/sattle/commit/b924127a024051c3f74acfa968aae2247318d634), the coordinator repeated the acceptance tests in a clean checkout from GitHub.
+All 16 original cuts, 19 additional cuts, seven Chrome tests and CLI controls passed.
+The independent reviewer checked all seven groups of corrections.
+An on-time correction changed the same Signal to Healthy and back.
+A late correction left the old state. A source link changed the inspector while the selected graph stayed on health.
+
+The tests reproduce the product limits. Complete inspection in Canvas remains unavailable.
+The product code, repository structure, GitHub archive and issues did not change. The tests used no live Azure service.
+
+**Next action.** Wait for user review of [late changes](research/phase-3/controls.md#results), [coverage](research/phase-3/README.md#loss-and-the-state-digest) and [lineage](research/phase-3/README.md#canvas).
+
 Keep the [previous changes](research/phase-0/baseline.md) separate. Do not change the archive or GitHub issues.
 Check `git log -1 --format=%H -- STATUS.md` against `git ls-remote origin refs/heads/main` before you continue.
 If a Git push stopped, check the history on GitHub before you repeat the Git push.

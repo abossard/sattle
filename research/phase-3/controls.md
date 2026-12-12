@@ -56,7 +56,7 @@ The [results](evidence/extra.json) include the input digests, edits for each gra
 Use the [reproduction commands](README.md#reproduction) with the original tests.
 
 * **Collector limit.** The [control inputs](evidence/controls.py) use the actual poll function.
-  After the full first poll, the cursor is at 09:57:41.115. The first event at 09:45:27.765 is outside the 300 second overlap.
+  After the full first poll, the cursor is at 09:57:41.115. The first event at 09:45:27.765 is outside the poll overlap of 300 seconds.
   Another poll with that event and the correction gives a heartbeat and `outside overlap: 4`. No correction reaches the adapter.
   To test admission of the correction, use only the first event in the initial poll.
   Its four output envelopes agree with the first four of the full poll. This restriction keeps the position in the overlap.

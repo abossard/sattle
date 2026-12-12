@@ -131,14 +131,17 @@ Each task needs the result of the previous task. Independent agents can examine 
 | [x] | [3.2](research/phase-3/expected.md) Specify the claim and the test oracle. | Commit the expected graphs and health states for all cuts before the first engine test. Use only the public input and the test conditions for the calculation. |
 | [x] | [3.3](research/phase-3/README.md#changes-at-each-cut) Replay the record and the controls. | Check the adapter, the clock and both projections. Apply each patch. Compare the graphs and health states at each common cut. Identify the first difference for each control. |
 | [x] | [3.4](research/phase-3/README.md#canvas) Examine the result in Canvas. | Use a browser and the local host. Check the changes, lineage, property sources, threshold and evidence limits. Record each missing item. |
-| [ ] | 3.5 Check the evidence independently. | Get a fresh review and a GitHub Copilot review with Gemini. Check each item against the source. Correct errors in the research. Identify product problems separately. |
-| [ ] | 3.6 Check the published result. | Repeat the acceptance tests in a clean checkout from GitHub. Check the links, scope, previous changes and remote commit. Update the handoff and stop for user review. |
+| [x] | [3.5](research/phase-3/audit.md) Check the evidence independently. | Get a fresh review and a GitHub Copilot review with Gemini. Check each item against the source. Correct errors in the research. Identify product problems separately. Recheck the 19 additional cuts and seven browser tests. |
+| [x] | [3.6](research/phase-3/audit.md#tests-from-github) Check the published result. | Repeat the acceptance tests in a clean checkout from GitHub. Check the links, scope, previous changes and remote commit. Update the handoff and stop for user review. |
+
+**Phase 3 review boundary.** The research checks passed. The [report](research/phase-3/README.md) identifies the product limits.
+Stop for user review. Do not start Phase 4.
 
 ## Session prompts
 
 ### Start Phase 3
 
-Use this prompt only when you give approval for Phase 3.
+The user gave approval for Phase 3. Keep this prompt as a record of the scope.
 
 ```text
 I give approval for Phase 3 only.

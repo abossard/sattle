@@ -80,7 +80,7 @@ The changes below include additional tests after both reviews.
 | --- | --- |
 | 1. Property names | The initial browser test removed any module name. The [host and browser tests](README.md#property-sources) now require the exact two names with `minute.`. The engine distinguishes identical names in different modules. The error was in the comparison. |
 | 2. Loss | The [state digest](README.md#loss-and-the-state-digest) excludes partial windows. The host marks master only. The batch format omits the gap. Compare both graphs and the gap indication separately. |
-| 3. Canvas | The [seven browser tests](README.md#canvas) check the selected graph, the source link, the time control, the two directions of lineage, the missing input type and the indications for late rows and loss. The test reproduced the difference between the inspector and the active graph. It did not test reuse of previous lineage during live operation. |
+| 3. Canvas | The [seven browser tests](README.md#canvas) check the graph, source link, time control and both directions of lineage. They also check the missing input type and the indications for late rows and loss. The test reproduced the difference between the inspector and the active graph. It did not test reuse of previous lineage during live operation. |
 | 4. Test oracle | The first calculation counted additions and withdrawals. A duplicate followed by one withdrawal could leave the wrong answer outside the original cases. The [updated calculation](evidence/oracle.py) uses the key, rejects a decrease in capture time and checks an exact fractional mean. Its self-test includes a withdrawal before the first addition. The [second result](evidence/evidence-model.json) includes authoritative changes and the gap requirement for each graph. |
 | 5. Collector and projection limits | The [additional controls](controls.md#results) separate the full poll from a smaller poll that admits a correction. They check both signs, repeat delivery, conflict, all four source records, filters and shared support. The report identifies the missing resource and time on Signal. |
 | 6. CLI and patches | Use [`check --plan`](../../engine/src/Sattle.Cli/Program.cs#L184-L190) to check the engine and adapters. The previous `check` command ignored `--space`. The tests check both threshold files, patch format and profile, and the same causes in both graphs of the original case. The [default checks](controls.md#results) show the effect of the final advance and the batch threshold. |
@@ -101,9 +101,18 @@ It did not execute the tests.
 The reviewer confirmed the source checks, independence of the test oracle, rejection check, patch tests and browser checks.
 The reviewer identified no additional error in that material.
 
+### Independent check of b924127
+
+The independent reviewer compared the seven items with the new tests and the product source.
+Both test oracle outputs agreed with the files in Git.
+The reviewer calculated the 19 additional cuts separately and confirmed all seven input digests.
+The reviewer confirmed two different health states and two missing gap indications in the original 16 cuts.
+This final review did not include another engine or browser test by the reviewer.
+
 ## Tests from GitHub
 
 Use the [reproduction commands](README.md#reproduction). The coordinator used a separate checkout.
+The coordinator used `git clone --branch main --single-branch https://github.com/abossard/sattle`.
 The first checkout was at fbe054a. For each subsequent check, the coordinator used the following commands.
 
 ```sh
@@ -119,7 +128,11 @@ git diff --check 291761e..HEAD
 | --- | --- |
 | 15f4c1b | The build and GKQL check passed. All 16 cuts and three browser tests passed. The expected and measured files each agreed with their copy in Git. |
 | eeaf068 | The corrected procedure passed, including the additional controls and the three browser tests. The evidence tree ID was `243201cd6e92f5ccb674310f202bf5c66a414abe`. |
+| b924127 | The final procedure passed. The evidence tree ID was `b12ce09d2aadc3f8fb28a1987dc0030f3a55cfd8`. The 16 original and 19 additional cuts, seven Chrome tests, CLI controls and file comparisons passed. |
 
+The coordinator checked the local links, line ranges, glossary entries and `git diff --check`.
+The changes since 291761e are in the five project records and `research/phase-3`.
+The SHA-256 of the previous changes was `8eece2210346dd7c7eb2900a0e1898529bdc84829f9f933e1462759a7bad695c`.
 The coordinator also started the local servers separately and examined the Signal with Chrome.
 The inspector gave the mean, threshold, state, rule, operators and one source.
 The [Phase 1 check](../phase-1/evidence/observations.py) gave 19 responses and 206 records.

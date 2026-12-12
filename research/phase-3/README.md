@@ -72,8 +72,8 @@ The [result file](evidence/results.json) gives all cuts, the causes in master an
 | Test | Time, revision and health state in sequence | First effect and cause |
 | --- | --- | --- |
 | base | 09:59 · 1 Unhealthy | `metrics#2` adds the row. The mean is 634 above the threshold. |
-| equal | 09:59 · 1 Unhealthy | Cut 1 changes the threshold to the mean. Equality meets the condition. |
-| above | 09:59 · 1 Healthy | Cut 1 changes the threshold to 1,200,635. The source is identical. |
+| equal | 09:59 · 1 Unhealthy | The test starts with the threshold at the mean. Equality meets the condition. |
+| above | 09:59 · 1 Healthy | The test starts with the threshold at 1,200,635. The source is identical. |
 | limit | 10:04 · 1 Unhealthy | Arrival at the limit passes admission. |
 | late | 10:05 · 0 Unknown | At cut 1 the port excludes the row. The late row count is 1. |
 | withdraw | 09:59 · 1 Unhealthy → 10:01 · 2 Unknown | At cut 2 the [adapter](../../engine/src/Sattle.Runtime/RecordAdapter.cs#L97) gives the previous row with a negative row weight. `metrics#4` removes the result. |
