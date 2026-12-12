@@ -37,7 +37,8 @@ public class Phase2CoverageTests
         var (id, space) = catalog.Spaces.Single();
         foreach (var chunk in new[] { 1, 100000 })
         foreach (var mode in new[] { "missing", "rejected", "heartbeat", "loss", "hit", "repair", "late",
-                                    "duplicate", "lowFirst", "highFirst", "anotherKey" })
+                                    "duplicate", "lowFirst", "highFirst", "anotherKey",
+                                    "otherLoss", "nextLoss", "hitAndLoss" })
         {
             using var engine = new Engine(catalog, id);
             var replay = new Replay(engine, space, [new RecordAdapter(catalog, space)], new ReplayOptions { ChunkRows = chunk });
@@ -57,6 +58,14 @@ public class Phase2CoverageTests
                 case "missing": Send(2, "EdgeRow", "{}"); break;
                 case "heartbeat": Send(2, "R", "{}"); break;
                 case "loss": Send(2, "R", """{"lost":1,"time":"2026-01-01T00:01:30Z"}"""); break;
+                case "otherLoss":
+                case "nextLoss":
+                case "hitAndLoss":
+                    Send(2, "R", mode == "hitAndLoss" ? sample : "{}");
+                    Send(2, "EdgeRow", mode == "nextLoss"
+                        ? """{"lost":1,"time":"2026-01-01T00:02:00Z"}"""
+                        : """{"lost":1,"time":"2026-01-01T00:01:30Z"}""");
+                    break;
                 case "duplicate": Send(2, "R", sample); Send(2, "R", sample); break;
                 case "lowFirst": Send(2, "R", low); Send(2, "R", sample); break;
                 case "highFirst": Send(2, "R", sample); Send(2, "R", low); break;
@@ -72,18 +81,19 @@ public class Phase2CoverageTests
             var failed = disagreement || mode is "rejected" or "repair" or "late";
             Assert.Equal(failed ? 1 : 0, replay.Stats.Rejected);
             if (failed) Assert.Contains(disagreement ? "Conflicting values" : "Expected Integer at R.n", Assert.Single(replay.Stats.RejectionSamples));
-            Assert.Equal(mode == "loss" ? 1 : 0, replay.Stats.LostEvents);
+            Assert.Equal(mode is "loss" or "nextLoss" or "otherLoss" or "hitAndLoss" ? 1 : 0, replay.Stats.LostEvents);
             Assert.Equal(mode == "late" ? 1 : 0, engine.Counters().LateRows);
             var result = EngineRun.FactsOf(engine);
             Assert.Single(result.Graphs["master"].Entities);
             var windows = result.Graphs["master"].Windows;
-            if (mode is "hit" or "repair" or "duplicate" or "highFirst") Assert.Equal(5m, Assert.Single(windows).Value);
+            if (mode is "hit" or "hitAndLoss" or "repair" or "duplicate" or "highFirst") Assert.Equal(5m, Assert.Single(windows).Value);
             else if (mode == "lowFirst") Assert.Equal(1m, Assert.Single(windows).Value);
             else if (mode == "anotherKey") Assert.Equal(10m, Assert.Single(windows).Value);
             else Assert.Empty(windows);
             var signal = engine.Graph("view").State.Entities.SingleOrDefault();
             string? observed = signal == null ? null : signal.Props.Text("d:w.view/prop:state") ?? throw new Exception("state missing");
-            string? expected = mode switch { "missing" or "loss" => null, "hit" or "repair" or "duplicate" or "anotherKey" or "highFirst" => "on", _ => "off" };
+            string? expected = mode switch { "missing" or "loss" or "otherLoss" => null,
+                "hit" or "hitAndLoss" or "repair" or "duplicate" or "anotherKey" or "highFirst" => "on", _ => "off" };
             Assert.Equal(expected, observed);
             Console.WriteLine($"chunk={chunk} {mode}: rejected={replay.Stats.Rejected} lost={replay.Stats.LostEvents} late={engine.Counters().LateRows} state={observed ?? "absent"}");
         }

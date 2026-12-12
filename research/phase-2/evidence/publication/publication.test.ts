@@ -97,3 +97,69 @@ it("stops after twenty pages while a source remains", async () => {
     expect(result!.sources).toHaveLength(10000);
   } finally { src.dispose(); }
 });
+
+// Supply the pages in sequence. No other graph changes occur during the test.
+it.each(["reverse", "references"] as const)("stops before the last %s page", async mode => {
+  const reverse = mode === "reverse";
+  const limit = reverse ? 500 : 1000;
+  const pages = reverse ? 20 : 100;
+  const count = pages * limit + 1;
+  let calls = 0;
+  const src = new EngineSource(BASE, {
+    fetch: async url => {
+      const params = new URL(String(url)).searchParams;
+      expect(params.get("limit")).toBe(String(limit));
+      expect(params.get("after")).toBe(calls ? String(calls) : null);
+      const start = calls++ * limit;
+      const next = calls < pages + 1 ? String(calls) : null;
+      const ids = Array.from({ length: Math.min(limit, count - start) }, (_, i) => "e:" + (start + i));
+      return Response.json(reverse ?
+        { graph: "master", element: "e:item", partOf: ids.map(element => ({element, graph: "rolled", role: "i"})), count: String(count), next } :
+        { references: ids.map(id => ({id, state: "absent"})), next });
+    },
+  });
+  try {
+    if (reverse) {
+      const result = await src.reverseLineage("master", "e:item");
+      expect(result).toMatchObject({count: "10001", next: null});
+      expect(result!.partOf).toHaveLength(count - 1);
+    } else {
+      const result = await src.references("master");
+      expect(result).toHaveLength(count - 1);
+      expect(result.at(-1)?.id).toBe("e:99999");
+    }
+    expect(calls).toBe(pages);
+  } finally { src.dispose(); }
+});
+
+it.each(["forward", "reverse", "references"] as const)("keeps the first %s page after HTTP 500", async mode => {
+  let calls = 0;
+  const src = new EngineSource(BASE, {
+    fetch: async url => {
+      if (++calls === 2) {
+        expect(new URL(String(url)).searchParams.get("after")).toBeTruthy();
+        return new Response(null, { status: 500 });
+      }
+      if (mode === "forward") return Response.json(data.page1);
+      const ids = data.page1.sources;
+      return Response.json(mode === "reverse" ?
+        {graph: "master", element: "e:item", partOf: ids, count:"501", next: "more"} :
+        {references: ids.map(s => ({id: s.element, state: "absent"})), next: "more"});
+    },
+  });
+  const errors: string[] = [];
+  src.onRejected(r => errors.push(...r.errors));
+  try {
+    if (mode === "forward") {
+      const result = await src.lineage("rolled", data.page1.element);
+      expect(result).toMatchObject({complete: true, sourceCount: "501", next: data.page1.next});
+      expect(result!.sources).toHaveLength(500);
+    } else if (mode === "reverse") {
+      const result = await src.reverseLineage("master", "e:item");
+      expect(result).toMatchObject({count: "501", next: "more"});
+      expect(result!.partOf).toHaveLength(500);
+    } else expect(await src.references("master")).toHaveLength(500);
+    expect(calls).toBe(2);
+    expect(errors).toEqual(["HTTP 500"]);
+  } finally { src.dispose(); }
+});

@@ -4,6 +4,9 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 ## Phase 2
 
+The [Gemini 4 Neon review](research/phase-2/neon.md) gives the six review items and the result of each check.
+The [current reports and tests](research/phase-2/README.md) include the corrections.
+
 The [Sattle glossary](GLOSSARY.md) includes corrections from an independent review.
 The [batch threshold](engine/src/Sattle.Runtime/Replay.cs#L319) can be less than the number of rows in a batch.
 A [withdrawal](research/phase-2/runtime.md) can leave the previous result in the graph.

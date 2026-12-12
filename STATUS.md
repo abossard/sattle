@@ -2,8 +2,7 @@
 
 **Phase 2 review, 12 December 2026.** See the [checklist](PLAN.md#phase-2-review-after-commit-222a151).
 
-The GitHub Copilot review of commit 222a151 continues. Use [GLOSSARY.md](GLOSSARY.md) and ASD-STE100 for new text.
-Examine each review item before you prepare the Phase 3 launch prompt. Do not start Phase 3.
+The [Gemini 4 Neon review](research/phase-2/neon.md) identified six items. The corrections are in the research records and tests. Do the tests again in a clean checkout before you give the Phase 3 launch prompt. Do not start Phase 3.
 
 **Phase 2 results.** [Ranked decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions) · [Model](research/phase-2/model.md) · [Audit](research/phase-2/audit.md) · [Checklist](PLAN.md#phase-2-checklist)
 

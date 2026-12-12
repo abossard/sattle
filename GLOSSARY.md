@@ -33,6 +33,17 @@ See the [pod replacement test](research/phase-2/replacement.md).
 | Text | A sequence of letters, numbers and other symbols. |
 | Format | The specified structure of data. |
 | Version | A specified copy of data or software at a point in its history. |
+| API | A set of operations that one computer program makes available to other computer programs. |
+| API group | A group of related resource types in the Kubernetes API. |
+| CLI | A part of a computer program that receives text commands. |
+| HTTP | The rules for requests and responses between a web client and a server. |
+| Byte | A group of 8 bits. A bit has the value 0 or 1. |
+| Integer | A number without a fractional part. The numbers −1, 0 and 1 are integers. |
+| String | A sequence of characters. A string of digits can be an ID. |
+| Metadata | Data that give information about other data. |
+| Default | The value that software uses if you do not supply a value. |
+| Source file | A file that contains source code or a definition. |
+| Reference evaluator | A second program that calculates the expected graph. It can use some of the same code as the engine. |
 | Parameter | An input that sets a condition for an operation. |
 | Network address | A value that identifies a location on a network. |
 | Clock | A device or software that supplies time values. |
@@ -78,6 +89,12 @@ See the [pod replacement test](research/phase-2/replacement.md).
 | Transport observation | A source record of network traffic. This record does not show that the application received a request. |
 | Health state | The result of a health policy for a specified item and time interval. |
 | Health policy | A rule that uses observations to show if the condition of an item is satisfactory. |
+| Policy start | The time from which a policy can be applicable. |
+| Policy conflict | Different policies for the same key at the last applicable policy start. |
+| Policy state | The values that a fold keeps for the next window. |
+| Transition | A record of an initial state or a change of state. |
+| Heartbeat | A record that shows activity of a source. A heartbeat cannot show full coverage without other evidence. |
+| Fill value | A value that a rule supplies for a missing observation in specified conditions. |
 | Threshold | A value that a rule compares with a measurement or a calculation result. |
 | Signal | A value that shows a condition. A signal can be an input or a result. |
 | Latency | The time between two specified events. Identify the two events. |
@@ -118,6 +135,11 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Readiness | A Kubernetes condition that shows if a pod can accept traffic. This condition does not show the user outcome. |
 | Watch | A Kubernetes stream of changes to objects. |
 | Relist | A new list of objects after an initial list or a watch. |
+| Version sequence | The sequence of changes that a source identifies for one item. |
+| Transitive order | An order in which A before B and B before C also puts A before C. |
+| Total order | A rule that gives the sequence of each pair of different versions in a set. |
+| Partial order | A rule that can leave the sequence of some pairs of versions unknown. |
+| Maximal version | A version that has no known subsequent version in the specified set. A set can have more than one maximal version. |
 | Resource version | A Kubernetes value that identifies a version of an object or a list. |
 
 ## From the source to the graph
@@ -133,6 +155,8 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Capture | A set of records that a collector keeps for checks or replay. |
 | Collector | Software that gets data from one or more sources. |
 | Envelope | A record that contains source data and information about its delivery. |
+| Receipt group | All the changes that one receipt supplies. A receipt group can contain more than one envelope after conversion. |
+| Receipt group ID | An identifier that connects all the changes of one receipt. |
 | Delivery key | A key that identifies a delivery in a specified stream. |
 | Stream | A sequence of data items. |
 | Partition | A part of a stream with a specified sequence of deliveries. |
@@ -192,6 +216,12 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Evidence | Data that help a person make a decision about a claim. |
 | Claim | A description of a condition for a specified item and interval. You can use evidence to examine the description. |
 | Support | The records, rules and conditions that give sufficient evidence for a specified claim. |
+| Property source | The input that supplies a value for a property. |
+| Extension rule | A rule that can add properties to an element. It cannot make the element without a creation rule. |
+| Creation rule | A rule that can make an element. |
+| Reference | An ID that an element uses to identify a different item. The item can be missing from the graph. |
+| Forward lineage | The connections from a result to the inputs that gave that result. |
+| Reverse lineage | The connections from an input to the results that use it. |
 | Lineage | The connections from a result to the inputs and rules that gave that result. |
 | Provenance | Information about the source, version and changes of data. |
 | Unknown | A result that shows that the evidence is not sufficient for a decision. |
@@ -215,6 +245,9 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Delta | The change in the number of occurrences of each item. A negative value removes occurrences. |
 | Digest | A value that software calculates from specified data. Two different inputs can have the same digest. |
 | Journal | A sequence of inputs and control data that the host keeps for recovery. |
+| Journal position | The number of entries in the journal at a specified point. |
+| Seal data | The part of a seal that contains the internal state for recovery. |
+| Seal metadata | The part of a seal that gives information about the seal data and the journal position. |
 | Seal | A copy of the internal state of a graph space at a specified journal position. |
 | Checkpoint | A point in a procedure where you keep data to start again. Identify the work that can continue. |
 | Replay | A calculation that uses a recorded sequence of inputs again. |
@@ -243,6 +276,10 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Reviewer | A person or agent that examines the work of other persons or agents. |
 | Independent review | An inspection by a reviewer who did not do the work. |
 | Review | An inspection of work and its results. |
+| Source reference | A file path, line number or link that identifies the evidence for a claim. |
+| Control test | A test that changes one condition to find its effect on the result. |
+| Test script | A file of instructions for a computer to do a test. |
+| Test run | One execution of a test with a specified configuration. |
 | Review item | A problem that a reviewer identifies for an investigation. |
 | Audit | An inspection of the evidence and the checks for a specified result. |
 | Test case | The inputs, conditions and expected result for one test. |
@@ -263,6 +300,13 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | File path | The location and name of a file. |
 | File | A set of data with a name in a computer. |
 | Command | An instruction to a computer program. |
+| Fault | An incorrect condition in the operation of the software. |
+| Restart | The start of a system after a stop. |
+| Reference result | The result that the reference evaluator gives for specified inputs. |
+| Type check | A check that a value has a permitted type. |
+| Conformance | Agreement with specified rules. |
+| Metric | A measurement of a specified property. |
+| Test control | An input or condition that gives a known result in a test. |
 | Source code | The text of a computer program. |
 | Offline test | A test that uses only local inputs and software. |
 | Live service | A service that operates in a system other than the test system. |

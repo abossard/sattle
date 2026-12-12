@@ -60,3 +60,12 @@ For future decisions, record the date, choice, reason, affected work and link to
 Use ASD-STE100 and the [Sattle glossary](GLOSSARY.md) for all new Sattle text. The user gave approval to add technical terms.
 Keep [the paper glossary](paper/glossary.md) for previous versions of the paper.
 See the [instructions](AGENTS.md#sattle-text).
+
+## Phase 2 review with Gemini 4 Neon, 12 December 2026
+
+Keep the [review corrections](research/phase-2/neon.md) in the model, reports and offline tests.
+The evidence shows that a batch threshold cannot keep all changes of a receipt together.
+The source of an entity can differ from the source of a property.
+The journal check does not examine the seal data.
+These results change the [proposed decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions).
+The user has not given approval for product changes or Phase 3.

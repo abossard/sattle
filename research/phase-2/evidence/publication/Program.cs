@@ -282,4 +282,54 @@ using (var yStore = new InMemoryGraphStore()) {
         }
         Console.WriteLine($"same cut, two graphs with identical role and ID: unpaged {limit + 1} sources, paged {limit} + 0, complete, no next");
     }
+    // The master creates the Summary. The mirror supplies only the optional property.
+    var module = JsonNode.Parse(files[2].Text)!;
+    module["entities"]![0]!["properties"]!.AsArray().Add(new JsonObject {
+        ["name"] = "detail", ["type"] = "Text", ["optional"] = true
+    });
+    defs[2] = files[2] with { Text = module.ToJsonString() };
+    var update = emit["target"]!["nodes"]![0]!;
+    update["extend"] = true;
+    update["props"] = new JsonObject { ["detail"] = new JsonObject { ["ref"] = "i.key" } };
+    defs[3] = files[3] with { Text = roll.ToJsonString() };
+    using var fixture = new SpaceHost(defs, options);
+    Feed(fixture, 1, ("1", "A", 1));
+    string? Detail() => fixture.Snapshot("rolled", null)["extent"]!["entities"]![0]!["properties"]!.AsArray()
+        .SingleOrDefault(x => x!["property"]!["value"]!.ToString() == "detail")?["value"]!["value"]!.ToString();
+    var initial = fixture.Lineage("rolled", Target(fixture));
+    Check(Detail() is null, "initial detail");
+    foreach (var sign in new[] { 1, -1 }) {
+        var writer = new RowWriter(fixture.RowLayout("other"), fixture.Interner);
+        writer.Begin(sign);
+        writer.Text("key","2");
+        writer.Text("receipt","B");
+        fixture.Ingest("other", writer.Build()!, sign == 1 ? 2 : 3);
+        var line = fixture.Lineage("rolled", Target(fixture));
+        Console.WriteLine($"detail={Detail() ?? "absent"}, lineage={line.ToJsonString()}");
+        Check(Detail() == (sign == 1 ? "2" : null), "detail from the mirror");
+        Check(line["complete"]!.GetValue<bool>() && line["sources"]!.AsArray().Count == 1
+            && line["sources"]![0]!["graph"]!.ToString() == "master"
+            && JsonNode.DeepEquals(initial, line), "only the master supplies the entity");
+    }
+}
+
+// Keep the seal position and the digest. Replace only the seal data.
+using (var store = new InMemoryGraphStore()) {
+    string expected;
+    using (var host = SpaceHost.OpenDurable(store, files, options)) {
+        Feed(host, 1, ("1","A",1));
+        host.Seal();
+        expected = Public(host);
+    }
+    var seal = store.SealLatest()!;
+    store.SealPut(seal.Position, seal.Meta, [0xff]);
+    Check(store.SealLatest()!.Data.SequenceEqual(new byte[] { 0xff }), "seal data");
+    using (var replay = SpaceHost.OpenDurable(store, null, options with { VerifyJournal = true })) {
+        Check(replay.Restart!.SealChecked && !replay.Restart.FromSeal, "journal check");
+        Check(expected == Public(replay), "journal replay");
+    }
+    using var normal = SpaceHost.OpenDurable(store, null, options);
+    Check(!normal.Restart!.FromSeal && normal.Restart.SealRefusal != null, "seal rejection");
+    Check(expected == Public(normal), "recovery from the journal");
+    Console.WriteLine("SealChecked=true with one incorrect byte. Normal restart used the journal.");
 }

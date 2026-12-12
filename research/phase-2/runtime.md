@@ -4,7 +4,7 @@
 
 **The strongest counterexample needs two rows, a join and a withdrawal.** The two evaluators agree with each other. Both preserve a pair after one member has left, despite the withdrawal arriving within that member's declared lateness. A separate exhaustive test of a small untimed fragment found no mismatch. These are compatible results.
 
-From a full checkout run `bash research/phase-2/evidence/runtime.sh` with SDK 11.0.101. It exports the pinned engine twice, compiles temporary tests beside the real differential suite and runs F# scripts beside those assemblies. Package restore or cached dependencies are needed. Eight new and two historical observation tests passed. Passing means that the stated observations, including defects, reproduced. The [Phase 0 patch](../phase-0/evidence/witnesses.patch) **replaces** the fill fixture. Combining it with the new coverage test in one build changed the expected absent result to covered. The separate exports prevent this contamination. No product files change.
+From a full checkout run `bash research/phase-2/evidence/runtime.sh` with SDK 11.0.101. It exports the pinned engine twice, compiles temporary tests beside the real differential suite and runs F# scripts beside those assemblies. Package restore or cached dependencies are needed. The current test script has 17 Phase 2 tests and two tests from Phase 0. Passing means that the stated observations, including defects, reproduced. The [Phase 0 patch](../phase-0/evidence/witnesses.patch) **replaces** the fill fixture. Combining it with the new coverage test in one build changed the expected absent result to covered. The separate exports prevent this contamination. No product files change.
 
 ## A window keyed by one side of a join
 
@@ -46,7 +46,7 @@ At each boundary, start with the raw prefix. Retain each positive atom whose neg
 
 ## Time and policy controls
 
-[RejectedStillReports](evidence/Phase2CoverageTests.cs) drives the real capture parser, Replay and RecordAdapter. Give the item its own row type to isolate hit progress in [fill-and-no-data](../../engine/tests/Sattle.Differential/worlds/fill-and-no-data/w.view.v.gkql.json#L10). The rule has fill 0, 3 minute freshness and lateness, entry threshold 3 and one entering window. At logical seconds 60, 120 and 300 send an item, test envelope and unrelated heartbeat. Capture stamps lead the logical clock by 60 seconds. Flush without an EOF advance.
+[RejectedStillReports](evidence/Phase2CoverageTests.cs) drives the real capture parser, Replay and RecordAdapter. Give the item its own row type to isolate hit progress in [fill-and-no-data](../../engine/tests/Sattle.Differential/worlds/fill-and-no-data/w.view.v.gkql.json#L11). The rule has fill 0, 3 minute freshness and lateness, entry threshold 3 and one entering window. At logical seconds 60, 120 and 300 send an item, test envelope and unrelated heartbeat. Capture stamps lead the logical clock by 60 seconds. Flush without an EOF advance.
 
 | Test envelope or retry | Signal at 300 for chunks 1 and 100000 |
 | --- | --- |
@@ -68,7 +68,7 @@ Separately, [FillOnlyObservation](../phase-0/evidence/witnesses.patch) reproduce
 
 A fresh reviewer proposed [this additional probe](evidence/policy.fsx). In the unchanged [fold fixture](../../engine/tests/Sattle.Differential/worlds/fold-over-a-windowed-summarize/w.ingest.gkql.json#L5), two hits at 0 and 1 reach threshold 2 for the first minute. Add policy at 0. Remove it at 239, or move the same removal just after the advance to 240. With a one-minute window and three minutes of lateness, that advance closes the window and takes it out of the look-back. Both histories end at 241 with identical hits and no policy. A rebuild without policy gives no active key. Both evaluators give no output for the early removal. Both retain Signal on and Transition on for the late removal.
 
-[Touch and Drop](../../engine/src/Sattle.Runtime/Operators.cs#L1386) bound revision to retained windows. [Reference seed semantics](../../engine/tests/Sattle.Reference/Denotation.cs#L423) preserve the expired transition. This is consistent with a frozen decision about the past. It violates recomputation using only the current policy collection. A prospective policy ending, an amendment declaring it invalid from inception and a correction to its recorded start need distinct effective times and revision rules. The [mathematical control](evidence/contracts.py) also tests agreement at the greatest eligible start. [InForce](../../engine/src/Sattle.Runtime/Operators.cs#L1324) rejects a tie with unequal policies. That tie rule alone cannot repair discarded history.
+[Touch and Drop](../../engine/src/Sattle.Runtime/Operators.cs#L1386) bound revision to retained windows. [Reference seed semantics](../../engine/tests/Sattle.Reference/Denotation.cs#L423) preserve the expired transition. This is consistent with a frozen decision about the past. It violates recomputation using only the current policy collection. A prospective policy ending, an amendment declaring it invalid from inception and a correction to its recorded start need distinct effective times and revision rules. The [mathematical control](evidence/contracts.py) also tests agreement at the greatest eligible start. If different policies have the same last applicable start, [InForce](../../engine/src/Sattle.Runtime/Operators.cs#L1324) gives `null`. The engine does not reject the rows. See the [policy test](#policy-conflict).
 
 ### Adapter and host challenges from the external review
 
@@ -78,4 +78,44 @@ At 270 both signs pass. The sum is 1 and the signal off. One nanosecond later on
 
 [HostDeduplicatesBeforeRejectingAnEqualTimeDisagreement](evidence/Phase2CoverageTests.cs) repeats the 1 vs 5 disagreement with a common **outer envelope key** as well as a common payload key. In-process [LiveEnvelope](../../engine/src/Sattle.Runtime/Host.cs#L485) with a synthetic source checks the recent-key set and [Counts](../../engine/src/Sattle.Runtime/RecordAdapter.cs#L37) before Consume. Equal capture time gives Duplicate, even for changed content. The source position reaches 4, the envelope log contains three entries and the first value determines off vs on at both chunks. Ordinary replay above reports a rejection. This bounds the claim to a key still in the host's deduplication window. No broker was used.
 
-A competing explanation concerned the [untagged conflict rendering](../../engine/src/Sattle.Runtime/ElementLayer.cs#L389). Text “7” and integer 7 print alike. In [MixedKindsCannotReachThisCheckedConflict](evidence/Phase2OracleTests.cs) declaring g as Any and proposing both literals in conflicting-fragments fails the [checker](../../engine/src/Sattle.Language/Checker.cs#L64) with “property g expects Text, found Integer”. The proposed typed collision is unestablished through checked GKQL. This test refutes the specific route and supplies no general encoding guarantee.
+### Policy conflict
+
+The [test](evidence/Phase2PolicyTests.cs) changes one input to the [fold](../../engine/tests/Sattle.Differential/worlds/fold-over-a-windowed-summarize/w.ingest.gkql.json#L12). The threshold comes from field `n` of the policy row. The initial test fixture used the same threshold for all rows.
+
+| Window end plus lateness in seconds | Policy at this cut | Number of observations | Signal |
+| ---: | --- | ---: | --- |
+| 240 | No policy | 1 | No signal |
+| 300 | Threshold 3 from 240 | 1 | `off` |
+| 360 | Thresholds 1 and 2 from 300 | 3 | `off` |
+| 420 | Threshold 4 from 360 | 4 | `on` |
+
+At 360, each of the three thresholds gave `on` without the conflict. A duplicate of threshold 1 also gave `on`. With the conflict, the engine kept `off` for the two possible input sequences. With no previous state, it gave no signal.
+
+The [engine](../../engine/src/Sattle.Runtime/Operators.cs#L1554) and the [reference evaluator](../../engine/tests/Sattle.Reference/Denotation.cs#L474) agreed at 32 cuts in eight tests. The two graph reports showed no conflict. The engine gave no fault or conflict indication. **The result does not tell the user that the policy is missing or in conflict.** The [model](model.md#4-time-revision-and-explanation) requires this information.
+
+### Loss of data from a different source
+
+The [adapter](../../engine/src/Sattle.Runtime/RecordAdapter.cs#L48) receives the source ID. [SourceLoss](../../engine/src/Sattle.Runtime/Replay.cs#L271) sends only the time, quantity and cause to [RecordLoss](../../engine/src/Sattle.Runtime/Engine.cs#L508). The engine puts a loss marker on the master window. [The fill rule](../../engine/src/Sattle.Runtime/Output.cs#L213) examines [the interval](../../engine/src/Sattle.Runtime/Output.cs#L143) without the source ID.
+
+The [control tests](evidence/Phase2CoverageTests.cs#L61) gave these results for the batch thresholds 1 and 100000. The window starts at 60 seconds and ends at 120 seconds.
+
+| Input from `R` | Loss marker from `EdgeRow` | Signal at 300 seconds |
+| --- | --- | --- |
+| Heartbeat | None | `off` |
+| Heartbeat | 90 seconds | No signal |
+| Heartbeat | 120 seconds | `off` |
+| Value 5 | 90 seconds | `on` |
+
+The marker from a different source prevented the fill value in the same window. It did not remove an observation with value 5. Keep the source, scope and time interval with each loss marker. If the source is unknown, identify all possible sources of the loss.
+
+### Property types and conflict text
+
+The [kernel](../../engine/src/Sattle.Core/Kernel.cs#L137) includes `Any`. The [ontology check](../../engine/src/Sattle.Core/Ontology.cs#L177) accepts all value types for `Any`. But [Sets](../../engine/src/Sattle.Language/Checker.cs#L775) uses [KindOfProp](../../engine/src/Sattle.Language/Checker.cs#L703) for an entity property. Its default type is `Text`. The previous source reference was for a row field.
+
+The [test for different types](evidence/Phase2OracleTests.cs#L155) gives property `g` the type `Any`. The checker rejects the integer 7 with the message `property g expects Text, found Integer`. The result shows a difference between the two type checks. It gives no evidence that the engine changed the integer to text.
+
+The [test with two text values](evidence/Phase2ConflictTextTests.cs) uses the type `Text` for all values. The first pair is `["a | b","c"]`. One batch removes the first pair and adds `["a","b | c"]`. The [engine](../../engine/src/Sattle.Runtime/Output.cs#L435) and the [reference evaluator](../../engine/tests/Sattle.Reference/Materialization.cs#L53) give the same conflict text for the two pairs. Each result ends with `a | b | c`.
+
+The two lists of values in the engine are different. The [host](../../engine/src/Sattle.Runtime/Host.cs#L712) also sends different lists. The graph stays at revision 1. The message sequence increases from 2 to 3. [The engine removes the previous conflict](../../engine/src/Sattle.Runtime/ElementLayer.cs#L445) before it adds the next conflict. Thus the text comparison did not prevent publication in this test.
+
+For the host test only, source `b` has a copy of the row type with the name `RB`. The [adapter check](../../engine/src/Sattle.Runtime/Adapters.cs#L65) rejects the same row type on the two sources. Only source `a` supplies data. Compare the lists of values directly. The conflict text is not sufficient.
