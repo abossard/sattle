@@ -310,6 +310,17 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Reference result | The result that the reference evaluator gives for specified inputs. |
 | Type check | A check that a value has a permitted type. |
 | Conformance | Agreement with specified rules. |
+| Processor core | A part of a processor that can do a sequence of instructions. |
+| Nanocore | A unit of processor use. One billion nanocores are equivalent to the use of one full processor core. |
+| Arithmetic mean | The sum of the values divided by the number of values. The number of values must be more than zero. |
+| Poll | One operation in which a collector requests data from a source. |
+| Azure Monitor | An Azure service that collects and supplies measurements and other data about resources. |
+| Azure Event Hubs | An Azure service that receives and supplies streams of events. |
+| Event hub | A stream in Azure Event Hubs. The stream can have more than one partition. |
+| UTC | Coordinated Universal Time. The letter `Z` at the end of a time identifies UTC. |
+| JSON | A text format for data. A JSON object contains names and their values. |
+| NDJSON | A text format that has one JSON value on each line. |
+| SHA-256 | A calculation that gives a digest of 256 bits for a sequence of bytes. |
 | Metric | A measurement of a specified property. |
 | Test control | An input or condition that gives a known result in a test. |
 | Source code | The text of a computer program. |

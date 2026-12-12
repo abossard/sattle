@@ -69,3 +69,13 @@ The source of an entity can differ from the source of a property.
 The journal check does not examine the seal data.
 These results change the [proposed decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions).
 Do not change the product or start Phase 3 without user approval.
+
+## Phase 3 on 12 December 2026
+
+Use [one recorded metric](research/phase-3/expected.md) and two test projections.
+The source gives the total and count for an independent calculation.
+The user gave approval for Phase 3 research and publication on main. Keep the product and repository structure unchanged.
+
+Compare the result for admitted rows with the result for all applicable evidence.
+The [Phase 2 model](research/phase-2/model.md) distinguishes these questions.
+A late withdrawal can change the second answer only.

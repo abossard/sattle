@@ -1,6 +1,15 @@
 # Sattle handoff
 
-**The coordinator completed the Phase 2 review. Do not start Phase 3 without user approval.** 12 December 2026 · [Phase 3 launch prompt](PLAN.md#start-phase-3)
+**Phase 3 is in progress.** 12 December 2026 · [Checklist](PLAN.md#phase-3-checklist)
+
+The user gave approval for Phase 3 research, commits on main and Git pushes to abossard/sattle.
+The local and GitHub branches agreed at 291761e. The previous changes have the [original digest](research/phase-0/baseline.md).
+Keep these changes separate. Do not start Phase 4.
+
+Use the [test conditions](research/phase-3/expected.md) and the first open task in the checklist.
+Check the published commits before you repeat a Git push. Do not change the product, archive or GitHub issues.
+
+## Phase 2 review
 
 The [Gemini 4 Neon review](research/phase-2/neon.md) identified six items. Commit [c43e056](https://github.com/abossard/sattle/commit/c43e0565009f5ae36ba2e987ac1eb25e9b2f9615) includes the corrections to the Phase 2 records and tests.
 A second reviewer examined the corrections. The coordinator did the tests again in a clean checkout from GitHub.

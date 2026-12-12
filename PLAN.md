@@ -118,6 +118,21 @@ Completed [offline corrections and independent recheck](research/phase-1/follow-
 | [x] | Use GitHub Copilot with [Gemini 4 Neon](research/phase-2/neon.md) to examine 222a151. | Compare each review item with the source code and the evidence. Record the result of each check. |
 | [x] | Prepare the [Phase 3 launch prompt](#start-phase-3) after the review. | Do the applicable tests in a clean checkout. Give the user the prompt. Do not start Phase 3. |
 
+## Phase 3 checklist
+
+**12 December 2026.** The user gave approval for Phase 3 only. Use the [launch prompt](#start-phase-3).
+Each task needs the result of the previous task. Independent agents can examine the inputs at the same time.
+
+| Done | Task and input | Acceptance test |
+| --- | --- | --- |
+| [x] | 3.0 Check the starting point and previous reports. | Compare 291761e with GitHub. Check c43e056, the launch prompt, the Phase 2 evidence and the previous changes. |
+| [x] | 3.1 Select one public platform observation. | Check the source history, times, fields and limits. Reproduce the collector output and identify one record by its key. |
+| [x] | [3.2](research/phase-3/expected.md) Specify the claim and the test oracle. | Commit the expected graphs and health states for all cuts before the first engine test. Use only the public input and the test conditions for the calculation. |
+| [ ] | 3.3 Replay the record and the controls. | Check the adapter, the clock and both projections. Apply each patch. Compare the graphs and health states at each common cut. Identify the first difference for each control. |
+| [ ] | 3.4 Examine the result in Canvas. | Use a browser and the local host. Check the changes, lineage, property sources, threshold and evidence limits. Record each missing item. |
+| [ ] | 3.5 Check the evidence independently. | Get a fresh review and a GitHub Copilot review with Gemini. Check each item against the source. Correct errors in the research. Identify product problems separately. |
+| [ ] | 3.6 Check the published result. | Repeat the acceptance tests in a clean checkout from GitHub. Check the links, scope, previous changes and remote commit. Update the handoff and stop for user review. |
+
 ## Session prompts
 
 ### Start Phase 3
