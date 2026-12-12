@@ -78,3 +78,36 @@ require((98/100 < .99 <= 99/100), 'ambiguous health threshold')
 require(sum([0, 100])/2 == sum([50, 50])/2 and
         rank([0, 100], .95) != rank([50, 50], .95), 'mean hides tail')
 print('missing truth, duplicate guess, lag miss, health boundary and equal-mean controls passed')
+
+
+# Pooled precision can hide complete failure for a less frequent receiver.
+def receiver_floor(labels, guesses):
+    guesses = dict(guesses)
+    actors = {a for a in labels.values() if a}
+    return min(Fraction(sum(guesses.get(k) == a for k, v in labels.items() if v == a),
+                        sum(v == a for v in labels.values())) for a in actors)
+
+
+skew = dict(enumerate(['A']*95 + ['B']*5 + [False]*100))
+one = [(k, 'A' if k < 100 else False) for k in skew]
+require(passes(score(skew, one)), 'pooled-only control should be fooled')
+require(receiver_floor(skew, one) == 0, 'minority receiver failure')
+balanced = dict(enumerate(['A', 'B']*50 + [False]*100))
+require(receiver_floor(balanced, one) == 0 and not passes(score(balanced, one)), 'alternate receiver')
+require(receiver_floor(balanced, balanced.items()) == 1, 'perfect alternate receiver')
+
+# 100 known positives, 98 negatives, 2 missing. Compare against an adverse
+# *upper* bound for the comparator, not a second lower bound.
+panel = dict(enumerate(['A']*100 + [False]*98 + [None]*2))
+g = [(i, 'A' if i < 99 else False) for i in panel]
+baseline = [(i, 'A' if i < 93 or i >= 198 else False) for i in panel]
+lower_g = score(panel, g)['recall']
+naive = lower_g - score(panel, baseline)['recall']
+safe = lower_g - Fraction(93+2, 100+2)
+require(naive == Fraction(6, 102) and safe == Fraction(4, 102), 'incorrect paired bound')
+for a in [False, 'A']:
+    for b in [False, 'A']:
+        full = {**panel, 198: a, 199: b}
+        require(score(full, g)['recall'] - score(full, baseline)['recall'] >= safe, 'unsafe contrast')
+require(safe < Fraction(1, 20) <= naive, 'spurious comparative pass')
+print('pooled-only trap caught, minority recall 0, paired gain floor', safe, 'instead of', naive)

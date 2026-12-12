@@ -2,6 +2,7 @@
 from copy import deepcopy
 from collections import Counter
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import json
 import sys
 
@@ -13,6 +14,7 @@ import collect
 
 T = '2026-12-12T00:00:00Z'
 Q = json.loads((LAB / 'streams.json').read_text())[0]
+LOG = json.loads((LAB / 'recordings/app-requests.ndjson').read_text().splitlines()[0])
 
 
 def env(src, payload, key, seq=0, **meta):
@@ -25,7 +27,7 @@ def convert(items):
 
 
 def poll(response):
-    rows, state = collect.poll(Q, collect.Cursor(None, {}), T, response)
+    rows, state = collect.poll(Q, collect.Cursor(None, {}), LOG["capturedAt"], response)
     return dict(rows=rows, state=repr(state))
 
 
@@ -59,7 +61,9 @@ def assignment(role):
 
 
 def empty():
-    return dict(tables=[dict(name='PrimaryResult', columns=[dict(name='_position', type='datetime')], rows=[])])
+    response = deepcopy(LOG['response'])
+    response['tables'][0]['rows'] = []
+    return response
 
 
 def partial(r):
@@ -131,7 +135,7 @@ loss('reply-known', [False, None], lambda w: [flow(reply=w)], lambda w: w is not
 loss('role', ['R', 'S'], lambda w: [assignment(w)], str)
 loss('overflow', [0, 1], lambda w: [marker('dropped', 1, reason='queue-full', count=1)] * w, int)
 loss('empty-log', [empty(), partial(empty())], lambda w: w, lambda w: 'error' in w, poll)
-record = json.loads((LAB / 'recordings/app-requests.ndjson').read_text().splitlines()[0])['response']
+record = LOG['response']
 loss('nonempty-log', [record, partial(record)], lambda w: w, lambda w: 'error' in w, poll)
 prefix = [pod(), marker('watch-expired', 1), marker('relist-start', 2)]
 loss('relist', ['end', 'failed'], lambda w: prefix + [
@@ -142,8 +146,35 @@ pair('loss-report', [1, 2], lambda w: [env('hubble', dict(time=T, lost_events=di
 replacement = convert(prefix + [pod('v', seq=3), marker('relist-end', 4, count=1)])
 if [r['payload'].get('values', {}).get('uid') for r in replacement] != ['u', 'v']:
     raise AssertionError('expected both UID upserts and no delete')
+deleted = env('kubernetes-watch', dict(type='DELETED', object=dict(pod(seq=1)['payload'], kind='Pod')),
+              'DELETED/Pod/u/2', 2, cluster='c')
+with_delete = convert([pod(), deleted, pod('v', seq=3)])
+if not (len(with_delete) == 3 and with_delete[1]['payload'].get('deleted')):
+    raise AssertionError('explicit watch deletion must yield a tombstone')
+# Verify the written boundary and the empty stream, without retaining raw input.
+writer_cases = 0
+for result in results:
+    if not isinstance(result['native'][0], list):
+        continue
+    writer_cases += 1
+    streams = []
+    with TemporaryDirectory() as d:
+        src = Path(d) / 'in'
+        src.mkdir()
+        for i, native in enumerate(result['native']):
+            dst = Path(d) / str(i)
+            (src / 'fixed.ndjson').write_text(''.join(json.dumps(e) + '\n' for e in native))
+            capture.main([str(src), str(dst)])
+            data = (dst / 'fixed.ndjson').read_bytes()
+            if [json.loads(line) for line in data.splitlines()] != result['retained'][i]:
+                raise AssertionError(('serialized records', result['case']))
+            streams.append(data)
+    if (streams[0] == streams[1]) != result['retained_equal']:
+        raise AssertionError(('byte equality', result['case']))
+if writer_cases != 15:
+    raise AssertionError(writer_cases)
 if '--dump' in sys.argv:
-    print(json.dumps(dict(pairs=results, replacement=replacement), indent=2, sort_keys=True))
+    print(json.dumps(dict(pairs=results, replacement=replacement, with_delete=with_delete), indent=2, sort_keys=True))
 else:
     for r in results:
         print(r['case'], r['native_equal'], r['retained_equal'], r['truth'])

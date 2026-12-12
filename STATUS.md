@@ -15,10 +15,8 @@ The clean default engine tests passed 1,511 and skipped two Cosmos cases. Canvas
 
 ## Phase 1
 
-[1.1–1.4](PLAN.md#phase-1-checklist) and [1.5](research/phase-1/experiment.md) accepted. The full [candidate](research/phase-1/sample.md) has different manifest and release pins. Verified ten public Linux/amd64 image identities and reproduced the decoder collision. Independent ground truth, blinding and operating measurements remain future tests.
-
-The [preregistration](research/phase-1/protocol.md) and [shortcut controls](research/phase-1/evidence/scoring.py) are candidates for independent challenge. All numerical gates are research choices. No deployment results.
+Verified [1.1–1.6](PLAN.md#phase-1-checklist). Two fresh auditors reviewed 5179a90. The [replacement replay](research/phase-1/pairs.md#when-a-replacement-loses-its-uid-in-the-graph) and [revised scoring](research/phase-1/protocol.md) preserve the challenges. Generic deployment accuracy and independent truth acquisition remain unmeasured.
 
 ## Next action
 
-Conduct the independent review required by 1.6–1.7. Replay from a clean archive, resolve findings and verify publication. Preserve unrelated changes. Stop after Phase 1.
+Record the audit and dispositions, verify an isolated replay, links, scope and publication, then close 1.7. Preserve unrelated edits. No live or product work.

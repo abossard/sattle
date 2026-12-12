@@ -33,6 +33,7 @@ if expose(variant, mapping) != base or lift(base) != {(4, 3, 1)}:
     raise AssertionError('disallowed input changed the projection or lift failed')
 if lift(expose(fixture, {1: 1, 2: 2, 3: 3, 4: 4})) != {(1, 2, 1)}:
     raise AssertionError('identity permutation')
+variant['declarations'] = ['answer']
 variant['attempts'].clear()
 if lift(expose(variant, mapping)):
     raise AssertionError('declarations alone gave attempts')

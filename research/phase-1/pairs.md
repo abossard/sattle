@@ -8,7 +8,7 @@
 
 Run `python3 -B research/phase-1/evidence/pairs.py` from the repository root. Add `--dump` for both hidden worlds, complete ordered observations, retained outputs, truth, extra evidence and comparisons. The [source](evidence/pairs.py) is the compact fixture. No cloud, private captures or generated data needed. Python 3.15.3 produced **10 equal at both boundaries, eight distinguished before conversion only, two distinguished at both**. Each has unequal target values. A mismatch stops the check.
 
-N means all permitted fields in the stated observation, including the supplied envelope when present. R means the entire output of [capture.convert](../../lab/collector/capture.py#L484) in supplied order, or [collect.poll](../../lab/collector/collect.py#L99) with the same fresh cursor including its next state. The queue, RTT and fallback examples have an explicit abstract native schema and identity retention, since these channels have no corresponding configured converter. They are mathematical witnesses, never claimed live schemas. All times, identifiers, markers and assignments in the reduced envelopes are synthetic except the public scrubbed response used for the nonempty query. Excluded sources, common prior state, schedule and scope are fixed. No comparison hides a differing permitted field. Treat UUIDs as observation IDs assignable identically in alternate histories, without equating two different events in one history. Python compares parsed data, not JSON whitespace.
+N means all permitted fields in the stated observation, including the supplied envelope when present. R means only the ordered records written to a single fixed output stream by [capture.py](../../lab/collector/capture.py#L529), or the output of [collect.poll](../../lab/collector/collect.py#L99) including its next cursor from the same fresh state. In particular [convert](../../lab/collector/capture.py#L484) yields (native envelope, rows). The test concatenates the rows as the writer does. The iterator itself retains the original envelope and distinguishes all six capture-path conversion losses. No input grouping, separate raw archive, file-name side channel or collector logs reach this R. The queue, RTT and fallback examples have an explicit abstract native schema and identity retention, since these channels have no corresponding configured converter. They are mathematical witnesses, never claimed live schemas. All times, identifiers, markers and assignments in the reduced envelopes are synthetic except the public scrubbed response, schema and original poll start used in the log tests. Excluded sources, common prior state, schedule and scope are fixed. No comparison hides a differing permitted field. Treat UUIDs as observation IDs assignable identically in alternate histories, without equating two different events in one history. The first comparison uses parsed data. A second check writes both native streams of each of the 15 capture cases through capture.main in scratch directories. All parsed records match and all 15 byte comparisons agree with R (13 equal, two distinct).
 
 ## Equal at N and R
 
@@ -41,3 +41,30 @@ The restricted pairs do **not** prove each target unknowable from every union of
 | observed-uid, loss-report · controls | Direct UID u vs v survives. Direct Hubble lost_events count 1 vs 2 survives. A rule can distinguish these if fields reach the projection. Avoid claiming that all identity or all loss information is erased. |
 
 A counterexample to an assumption about information is distinct from a counterexample to a running rule. The examples run actual conversion where available. They make no claim that the default engine admits the resulting schema, that the competing worlds occur with equal frequency, or that a cloud capture reproduced the synthetic executions.
+
+## When a replacement loses its UID in the graph
+
+A separate engine check follows the replacement to the tutorial master. Two receipts keep their distinct UIDs through conversion. Both describe the same cluster, namespace and pod name. Without reconciliation of the complete relist there is no withdrawal of u. At master revision 1 the Pod carries u. At revision 2 the same entity loses uid while keeping ready=true. The CLI reports **one property conflict, zero rejected records**. As a control give the converter an explicit watch deletion between versions. The master then removes the Pod and recreates the same graph ID at revision 3 with uid v, zero conflicts. This is an observed difference under these two histories. It demonstrates neither a live watch failure nor conformance of other spaces.
+
+From the repository root, use a disposable copy and SDK 11.0.101. The reduced test omits the Namespace object, leaving an absent namespace reference in both histories. The contested property is written by [podNodes](../../engine/tutorial/tutorial.ingest.gkql.json#L595).
+
+```sh
+d=$(mktemp -d)
+python3 -B research/phase-1/evidence/pairs.py --dump > "$d/pairs.json"
+git archive d6d5b40 engine | tar -x -C "$d"
+cd -P "$d"
+dotnet build engine/src/Sattle.Cli -c Release
+for k in replacement with_delete
+do
+  mkdir "$k"
+  jq -c --arg k "$k" '.[$k][]' pairs.json > "$k/rows.ndjson"
+  dotnet engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll replay "$k" \
+    --defs engine/tutorial --space azureTutorial --chunk 1 --out "out-$k"
+  jq -c '.edits[] | select(.kind=="entity") | [.id,.after.properties]' "out-$k/master.patches.ndjson"
+  jq '.extent.entities' "out-$k/master.final.snapshot.json"
+done
+```
+
+Both histories use entity `e:yvbw4mjjtsj3rlltnyhrp656tg`. The reported state digests were `e3fce07b6e0fdd2d0a6bc00ccfb4bd284d1113ae97282f2c4d92ddc016963930` and `77a59d6510eca9ebaef0c420838b18a92662257b652f17c4bafa5f4cc83f710c` respectively.
+
+[Pod properties](../../engine/tutorial/tutorial.module.gkql.json#L122) declare uid without the optional flag. Repeat with `--chunk 50` in clean output directories. The conflict counts and respective digests match the first runs but both histories now have one initial master patch. A consumer of these patches alone cannot recover the intermediate removal and reappearance. The graph ID describes the name slot. The UID identifies its occupant.
