@@ -96,7 +96,7 @@ Completed [offline corrections and independent recheck](research/phase-1/follow-
 
 ## Phase 2 checklist
 
-**Authorized 2026-12-12. Research only.** Work from the [receipt](research/phase-2/README.md). Independent investigations may overlap. Accept in row order, each after the preceding row. Preserve the historical prompts. No changes to product code, layout or live services.
+**Completed 2026-12-12. Research only.** Work from the [receipt](research/phase-2/README.md). Independent investigations may overlap. Accept in row order, each after the preceding row. Preserve the historical prompts. No changes to product code, layout or live services.
 
 | Done | Outcome | Inputs and acceptance test |
 | --- | --- | --- |
@@ -106,7 +106,9 @@ Completed [offline corrections and independent recheck](research/phase-1/follow-
 | [x] | [2.3](research/phase-2/runtime.md) Challenge the engine and its reference | Compare generated histories with an independent recomputation at shared cuts. Vary orders, duplicates, batches, late changes, withdrawals and clocks. Preserve minimal discrepancies and the exact extent of agreement. |
 | [x] | [2.4](research/phase-2/publication.md) Check delivery and explanation | Reconstruct published changes, challenge support loss, replay, restart and catch-up against independent expectations. Locate the first irrecoverable distinction and test repair boundaries. |
 | [x] | [2.5](research/phase-2/README.md) Reconcile and rank | Tie each disputed law to source locations, observations, a reproducible check, impact and recommended resolution. Separate mathematical, implementation and workload claims. Rank decisions for review. |
-| [ ] | 2.6 Audit and stop | Audit candidate 2e2fbe6 with fresh independent, Rubber Duck and MAI Code 2 reviews. Resolve or bound objections including host deduplication, correction admission and cursor ties, rerun from a clean GitHub checkout, check links, scope, remote and handoff. Stop for user review. |
+| [x] | [2.6](research/phase-2/audit.md) Audit and stop | Audit candidate 2e2fbe6 with fresh independent, Rubber Duck and MAI Code 2 reviews. Resolve or bound objections including host deduplication, correction admission and cursor ties, rerun from a clean GitHub checkout, check links, scope, remote and handoff. Stop for user review. |
+
+**Review boundary.** Phase 2 ends here. The [ranked decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions) await user review. Phase 3 is unstarted and requires separate authorization.
 
 ## Session prompts
 

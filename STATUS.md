@@ -1,12 +1,24 @@
 # Sattle handoff
 
-**Phase 2 in progress, 2026-12-12.** [Checklist](PLAN.md#phase-2-checklist) · [Research](research/phase-2/README.md)
+**Phase 2 complete, 12 December 2026. Stopped for user review.** [Ranked decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions) · [Model](research/phase-2/model.md) · [Audit](research/phase-2/audit.md) · [Checklist](PLAN.md#phase-2-checklist)
 
-Verified through [2.5](research/phase-2/README.md). [Ranked decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions) are proposals. Audit 2.6 is underway at 2e2fbe6. Fresh checks exposed policy freezing, order-dependent handling of equally timestamped conflicts and a second pagination failure even at a fixed cut. Both external reviews returned. Adapter, host and client challenges reproduced. Next, verify the final additions from GitHub and record dispositions before review. On interruption check GitHub main, local HEAD and the unrelated diff against the receipt. Inspect the last commit touching STATUS.md before retrying publication. Research only, stop after audit for user review.
+A corrected relist distinguishes pod generations. Its empty middle revision can be an artifact of batching. The one-ID oracle matched 2,550 consumed boundaries. A joined result can survive an on-time withdrawal, and a claim can stay unchanged while its supporting records change. Neither a matching graph digest nor evaluator agreement proves a correct explanation.
 
-## Phase 1 and authorized offline follow-up · [Results](research/phase-1/README.md) · [Audit](research/phase-1/audit.md) · [Checklist](PLAN.md#phase-1-checklist) · [Evidence](EVIDENCE.md)
+## Phase 2 checkpoint
 
-Static rules can recover bounded facts. Even complete Azure-side observations can leave a user's outcome unknown. Ten pairs refute exact answers at their stated boundaries. Eight further distinctions disappear in conversion. How useful a generic deployment is remains an empirical question.
+| Revision | Evidence |
+| --- | --- |
+| 69ddfcd → ffd08f1 | [Starting receipt](research/phase-2/README.md#starting-receipt). GitHub main verified. Preserve the unrelated 473 deletions and 23 modifications. |
+| 8adeac7 → 2e2fbe6 | [Pod matrix](research/phase-2/replacement.md), [model](research/phase-2/model.md), [runtime](research/phase-2/runtime.md), [publication](research/phase-2/publication.md) and published review candidate. |
+| e4d1ee2 → e25c8b0 → 81a3f90 | [Audit corrections and clean GitHub checks](research/phase-2/audit.md#coordinator-verification-from-github), including Rubber Duck and MAI Code 2 challenges. The final handoff changes documentation only. |
+
+**Next action.** Review the five proposed decisions, starting with generation identity and the cut at which an assertion is justified. No implementation or Phase 3 work is authorized. To resume, verify branch and remote, resolve this handoff with `git log -1 --format=%H -- STATUS.md`, compare with `git ls-remote origin refs/heads/main` and verify the [unrelated diff](research/phase-2/README.md#starting-receipt). If interrupted during publication, check ancestry before retrying. Do not repeat archive or issue operations. [Reproduction commands](research/phase-2/README.md#reproduce-by-question) require a full Git clone.
+
+## Phase 1 and authorized offline follow-up
+
+[Results](research/phase-1/README.md) · [Audit](research/phase-1/audit.md) · [Checklist](PLAN.md#phase-1-checklist) · [Evidence](EVIDENCE.md)
+
+Static rules can recover bounded facts. Even complete Azure-side observations can leave a user's outcome unknown. Ten pairs refute exact answers at their stated boundaries. Eight further distinctions disappeared in the original conversion. How useful a generic deployment is remains an empirical question.
 
 ### Offline corrections
 

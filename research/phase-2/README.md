@@ -1,6 +1,6 @@
 # Reconciling Sattle
 
-Phase 2 · 12 December 2026 · [Plan](../../PLAN.md#phase-2-checklist)
+Phase 2 · 12 December 2026 · [Plan](../../PLAN.md#phase-2-checklist) · [Independent audit and corrections](audit.md)
 
 **Sattle can maintain a graph correctly while losing what an operator needs to justify it.** Two histories can have equal graphs and different answers after the same withdrawal. Even a fully reconstructed graph can refer to a name instead of a lifetime, or describe forwarding without establishing delivery.
 
