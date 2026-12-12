@@ -9,7 +9,8 @@ Keep these changes separate. Do not start Phase 4.
 Commit fbe054a gives the [expected results](research/phase-3/expected.md) before the engine test.
 [The replay](research/phase-3/README.md) agreed at all 16 cuts for admitted rows.
 Two results differed for valid late evidence. Canvas did not show a loss marker or the lineage of a removed Signal at a previous revision.
-Continue with the independent review and the tests in a clean checkout.
+The tests passed in a clean checkout of 15f4c1b from GitHub.
+Continue with the [review and additional tests](research/phase-3/audit.md). Repeat the tests after the corrections.
 Check the published commits before you repeat a Git push. Do not change the product, archive or GitHub issues.
 
 ## Phase 2 review

@@ -185,6 +185,9 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Rule | An instruction that tells the engine how to get a result from input data. |
 | Static rule | A rule that the investigator sets before the test. The rule stays the same during the test. |
 | Projection | A calculation that uses rules to make a graph from inputs. |
+| GKQL module | A set of GKQL definitions with a name and a version. |
+| Row weight | An integer that gives the number of occurrences of a row or the change to that number. A negative change removes occurrences. |
+| Partial window | A window for which a loss marker identifies a possible gap in the evidence. |
 | GKQL | The language for Sattle projection definitions. |
 | Operator | One calculation in a projection. A join is an example. |
 | Port | The input or output connection of an operator or a projection. |
