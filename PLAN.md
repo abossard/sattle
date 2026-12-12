@@ -105,7 +105,7 @@ Completed [offline corrections and independent recheck](research/phase-1/follow-
 | [x] | [2.2](research/phase-2/model.md) Define a single model | Use 2.1, core proofs, Phase 1 predicates and primary literature. State admissibility, equality, time, coverage, conflicts, provenance, policy and recovery. Prove conditional laws and identify countermodels. |
 | [x] | [2.3](research/phase-2/runtime.md) Challenge the engine and its reference | Compare generated histories with an independent recomputation at shared cuts. Vary orders, duplicates, batches, late changes, withdrawals and clocks. Preserve minimal discrepancies and the exact extent of agreement. |
 | [x] | [2.4](research/phase-2/publication.md) Check delivery and explanation | Reconstruct published changes, challenge support loss, replay, restart and catch-up against independent expectations. Locate the first irrecoverable distinction and test repair boundaries. |
-| [ ] | 2.5 Reconcile and rank | Tie each disputed law to source locations, observations, a reproducible check, impact and recommended resolution. Separate mathematical, implementation and workload claims. Rank decisions for review. |
+| [x] | [2.5](research/phase-2/README.md) Reconcile and rank | Tie each disputed law to source locations, observations, a reproducible check, impact and recommended resolution. Separate mathematical, implementation and workload claims. Rank decisions for review. |
 | [ ] | 2.6 Audit and stop | Commission fresh independent, Rubber Duck and MAI Code 2 reviews of committed evidence. Resolve or bound objections, rerun from a clean GitHub checkout, check links, scope, remote and handoff. Stop for user review. |
 
 ## Session prompts

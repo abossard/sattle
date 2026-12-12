@@ -10,6 +10,7 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 * **Conditional laws and finite checks.** [One model](research/phase-2/model.md) defines input equality, a closure condition for joins, the patch domain and checkpoint sufficiency. 35,280 prefix and 729 policy comparisons in a synthetic fragment.
 * **Measured and refuted.** [Incremental and reference comparisons](research/phase-2/runtime.md) passed bounded conflict checks but shared stale join and tied aggregate failures. The trace, reference and numeric edge cases have different failure domains.
 * **Measured and fault-injected.** [Host and Canvas](research/phase-2/publication.md) show invisible changes in support, mixed pages, a history change and a deliberately mismatched seal. Memory and SQLite controls passed.
+* **Synthesis for review.** [Ranked discrepancies](research/phase-2/README.md#discrepancies-and-proposed-decisions) link the laws to implementation evidence and limits.
 
 ## Offline follow-up on 2026-12-12
 
