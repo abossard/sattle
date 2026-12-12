@@ -47,3 +47,4 @@ For future decisions, record the date, choice, reason, affected work and link to
 | Decision | Reason and evidence |
 | --- | --- |
 | Accept the user's authorization for Phase 2 research and publication on main. Freeze implementation claims at [69ddfcd](research/phase-2/README.md#starting-receipt) unless explicitly historical. | Supersedes the post-correction pause for this investigation only. Scope excludes product redesign, moves, live Azure and subsequent phases. |
+| Compare histories at the ends of complete receipt groups for source claims. Retain every actual publication for delivery and scoring questions. | [The empty intermediate revision](research/phase-2/replacement.md) splits one relist into two edits. A final digest hides both that distinction and loss status. This sets a research comparison boundary only. |

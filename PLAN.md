@@ -101,7 +101,7 @@ Completed [offline corrections and independent recheck](research/phase-1/follow-
 | Done | Outcome | Inputs and acceptance test |
 | --- | --- | --- |
 | [x] | 2.0 Verify the starting point | User approval, Git and both prior investigations including audits and follow-up. Match 69ddfcd on GitHub, protect the unrelated diff and replay the five Phase 1 checks. |
-| [ ] | 2.1 Resolve the pod example | Compare b48a6af and 69ddfcd on identical receipts. Assert retained rows, identities, edits, explanations and missing intervals for explicit deletion, complete and interrupted relists, chunks 1 and 50. |
+| [x] | [2.1](research/phase-2/replacement.md) Resolve the pod example | Compare b48a6af and 69ddfcd on identical receipts. Assert retained rows, identities, edits, explanations and missing intervals for explicit deletion, complete and interrupted relists, chunks 1 and 50. |
 | [ ] | 2.2 Define a single model | Use 2.1, core proofs, Phase 1 predicates and primary literature. State admissibility, equality, time, coverage, conflicts, provenance, policy and recovery. Prove conditional laws and identify countermodels. |
 | [ ] | 2.3 Challenge the engine and its reference | Compare generated histories with an independent recomputation at shared cuts. Vary orders, duplicates, batches, late changes, withdrawals and clocks. Preserve minimal discrepancies and the exact extent of agreement. |
 | [ ] | 2.4 Check delivery and explanation | Reconstruct published changes, challenge support loss, replay, restart and catch-up against independent expectations. Locate the first irrecoverable distinction and test repair boundaries. |

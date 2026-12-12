@@ -6,6 +6,8 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Starting receipt and public reproduction](research/phase-2/README.md#starting-receipt) · 69ddfcd · 2026-12-12
 
+* **Measured and refuted.** [20 replacement replays and 12 additional CLI controls](research/phase-2/replacement.md) distinguish receipt from row boundaries. Equal written data can conceal different binding state. Tied capture order changes attribution.
+
 ## Offline follow-up on 2026-12-12
 
 [Independent challenge and fixes](research/phase-1/follow-up.md) · [Product revision](https://github.com/abossard/sattle/commit/54a3fe873c5bbce9ed7e902f3441c508215ebc67)
