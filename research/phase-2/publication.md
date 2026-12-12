@@ -31,6 +31,10 @@ Pinning the cut is necessary here and still insufficient. A fresh reviewer added
 
 At limit 500 put that tie on the last master Item. No updates occur between requests. One unpaged response has 501 sources. The [Canvas client](evidence/publication/publication.test.ts#L63) with both host pages returns 500, sourceCount 501, complete true and next null. Use a cursor ordering that separates all distinct source tuples, including graph and kind, and verify counts. Counting alone still misses the mixed-cut example above.
 
+### A third failure at the client limit
+
+A [client-only control](evidence/publication/publication.test.ts#L76) supplies synthetic, uniquely ordered sources with valid next cursors. At 10,001 sources, [EngineSource](../../canvas/src/source/engine.ts#L364) reads 20 pages of 500, returns 10,000 with sourceCount 10,001, complete true and next null. This tests a client cap independently of host page generation. A bounded display should preserve a continuation or explicit truncation. No measured production cardinality follows.
+
 ## Restart, retention and reconnect
 
 * **Normal restart passed.** On an in-memory durable store and a closed and reopened SQLite file, seal the left prefix before −A1. Restart after −A1. Both the normal seal plus one journal entry and full verification replaying three entries matched the uninterrupted public observations. The additional −B1 distinguished retained support from a snapshot-only reconstruction. [Host open](../../engine/src/Sattle.Runtime/Host.cs#L399) separates those paths.
@@ -42,7 +46,7 @@ These probes exercise the real host and source classes. No real socket, browser,
 
 ## Reproduction
 
-From a full Git checkout with SDK 11.0.101, Node 26.15.0 and cached locked dependencies, run in Bash. Remove `--offline` for npm if public registry access is needed. Only the scratch export is built. The host checks above passed, then 122 Canvas tests passed including three counterexamples and existing source and stream controls.
+From a full Git checkout with SDK 11.0.101, Node 26.15.0 and cached locked dependencies, run in Bash. Remove `--offline` for npm if public registry access is needed. Only the scratch export is built. The host checks above passed, then 123 Canvas tests passed including four counterexamples and existing source and stream controls.
 
 ```sh
 set -euo pipefail

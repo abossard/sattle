@@ -1,6 +1,7 @@
 // Copy into tests/Sattle.Differential in a disposable engine export.
 // These checks pin observations, including known limitations. A correction can make them fail.
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Sattle.Core;
 using Sattle.Reference;
 using Sattle.Runtime;
@@ -161,6 +162,26 @@ public class Phase2OracleTests
             }
         }
         Console.WriteLine("same JSON, same two rows, both evaluators: (A,2) becomes absent combination (B,2)");
+    }
+
+    [Fact]
+    public void MixedKindsCannotReachThisCheckedConflict()
+    {
+        // Review challenge. Can the same printed "7" conceal two typed alternatives?
+        var files = Worlds.Files("conflicting-fragments").Select(f => {
+            var doc = JsonNode.Parse(f.Text)!;
+            if (f.Path == "w.module.gkql.json")
+                doc["entities"]![0]!["properties"]![1]!["type"] = "Any";
+            if (f.Path == "w.ingest.gkql.json")
+            {
+                var verbs = doc["verbs"]!;
+                verbs[1]!["target"]!["nodes"]![0]!["props"]!["g"] = new JsonObject { ["lit"] = "7" };
+                verbs[3]!["target"]!["nodes"]![0]!["props"]!["g"] = new JsonObject { ["lit"] = 7 };
+            }
+            return f with { Text = doc.ToJsonString() };
+        }).ToArray();
+        var refusal = Assert.Throws<InvalidOperationException>(() => EngineRun.Load(files));
+        Assert.Contains("property g expects Text, found Integer", refusal.Message);
     }
 
     [Fact]

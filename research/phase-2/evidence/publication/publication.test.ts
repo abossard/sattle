@@ -72,3 +72,28 @@ it("loses one graph's source at a fixed cut when the cursor keys tie", async () 
     expect(result!.sources).toHaveLength(500);
   } finally { src.dispose(); }
 });
+
+// Synthetic pages isolate the client cap, independent of the server's ordering.
+it("stops after twenty pages while a source remains", async () => {
+  let calls = 0;
+  const sources = Array.from({length: 10001}, (_, i) => ({
+    ...data.page1.sources[0], element: "e:" + String(i).padStart(5, "0"),
+  }));
+  const src = new EngineSource(BASE, {
+    fetch: async url => {
+      const params = new URL(String(url)).searchParams;
+      const start = 500 * calls++;
+      expect(params.get("limit")).toBe("500");
+      expect(params.get("after")).toBe(start ? "i\u001f" + sources[start - 1].element : null);
+      const page = sources.slice(start, start + 500);
+      return Response.json({ ...data.page1, sources: page, sourceCount: "10001", contributions: "10001",
+        next: start + page.length < sources.length ? "i\u001f" + page.at(-1)!.element : null });
+    },
+  });
+  try {
+    const result = await src.lineage("rolled", data.page1.element);
+    expect(calls).toBe(20);
+    expect(result).toMatchObject({ complete: true, sourceCount: "10001", next: null });
+    expect(result!.sources).toHaveLength(10000);
+  } finally { src.dispose(); }
+});

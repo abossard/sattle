@@ -12,6 +12,7 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 * **Measured and fault-injected.** [Host and Canvas](research/phase-2/publication.md) show invisible changes in support, mixed pages, a history change and a deliberately mismatched seal. Memory and SQLite controls passed.
 * **Synthesis for review.** [Ranked discrepancies](research/phase-2/README.md#discrepancies-and-proposed-decisions) link the laws to implementation evidence and limits.
 * **Independent additions.** [Policy withdrawal](research/phase-2/runtime.md#withdrawing-a-policy-after-a-window-leaves-memory) can leave a stale transition. [At one fixed cut](research/phase-2/publication.md#a-second-failure-without-concurrent-change) the cursor can skip a different graph's contribution.
+* **External challenges.** [Host deduplication and signed correction](research/phase-2/runtime.md#adapter-and-host-challenges-from-the-external-review) reproduced. A proposed mixed-type collision failed to pass checking. [The client cap](research/phase-2/publication.md#a-third-failure-at-the-client-limit) can hide a continuation.
 
 ## Offline follow-up on 2026-12-12
 
