@@ -1,0 +1,66 @@
+[
+  {
+    "image": "ghcr.io/azure-samples/aks-store-demo/makeline-service:2.2.0",
+    "index": "sha256:807f651de8a294d5288d49c8f0b3332f1241be292335056aa3215925a35d37de",
+    "linux_amd64": "sha256:629d616e19cf9cf8a9ccd5d4a3c31e49e4353c2b53b347115ae1006cf2edf3e1",
+    "provenance": "sha256:d8e88fae11e559f2c0526aee1d30c2a1818894da6c0d0a1c592cd3257c647813",
+    "revision": "fca8fe76b1763e1375f739d345f38c102bb39b96"
+  },
+  {
+    "image": "ghcr.io/azure-samples/aks-store-demo/order-service:2.2.0",
+    "index": "sha256:c44632ea9eaa847de390ff3cf5c99c203951720b8373480038b9a0f22d802ee9",
+    "linux_amd64": "sha256:22d6fd5cff6aceafd21fa9f4b4385a430e3c38f54a120f63aae97daedf24525e",
+    "provenance": "sha256:78d37ed6dd0c8c5886eb86a50284f8e1a3fade47506c8486e857cafafa3f398b",
+    "revision": "fca8fe76b1763e1375f739d345f38c102bb39b96"
+  },
+  {
+    "image": "ghcr.io/azure-samples/aks-store-demo/product-service:2.2.0",
+    "index": "sha256:4843934ec03808540fd73b5e94628eac4a0c21d216528c6b14aab9b4b17ac13b",
+    "linux_amd64": "sha256:cb611eae9c0f43498bddb339885e2f7c0452d1504a6a9158fb178279b0507394",
+    "provenance": "sha256:f9dc5a280fc551a30daa6bc2a06e358a300c70360396dcb92e92246641833431",
+    "revision": "fca8fe76b1763e1375f739d345f38c102bb39b96"
+  },
+  {
+    "image": "ghcr.io/azure-samples/aks-store-demo/store-admin:2.2.0",
+    "index": "sha256:180c15a7a5291629254916cdfb23a344fbf4eecd2ed9265accbc7c3157fbce8e",
+    "linux_amd64": "sha256:b64e7874742e8eca049586d9bd67c69010bd1cd9c2dba84158751fceb420e69b",
+    "provenance": "sha256:42cc164329c955960e9f876f2055f3a6231056d1e67b15c41de7d57a79d15203",
+    "revision": "fca8fe76b1763e1375f739d345f38c102bb39b96"
+  },
+  {
+    "image": "ghcr.io/azure-samples/aks-store-demo/store-front:2.2.0",
+    "index": "sha256:90b5ffc221df78403e3e118f4b05fa58809b583c30f339c3a0d9aa65b38d5ea8",
+    "linux_amd64": "sha256:2f587e620fcee69f8fd1b319e5de3a4c5d84f3c432ddbf849710105271ba48ee",
+    "provenance": "sha256:064d7c2742363a3ecd1ed10cbb1127212572577e7ff2aa2ab869ae574cdcb008",
+    "revision": "fca8fe76b1763e1375f739d345f38c102bb39b96"
+  },
+  {
+    "image": "ghcr.io/azure-samples/aks-store-demo/virtual-customer:2.2.0",
+    "index": "sha256:02d4385ec1669b0afd14576c16db57dad149d7b3695e968a934da720812cead8",
+    "linux_amd64": "sha256:515105c25bb5cde983dca9c6f0aa10549b68902d3d3547136f5fd7373ea3d3e9",
+    "provenance": "sha256:b0abe803299c4318a9851ede0cde1c317ef123d7600e70ef8d5bc3f4a123d1fe",
+    "revision": "fca8fe76b1763e1375f739d345f38c102bb39b96"
+  },
+  {
+    "image": "ghcr.io/azure-samples/aks-store-demo/virtual-worker:2.2.0",
+    "index": "sha256:2c07e7fdadc2806c44016ec1e90a0d006727b406a4f64b36c07bc14fa764072b",
+    "linux_amd64": "sha256:198f27365c381fc0cf854fb9c1e4ebc886b9190f98cec6caaea20b14a082ac9d",
+    "provenance": "sha256:0a0c881d253ab928b0fd04096d17cae489af2728fa8a7f312dfa0a3d2b3ae94e",
+    "revision": "fca8fe76b1763e1375f739d345f38c102bb39b96"
+  },
+  {
+    "image": "ghcr.io/documentdb/documentdb/documentdb-local:pg17-0.112.0",
+    "index": "sha256:6aafe73e0d4594655c33b982898de277b58787cce7079bb3c2b69cd93a6353d8",
+    "linux_amd64": "sha256:7217b1dfcd2fd8b97e1a15153ff90e838b382bc4b33bf5d33d89b6f094b12f7a"
+  },
+  {
+    "image": "docker.io/library/rabbitmq:4.3.2-management-alpine",
+    "index": "sha256:0753b75ce99094c385483d89449d532a0544fb85e4942a478b21cc497ab66d33",
+    "linux_amd64": "sha256:efd61e50b9d87c25f77f377df3dac3c4467bfb96473c9c1b02b5d94cd0dbedd6"
+  },
+  {
+    "image": "docker.io/library/busybox:1.37.0",
+    "index": "sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec",
+    "linux_amd64": "sha256:66a6306db78bf2dbf3487f293aa8d6990d8e506fdffab9cc43fe422becf886e4"
+  }
+]

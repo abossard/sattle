@@ -12,6 +12,7 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 | Measured and documented | 353 plugin readings from 19 scrubbed responses gave 206 rows. All 834 selected local drops have missing reply status. | [1.2 sources and commands](research/phase-1/sources.md). Neither a loss rate nor a packet join. |
 | Refutation and controls | Ten equal-input pairs with unequal answers, eight distinctions erased by conversion, two controls retained. An external display stall can leave the full Azure execution unchanged. | [1.3 comparisons](research/phase-1/pairs.md). Restricted pairs apply only at their stated boundary. |
 | Executable specification | 18 cut answers, duplication and reordering controls. Dropping late events first changes cut 7. | [1.4 hand trace](research/phase-1/time.md). Strong coverage is synthetic. Runtime probes repeated separately. |
+| Source, experiment and proposal | The full sample consumes via makeline, has conflicting status semantics and can reuse order IDs. | [Pins and Go test](research/phase-1/sample.md), [isolation and truth plan](research/phase-1/experiment.md). No live observations. |
 
 ## Phase 0 research results
 

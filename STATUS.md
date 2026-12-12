@@ -15,8 +15,8 @@ The clean default engine tests passed 1,511 and skipped two Cosmos cases. Canvas
 
 ## Phase 1
 
-Verified [d6d5b40](research/phase-1/README.md#starting-checkpoint) and 1.1–1.4. [Cut tests](research/phase-1/time.md) matched handwritten expectations. Two isolated runtime probes reproduced history-sensitive fill and required-property conflict. The oracle defines a contract, not engine conformance.
+[1.1–1.4](PLAN.md#phase-1-checklist) and [1.5](research/phase-1/experiment.md) accepted. The full [candidate](research/phase-1/sample.md) has different manifest and release pins. Verified ten public Linux/amd64 image identities and reproduced the decoder collision. Independent ground truth, blinding and operating measurements remain future tests.
 
 ## Next action
 
-Resume [1.5](PLAN.md#phase-1-checklist) with pin checks, the independent evaluator and input isolation. Preserve unrelated changes. No deployment.
+Resume 1.6 on scoring and fault controls. Then commission a fresh audit of the committed candidate. Preserve the original working tree changes and do not deploy.
