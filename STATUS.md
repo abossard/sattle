@@ -15,8 +15,8 @@ The clean default engine tests passed 1,511 and skipped two Cosmos cases. Canvas
 
 ## Phase 1
 
-Verified [d6d5b40](research/phase-1/README.md#starting-checkpoint). Accepted [claim contracts](research/phase-1/claims.md), [source matrix](research/phase-1/sources.md) and [20 paired cases](research/phase-1/pairs.md). All 22 public collector tests passed, one local-only case skipped in the clean export. Missing reply status qualifies the earlier packet claim. External user outcomes are not universally identifiable.
+Verified [d6d5b40](research/phase-1/README.md#starting-checkpoint) and 1.1–1.4. [Cut tests](research/phase-1/time.md) matched handwritten expectations. Two isolated runtime probes reproduced history-sensitive fill and required-property conflict. The oracle defines a contract, not engine conformance.
 
 ## Next action
 
-Resume [1.4](PLAN.md#phase-1-checklist) with explicit cut-by-cut expectations. Run the public observations.py and pairs.py with python3 -B under research/phase-1/evidence. No issue, product or live work.
+Resume [1.5](PLAN.md#phase-1-checklist) with pin checks, the independent evaluator and input isolation. Preserve unrelated changes. No deployment.
