@@ -1,0 +1,343 @@
+{
+  "comments": [],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "> **Read first:** when the user changes the data source, the user must still be able to reach the draft.\n\n| Breaks | Why it matters | Done when |\n|---|---|---|\n| The local session clears, but the draft stays on the server. | Unpublished text can look lost. The engine can keep a draft that the user cannot reach. | When the user leaves the source, the draft stays reachable or the discard is confirmed. |\n\n```mermaid\nflowchart LR\n  A[Open draft] --> B[Choose another source]\n  B --> C[Local session cleared]\n  C --> D[Server draft remains]\n  D --> E[Draft is unreachable]\n  B -. correct path .-> F[Discard or retain with a visible state]\n```\n\n<details>\n<summary><strong>Detailed evidence and acceptance criteria</strong></summary>\n\nThe review was at `abd356f0d2d8f2f77e10335ad034b874e4b8347a`, with the BossyCode review skills.\n\n## Problem\n\nA `source/opening` that is not a resync calls `endSession`. This clears the local editor session but does not discard the server draft (`canvas/src/state/effects.ts:74`, `canvas/src/state/editor-effects.ts:24-29`). The ordinary editor-open path discards an old session. Source changes do not use this path (`editor-effects.ts:90-102`).\n\nIn production mode, the effects cleared one session and called discard zero times.\n\n## Acceptance criteria\n\n- [ ] When the user leaves the source on purpose, the draft stays reachable or is explicitly discarded.\n- [ ] The engine confirms the discard before the old draft becomes unreachable, or the UI explains the discard that is still open.\n- [ ] A recovery or resync that keeps the same engine keeps the current draft by design.\n- [ ] A failed discard keeps the recovery text available and reports the failure.\n- [ ] Tests distinguish a deliberate source exit, a same-source resync and an engine replacement.\n\n## Evidence\n\nThe server keeps drafts independently of Canvas. The current client can make a draft unreachable without deleting it.\n\nReview record: #204. Tracker: #203.\n\n</details>\n",
+    "closed_at": null,
+    "closed_by": null,
+    "comments": 0,
+    "created_at": "2026-11-29T18:06:11Z",
+    "html_url": "https://github.com/abossard/sattle/issues/198",
+    "id": 6682235210,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "d73a4a",
+        "default": true,
+        "description": "Something isn't working",
+        "id": 13019649138,
+        "name": "bug",
+        "node_id": "LA_kwDOVop0w88AAAADCAgUcg",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/bug"
+      },
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "fbca04",
+        "default": false,
+        "description": "Canvas viewer and editors",
+        "id": 13094836077,
+        "name": "area:canvas",
+        "node_id": "LA_kwDOVop0w88AAAADDINXbQ",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:canvas"
+      }
+    ],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABjkrRSg",
+    "number": 198,
+    "performed_via_github_app": {
+      "client_id": "Iv23ctzlsVrAf9UtZ48B",
+      "created_at": "2025-02-12T20:26:08Z",
+      "description": "",
+      "events": [],
+      "external_url": "https://github.com/features/copilot",
+      "html_url": "https://github.com/apps/copilot-swe-agent",
+      "id": 1143301,
+      "name": "Copilot SWE Agent",
+      "node_id": "A_kwHNJr_OABFyBQ",
+      "owner": {
+        "html_url": "https://github.com/github",
+        "id": 9919,
+        "login": "github",
+        "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+        "type": "Organization"
+      },
+      "permissions": {
+        "actions": "write",
+        "actions_variables": "read",
+        "administration": "read",
+        "agent_secrets": "read",
+        "agent_tasks": "write",
+        "agent_variables": "read",
+        "checks": "read",
+        "code_quality": "read",
+        "contents": "write",
+        "copilot_requests": "write",
+        "discussions": "write",
+        "environments": "write",
+        "gists": "write",
+        "issues": "write",
+        "metadata": "read",
+        "organization_agent_secrets": "read",
+        "organization_agent_variables": "read",
+        "organization_noodles": "write",
+        "packages": "read",
+        "plugin_gateway_connections": "write",
+        "pull_requests": "write",
+        "repo_secret_scanning_dismissal_requests": "write",
+        "secret_scanning_alerts": "write",
+        "secrets": "read",
+        "security_events": "write",
+        "statuses": "read",
+        "user_noodles": "write",
+        "vulnerability_alerts": "write",
+        "workflows": "write"
+      },
+      "slug": "copilot-swe-agent",
+      "updated_at": "2026-12-01T17:36:16Z"
+    },
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/198/reactions"
+    },
+    "state": "open",
+    "state_reason": null,
+    "status": {
+      "category": "backlog",
+      "id": 2,
+      "name": "Backlog"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Canvas: decide explicitly how source changes affect an open draft",
+    "type": null,
+    "updated_at": "2026-12-02T13:15:11Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/198",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-29T18:06:12Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37625874637,
+      "intent": null,
+      "label": {
+        "color": "d73a4a",
+        "name": "bug"
+      },
+      "node_id": "LE_lADOVop0w88AAAABjkrRSs8AAAAIwq1IzQ",
+      "performed_via_github_app": {
+        "client_id": "Iv23ctzlsVrAf9UtZ48B",
+        "created_at": "2025-02-12T20:26:08Z",
+        "description": "",
+        "events": [],
+        "external_url": "https://github.com/features/copilot",
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 1143301,
+        "name": "Copilot SWE Agent",
+        "node_id": "A_kwHNJr_OABFyBQ",
+        "owner": {
+          "html_url": "https://github.com/github",
+          "id": 9919,
+          "login": "github",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "actions_variables": "read",
+          "administration": "read",
+          "agent_secrets": "read",
+          "agent_tasks": "write",
+          "agent_variables": "read",
+          "checks": "read",
+          "code_quality": "read",
+          "contents": "write",
+          "copilot_requests": "write",
+          "discussions": "write",
+          "environments": "write",
+          "gists": "write",
+          "issues": "write",
+          "metadata": "read",
+          "organization_agent_secrets": "read",
+          "organization_agent_variables": "read",
+          "organization_noodles": "write",
+          "packages": "read",
+          "plugin_gateway_connections": "write",
+          "pull_requests": "write",
+          "repo_secret_scanning_dismissal_requests": "write",
+          "secret_scanning_alerts": "write",
+          "secrets": "read",
+          "security_events": "write",
+          "statuses": "read",
+          "user_noodles": "write",
+          "vulnerability_alerts": "write",
+          "workflows": "write"
+        },
+        "slug": "copilot-swe-agent",
+        "updated_at": "2026-12-01T17:36:16Z"
+      },
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37625874637"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-29T18:06:13Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37625874831,
+      "intent": null,
+      "label": {
+        "color": "fbca04",
+        "name": "area:canvas"
+      },
+      "node_id": "LE_lADOVop0w88AAAABjkrRSs8AAAAIwq1Jjw",
+      "performed_via_github_app": {
+        "client_id": "Iv23ctzlsVrAf9UtZ48B",
+        "created_at": "2025-02-12T20:26:08Z",
+        "description": "",
+        "events": [],
+        "external_url": "https://github.com/features/copilot",
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 1143301,
+        "name": "Copilot SWE Agent",
+        "node_id": "A_kwHNJr_OABFyBQ",
+        "owner": {
+          "html_url": "https://github.com/github",
+          "id": 9919,
+          "login": "github",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "actions_variables": "read",
+          "administration": "read",
+          "agent_secrets": "read",
+          "agent_tasks": "write",
+          "agent_variables": "read",
+          "checks": "read",
+          "code_quality": "read",
+          "contents": "write",
+          "copilot_requests": "write",
+          "discussions": "write",
+          "environments": "write",
+          "gists": "write",
+          "issues": "write",
+          "metadata": "read",
+          "organization_agent_secrets": "read",
+          "organization_agent_variables": "read",
+          "organization_noodles": "write",
+          "packages": "read",
+          "plugin_gateway_connections": "write",
+          "pull_requests": "write",
+          "repo_secret_scanning_dismissal_requests": "write",
+          "secret_scanning_alerts": "write",
+          "secrets": "read",
+          "security_events": "write",
+          "statuses": "read",
+          "user_noodles": "write",
+          "vulnerability_alerts": "write",
+          "workflows": "write"
+        },
+        "slug": "copilot-swe-agent",
+        "updated_at": "2026-12-01T17:36:16Z"
+      },
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37625874831"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-29T18:06:46Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGB26ZZA",
+      "referenced_at": "2026-11-29T18:06:45Z",
+      "source": {
+        "number": 203,
+        "url": "https://github.com/abossard/sattle/issues/203"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-29T18:06:46Z",
+      "url": "https://github.com/abossard/sattle/issues/198#ref-issue-6682241404",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-29T18:19:01Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGB4oPjw",
+      "referenced_at": "2026-11-29T18:19:00Z",
+      "source": {
+        "number": 204,
+        "url": "https://github.com/abossard/sattle/pull/204"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-29T18:19:01Z",
+      "url": "https://github.com/abossard/sattle/issues/198#ref-pullrequest-6682371248",
+      "will_close_target": false
+    }
+  ]
+}

@@ -1,0 +1,224 @@
+{
+  "comments": [],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "From the re-review of #204.\n\n- A1 Host.cs keeps one binding table for each successful activation. The table is never made smaller and every seal carries it. Hosts without a journal also make it grow. Keep only what the journal still needs (cost today: activations x sources).\n- A2 A test where a journal Entry.Rows from direct ingest is written under a swapped source name and read back.\n- A3 A test that restores Bindings from a seal (SealEvery > 0) and then commits a definition.\n",
+    "closed_at": null,
+    "closed_by": null,
+    "comments": 0,
+    "created_at": "2026-11-30T16:58:12Z",
+    "html_url": "https://github.com/abossard/sattle/issues/207",
+    "id": 6701643967,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "1d76db",
+        "default": false,
+        "description": "Engine, runtime, stores",
+        "id": 13094835961,
+        "name": "area:engine",
+        "node_id": "LA_kwDOVop0w88AAAADDINW-Q",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:engine"
+      }
+    ],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABj3L4vw",
+    "number": 207,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/207/reactions"
+    },
+    "state": "open",
+    "state_reason": null,
+    "status": {
+      "category": "backlog",
+      "id": 2,
+      "name": "Backlog"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Host binding tables: bounded growth and the two untested paths (follow-up of #204)",
+    "type": null,
+    "updated_at": "2026-12-02T13:14:42Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/207",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-30T16:58:14Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37725935226,
+      "intent": null,
+      "label": {
+        "color": "1d76db",
+        "name": "area:engine"
+      },
+      "node_id": "LE_lADOVop0w88AAAABj3L4v88AAAAIyKQWeg",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37725935226"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-30T16:58:19Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGFrgvpw",
+      "referenced_at": "2026-11-30T16:58:18Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-30T16:58:19Z",
+      "url": "https://github.com/abossard/sattle/issues/207#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-12-04T00:47:55Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGVa5YNg",
+      "referenced_at": "2026-12-04T00:47:54Z",
+      "source": {
+        "number": 224,
+        "url": "https://github.com/abossard/sattle/issues/224"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-12-04T00:47:55Z",
+      "url": "https://github.com/abossard/sattle/issues/207#ref-issue-6781878124",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-12-04T07:27:42Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGWjo6Nw",
+      "referenced_at": "2026-12-04T07:27:41Z",
+      "source": {
+        "number": 226,
+        "url": "https://github.com/abossard/sattle/issues/226"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-12-04T07:27:42Z",
+      "url": "https://github.com/abossard/sattle/issues/207#ref-issue-6787141064",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-12-04T07:29:03Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGWj4fCg",
+      "referenced_at": "2026-12-04T07:29:02Z",
+      "source": {
+        "number": 227,
+        "url": "https://github.com/abossard/sattle/issues/227"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-12-04T07:29:03Z",
+      "url": "https://github.com/abossard/sattle/issues/207#ref-issue-6787161594",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-12-04T07:37:26Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGWlc1hQ",
+      "referenced_at": "2026-12-04T07:37:25Z",
+      "source": {
+        "number": 228,
+        "url": "https://github.com/abossard/sattle/pull/228"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-12-04T07:37:26Z",
+      "url": "https://github.com/abossard/sattle/issues/207#ref-pullrequest-6787284897",
+      "will_close_target": false
+    }
+  ]
+}

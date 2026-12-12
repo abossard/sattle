@@ -1,0 +1,72 @@
+# Sattle execution plan
+
+Use the [charter](CHARTER.md) for the research question and the [status page](STATUS.md) for the current checkpoint. Keep detailed tasks here. Link results to the [evidence index](EVIDENCE.md) and record consequential choices in [decisions](DECISIONS.md).
+
+## Sequence
+
+| Phase | Work | Evidence required to finish |
+| --- | --- | --- |
+| 0. Recover the project | Inventory work, verify the GitHub archive and retire issue-based planning | Reconciled inventory, remote archive verification, closure report, independent audit and a proposal for user review |
+| 1. Test the hypothesis | Establish what each observation can identify | Falsifiable claims, counterexamples, necessary evidence and predefined success criteria |
+| 2. Reconcile the architecture | Compare theory, implementation and observed behavior | One conceptual model with explicit gaps and reproducible checks |
+| 3. Demonstrate one complete case | Follow one real observation through the engine and into Canvas | Replayable input, graph changes, health result, explanation and independent expected answer |
+| 4. Complete the product | Fix demonstrated engine and playground gaps | Passing release criteria, including editor, tutorial, recovery and performance checks |
+| 5. Run the Azure experiment | Deploy the unchanged sample and generic Sattle deployment independently | Frozen configuration, ground truth, comparative measurements, failures and reproducible teardown |
+| 6. Present the four pillars | Reorganize the public entry points and finalize the paper and pitch | Clean-checkout walkthroughs and claims that match the verified implementation and experiment |
+
+The sequence describes when results can be accepted. Record scientific findings and documentation corrections as the work proceeds.
+
+## Phase 0 — recover the project
+
+**Scope.** Recover, categorize and verify what already exists. Prepare the archive and repository records. Propose changes to the source layout, product and paper for review. Leave the existing source tree, product behavior, Azure resources and public narrative unchanged during this phase.
+
+### A. Establish the baseline
+
+See the [baseline and deployment checks](research/phase-0/baseline.md).
+
+- [x] Record the exact Git revision, branch, remote and working tree state. Compare local and remote history, branches, tags, significant pull requests and previous designs. Record inaccessible sources explicitly.
+- [x] Identify current and historical ways decisions enter GitHub, including orchestration scripts, workflows, the architecture review dashboard and its deployed versions. Check the implementation and deployment history wherever the documentation disagrees. Account for active writers before closing issues.
+- [x] Assign the investigations below. Use a common baseline and record deviations. The coordinator can run the archive work while independent investigations proceed.
+
+### B. Investigate in parallel
+
+Each investigation returns a concise inventory with primary references, what was actually checked, contrary evidence, gaps and the implications for the four pillars. Read the underlying records. Treat existing summaries as leads.
+
+| Investigation | Start here | Question to settle |
+| --- | --- | --- |
+| Scientific foundations | [Paper](paper/README.md), [core](paper/core/), [inventory](paper/inventory.md), research notes, issues #2, #50, #121 and #155 | Which claims have proofs, which rely on premises, and which rest on measurements or conjecture? |
+| Engine and language | [Source](engine/src/), [definitions](engine/definitions/), [tests](engine/tests/), [protocol](engine/PROTOCOL.md), [benchmarks](engine/PERF.md) and raw results | Which behaviors can be demonstrated at this revision, and where does the reference evaluator share assumptions with production? |
+| User experience | [Canvas](canvas/), [walkthroughs](docs/learn/), [early designs](brainstorm/), [.archify](.archify/), [game design](paper/research/13-rattle-in-sattle.md), issues #6, #137–140 and #199–200 | Which journeys work from a clean checkout? Where do screenshots, generators, commands and runtime diverge? |
+| Azure observations | [Lab](lab/), [capture format](lab/CAPTURE-FORMAT.md), [health mirror](lab/health-mirror/), local recordings, original logs, issues #148–150 and #208 | What did the platform actually expose? Which results relied on authored mappings, synthetic input or sample-specific knowledge? |
+| History and decisions | Git history, pull requests, original issue bodies and comments, #122, [ICM](icm/AGENTS.md), [architecture review](architecture-review/), [worker procedures](docs/agents/) | What was decided, superseded, absorbed, parked or left unfinished? Which processes still depend on GitHub issues? |
+
+### C. Migrate the issue record
+
+See the [snapshot](archive/github/README.md) and [verification scope](archive/github/verification.md). The coordinator owns the sequence below. Use the live authorization in the launch request. On resumption, inspect the existing manifest, remote commit and closure report first. Preserve the original pre-closure state.
+
+- [x] Use `gh` with paginated REST and GraphQL requests to enumerate all open and closed issues in `abossard/sattle`. Exclude pull requests from the issue set. Compare with [the historical CSV](icm/sources/github/issues.csv) and the [earlier observed totals](EVIDENCE.md). Explain differences.
+- [x] Build `archive/github/` with per-issue machine-readable records, a searchable human index and a dated verification manifest. Preserve original IDs, URLs, titles, bodies, authors, timestamps, labels, assignments, milestones, state and reason, comments, accessible timeline events, parent and child relationships, dependencies, linked decisions and evidence. Preserve referenced material where possible. Identify gaps and inaccessible attachments.
+- [x] Reconcile unique issue and comment IDs and per-issue counts against GitHub. Check pagination, relationships, readable bodies, timestamps, hashes and original states. Inspect for private data before publishing. Document redactions and unresolved omissions. A partial export must never be reported as complete.
+- [ ] Commit only the intended project records and verified archive. Push to the authorized repository through its normal Git workflow. Retrieve the published commit from GitHub and verify its files against the manifest independently of the working tree. Record the commit and checks.
+- [ ] Refresh GitHub immediately before closure. If issues, comments or decisions changed, capture the changes, publish and verify again. Close only verified open issues. Use `not_planned` for administrative retirement and preserve unfinished work in the repository. Keep already closed issues and all pull requests unchanged.
+- [ ] Requery GitHub. Reconcile every expected closure by ID, verify the remaining open count, record exceptions and commit the outcome separately from the original snapshot. If interrupted, resume only outstanding work. Never repeat a closure solely because a checkbox is empty.
+- [ ] Identify the replacement for each issue-dependent planning or decision path. Record how active writers will be retired or migrated. Flag any continuing source of decisions outside Git. Do not re-enable the legacy worker process.
+
+### D. Synthesize and review
+
+- [ ] Produce a linked inventory of research questions, proofs, verified features, unverified behavior, experiments, proposals, discarded approaches, defects, historical assets and operational tooling. Distinguish original artifacts from generated copies. Include a coverage check for omitted areas.
+- [ ] Map the current architecture from ingestion through transformations, graph differences and presentation. Assess each pillar against the charter. For each significant claim, link the strongest evidence, known contradictions and what remains unknown.
+- [ ] Propose a simpler repository layout. Identify what to retain, consolidate, move or retire and how links and provenance would survive. Leave the moves for the approved redesign.
+- [ ] Prepare a dependency-ordered Phase 1 checklist. Give each task a specific question, inputs, acceptance test and expected evidence. For example, construct two workloads with identical permission records but different database use and identify which additional source could distinguish them.
+- [ ] Give a fresh reviewer the primary sources and the inventory. Ask them to find omissions, unsupported conclusions, archive discrepancies and overlooked counterexamples. Resolve findings or record them explicitly with their impact.
+- [ ] Update [status](STATUS.md) with actual results, checks, outstanding risks and the next action. Present findings and recommendations to the user. **Stop for review before beginning the redesign.**
+
+## Session prompts
+
+### Start Phase 0
+
+> Work in my existing Sattle checkout. Read AGENTS.md, CHARTER.md, STATUS.md and PLAN.md. Execute Phase 0 only. Use independent read-only subagents for the five investigations and a fresh reviewer for the audit. You own the synthesis. I authorize you to commit and push the project records and issue archive to abossard/sattle, verify the remote archive, then close all verified open issues as specified in the plan. Leave pull requests and unrelated changes untouched. Record the outcome and stop for my review before redesign.
+
+### Resume a later session
+
+> Read AGENTS.md, STATUS.md, CHARTER.md and PLAN.md. Verify the last checkpoint against the actual repository and evidence. Resume the next authorized incomplete task. Use independent subagents where helpful, run the acceptance checks and update the repository records. Respect the Phase 0 review boundary and do not repeat completed external actions.

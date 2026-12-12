@@ -1,0 +1,343 @@
+{
+  "comments": [],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "> **Read first:** choose one ordering contract. Then use the same contract in the checker, lowerer, evaluator, docs and tests.\n\n| Breaks | Why it matters | Done when |\n|---|---|---|\n| `arg_min` uses `negate`, but the underlying `last` can order an Instant. | The language rejects one supported kind of order because of an implementation detail. | Instant ordering is supported without negation, or the checker makes the numeric-only rule the clear authority. |\n\n```mermaid\nflowchart LR\n  A[arg_min order] --> N[negate order]\n  N --> C{Checker}\n  C -->|numeric| OK[Accepted]\n  C -->|Instant| Bad[Negate needs a number]\n  A -. correct design .-> Dir[Explicit ascending or descending order]\n  Dir --> Stable[One contract for every supported type]\n```\n\n<details>\n<summary><strong>Detailed evidence and acceptance criteria</strong></summary>\n\nThe review was at `abd356f0d2d8f2f77e10335ad034b874e4b8347a`, with the BossyCode review skills.\n\n## Problem\n\n`arg_min(order, value)` lowers to `last(value, negate(order))` (`engine/src/Sattle.Gkql/GkqlSource.cs:621-623`). The underlying `last` accepts an ordering expression, including an Instant. But `negate` accepts only numbers. The aggregate table in the paper documents numeric ordering. The implementation is different from `arg_max` and `last` on the accepted Instant type.\n\nA Catalog load with an Instant order failed with `Negate needs a number`. The unchecked integer negation at `long.MinValue` is a separate hidden boundary to test.\n\n## Acceptance criteria\n\n- [ ] Decide if `arg_min` and `arg_max` accept only numeric orders or all supported orderable types. Record the decision.\n- [ ] The checker, lowerer, evaluator, paper table and README agree on that contract.\n- [ ] If Instant or Text ordering is supported, implement it without arithmetic negation.\n- [ ] If ordering is numeric-only, reject other types at one clear checker location. Remove the inconsistency with `last`.\n- [ ] Tests cover numeric order, the minimum integer order, ties and each supported order type.\n- [ ] The reference evaluator and the runtime evaluator agree on the boundary cases.\n\n## Evidence\n\nThe external Catalog test failed at the `negate` rewrite at the reviewed revision.\n\nReview record: #204. Tracker: #203.\n\n</details>\n",
+    "closed_at": null,
+    "closed_by": null,
+    "comments": 0,
+    "created_at": "2026-11-29T18:06:15Z",
+    "html_url": "https://github.com/abossard/sattle/issues/202",
+    "id": 6682235846,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "d876e3",
+        "default": true,
+        "description": "Further information is requested",
+        "id": 13019649235,
+        "name": "question",
+        "node_id": "LA_kwDOVop0w88AAAADCAgU0w",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/question"
+      },
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "1d76db",
+        "default": false,
+        "description": "Engine, runtime, stores",
+        "id": 13094835961,
+        "name": "area:engine",
+        "node_id": "LA_kwDOVop0w88AAAADDINW-Q",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:engine"
+      }
+    ],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABjkrTxg",
+    "number": 202,
+    "performed_via_github_app": {
+      "client_id": "Iv23ctzlsVrAf9UtZ48B",
+      "created_at": "2025-02-12T20:26:08Z",
+      "description": "",
+      "events": [],
+      "external_url": "https://github.com/features/copilot",
+      "html_url": "https://github.com/apps/copilot-swe-agent",
+      "id": 1143301,
+      "name": "Copilot SWE Agent",
+      "node_id": "A_kwHNJr_OABFyBQ",
+      "owner": {
+        "html_url": "https://github.com/github",
+        "id": 9919,
+        "login": "github",
+        "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+        "type": "Organization"
+      },
+      "permissions": {
+        "actions": "write",
+        "actions_variables": "read",
+        "administration": "read",
+        "agent_secrets": "read",
+        "agent_tasks": "write",
+        "agent_variables": "read",
+        "checks": "read",
+        "code_quality": "read",
+        "contents": "write",
+        "copilot_requests": "write",
+        "discussions": "write",
+        "environments": "write",
+        "gists": "write",
+        "issues": "write",
+        "metadata": "read",
+        "organization_agent_secrets": "read",
+        "organization_agent_variables": "read",
+        "organization_noodles": "write",
+        "packages": "read",
+        "plugin_gateway_connections": "write",
+        "pull_requests": "write",
+        "repo_secret_scanning_dismissal_requests": "write",
+        "secret_scanning_alerts": "write",
+        "secrets": "read",
+        "security_events": "write",
+        "statuses": "read",
+        "user_noodles": "write",
+        "vulnerability_alerts": "write",
+        "workflows": "write"
+      },
+      "slug": "copilot-swe-agent",
+      "updated_at": "2026-12-01T17:36:16Z"
+    },
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/202/reactions"
+    },
+    "state": "open",
+    "state_reason": null,
+    "status": {
+      "category": "backlog",
+      "id": 2,
+      "name": "Backlog"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "GKQL: define the arg_min ordering contract and boundary behavior",
+    "type": null,
+    "updated_at": "2026-12-02T13:14:53Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/202",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-29T18:06:16Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37625878195,
+      "intent": null,
+      "label": {
+        "color": "d876e3",
+        "name": "question"
+      },
+      "node_id": "LE_lADOVop0w88AAAABjkrTxs8AAAAIwq1Wsw",
+      "performed_via_github_app": {
+        "client_id": "Iv23ctzlsVrAf9UtZ48B",
+        "created_at": "2025-02-12T20:26:08Z",
+        "description": "",
+        "events": [],
+        "external_url": "https://github.com/features/copilot",
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 1143301,
+        "name": "Copilot SWE Agent",
+        "node_id": "A_kwHNJr_OABFyBQ",
+        "owner": {
+          "html_url": "https://github.com/github",
+          "id": 9919,
+          "login": "github",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "actions_variables": "read",
+          "administration": "read",
+          "agent_secrets": "read",
+          "agent_tasks": "write",
+          "agent_variables": "read",
+          "checks": "read",
+          "code_quality": "read",
+          "contents": "write",
+          "copilot_requests": "write",
+          "discussions": "write",
+          "environments": "write",
+          "gists": "write",
+          "issues": "write",
+          "metadata": "read",
+          "organization_agent_secrets": "read",
+          "organization_agent_variables": "read",
+          "organization_noodles": "write",
+          "packages": "read",
+          "plugin_gateway_connections": "write",
+          "pull_requests": "write",
+          "repo_secret_scanning_dismissal_requests": "write",
+          "secret_scanning_alerts": "write",
+          "secrets": "read",
+          "security_events": "write",
+          "statuses": "read",
+          "user_noodles": "write",
+          "vulnerability_alerts": "write",
+          "workflows": "write"
+        },
+        "slug": "copilot-swe-agent",
+        "updated_at": "2026-12-01T17:36:16Z"
+      },
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37625878195"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-29T18:06:17Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37625878417,
+      "intent": null,
+      "label": {
+        "color": "1d76db",
+        "name": "area:engine"
+      },
+      "node_id": "LE_lADOVop0w88AAAABjkrTxs8AAAAIwq1XkQ",
+      "performed_via_github_app": {
+        "client_id": "Iv23ctzlsVrAf9UtZ48B",
+        "created_at": "2025-02-12T20:26:08Z",
+        "description": "",
+        "events": [],
+        "external_url": "https://github.com/features/copilot",
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 1143301,
+        "name": "Copilot SWE Agent",
+        "node_id": "A_kwHNJr_OABFyBQ",
+        "owner": {
+          "html_url": "https://github.com/github",
+          "id": 9919,
+          "login": "github",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "actions_variables": "read",
+          "administration": "read",
+          "agent_secrets": "read",
+          "agent_tasks": "write",
+          "agent_variables": "read",
+          "checks": "read",
+          "code_quality": "read",
+          "contents": "write",
+          "copilot_requests": "write",
+          "discussions": "write",
+          "environments": "write",
+          "gists": "write",
+          "issues": "write",
+          "metadata": "read",
+          "organization_agent_secrets": "read",
+          "organization_agent_variables": "read",
+          "organization_noodles": "write",
+          "packages": "read",
+          "plugin_gateway_connections": "write",
+          "pull_requests": "write",
+          "repo_secret_scanning_dismissal_requests": "write",
+          "secret_scanning_alerts": "write",
+          "secrets": "read",
+          "security_events": "write",
+          "statuses": "read",
+          "user_noodles": "write",
+          "vulnerability_alerts": "write",
+          "workflows": "write"
+        },
+        "slug": "copilot-swe-agent",
+        "updated_at": "2026-12-01T17:36:16Z"
+      },
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37625878417"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-29T18:06:46Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGB26ZaA",
+      "referenced_at": "2026-11-29T18:06:45Z",
+      "source": {
+        "number": 203,
+        "url": "https://github.com/abossard/sattle/issues/203"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-29T18:06:46Z",
+      "url": "https://github.com/abossard/sattle/issues/202#ref-issue-6682241404",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-29T18:19:01Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGB4oPkw",
+      "referenced_at": "2026-11-29T18:19:00Z",
+      "source": {
+        "number": 204,
+        "url": "https://github.com/abossard/sattle/pull/204"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-29T18:19:01Z",
+      "url": "https://github.com/abossard/sattle/issues/202#ref-pullrequest-6682371248",
+      "will_close_target": false
+    }
+  ]
+}

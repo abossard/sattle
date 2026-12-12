@@ -1,0 +1,303 @@
+{
+  "comments": [],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Follows #182 D3 and #122 D36, after the paper step #185 and its reference. Design note with the formulas: `paper/research/16-fold-state-per-key.md`.\n\nOrder as D31 in #122: a session other than the session of the engine writes the reference (A1) from the paper. A review of the reference is done before the engine work starts.\n\n## Acceptance criteria\n- [ ] A1 The test reference follows the paper step. A late row revises the windows that it reaches. The `since` of a policy row is read from the row (none = start of the data). The result is the same for every cutoff and every order of arrival. The reference is checked against the examples of the paper. A session other than the session of the engine writes it.\n- [ ] A2 No engine setting drops a row because it is late. The lateness of a rows input, the retention of a windowed `summarize` and the look-back of the fold drop nothing. A late row revises the transitions from its window on. The engine agrees with the reference of A1 for every cut and every order of arrival.\n- [ ] A3 A gkql projection can read the arrival time of a row as a column and filter on it. A replay keeps the recorded arrival times.\n- [ ] A4 The start time of a policy row is a column of the row. A row without a start time holds from the start of the data. The same rows in any order of arrival give the same transitions.\n- [ ] A5 The projection writes the cutoff next to the fold: a default and patterns by graph, projection or key. A cutoff that is shorter than a window plus its lateness is refused. The differential tests agree with the reference for a cutoff of one window plus its lateness and for a cutoff that is longer than the run.\n- [ ] A6 A drain port with two requests. Put takes a key, a stretch of windows and a checkpoint. It replaces what the drain had for that stretch. Get takes a key and a window. It returns the checkpoint before that window and the windows after it, as last put. The engine has an in-memory drain for tests. Storage and cache drains are outside the neutral engine. When a get returns nothing, the engine reports the row that it could not apply, with its key and window. It changes no output.\n- [ ] A7 Measured with `bench phases --census` at steady state as in #175, at cutoffs of 7 minutes and 1 hour: memory for each key across the `series`, the windowed `summarize` and the fold is at most cutoff in windows × 130 B + 120 B. The fold holds no past states or transitions beyond the oldest one in memory. Time for each record stays within 37 µs. The run states the time to apply one reading that is 6 hours late.\n\n## Decisions\n- None yet.\n",
+    "closed_at": null,
+    "closed_by": null,
+    "comments": 0,
+    "created_at": "2026-11-26T07:18:02Z",
+    "html_url": "https://github.com/abossard/sattle/issues/186",
+    "id": 6621576521,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "1d76db",
+        "default": false,
+        "description": "Engine, runtime, stores",
+        "id": 13094835961,
+        "name": "area:engine",
+        "node_id": "LA_kwDOVop0w88AAAADDINW-Q",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:engine"
+      },
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "ededed",
+        "default": false,
+        "description": "",
+        "id": 13207017945,
+        "name": "board:plan",
+        "node_id": "LA_kwDOVop0w88AAAADEzMZ2Q",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/board:plan"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABiq09SQ",
+    "number": 186,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/186/reactions"
+    },
+    "state": "open",
+    "state_reason": null,
+    "status": {
+      "category": "backlog",
+      "id": 2,
+      "name": "Backlog"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Engine: the fold keeps windows up to a cutoff, drains older ones and reads them back on a late input; no late row is dropped",
+    "type": null,
+    "updated_at": "2026-12-02T13:15:30Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/186",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T07:18:02Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 37339496583,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABiq09Sc8AAAAIsZuAhw",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37339496583"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T07:18:03Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37339498153,
+      "intent": null,
+      "label": {
+        "color": "1d76db",
+        "name": "area:engine"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiq09Sc8AAAAIsZuGqQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37339498153"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-26T07:18:27Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF2bng4A",
+      "referenced_at": "2026-11-26T07:18:26Z",
+      "source": {
+        "number": 182,
+        "url": "https://github.com/abossard/sattle/issues/182"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-26T07:18:27Z",
+      "url": "https://github.com/abossard/sattle/issues/186#ref-issue-6611666333",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-26T07:20:02Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF2b4xLw",
+      "referenced_at": "2026-11-26T07:20:00Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-26T07:20:02Z",
+      "url": "https://github.com/abossard/sattle/issues/186#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-26T07:53:17Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF2hj99g",
+      "referenced_at": "2026-11-26T07:53:16Z",
+      "source": {
+        "number": 185,
+        "url": "https://github.com/abossard/sattle/issues/185"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-26T07:53:17Z",
+      "url": "https://github.com/abossard/sattle/issues/186#ref-issue-6621574717",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T09:06:16Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37348409727,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:plan"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiq09Sc8AAAAIsiOBfw",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37348409727"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-26T09:06:42Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF2vE7pA",
+      "referenced_at": "2026-11-26T09:06:41Z",
+      "source": {
+        "number": 188,
+        "url": "https://github.com/abossard/sattle/issues/188"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-26T09:06:42Z",
+      "url": "https://github.com/abossard/sattle/issues/186#ref-issue-6623212731",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-30T19:08:22Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGGIV3jw",
+      "referenced_at": "2026-11-30T19:08:21Z",
+      "source": {
+        "number": 208,
+        "url": "https://github.com/abossard/sattle/issues/208"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-30T19:08:22Z",
+      "url": "https://github.com/abossard/sattle/issues/186#ref-issue-6704098516",
+      "will_close_target": false
+    }
+  ]
+}

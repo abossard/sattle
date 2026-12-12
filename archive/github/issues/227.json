@@ -1,0 +1,158 @@
+{
+  "comments": [],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "## Goal\nDo not leave approved Sattle work idle until the person asks for status. After #224 merged, the worker exited, its card was free, and its pane still showed `unknown`. The safe stop was correct. No verified handoff took the next action when the decision arrived. This issue covers the lead side. #226 covers the worker side.\n\n## Criteria\n- [ ] A1 Keep one owner for a pending handoff. Identify the completed issue, the next approved issue, the expected event or open question, and the next check time. After a worker exit, review result, merge or verified answer, read the current board, PR, pane and saved result before acting. Do not treat a notification or `unknown` as proof.\n- [ ] A2 When a launch is permitted, use the existing guarded launcher and verify the worker claim. If a decision or check is missing, record one named blocker and notify its owner once. Never answer an open question, type into a waiting pane, bypass a reuse guard or start work that is not approved. A duplicate event must not start a second worker or ask the same question again.\n- [ ] A3 On start, after a lost event and at a bounded interval while a handoff is pending, check actual state. A verified answer that arrives after the first wait ends must reach a handler that can act, even if the interactive lead has returned to its prompt. A message waiting in an Inbox does not meet this criterion. No permanent model polling. Stop the owned waiter when the handoff ends.\n- [ ] A4 Reproduce the #224 sequence in an isolated test. Deliver an answer after the lead stops waiting. Drop or repeat an event and restart the handler. With no new status request from the person, observe exactly one permitted successor claim, or an explicit remaining blocker. Check that an unrelated pane and a surviving process are left alone. Use a short test deadline and report the measured handoff time.\n\nNo live settings change or heavy run. Keep #207 in its approved pilot slot. Use a separate branch and review if this issue is assigned.\n",
+    "closed_at": null,
+    "closed_by": null,
+    "comments": 0,
+    "created_at": "2026-12-04T07:29:02Z",
+    "html_url": "https://github.com/abossard/sattle/issues/227",
+    "id": 6787161594,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "ededed",
+        "default": false,
+        "description": null,
+        "id": 13233603750,
+        "name": "area:orchestration",
+        "node_id": "LA_kwDOVop0w88AAAADFMjEpg",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:orchestration"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABlIvd-g",
+    "number": 227,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/227/reactions"
+    },
+    "state": "open",
+    "state_reason": null,
+    "status": {
+      "category": "backlog",
+      "id": 2,
+      "name": "Backlog"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Resume a safe worker handoff without a status request",
+    "type": null,
+    "updated_at": "2026-12-04T07:29:02Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/227",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-04T07:29:02Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 38187218835,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABlIvd-s8AAAAI5CK3kw",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/38187218835"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-04T07:29:04Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 38187220852,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "area:orchestration"
+      },
+      "node_id": "LE_lADOVop0w88AAAABlIvd-s8AAAAI5CK_dA",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/38187220852"
+    }
+  ]
+}

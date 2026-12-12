@@ -1,0 +1,1019 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Phase 1 (workload definitions and tests) is in `tmp/fix-102/phase1.patch` on 5b421b4 (4 files, +125 -48). It still needs the orchestrator's verification and commit.\n\n**Workload definitions** (acme.workload.workloadStructure.kql)\n- Owners: I corrected the comment instead of widening the match. The Kubernetes adapter names a pod's owner only when it is a ReplicaSet of a Deployment, so pods of Jobs, StatefulSets, DaemonSets and bare pods are not in the workload. Widening the match needs the adapter and the row contract to name those owners.\n- Scale to 0: every Deployment of the namespace is now in the tree, including one with no pods. It sits under the workload and is Unknown.\n- Served: still decided by current endpoints. A Deployment sits under each Service one of its pods backs, otherwise under the workload. Pods that aren't ready stay in the EndpointSlice, so the flip needs every pod to be without an address. When it flips, the Service has nothing left under it and is Unknown until a pod comes back. The tests pin this. Basing \"served\" on the Service selector needs the adapter to read `spec.selector` and the template labels. That changes the k8s row contract and moves the acme.ops pin in every module. This box stays open for that.\n- Passes: the composition section now reads master 6 times instead of 9 (deployments, pods, backing, hosted, plus services and the cluster). `backsHere` reuses `backing`, which saves one more pass. The pods that back no Service no longer need their own rules.\n\n**Tests** (WorkloadTests)\n- `A_deployment_stays_in_the_workload_when_its_pods_leave_the_EndpointSlice_or_it_is_scaled_to_0`: covers leave, scale to 0, and a pod coming back.\n- `A_pod_whose_calls_stop_is_healthy_and_one_Hubble_stopped_reporting_on_is_in_no_data`: a pod whose calls stop while Hubble reports has its drops signal off; Hubble silent for 3 minutes stays healthy.\n- Found while testing: when Hubble is silent as a whole, the drops signals keep their last state (still `off` at 10:18 after silence from 10:01) and never reach no data. The source covers no more windows, so they get neither a fill nor a no-data mark. That's engine semantics (Def. 7.14 to 7.16), not the definition. The case is written with the expected outcome and skipped with this reason.\n- The KQL lineage pin of workloadStructure moves from `62eca194…7513` to `8ed7d36e…d5c7`. A pod's lineage now names the pod, its ControlledBy edge and its Deployment instead of the Service it backs. The check that every lineage role is a column name of the KQL text still passes.\n\n**Proof** (clean clone of 5b421b4 with the patch, own bin)\n- Release build of Sattle.slnx and Sattle.Kql.Tests: 0 warnings, 0 errors.\n- WorkloadTests: 43 passed, 1 skipped (the Hubble case above).\n- Default run (empty `SATTLE_LAB`): Sattle.Differential 241 of 241; Sattle.Tests 648 passed, 3 skipped.\n- KQL tests (lab overlay, all.runsettings): 222 of 222.\n- `sattle check`: 0 errors.\n\n**Digests** (before on 5b421b4, after with the patch)\n- estate `sha256:6b8c3048…b2eb`, unchanged.\n- `lab/fixtures` `sha256:870432d8…e9b2`, unchanged.\n- capture 20261110T105738Z: `ed5646bb…2e36` before, `fbccf1ec…e59f` after.\n- capture 20261110T140542Z: `3286c756…8448` before, `2f532fa1…0dd2` after.\n- Why the captures move: on 20261110T140542Z both workload graphs end with the same entities and the same relationships by type, source and target. The captures have pods that back no Service. Their HostedOn and Contains edges now come from the one pod rule instead of the removed rules, so they get new edge ids. The graphs also take fewer revisions to get there (workloadStructure 98 to 69 and 59 to 43). Both captures show the same entity and relationship counts per type before and after.\n- Pin: acme.space imports acme.workload at `9487d9c9…5d2b` instead of `b11c4cc9…5de9`. The estate digest doesn't move, so no other pin does.\n",
+      "created_at": "2026-11-16T22:51:56Z",
+      "html_url": "https://github.com/abossard/sattle/issues/102#issuecomment-6931787644",
+      "id": 6931787644,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/102",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnSqvfA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6931787644/reactions"
+      },
+      "updated_at": "2026-11-16T22:51:56Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6931787644",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "#102 phase 1: the theory of each change\n\n**Membership: one rule for pods instead of two.**\n- Problem: the definition had two notions of a workload pod. A pod that backs a Service came through Backs, and a pod that backs none came through extra rules (unbacked pods, their nodes, a union-and-max over deployment ids). A Deployment with no pods fell out of both.\n- Shape: a pod belongs to the workload through the Deployment that keeps it running, and that is the only rule (`pods`). The Deployments of the namespace are listed for themselves (`deployments`), so one with no pods stays. Backs only decides where a Deployment hangs: under each Service one of its pods backs, otherwise under the workload.\n- Rejected: keeping the backed and unbacked paths and adding a third for empty Deployments. That adds a concept for each case instead of removing one.\n- Domain: Kubernetes ownership (pod, ReplicaSet, Deployment) is membership. Service endpoints are a fact about traffic, not about membership.\n- Paper: ch07 §7.4 already states this (\"a pod belongs to the workload through the deployment that keeps it running ... a deployment none of whose pods backs a service is contained in the workload directly\"). A Deployment with no pods falls under that sentence, and the old code dropped it. The code moves; the paper stays.\n\n**Owners: only Deployments.**\n- Problem: the comment said a batch job joins the workload, but only pods of a Deployment do.\n- Shape: the comment now says what the code does. The adapter names a pod's owner only when it is a ReplicaSet of a Deployment.\n- Rejected: widening the match. The adapter and the k8s row contract would have to name Job, StatefulSet and DaemonSet owners first. That's more code and a new kind of owner, for pods the demo doesn't have.\n- Paper: §7.4 defines a workload as services, deployments and pods, and a deployment as what keeps identical pods running. That agrees with the code. Neither the paper nor the code mentions other controllers, which is consistent.\n\n**Served: inferred from endpoints (limit).**\n- Problem: a Service and its Deployment are linked in Kubernetes by the Service's selector, which isn't captured. The definition infers the link from EndpointSlices.\n- Shape: unchanged inference, with the limit stated in the KQL. Pods that aren't ready stay in the slice, so a Deployment moves from its Service to the workload only when no pod has an address. The Service then has nothing under it and is Unknown until a pod is back. The tests pin this.\n- Rejected for now: reading the selector (#104). It's the right theory, but it changes the adapter, the row contract and the acme.ops pin in every module.\n- Paper: §7.4 says \"when it backs a service\", which is the endpoint inference. When #104 lands, the code and that sentence move together to \"the Service selects the deployment\".\n\n**Passes over master: 9 to 6 in composition.**\n- The two rules above read master for deployments, pods, backing and hosted (plus services and the cluster). The communication section reuses `backing` instead of matching Backs again.\n\n**Found: a silent source (#105).**\n- Def. 7.16 says a filled series never ends in its fill value when its source is gone: after the time-to-live the subject is in no data. With Hubble silent from 10:01, the dropped-calls signal is still `off` at 10:18. The paper is right and the engine should move. The test case states the paper's outcome and is skipped with #105.\n",
+      "created_at": "2026-11-16T22:54:25Z",
+      "html_url": "https://github.com/abossard/sattle/issues/102#issuecomment-6931836960",
+      "id": 6931836960,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/102",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnStwIA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6931836960/reactions"
+      },
+      "updated_at": "2026-11-16T22:54:25Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6931836960",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Orchestrator check, phase 1 committed as 46d265c and pushed. Clean clone of 5b421b4 with the patch, Release: 0 warnings; default run Sattle.Tests 648 passed, 3 skipped; Differential 241 of 241; KQL 222 of 222. Digests: estate 6b8c3048...b2eb and lab/fixtures 4a1560a5...ffd0 unchanged; the captures move to fbccf1ec... and 2f532fa1... (edges of pods that back no Service get new ids; fewer revisions), expected. The served box points at #104; the silent source is #105. Phase 2 is with a fresh context.\n",
+      "created_at": "2026-11-16T23:08:11Z",
+      "html_url": "https://github.com/abossard/sattle/issues/102#issuecomment-6932120713",
+      "id": 6932120713,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/102",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnS_EiQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932120713/reactions"
+      },
+      "updated_at": "2026-11-16T23:08:11Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932120713",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Phase 2 (live input and forwarder) is in `tmp/fix-102/phase2.patch` on 5b421b4 (10 files, +324 -118). It applies on 5b421b4 alone and on top of phase 1; the files don't overlap. It still needs the orchestrator's verification and commit.\n\n**Engine live input** (Live.cs, LiveInput.cs, Server.cs, Program.cs)\n- Stop: one state machine. States Running, Stopping(reason), Stopped(reason); events HostStopping (Ctrl-C and SIGTERM arrive through ASP.NET's console lifetime), Deadline (`--seconds`), InputEnded. `LiveInput.Next` is the pure transition and returns the effects (cancel the input, stop the server); `LiveInput.RunUntilStopped` runs them. The two signal registrations and `Environment.Exit` are gone. The server keeps the input task and waits for it after `app.Run()`, so the counts and the digest are printed before the process ends. An input that ends on its own stops the server.\n- Counts: `LiveInput.Run` stops after the envelope in hand on a cancel and returns the counts so far. The retry is a parameter of the same loop (`retry: (exception, n) -> wait`), so the counts add up over failed reads; `RunRetrying` is removed.\n- Lag: `LiveLag(Events, Seconds)`, one immutable record set by one reference write. `LiveInput.Batches` reports a batch's lag only after the input processed the whole batch. It's also the seam that tests the Event Hubs batch logic without Azure.\n- `--from`: `latest|earliest` only. Anything else (`checkpoint`, a typo) is refused before the server starts. A saved position always wins.\n\n**Forwarder** (eh-forward.mjs, lib/envelope.mjs, lib/metrics-poll.mjs)\n- Azure metrics: each datapoint with a value is its own envelope, keyed `azure-metrics/<resourceId>/<metric>/<series dimension values>/<timeStamp>`. After a forwarder restart, the first poll sends the last 300 s again under the same keys and the engine drops them by key (within its last 20,000 keys). The forwarder's own dedup uses the same key. A response with several datapoints (a capture) keeps the content hash.\n- Rules re-sent at every start: documented in the usage. The file is the authored source; a re-sent record revises the one with the same kind and id, so after the key window it replaces a canvas edit of that rule. Leave `--authoring` out on a restart that has to keep those edits.\n\n**Tests**\n- `LiveStopTests` (default run, 11 cases): every order of the three stop events; the edge over the real `ApplicationLifetime` for deadline, signal, input ends and input fails; `--from` refused for 3 values.\n- `LiveResumeTests`: a run stopped inside a batch (4 cases, including the last event of a batch and the first of the next) returns its counts so far, reports only the lag of whole batches, and resumes to the uninterrupted state. The retry case now also checks that the counts add up over failures.\n- `metrics-poll.test.mjs`: one envelope per datapoint with its key, the same keys after a restart, a key per resource, metric, series and minute but not per poll window or capture time, a capture response keeps the hash.\n\n**Proof** (clean clone of 5b421b4 with phase 1 and phase 2, own bin)\n- Release build of Sattle.slnx and Sattle.Kql.Tests: 0 warnings, 0 errors.\n- Changed tests (LiveStop, LiveResume, LiveCrash, RestartSmoke, Seal, every category): 72 of 72.\n- Default run (empty `SATTLE_LAB`): Sattle.Differential 241 of 241; Sattle.Tests 659 passed, 3 skipped (648 before plus the 11 new cases).\n- KQL tests (lab, all.runsettings): 222 of 222.\n- Lab tests (`npm test` in lab/capture): 183 of 183.\n- The real process, with the hub at 127.0.0.1 so the source fails and retries: `--seconds 6` printed \"live stopped after 6 s (--seconds ran out)\" and exited 0; SIGTERM during a read and SIGTERM during a 30 s backoff wait, and SIGINT, each printed \"(the server was stopped (Ctrl-C or SIGTERM))\", the counts and the digest, and exited 0 right after the signal.\n\n**Digests** (unchanged; the patch touches only the live path)\n- estate `sha256:6b8c3048…b2eb`\n- `lab/fixtures` `sha256:4a1560a5…ffd0`\n- capture 20261110T105738Z `fbccf1ec…e59f`, capture 20261110T140542Z `2f532fa1…0dd2` (phase 1's after values)\n- Correction to phase 1: the fixtures digest I posted there (`870432d8…e9b2`) is the digest of an empty replay. The clone has no generated fixtures, so it read 0 records. The real fixtures digest with phase 1 and phase 2 is `4a1560a5…ffd0`, the value in the build notes, so phase 1 doesn't move it either.\n\n**Docs outside this patch** (engine/README.md is being edited by the live session): the README usage should drop `checkpoint` and describe the new stop; lab/CAPTURE-FORMAT.md and paper ch10 §10.2 should state the per datapoint key; ch10 §10.5 should say a forwarder restart sends the rules again. Proposed text is in `tmp/fix-102/phase2-docs.md`.\n",
+      "created_at": "2026-11-16T23:32:14Z",
+      "html_url": "https://github.com/abossard/sattle/issues/102#issuecomment-6932613974",
+      "id": 6932613974,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/102",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnTdLVg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932613974/reactions"
+      },
+      "updated_at": "2026-11-16T23:32:14Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932613974",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "#102 phase 2: the theory of each change\n\n**Stop: one state machine instead of three stop paths.**\n- Problem: three things stopped a live run. A `CancelAfter` for `--seconds`, two signal registrations of our own, and ASP.NET's console lifetime, which handles SIGINT and SIGTERM too. The input ran fire and forget and ended the process with `Environment.Exit`, so Main could return before the digest was printed. The flags together meant a state nobody named.\n- Shape: states Running, Stopping(reason), Stopped(reason). Events HostStopping (Ctrl-C and SIGTERM reach us through the console lifetime as the server stopping), Deadline (`--seconds`), InputEnded. `LiveInput.Next(state, event) -> (state, effects)` is a calculation. `RunUntilStopped` is the edge: it holds the state, runs CancelInput and StopHost, and fires InputEnded in a `finally`. The server keeps the input task and waits for it after `app.Run()`, so the counts and the digest come before the process ends. No `Environment.Exit`, no signal registrations of our own.\n- Rejected: keeping our own signal handlers and only ordering them against the console lifetime. That keeps two owners of the same signal.\n- Domain: an input ending (a bad option, a source that gives up) stops the server, so a server never goes on serving a state that no longer moves.\n- Paper: ch10 §10.5 \"A failing source\" says the input \"ends only by a cancellation (an interrupt, a signal to stop, the end of a set duration), after which it writes out its pending rows and prints the state digest ... It never stops silently while the server goes on serving\". The code now does that in every order of events; before, the print could be lost. The paper stays.\n\n**Counts so far on cancel, and one input loop.**\n- Problem: a cancel threw out of the input, and the counts became the recording's line count with duplicates and rejected set to 0. The retrying wrapper lost the counts of each failed read.\n- Shape: `LiveInput.Run` is one loop. A cancellation stops after the envelope in hand, flushes and returns the counts so far. `retry: (exception, n) -> wait` is the only difference between a run that survives a failing source and one that ends with the exception (the kill, for the tests). The counts live in that one loop, so they add up over failed reads. `RunRetrying` is gone.\n- Rejected: an exception that carries the counts, or a counter object passed in. Both add a concept to keep a value the loop already has.\n- Paper: the state diagram of §10.5 (Opening, Reading, Waiting, Stopped) is this loop. Stopped now returns what was consumed.\n\n**Lag: one immutable value, after the batch.**\n- Problem: the lag was a tuple set before the batch was processed and read by request threads without a lock.\n- Shape: `LiveLag(Events, Seconds)`, replaced whole by one reference write. `LiveInput.Batches(receive, processed)` turns batches into events and reports a batch's lag only when the input asks for the next event, that is after it processed the whole batch. That function is also the seam that tests the Event Hubs batch logic without Azure.\n- Rejected: a lock around the tuple. It keeps a value that can describe a batch that was not processed yet.\n\n**`--from checkpoint` dropped.**\n- Problem: `checkpoint` was in the usage and fell through to `latest`, as did any typo.\n- Shape: `--from latest|earliest`, anything else is refused before the server starts. A saved position always wins. That is what \"checkpoint\" meant, and it needs no option.\n- Paper: §10.5 \"The start of a live run\" speaks of no position (newest event) and the journaled position. That agrees.\n\n**Forwarder: one envelope per Azure datapoint, keyed by resource, metric, series and time.**\n- Problem: a poll response was one envelope with a content hash as its key. A forwarder that restarts polls the last 300 s again with an empty memory, so the same datapoints came again in envelopes with other contents and other keys, and the engine processed them again.\n- Shape: each datapoint with a value is its own envelope (same response shape, one metric, one series, one point). Its natural key is `azure-metrics/<resourceId>/<metric>/<series dimension values>/<timeStamp>` (`envelope.mjs`). The forwarder's own dedup uses that key too, so one notion of \"the same datapoint\" serves both. A response with several points (a capture) keeps the content hash.\n- Rejected: keeping the grouped envelope and persisting the forwarder's memory across restarts. That is a new file to own, and the engine already drops repeats by key.\n- Limit: the engine keeps the last 20,000 keys. A restart that comes later than that is not dropped, as for every source.\n- Paper: ch10 §10.2 table, row \"Azure Monitor metrics\", says the record is one answer for up to 20 measurements with key \"hash\". For the live path that is now one datapoint with key `<resource>/<metric>/<series>/<time>`; the capture keeps the hash. Theorem 10.1 then covers the repeat after a restart.\n\n**Rules re-sent at every start: documented.**\n- Problem: `--authoring FILE` is sent at every start of the forwarder. After the engine's key window a re-sent rule replaces an edit of that rule made in the canvas.\n- Shape: the file is the authored source of the stream, and a record re-sent revises the record of the same kind and id (the authoring adapter's rule). The usage of `eh-forward.mjs` says so, and says to leave `--authoring` out on a restart that must keep such edits.\n- Rejected: a second option to send the file \"only once\". The forwarder cannot know what the engine already has, so it would add a concept without a guarantee.\n- Paper: §10.5 says the signal rules \"come from the authoring records that the forwarder sends at its start. Both are sent once.\" That holds per start. The paper should add that a restart sends them again and the later write wins.\n",
+      "created_at": "2026-11-16T23:32:15Z",
+      "html_url": "https://github.com/abossard/sattle/issues/102#issuecomment-6932614516",
+      "id": 6932614516,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/102",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnTdNdA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932614516/reactions"
+      },
+      "updated_at": "2026-11-16T23:32:15Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932614516",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Orchestrator check, phase 2 committed as 1f163cb and pushed. Clean clone of 46d265c with the patch, Release: 0 warnings; default run Sattle.Tests 659 passed, 3 skipped; Differential 241 of 241; KQL 222 of 222; all four digests unchanged (estate 6b8c3048...b2eb, lab/fixtures 4a1560a5...ffd0, captures fbccf1ec... and 2f532fa1...). Lab tests 183 of 183 on main. The docs for phase 2 follow as their own patch; the served box stays with #104 and the silent source with #105.\n",
+      "created_at": "2026-11-16T23:45:54Z",
+      "html_url": "https://github.com/abossard/sattle/issues/102#issuecomment-6932880316",
+      "id": 6932880316,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/102",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnTtbvA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932880316/reactions"
+      },
+      "updated_at": "2026-11-16T23:45:54Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932880316",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "All boxes were already done by earlier commits; only the issue body was never ticked. Checked box by box against HEAD:\n- The server waits for the input after app.Run, with no Environment.Exit. Counts so far are returned on cancel. Lag is set after processing, as one immutable record. Stop is one state machine. All in 1f163cb; the deadline is a token since 99f0ee8. Tests: LiveStopTests (stops with the server and returns its counts; the first stop event names the reason) and LiveResumeTests (stopped inside a batch: counts, lag of whole batches, resume to the uninterrupted state).\n- \"Served\" comes from the Service selector, f3b5e81 (#104). Test: WorkloadTests, a deployment stays under the Service that selects it when its pods leave the EndpointSlice or it is scaled to 0.\n- Azure metric keys are per resource, metric, series and time: 1f163cb. lab/tests/metrics-poll.test.mjs passes 14/14 (run now).\n- Rules sent again at start: documented in the forwarder's usage and docs.\n- The silent-pod case runs with no skip since ec4d809 (#105).\n\nThe default run of Sattle.Tests passes on f50d6fc (704 passed, 8 skipped, in the #116 verification).",
+      "created_at": "2026-11-17T20:47:03Z",
+      "html_url": "https://github.com/abossard/sattle/issues/102#issuecomment-6960550490",
+      "id": 6960550490,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/102",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnuGSWg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6960550490/reactions"
+      },
+      "updated_at": "2026-11-17T20:47:03Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6960550490",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Points from the code review of the Now milestone (b2ab3a1..aec54e6) that are not show stoppers.\n\nEngine live input:\n- [x] ASP.NET's console lifetime also handles SIGINT and SIGTERM, so Main can exit before the live thread prints its digest; wait for the input task after app.Run and stop through the app lifetime instead of Environment.Exit (Live.cs:92-101, Server.cs:114).\n- [x] On cancel the counts are the recording's line count with duplicates and rejected reset to 0; return the counts so far from LiveInput.Run (Live.cs:97).\n- [x] Lag is set before the batch is processed and is read without a lock; set it after processing as one immutable record (Live.cs:49).\n- [x] The stop lifecycle (cts, two signal registrations, console lifetime) as one explicit state machine.\n\nWorkload definitions:\n- [x] Only pods controlled by a Deployment join the workload; Jobs, StatefulSets, DaemonSets and bare pods stay out (workloadStructure.kql:47-50); widen or correct the comment.\n- [x] A served deployment whose pods all leave the EndpointSlice flips to unserved, and a deployment scaled to 0 vanishes; base \"served\" on the Service selector or ownership (workloadStructure.kql:71-79). Scale to 0 fixed in phase 1; \"served\" waits on #104.\n- [x] Five passes over master where two would do (workloadStructure.kql:48-79).\n\nForwarder:\n- [x] Azure metrics sent before a restart are sent again under new keys; key them by resource, metric, series and time (eh-forward.mjs:96).\n- [x] Rules re-sent at every start can overwrite a rule edited in the canvas once the dedup window has passed; document it or send only on request (eh-forward.mjs:64).\n\nMissing tests: the Event Hubs source itself (cancel mid-batch, lag); a pod whose calls stop; the served to unserved flip and scale to 0; Hubble silent for 5 minutes.\n\nDone when: each box is fixed with a test, or closed with a reason.\n\n\n\n",
+    "closed_at": "2026-11-17T20:47:04Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 7,
+    "created_at": "2026-11-16T21:42:46Z",
+    "html_url": "https://github.com/abossard/sattle/issues/102",
+    "id": 6431439144,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 1
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABf1f5KA",
+    "number": 102,
+    "parent_issue_url": "https://api.github.com/repos/abossard/sattle/issues/8",
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/102/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Robustness after the Now milestone review",
+    "type": null,
+    "updated_at": "2026-11-17T20:47:04Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/102",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [
+      {
+        "id": "I_kwDOVop0w88AAAABf1syQA",
+        "number": 104,
+        "url": "https://github.com/abossard/sattle/issues/104"
+      }
+    ],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": {
+      "id": "I_kwDOVop0w88AAAABfhKpQw",
+      "number": 8,
+      "url": "https://github.com/abossard/sattle/issues/8"
+    },
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T21:42:46Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 36331065829,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABf1f5KM8AAAAIdYAR5Q",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36331065829"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T21:42:49Z",
+      "event": "parent_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36331070679,
+      "node_id": "PIAE_lADOVop0w88AAAABf1f5KM8AAAAIdYAk1w",
+      "parent_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 8,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Use cases run outside the engine, starting with the Azure health model mirror"
+      },
+      "performed_via_github_app": null,
+      "typename": "ParentIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36331070679"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T21:42:50Z",
+      "event": "added_to_project_v2",
+      "graphql_actor": "github-project-automation",
+      "id": 36331071965,
+      "node_id": "ATPVTE_lADOVop0w88AAAABf1f5KM8AAAAIdYAp3Q",
+      "performed_via_github_app": null,
+      "typename": "AddedToProjectV2Event",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36331071965",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T21:42:51Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36331074901,
+      "node_id": "PVTISC_lADOVop0w88AAAABf1f5KM8AAAAIdYA1VQ",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36331074901",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T21:43:02Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFRpNfxw",
+      "referenced_at": "2026-11-16T21:42:55Z",
+      "source": {
+        "number": 99,
+        "url": "https://github.com/abossard/sattle/issues/99"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T21:43:02Z",
+      "url": "https://github.com/abossard/sattle/issues/102#ref-issue-6429804705",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T21:53:17Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFRrRtNg",
+      "referenced_at": "2026-11-16T21:53:16Z",
+      "source": {
+        "number": 103,
+        "url": "https://github.com/abossard/sattle/issues/103"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T21:53:17Z",
+      "url": "https://github.com/abossard/sattle/issues/102#ref-issue-6431618179",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T21:55:10Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFRrpQkg",
+      "referenced_at": "2026-11-16T21:55:09Z",
+      "source": {
+        "number": 104,
+        "url": "https://github.com/abossard/sattle/issues/104"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T21:55:10Z",
+      "url": "https://github.com/abossard/sattle/issues/102#ref-issue-6431650368",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "blocking": {
+        "issue_type": null,
+        "number": 104,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Service selects Deployment: the real link, from the selector"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T21:55:15Z",
+      "event": "blocking_added",
+      "graphql_actor": "abossard",
+      "id": 36332207482,
+      "node_id": "BAE_lADOVop0w88AAAABf1f5KM8AAAAIdZF9eg",
+      "performed_via_github_app": null,
+      "typename": "BlockingAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36332207482"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "5b421b4066d7dbaf4d628016e3ca825c5fa18fd4",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/5b421b4066d7dbaf4d628016e3ca825c5fa18fd4",
+      "created_at": "2026-11-16T22:23:42Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36334743956,
+      "node_id": "REFE_lADOVop0w88AAAABf1f5KM8AAAAIdbgxlA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36334743956"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T22:51:56Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/102#issuecomment-6931787644",
+      "id": 6931787644,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/102",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnSqvfA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6931787644/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T22:51:56Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6931787644",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T22:53:07Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFR3PqQQ",
+      "referenced_at": "2026-11-16T22:53:06Z",
+      "source": {
+        "number": 105,
+        "url": "https://github.com/abossard/sattle/issues/105"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T22:53:07Z",
+      "url": "https://github.com/abossard/sattle/issues/102#ref-issue-6432592230",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T22:54:25Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/102#issuecomment-6931836960",
+      "id": 6931836960,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/102",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnStwIA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6931836960/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T22:54:25Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6931836960",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T23:08:11Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/102#issuecomment-6932120713",
+      "id": 6932120713,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/102",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnS_EiQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932120713/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T23:08:11Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932120713",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "46d265c03fc024d279181a87815d9aa55b9a3920",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/46d265c03fc024d279181a87815d9aa55b9a3920",
+      "created_at": "2026-11-16T23:08:11Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36338634658,
+      "node_id": "REFE_lADOVop0w88AAAABf1f5KM8AAAAIdfOPog",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36338634658"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T23:32:14Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/102#issuecomment-6932613974",
+      "id": 6932613974,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/102",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnTdLVg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932613974/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T23:32:14Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932613974",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T23:32:15Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/102#issuecomment-6932614516",
+      "id": 6932614516,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/102",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnTdNdA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932614516/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T23:32:15Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932614516",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "1f163cb13e4f359a5bb1e0c26ee61dd4021ced84",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/1f163cb13e4f359a5bb1e0c26ee61dd4021ced84",
+      "created_at": "2026-11-16T23:45:53Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36341705528,
+      "node_id": "REFE_lADOVop0w88AAAABf1f5KM8AAAAIdiJrOA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36341705528"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T23:45:54Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/102#issuecomment-6932880316",
+      "id": 6932880316,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/102",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnTtbvA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932880316/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T23:45:54Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932880316",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T00:02:07Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFSDrpXA",
+      "referenced_at": "2026-11-17T00:02:06Z",
+      "source": {
+        "number": 106,
+        "url": "https://github.com/abossard/sattle/issues/106"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T00:02:07Z",
+      "url": "https://github.com/abossard/sattle/issues/102#ref-issue-6433153927",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "72f69a6c019ebcdc8f0f15a9c6bf2e653847688b",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/72f69a6c019ebcdc8f0f15a9c6bf2e653847688b",
+      "created_at": "2026-11-17T00:02:54Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36343097104,
+      "node_id": "REFE_lADOVop0w88AAAABf1f5KM8AAAAIdjenEA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36343097104"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "99f0ee826134f1451fd1ac3453f7a15be4a0c9a4",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/99f0ee826134f1451fd1ac3453f7a15be4a0c9a4",
+      "created_at": "2026-11-17T00:08:40Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36343572037,
+      "node_id": "REFE_lADOVop0w88AAAABf1f5KM8AAAAIdj7mRQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36343572037"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T20:47:03Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/102#issuecomment-6960550490",
+      "id": 6960550490,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/102",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnuGSWg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6960550490/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T20:47:03Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6960550490",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T20:47:04Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 36453928054,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABf1f5KM8AAAAIfNLMdg",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36453928054"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T20:47:06Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36453931795,
+      "node_id": "PVTISC_lADOVop0w88AAAABf1f5KM8AAAAIfNLbEw",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36453931795",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-18T06:52:51Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFXidmuQ",
+      "referenced_at": "2026-11-18T06:52:50Z",
+      "source": {
+        "number": 109,
+        "url": "https://github.com/abossard/sattle/issues/109"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-18T06:52:51Z",
+      "url": "https://github.com/abossard/sattle/issues/102#ref-issue-6439632846",
+      "will_close_target": false
+    }
+  ]
+}

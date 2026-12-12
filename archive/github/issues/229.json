@@ -1,0 +1,158 @@
+{
+  "comments": [],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "## Goal\nSimplify the calculation that builds a projection graph in `canvas/src/core/catalog.ts`. The production code-shape report at `347326c` gives `Catalog.projectionGraph` 27 independent paths and a cognitive complexity of 45. The calculation builds binding and operator cards, resolves port owners, adds rule links and wires edges. Each `governs` target now searches the growing node list. Prefer one clear boundary for graph construction and a direct lookup where it removes this repeated work. Do not copy the generated extraction plan without checking its semantics.\n\n## Criteria\n- [ ] A1 Preserve the public interface and the observable projection graph, including node and edge order, port names and owners, direction, absent targets and the missing-projection result. Keep unrelated ontology and rendering code out of this change.\n- [ ] A2 Remove the repeated search through the node list for each rule target. Preserve the visibility of nodes at the point each rule is processed. Keep the calculation local, without a new dependency or public setting.\n- [ ] A3 Show a before/after Repowise measurement for the same source file and a comparison for the target symbol, on named commits with the same code-shape settings. Check the affected function and any extracted calculation. Explain the simpler design, not only the score. Use focused catalog tests to check behavior, including a small characterization of order or missing targets if not already covered. No heavy suite or full engine run.\n",
+    "closed_at": null,
+    "closed_by": null,
+    "comments": 0,
+    "created_at": "2026-12-04T07:39:48Z",
+    "html_url": "https://github.com/abossard/sattle/issues/229",
+    "id": 6787320814,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "fbca04",
+        "default": false,
+        "description": "Canvas viewer and editors",
+        "id": 13094836077,
+        "name": "area:canvas",
+        "node_id": "LA_kwDOVop0w88AAAADDINXbQ",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:canvas"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABlI5L7g",
+    "number": 229,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/229/reactions"
+    },
+    "state": "open",
+    "state_reason": null,
+    "status": {
+      "category": "backlog",
+      "id": 2,
+      "name": "Backlog"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Simplify projection graph construction and remove repeated node searches",
+    "type": null,
+    "updated_at": "2026-12-04T07:39:48Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/229",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-04T07:39:48Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 38188037025,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABlI5L7s8AAAAI5C8zoQ",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/38188037025"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-04T07:39:50Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 38188038672,
+      "intent": null,
+      "label": {
+        "color": "fbca04",
+        "name": "area:canvas"
+      },
+      "node_id": "LE_lADOVop0w88AAAABlI5L7s8AAAAI5C86EA",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/38188038672"
+    }
+  ]
+}

@@ -1,0 +1,211 @@
+{
+  "comments": [],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "# Blueprint: scalable-webgl-views\n\nRepo: abossard/sattle | Created: 2026-11-23\n\n## Inputs\n\n- **I1** (2026-11-23 18:13):\n  > create or update existing github issues to address these concerns, make the core of Sattle, it's source, indepedndy of health and this concept should come purely in from projections\n  > anothe issue for: deprecate the .sattle syntax everywhere in favor of gkql\n  > another one: improble the webgl topic and arhcitecture: all views that can have 1000s of node should use three.js or something very effcient to render webgl with high performance\n  > create these issues and make them as /minime:blueprint formatted, with clear verification cireteria and then rubberduck them\n\n## Criteria\n\n- **C1** (I1 \"all views that can have 1000s\"): When the view draws any data, ontology, graph-space or preview graph, it uses `GraphView`/`Scene` at every size. A change from 1,000 to 100,000 nodes does not make the DOM nodes grow in proportion. An operation diagram above 1,000 cards switches to a bounded outline with an explicit total. The user can operate the outline with the keyboard. [user: I1] [data: canvas/src/app/data-pane.ts:112] [data: canvas/src/ui/editor/GkqlEditor.tsx:48] [research: https://github.com/abossard/sattle/issues/5] [research: https://github.com/abossard/sattle/issues/130]\n- **C2** (I1 \"very effcient to render webgl\"): When all five `synth-100k` runs execute on the recorded M1 Max/Chrome 1440x900@2x profile with machine and load metadata, the median fps is at least 58 and the median p99 frame time is at most 34 ms for pan, zoom, and deep pan/zoom. The p99 pick, hover-handler and patch time is at most 16.7 ms. No run is discarded. [user: I1] [data: canvas/PERF.md:16] [data: canvas/PERF.md:25] [research: https://github.com/abossard/sattle/issues/59]\n- **C3** (I1 \"use three.js or something\"): When a backend proposal is evaluated, production keeps instanced WebGL2. The exception is a spike that fixes a profiled failure of the renderer, improves the filed metric by its recorded margin, and passes C2/C4. The spike must report the bundle cost and the maintenance cost. [user: I1] [data: canvas/src/render/renderer.ts:332] [data: canvas/package.json:15]\n- **C4** (I1 \"high performance\"): When the client-side `1m` preset runs five times, each run records generated counts, load, layout, GPU upload, heap, pan/zoom, pick, patch, OOM and context loss. Failures stay in the table. No public 1M claim appears before the chosen gate exists. [open: a) set the product gate at 30 fps p50 b) set it at 60 fps p50; recommend a] [research: https://github.com/abossard/sattle/issues/119] [research: https://github.com/abossard/sattle/issues/123]\n- **C5** (I1 \"all views\"): When a selection touches 100,000 neighbours, the GPU hot buffers contain at most 6,000 nodes and 8,000 edges. The hot set of node cards/labels is at most 200. Visible labels are at most 320. A visible truncation notice is shown. [user: I1] [data: canvas/src/app/data-pane.ts:793] [data: canvas/src/render/view.ts:529]\n- **C6** (I1 \"render webgl\"): When context creation fails, the view shows a bounded list fallback and the reason. After `webglcontextlost`, the view prevents the default and offers a retry. After `webglcontextrestored`, the view rebuilds the `Scene` buffers and textures and restores the camera and the selection. [user: I1] [data: canvas/src/ui/CanvasHost.tsx:19] [data: canvas/src/render/renderer.ts:332] [research: https://github.com/abossard/sattle/issues/58]\n- **C7** (I1 \"all views\"): When 20 panes open, live WebGL contexts never exceed 12. An eviction shows `paused` and restores the camera, the selection and the scene through C6. It never relies on a context loss that the browser starts. [user: I1] [data: canvas/src/render/renderer.ts:556]\n\n## Boundaries\n\n| ID | Owner | Contract | Change | Criteria |\n|----|-------|----------|--------|----------|\n| B1 | `canvas/src/render` `Scene`, `GraphView`, `GraphRenderer` | graph slots and changes -> GPU scene, interactions and context recovery | changed | C1, C2, C3, C4, C5, C6, C7 |\n| B2 | `canvas/src/app/data-pane.ts`, `workspace.ts` | graph history and pane lifecycle -> kept or restored GPU scenes | changed | C1, C2, C5, C6, C7 |\n| B3 | data, ontology, graph-space, and editor previews | graph model -> `GraphView`; oversized operation drawing -> bounded accessible outline | changed | C1, C5, C6 |\n| B4 | Canvas labels, inspectors, tree/list fallback | visual state -> bounded accessible overlays and explicit truncation/recovery | changed | C5, C6 |\n| B5 | `canvas/src/app/perf.ts`, `canvas/scripts/perf-cdp.mjs`, `canvas/PERF.md` | 100k/1M presets and pinned machine -> percentiles, contention evidence and regression gates | changed | C2, C3, C4 |\n| B6 | `canvas/package.json` | production dependencies -> no replacement backend without C3 evidence | unchanged | C3 |\n\n",
+    "closed_at": null,
+    "closed_by": null,
+    "comments": 0,
+    "created_at": "2026-11-23T17:19:55Z",
+    "html_url": "https://github.com/abossard/sattle/issues/153",
+    "id": 6564831673,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "fbca04",
+        "default": false,
+        "description": "Canvas viewer and editors",
+        "id": 13094836077,
+        "name": "area:canvas",
+        "node_id": "LA_kwDOVop0w88AAAADDINXbQ",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:canvas"
+      },
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "d4c5f9",
+        "default": false,
+        "description": "Decided to wait",
+        "id": 13094836411,
+        "name": "parked",
+        "node_id": "LA_kwDOVop0w88AAAADDINYuw",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/parked"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 7,
+      "created_at": "2026-11-16T20:07:12Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Game, exploration, storage experiments, canvas polish.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/3",
+      "id": 19597756,
+      "node_id": "MI_kwDOVop0w84BKwm8",
+      "number": 3,
+      "open_issues": 25,
+      "state": "open",
+      "title": "Later",
+      "updated_at": "2026-11-24T10:49:14Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/3"
+    },
+    "node_id": "I_kwDOVop0w88AAAABh0thuQ",
+    "number": 153,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/153/reactions"
+    },
+    "state": "open",
+    "state_reason": null,
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Use one scalable GPU renderer for all large Canvas graph views",
+    "type": null,
+    "updated_at": "2026-12-02T13:15:51Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/153",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-23T17:19:56Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37036959862,
+      "intent": null,
+      "label": {
+        "color": "fbca04",
+        "name": "area:canvas"
+      },
+      "node_id": "LE_lADOVop0w88AAAABh0thuc8AAAAIn5Modg",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37036959862"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-23T21:11:00Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFsUnWyQ",
+      "referenced_at": "2026-11-23T21:10:59Z",
+      "source": {
+        "number": 154,
+        "url": "https://github.com/abossard/sattle/issues/154"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-23T21:11:00Z",
+      "url": "https://github.com/abossard/sattle/issues/153#ref-issue-6568912318",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:43:42Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37118400713,
+      "intent": null,
+      "label": {
+        "color": "d4c5f9",
+        "name": "parked"
+      },
+      "node_id": "LE_lADOVop0w88AAAABh0thuc8AAAAIpG3YyQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118400713"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:43:42Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 37118401317,
+      "milestone": {
+        "title": "Later"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABh0thuc8AAAAIpG3bJQ",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118401317"
+    }
+  ]
+}

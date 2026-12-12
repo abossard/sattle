@@ -1,0 +1,246 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Merged into #142: business flows from the ontology, compared with the held-out Azure model.\n",
+      "created_at": "2026-11-24T10:47:26Z",
+      "html_url": "https://github.com/abossard/sattle/issues/145#issuecomment-7129248431",
+      "id": 7129248431,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/145",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqO-yrw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129248431/reactions"
+      },
+      "updated_at": "2026-11-24T10:47:26Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129248431",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Model the selected deployment’s four business activities as project ontology instances.\n\n- [x] The project ontology declares each user flow, its steps and the app classes its steps require. The records distinguish curated intent from observations.\n- [x] The editable GKQL projection joins required classes to deployed apps using scoped, unambiguous naming rules; no concrete app names or ARM IDs are embedded in the projection.\n- [x] A separate replay has only project deployment evidence and the curated ontology. It must produce the four flow names and report missing or extra flow-to-app pairs against the held-out Azure model.\n- [x] Removing a flow declaration removes that projection result; withholding business-flow declarations leaves the deployed apps visible.\n- [x] Fresh Canvas shows the authored step and matched app for a selected flow. Health or request success is shown only with a stated source.\n- [x] The original Azure health mirror still passes both checkpoint comparisons. No captured identifiers, operation records or raw deployment data enter Git.\n\nVerified in three replays. The deployed ontology produces all four authored flow names, ten measured steps and four of the five Azure flow-to-app pairs. The held-out comparison identifies the missing task-to-tool-server link. Removing the flow declarations leaves the apps and telemetry intact. Both official checkpoints still pass.\n",
+    "closed_at": "2026-11-24T10:47:28Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 1,
+    "created_at": "2026-11-21T20:49:15Z",
+    "html_url": "https://github.com/abossard/sattle/issues/145",
+    "id": 6534211404,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABhXgnTA",
+    "number": 145,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/145/reactions"
+    },
+    "state": "closed",
+    "state_reason": "not_planned",
+    "status": {
+      "category": "not_planned",
+      "id": 6,
+      "name": "Not planned"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Project business flows from ontology with the Azure model held out",
+    "type": null,
+    "updated_at": "2026-11-24T10:47:28Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/145",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-21T22:06:48Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFliIRPA",
+      "referenced_at": "2026-11-21T22:06:47Z",
+      "source": {
+        "number": 148,
+        "url": "https://github.com/abossard/sattle/issues/148"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-21T22:06:48Z",
+      "url": "https://github.com/abossard/sattle/issues/145#ref-issue-6535012530",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-21T22:06:53Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFliI-5Q",
+      "referenced_at": "2026-11-21T22:06:52Z",
+      "source": {
+        "number": 149,
+        "url": "https://github.com/abossard/sattle/issues/149"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-21T22:06:53Z",
+      "url": "https://github.com/abossard/sattle/issues/145#ref-issue-6535013282",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-24T10:46:57Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFukrWKg",
+      "referenced_at": "2026-11-24T10:46:56Z",
+      "source": {
+        "number": 142,
+        "url": "https://github.com/abossard/sattle/issues/142"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-24T10:46:57Z",
+      "url": "https://github.com/abossard/sattle/issues/145#ref-issue-6532944141",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-24T10:47:26Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/145#issuecomment-7129248431",
+      "id": 7129248431,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/145",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqO-yrw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129248431/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-24T10:47:26Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129248431",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:47:28Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37118747589,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABhXgnTM8AAAAIpHMjxQ",
+      "performed_via_github_app": null,
+      "state_reason": "not_planned",
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118747589"
+    }
+  ]
+}

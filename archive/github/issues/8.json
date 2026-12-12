@@ -1,0 +1,1090 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "All four items are met.\n\n- #142, #147 and #151 are closed after review. Their follow-ups are closed too: #174 (rounding, server errors, late captures), #176 (collectors), #177 (round, toint) and #173 and #180 (the seeded fold). All six health checkpoints and all nine policy case runs match with 0 differences at 722b32c.\n- No use case file in the engine: the #144 guard (`NeutralityTests`) is green in the default Release run at 3c786b8, and the grep for health, azure, kubernetes, k8s and telemetry over the engine sources finds nothing. The collectors, the health model and the policy library live under `lab/`. Two folders inside `engine/` still hold domain words: `engine/tutorial/` is the tutorial space the engine's own docs and Canvas guide run on (out of scope here), and `engine/tests/.../fixtures/deploy-health/` is test data. Neither is code of a use case.",
+      "created_at": "2026-11-25T18:47:52Z",
+      "html_url": "https://github.com/abossard/sattle/issues/8#issuecomment-7171412995",
+      "id": 7171412995,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/8",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq3MUAw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171412995/reactions"
+      },
+      "updated_at": "2026-11-25T18:47:52Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171412995",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "## Outcome\nUse cases run outside the engine without changing it. The first is the deployed Azure health model rebuilt from raw data, with feeds from Log Analytics, Prometheus and the Kubernetes metrics API.\n\n## Why\nA use case proves the engine and the paper are enough. It must not taint the core.\n\n## Rule\nIf a use case fails or misses something, extend the paper concept first (#2), then the engine (#7), then the use case.\n\n## Acceptance\n- [x] #142 All 47 signals of the deployed Azure health model computed in gkql from raw data, compared with Azure at checkpoints.\n- [x] #147 Log Analytics rows, Prometheus samples and Kubernetes metrics as collectors outside the engine.\n- [x] #151 Health policy as library gkql over one generic keyed window fold.\n- [x] No use case file lives inside the engine folders (#144 guard).\n\n## Out of scope\n- Tutorial, Canvas lessons, dashboards, ontology gap views (parked).\n\n## Absorbs\n- None.\n",
+    "closed_at": "2026-11-25T18:47:54Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 1,
+    "created_at": "2026-11-15T22:04:46Z",
+    "html_url": "https://github.com/abossard/sattle/issues/8",
+    "id": 6410119491,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "5319e7",
+        "default": false,
+        "description": "Groups sub-issues",
+        "id": 13094835895,
+        "name": "epic",
+        "node_id": "LA_kwDOVop0w88AAAADDINWtw",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/epic"
+      },
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "6e7781",
+        "default": false,
+        "description": "Phase 2: live health model on real Azure data (low priority)",
+        "id": 13094836356,
+        "name": "phase:2",
+        "node_id": "LA_kwDOVop0w88AAAADDINYhA",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/phase:2"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABfhKpQw",
+    "number": 8,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/8/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": {
+      "category": "completed",
+      "id": 5,
+      "name": "Done"
+    },
+    "sub_issues_summary": {
+      "completed": 16,
+      "percent_completed": 94,
+      "total": 17
+    },
+    "title": "Use cases run outside the engine, starting with the Azure health model mirror",
+    "type": {
+      "color": "blue",
+      "created_at": "2026-08-19T19:11:52Z",
+      "description": "A request, idea, or new functionality",
+      "id": 36504923,
+      "is_enabled": true,
+      "name": "Feature",
+      "node_id": "IT_kwDOAAFSU84CLQVb",
+      "updated_at": "2026-08-19T19:11:52Z"
+    },
+    "updated_at": "2026-11-25T18:47:52Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/8",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [
+      {
+        "id": "I_kwDOVop0w88AAAABfhL56A",
+        "number": 31,
+        "url": "https://github.com/abossard/sattle/issues/31"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABfhNwqA",
+        "number": 69,
+        "url": "https://github.com/abossard/sattle/issues/69"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABfhNy1w",
+        "number": 70,
+        "url": "https://github.com/abossard/sattle/issues/70"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABfhN1oA",
+        "number": 71,
+        "url": "https://github.com/abossard/sattle/issues/71"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABfhN4AA",
+        "number": 72,
+        "url": "https://github.com/abossard/sattle/issues/72"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABfhN6yA",
+        "number": 73,
+        "url": "https://github.com/abossard/sattle/issues/73"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABfhN9OA",
+        "number": 74,
+        "url": "https://github.com/abossard/sattle/issues/74"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABfhN_rQ",
+        "number": 75,
+        "url": "https://github.com/abossard/sattle/issues/75"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABfh3fow",
+        "number": 79,
+        "url": "https://github.com/abossard/sattle/issues/79"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABfh4MHA",
+        "number": 80,
+        "url": "https://github.com/abossard/sattle/issues/80"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABfo0lkQ",
+        "number": 84,
+        "url": "https://github.com/abossard/sattle/issues/84"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABfz6o-g",
+        "number": 95,
+        "url": "https://github.com/abossard/sattle/issues/95"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABfz7AsA",
+        "number": 97,
+        "url": "https://github.com/abossard/sattle/issues/97"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABf1f5KA",
+        "number": 102,
+        "url": "https://github.com/abossard/sattle/issues/102"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABf1syQA",
+        "number": 104,
+        "url": "https://github.com/abossard/sattle/issues/104"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABf2mRZg",
+        "number": 105,
+        "url": "https://github.com/abossard/sattle/issues/105"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABf4KbAw",
+        "number": 107,
+        "url": "https://github.com/abossard/sattle/issues/107"
+      }
+    ],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:04:47Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 36217474223,
+      "intent": null,
+      "label": {
+        "color": "5319e7",
+        "name": "epic"
+      },
+      "node_id": "LE_lADOVop0w88AAAABfhKpQ88AAAAIbrrMrw",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217474223"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:04:47Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 36217474421,
+      "intent": null,
+      "label": {
+        "color": "6e7781",
+        "name": "phase:2"
+      },
+      "node_id": "LE_lADOVop0w88AAAABfhKpQ88AAAAIbrrNdQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217474421"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:04:48Z",
+      "event": "issue_type_added",
+      "graphql_actor": "abossard",
+      "id": 36217475226,
+      "intent": null,
+      "issue_type": {
+        "color": "blue",
+        "id": 36504923,
+        "name": "Feature"
+      },
+      "node_id": "ITAE_lADOVop0w88AAAABfhKpQ88AAAAIbrrQmg",
+      "performed_via_github_app": null,
+      "typename": "IssueTypeAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217475226"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:06:42Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36217579085,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIbrxmTQ",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": {
+          "color": "yellow",
+          "id": 36504921,
+          "name": "Task",
+          "node_id": "IT_kwDOAAFSU84CLQVZ"
+        },
+        "number": 31,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Lab: azd infra, capture tooling, scrubbed fixtures"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217579085"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:09:36Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36217734863,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIbr7Gzw",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": {
+          "color": "yellow",
+          "id": 36504921,
+          "name": "Task",
+          "node_id": "IT_kwDOAAFSU84CLQVZ"
+        },
+        "number": 69,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Re-establish a live source cluster"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217734863"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:09:40Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36217739165,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIbr7XnQ",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 70,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Engine reads Event Hubs live"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217739165"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:09:43Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36217741192,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIbr7fiA",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 71,
+        "state": "open",
+        "state_reason": null,
+        "title": "Scalable, store-agnostic persistence"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217741192"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:09:47Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36217746617,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIbr70uQ",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 72,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Health signals the language cannot express yet"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217746617"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:09:51Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36217748081,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIbr76cQ",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 73,
+        "state": "closed",
+        "state_reason": "not_planned",
+        "title": "Health model on live data, checked against the real cluster"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217748081"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:09:55Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36217750845,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIbr8FPQ",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": {
+          "color": "yellow",
+          "id": 36504921,
+          "name": "Task",
+          "node_id": "IT_kwDOAAFSU84CLQVZ"
+        },
+        "number": 74,
+        "state": "closed",
+        "state_reason": "not_planned",
+        "title": "Note 02 experiments on Azure (E1 to E20, Cosmos H3, H7, B3)"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217750845"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:09:59Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36217755980,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIbr8ZTA",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": {
+          "color": "red",
+          "id": 36504922,
+          "name": "Bug",
+          "node_id": "IT_kwDOAAFSU84CLQVa"
+        },
+        "number": 75,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Lab defects from code review 1: verify and fix"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217755980"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:12:09Z",
+      "event": "added_to_project_v2",
+      "graphql_actor": "abossard",
+      "id": 36217863803,
+      "node_id": "ATPVTE_lADOVop0w88AAAABfhKpQ88AAAAIbsC-ew",
+      "performed_via_github_app": null,
+      "typename": "AddedToProjectV2Event",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217863803",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:12:11Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36217867439,
+      "node_id": "PVTISC_lADOVop0w88AAAABfhKpQ88AAAAIbsDMrw",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217867439",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T23:17:37Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36221032790,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIbvEZVg",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": null,
+        "number": 79,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Picture C: health model with impact on the relationship"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36221032790"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T23:18:57Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36221094762,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIbvILag",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": null,
+        "number": 80,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Health model: map per-relationship impact onto the service's per-child impact"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36221094762"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T09:23:45Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36258746157,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIcTCPLQ",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": null,
+        "number": 84,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Lab: code review 1 items left after #75"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36258746157"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T20:07:50Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 36321823496,
+      "milestone": {
+        "title": "Now: presentation 2026-11-16"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABfhKpQ88AAAAIdPMLCA",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36321823496"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T20:10:59Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36322142189,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIdPfn7Q",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": null,
+        "number": 95,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Live health tree of the demo namespace"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36322142189"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T20:11:20Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36322177460,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIdPhxtA",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": null,
+        "number": 97,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Live stream carries every source the replay has"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36322177460"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T21:22:05Z",
+      "event": "demilestoned",
+      "graphql_actor": "abossard",
+      "id": 36329075595,
+      "milestone": {
+        "title": "Now: presentation 2026-11-16"
+      },
+      "node_id": "DEME_lADOVop0w88AAAABfhKpQ88AAAAIdWGziw",
+      "performed_via_github_app": null,
+      "typename": "DemilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36329075595"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T21:22:05Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 36329075694,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABfhKpQ88AAAAIdWGz7g",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36329075694"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T21:42:49Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36331070596,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIdYAkhA",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": null,
+        "number": 102,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Robustness after the Now milestone review"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36331070596"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T21:55:13Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36332202286,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIdZFpLg",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": null,
+        "number": 104,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Service selects Deployment: the real link, from the selector"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36332202286"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T22:53:10Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36337372628,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIdeBN1A",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": null,
+        "number": 105,
+        "state": "closed",
+        "state_reason": null,
+        "title": "A silent source should turn its signals to no data"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36337372628"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T00:45:28Z",
+      "event": "sub_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36346641765,
+      "node_id": "SIAE_lADOVop0w88AAAABfhKpQ88AAAAIdm29ZQ",
+      "performed_via_github_app": null,
+      "sub_issue": {
+        "issue_type": null,
+        "number": 107,
+        "state": "closed",
+        "state_reason": null,
+        "title": "An unbound row type should not stop a run"
+      },
+      "typename": "SubIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36346641765"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:49:18Z",
+      "event": "renamed",
+      "graphql_actor": "abossard",
+      "id": 37118917848,
+      "node_id": "RTE_lADOVop0w88AAAABfhKpQ88AAAAIpHW82A",
+      "performed_via_github_app": null,
+      "rename": {
+        "from": "Phase 2: live health model on real Azure data",
+        "to": "Use cases run outside the engine, starting with the Azure health model mirror"
+      },
+      "typename": "RenamedTitleEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118917848"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-24T10:49:23Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFulGfug",
+      "referenced_at": "2026-11-24T10:49:22Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-24T10:49:23Z",
+      "url": "https://github.com/abossard/sattle/issues/8#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-24T19:04:00Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFwLKcDg",
+      "referenced_at": "2026-11-24T19:03:59Z",
+      "source": {
+        "number": 164,
+        "url": "https://github.com/abossard/sattle/issues/164"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-24T19:04:00Z",
+      "url": "https://github.com/abossard/sattle/issues/8#ref-issue-6589273265",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T15:55:19Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFz3JSRA",
+      "referenced_at": "2026-11-25T15:55:18Z",
+      "source": {
+        "number": 174,
+        "url": "https://github.com/abossard/sattle/issues/174"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T15:55:19Z",
+      "url": "https://github.com/abossard/sattle/issues/8#ref-issue-6608398942",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T18:47:52Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/8#issuecomment-7171412995",
+      "id": 7171412995,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/8",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq3MUAw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171412995/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T18:47:52Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171412995",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T18:47:56Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37287495428,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABfhKpQ88AAAAIroIHBA",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37287495428"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T18:47:57Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 37287498746,
+      "node_id": "PVTISC_lADOVop0w88AAAABfhKpQ88AAAAIroIT-g",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37287498746",
+      "was_automated": false
+    }
+  ]
+}

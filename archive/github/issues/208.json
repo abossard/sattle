@@ -1,0 +1,149 @@
+{
+  "comments": [],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Idea by Andre, 2026-11-30. To research later, not scheduled.\n\n## Idea\nReplace the one health model (a tree or graph) with a set of **health scenarios**. A scenario unlocks when the estate contains certain resources **and** certain data. Example: *web hosting* unlocks when an App Service, Container App or AKS cluster exists and network logs show traffic on port 80 or 443. Other scenarios unlock the same way (for example queue processing, a database tier, batch jobs).\n\n## Why it may fit\n- It matches the foundation of 2026-11-26: the health relations come only from the data, and the vocabulary is graph data that projections read. A scenario is one more ontology graph. It holds its preconditions, signals and roll-up.\n- The engine stays neutral. A scenario is a projection with a guard: \"these patterns exist\". Unlock and lock again are only the output of the guard that changes (+1 and -1). So a scenario comes and goes incrementally as resources or traffic appear and stop.\n- It shows only what the data proves. The empty or meaningless parts of a fixed model (the IP addresses that Andre rejected on 2026-11-26) never appear.\n\n## Questions to answer\n- Q1 Expressiveness: can gkql state an unlock condition (resource kind plus an observed-data pattern over a window) with today's operators, or does it need a new one? Check against requirements R1 to R8.\n- Q2 Overlap: what happens when one resource takes part in several scenarios (an AKS cluster serves both web hosting and batch)? Does each scenario keep its own health? How does roll-up across scenarios work?\n- Q3 Flapping: traffic stops for an hour. Does the scenario lock again? The guard needs a hold or a window for this, probably the cutoff and drain work of #186.\n- Q4 Catalogue: who writes the scenarios? How many scenarios cover most of the 47 signals of the Azure Health Model (#142)?\n- Q5 Cost: does a guard for each scenario fit the efficiency budget (Gate 1c), so that work stays proportional to changes?\n\n## First step\nA paper note with these parts:\n- a scenario as an ontology graph plus a guarded projection\n- the web-hosting example written out on the lab data\n- the answers to Q1 to Q3\n",
+    "closed_at": null,
+    "closed_by": null,
+    "comments": 0,
+    "created_at": "2026-11-30T19:08:21Z",
+    "html_url": "https://github.com/abossard/sattle/issues/208",
+    "id": 6704098516,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "6e7781",
+        "default": false,
+        "description": "Phase 2: live health model on real Azure data (low priority)",
+        "id": 13094836356,
+        "name": "phase:2",
+        "node_id": "LA_kwDOVop0w88AAAADDINYhA",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/phase:2"
+      },
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "d4c5f9",
+        "default": false,
+        "description": "Decided to wait",
+        "id": 13094836411,
+        "name": "parked",
+        "node_id": "LA_kwDOVop0w88AAAADDINYuw",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/parked"
+      }
+    ],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABj5hs1A",
+    "number": 208,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/208/reactions"
+    },
+    "state": "open",
+    "state_reason": null,
+    "status": {
+      "category": "backlog",
+      "id": 2,
+      "name": "Backlog"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Research: health scenarios that unlock from the resources and data present",
+    "type": null,
+    "updated_at": "2026-12-02T13:14:38Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/208",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-30T19:08:23Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37739013080,
+      "intent": null,
+      "label": {
+        "color": "6e7781",
+        "name": "phase:2"
+      },
+      "node_id": "LE_lADOVop0w88AAAABj5hs1M8AAAAIyWuj2A",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37739013080"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-30T19:08:23Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37739013499,
+      "intent": null,
+      "label": {
+        "color": "d4c5f9",
+        "name": "parked"
+      },
+      "node_id": "LE_lADOVop0w88AAAABj5hs1M8AAAAIyWulew",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37739013499"
+    }
+  ]
+}

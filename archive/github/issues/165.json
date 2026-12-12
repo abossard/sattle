@@ -1,0 +1,471 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Proof for #165, checked at `acaf956`. Tests read, not run; they were green in the orchestrator's run at `f623b90` (#122 handover 5), and `git log f623b90..acaf956 -- engine/` is empty.\n\n| Id | State | Evidence |\n|---|---|---|\n| A1 | proven | ch02 E9 row: sessions, irregular counters, ranks of measurements, percentiles that combine windows of a measurement and histograms stay not expressible; the percentile of a numeric data value per group at nearest rank is. Cites `A_percentile_is_the_value_of_nearest_rank` (DifferentialTests) and `The_engine_equals_the_reference_however_the_log_is_cut` on world \"group percentile\". The remaining refusal is the checker row \"a percentile of telemetry windows: it does not combine them\" in `A_wrong_definition_is_refused_with_a_diagnostic`. |\n| A2 | proven | ch05 E9 table: the row now refuses only percentiles over windows and histograms, quoting \"percentile does not combine telemetry windows: count, sum, min, max or avg\" and the engine's list \"an aggregate is count, countif, count_distinct, sum, min, max, avg, arg_max, arg_min, percentile of a value\" (the `Aggregates` list of the gkql front end). The ch05 `summarize` row (5.6) lists `percentile(value, p)` at nearest rank. |\n| A3 | proven | `grep -rni percentil paper/` after the commit. Two more stale claims found and fixed: the refusal example in ch02 \"What needs a new release\" (now an aggregate outside the list), and row \"percentiles and histograms of a measure\" in research/05 (marked later, as the note's other E9 rows). Left as is: ch13 (percentiles of measured times), core ch07 (percentile as a keyed step, no refusal), ch05 5.9 status line \"a rank by a self-join gives top-k and percentiles\" (still true). |\n",
+      "created_at": "2026-11-25T09:10:47Z",
+      "html_url": "https://github.com/abossard/sattle/issues/165#issuecomment-7157980276",
+      "id": 7157980276,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/165",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqqYcdA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7157980276/reactions"
+      },
+      "updated_at": "2026-11-25T09:10:47Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7157980276",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Review at `acaf956`: pass.\n\n- A1 pass. ch02 E9 says the percentile of a numeric data value per group, at nearest rank, is expressible; ranks of measurements, percentiles that combine windows, and histograms stay refused. Cited tests exist: `A_percentile_is_the_value_of_nearest_rank` (18 cases) and the \"group percentile\" world in `The_engine_equals_the_reference_however_the_log_is_cut`; the remaining refusal is asserted by exact message in `A_wrong_definition_is_refused_with_a_diagnostic`. The Release run at `f623b90` was green and nothing under engine/ changed since.\n- A2 pass. The ch05 refusal row covers only window-combining percentiles and histograms; both quoted messages and the aggregate list match the engine source character for character, and the summarize row gives the nearest rank formula the engine uses.\n- A3 pass. A search of `paper/` for percentile finds no remaining claim that it is refused.\n\nNon-blocking: the ch02 E9 list reads better with \"and\" before \"histograms\"; ch05 summarize row misses a comma after the avg entry (older text).\n",
+      "created_at": "2026-11-25T09:15:51Z",
+      "html_url": "https://github.com/abossard/sattle/issues/165#issuecomment-7158095000",
+      "id": 7158095000,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/165",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqqfcmA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7158095000/reactions"
+      },
+      "updated_at": "2026-11-25T09:15:51Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7158095000",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "With the gkql percentile aggregate (#159), two claims in the older paper chapters go stale:\n- `paper/ch02-ontologies-as-type-graphs.md`, claim E9: ranks and percentiles of measurements are not expressible.\n- `paper/ch05-projection-language.md`, the refusal table row that quotes the aggregate list without percentile.\nThe engine test that asserted the E9 refusal is replaced by the percentile tests in #159.\n\nDo after #159 closes.\n\n## Acceptance criteria\n- [x] A1 Claim E9 in ch02 states what is expressible after #159 and cites the test that shows it.\n- [x] A2 The ch05 refusal table no longer lists percentile as refused; the quoted aggregate list matches the engine.\n- [x] A3 No other paper text claims percentile is refused (search `paper/`).\n",
+    "closed_at": "2026-11-25T09:15:58Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 2,
+    "created_at": "2026-11-24T20:57:38Z",
+    "html_url": "https://github.com/abossard/sattle/issues/165",
+    "id": 6591261645,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "c5def5",
+        "default": false,
+        "description": "Paper and research notes",
+        "id": 13094836138,
+        "name": "area:paper",
+        "node_id": "LA_kwDOVop0w88AAAADDINXqg",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:paper"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABiN6rzQ",
+    "number": 165,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/165/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": {
+      "category": "completed",
+      "id": 5,
+      "name": "Done"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Paper: percentile is expressible after #159 (claims E9 in ch02, the ch05 refusal table)",
+    "type": null,
+    "updated_at": "2026-11-25T09:16:24Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/165",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T20:57:38Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 37179451703,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABiN6rzc8AAAAIqBFpNw",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37179451703"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T20:57:41Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37179455470,
+      "intent": null,
+      "label": {
+        "color": "c5def5",
+        "name": "area:paper"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiN6rzc8AAAAIqBF37g",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37179455470"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-24T20:57:48Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFwi4HaA",
+      "referenced_at": "2026-11-24T20:57:47Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-24T20:57:48Z",
+      "url": "https://github.com/abossard/sattle/issues/165#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T09:09:59Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37231929492,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:doing"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiN6rzc8AAAAIqzIolA",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37231929492"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "acaf956bd6f281daadf17f5ab7085984e1e97d63",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/acaf956bd6f281daadf17f5ab7085984e1e97d63",
+      "created_at": "2026-11-25T09:10:30Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37231980577,
+      "node_id": "REFE_lADOVop0w88AAAABiN6rzc8AAAAIqzLwIQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37231980577"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T09:10:47Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/165#issuecomment-7157980276",
+      "id": 7157980276,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/165",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqqYcdA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7157980276/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T09:10:47Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7157980276",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T09:11:02Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37232035017,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:doing"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABiN6rzc8AAAAIqzPEyQ",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37232035017"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T09:11:08Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37232045737,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:review"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiN6rzc8AAAAIqzPuqQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37232045737"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T09:15:51Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/165#issuecomment-7158095000",
+      "id": 7158095000,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/165",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqqfcmA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7158095000/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T09:15:51Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7158095000",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T09:15:58Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37232526463,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABiN6rzc8AAAAIqztEfw",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37232526463"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T09:16:24Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37232567500,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:review"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABiN6rzc8AAAAIqzvkzA",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37232567500"
+    }
+  ]
+}

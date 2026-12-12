@@ -1,0 +1,770 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "# #104: a Service selects its Deployment\n\n## Problem\n- In Kubernetes a Service and a Deployment are linked by the Service's label selector: the Service sends traffic to every pod whose labels contain the selector, and a Deployment stamps its pod template's labels on every pod it runs.\n- The engine never read the selector. `workloadStructure` inferred the link from the EndpointSlices (`Backs`, pod to Service). Endpoints are a fact about traffic now, not about structure, so the tree moved with them: a Deployment whose pods all lost their address, or that was scaled to 0, left its Service and went under the workload, and the Service was Unknown with nothing under it.\n- The same inference attributes a Deployment's environment variables (dependency way 4) to a Service through its pods, so a Deployment with no backing pod lost that evidence too.\n\n## Shape\n```mermaid\nflowchart LR\n  K[\"Service spec.selector<br/>Deployment spec.template labels\"] -->|\"adapter: selector ⊆ labels,<br/>same cluster and namespace\"| R[\"SelectsRow<br/>cluster, namespace, service, deployment\"]\n  R -->|\"acme.ops ingest\"| E[\"Selects<br/>Service → Deployment\"]\n  E -->|\"workloadStructure\"| T[\"Contains / Affects<br/>Service → Deployment\"]\n  E -->|\"workloadStructure\"| C[\"configuration evidence<br/>Deployment's variables → its Services\"]\n```\n- **Adapter** (`kubernetes.list-watch`): keeps each Service's selector and each Deployment's pod template labels, and emits one `SelectsRow` per pair of one namespace where every selector pair is among the template labels. A change of either object recomputes the pairs of its namespace and emits only the difference (+1/-1), as the EndpointSlice and host reference rows do. A Service with no selector, an empty one, or of type ExternalName selects nothing (Kubernetes manages no endpoints for it). A relist that drops a Service or Deployment retracts its pairs.\n- **Ontology**: `relationship Selects (Service) -> (Deployment) kind composition;` in `sattle.infra`, next to `Backs` and `ControlledBy`; the row contract `SelectsRow` in `sattle.source.k8s`; the edge rule in `acme.ops.ingest`; the space binds a source `selections`.\n- **workloadStructure**: `served` is `(service)-[Selects]->(deployment)`; a Deployment no Service selects is under the workload. The configuration evidence matches `(hostReference)-[Configures]->(deployment)<-[Selects]-(service)` instead of going through the pods.\n- **Backs stays** for what pods do: their flows, the identity they run as, the calls between them. Those are facts of a running pod with an address.\n\n## Rejected\n- **Endpoints** (the current inference): flips with readiness and scale, so the tree describes traffic, not structure.\n- **Labels as graph data** (a row per label pair of each Service and Deployment, matched in KQL by counting matches per pair against the selector size): two row types, label elements in the master, and a relational division in the definition, to state a rule that is Kubernetes's own. The adapter is the module that knows Kubernetes (it already reads owner references and slices).\n- **`Selects` in `acme.ops`** (the issue's first wording): `Selects` is a Kubernetes fact like `Backs`, so it belongs in the shipped Kubernetes ontology. `acme.ops` gains only the edge rule.\n- **Pod labels against the selector** (Service to pod): that is what the EndpointSlices already say; the Deployment level is the one that survives scale to 0.\n\n## Domain mapping\n| Kubernetes | Engine |\n|---|---|\n| `Service.spec.selector` (map, equality only) | adapter state, never a row |\n| `Deployment.spec.template.metadata.labels` | adapter state, never a row |\n| selector ⊆ template labels, same namespace | `SelectsRow`, `Selects` edge |\n| EndpointSlice address of a pod | `EndpointRow`, `Backs` edge (unchanged) |\n\n## Paper\n- §7.4: \"When it backs a service, the workload contains the service, the service the deployment\" becomes \"When a service selects its deployment\".\n- §7.6: the limit \"a served deployment whose pods all leave the service's endpoints moves to the workload directly\" is gone.\n\n## Cost\n- New concepts: one relationship, one row contract, one source. Pins of `sattle.infra`, `sattle.source.k8s`, `acme.ops` and their dependents move.\n- The real captures' local space binding (`lab/captures/space-overlay.sattle`, gitignored) needs the new source; the new file is handed over with the patch.\n",
+      "created_at": "2026-11-17T00:07:45Z",
+      "html_url": "https://github.com/abossard/sattle/issues/104#issuecomment-6933331914",
+      "id": 6933331914,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/104",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnUI_yg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933331914/reactions"
+      },
+      "updated_at": "2026-11-17T00:07:45Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933331914",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "#104 implemented: `tmp/live-stream/issue-104.patch` (26 files, +176 -77), made on 72f69a6, applies and builds on 49d3737. Not committed; the orchestrator verifies and commits.\n\n**What changed** (design in the comment above)\n- Kubernetes adapter: keeps each Service's selector and each Deployment's pod template labels and writes `SelectsRow` (cluster, namespace, service, deployment) when the labels hold the whole selector. A change of either object rewrites the pairs of its namespace as a difference; a relist that drops one withdraws its pairs. No selector, an empty one or an ExternalName Service selects nothing.\n- `sattle.infra`: `relationship Selects (Service) -> (Deployment) kind composition`. `sattle.source.k8s`: `SelectsRow`. `acme.ops.ingest`: the `Selects` edge rule. `acme.space`: source `selections`.\n- `workloadStructure`: a Deployment is under each Service that selects it, else under the workload. The configuration evidence goes from a Deployment's host reference to the Services that select it, not through pods. `Backs` stays for the pods' traffic (flows, identity, calls).\n- Paper §7.4: \"a deployment belongs to each service that selects it ... whether the deployment runs pods at the moment and whether they receive traffic\". The §7.6 limit about endpoints is removed. Engine README Example 4 says the same.\n- Estate fixture: the web and api Deployments get template labels, their Services a selector.\n\n**Tests**\n- `A_deployment_stays_under_the_Service_that_selects_it_when_its_pods_leave_the_EndpointSlice_or_it_is_scaled_to_0`: leave (the slice empties, as with no ready pod): stays under api, all Healthy. Scale to 0: stays under api with no pods, deployment and service Unknown. Unselect (the selector stops matching): under the workload; the pods still in the slice keep the Service's traffic edges, so the Service is Healthy through what it depends on.\n- `A_Service_selects_the_Deployments_of_its_namespace_whose_pod_template_labels_hold_its_selector`: 7 cases (match with extra labels, value differs, key missing, other namespace, no selector, empty selector, ExternalName).\n- `A_selection_follows_changes_of_the_selector_and_the_Deployment` and `A_relist_without_the_Service_or_the_Deployment_withdraws_their_selection` (Service, Deployment).\n\n**Proof** (clean clone of 72f69a6 with the patch, own bin)\n- Release build of Sattle.slnx and Sattle.Kql.Tests, non-incremental: 0 warnings, 0 errors. `sattle check`: 0 errors. On 49d3737 with the patch: build 0 warnings, check 0 errors, estate digest the same.\n- Changed classes with every category and the captures (WorkloadTests, ReplayTests, ForwarderMarkerTests): 109 of 109.\n- Default run (empty `SATTLE_LAB`): Sattle.Differential 241 of 241; Sattle.Tests 670 passed, 2 skipped.\n- KQL tests (lab with the new overlay, all.runsettings): 222 of 222.\n- Lab tests: 183 of 183 (lab unchanged).\n\n**Digests**\n- estate `6b8c3048…b2eb` to `32bcad1f…a422`: 2 `Selects` edges in the master.\n- `lab/fixtures` `4a1560a5…ffd0`, unchanged: its only Service (the API server's) has no selector.\n- capture 20261110T105738Z `fbccf1ec…e59f` to `de8fe8a8…4520`; capture 20261110T140542Z `2f532fa1…0dd2` to `bd7dd356…cb13`. Why: the master gains 12 `Selects` edges on each, and the extra rows cut more chunks, so every graph takes more revisions (master 675 to 698 and 1,909 to 1,932). `workloadStructure` and `workload` keep the same entity and relationship counts per type on both captures: every Deployment there that a Service selects also had a pod in its EndpointSlice.\n\n**Pins** (old to new, with the reason)\n- `sattle.infra` `19546ef2…9ec3` to `ba54f30c…9115`: adds `Selects`.\n- `sattle.source.k8s` `0b1c5d7a…4c2a` to `5e603168…aab7`: adds `SelectsRow`.\n- `acme.ops` `6b52c18d…9d2a` to `619705b4…babe`: the two pins above and the `Selects` rule in ingest.\n- `acme.workload` `0ed83a63…dd75` to `d18f69c3…913d`: the pins above and `workloadStructure`.\n- Through the pins only: `acme.svc` `2329961a…b148` to `60c986c0…9b72`, `acme.biz` `f740b55c…1705` to `16f98d32…ed00`, `acme.deployhealth` `88b2dd8a…57ed` to `2edc7f71…d8e3`, `acme.report` `d339657b…2d78` to `76ca070e…3b9d`, `acme.tree` `dd0a852e…b45a` to `e45ac07d…ae41`, `acme.treehealth` `447a9096…12c0` to `eb7c0e55…25c6`, `acme.treereport` `03f20a30…00c7` to `deda8219…9a90`, `acme.space` `57020ae9…6b4c` to `5004fa2d…0d55`.\n- KQL tests: estate state digest (KqlHostTests, KqlProjectionTests) to `32bcad1f…a422`; master on the estate `a8ebc7b4…3d10` to `48817b8a…e482` (the `Selects` edges); workloadStructure lineage `8ed7d36e…d5c7` to `63e1e3e7…553a` (a served Deployment and a configuration evidence now name the `Selects` edge instead of pods and `Backs`). The workloadStructure state pin on the estate does not move.\n\n**At commit**\n- The local `lab/captures/space-overlay.sattle` needs the new source (`tmp/live-stream/104-space-overlay.sattle` is the current file plus the `selections` line and binding). Without it a capture replay or a live run fails on the first `SelectsRow`: a row type an adapter writes with no source bound in the space stops the run. That holds for every row type today.\n- The canvas static demo (`canvas/public/demo/estate`) is stale after this: `npm run demo` once the Release binaries are rebuilt from the commit.\n",
+      "created_at": "2026-11-17T00:44:29Z",
+      "html_url": "https://github.com/abossard/sattle/issues/104#issuecomment-6934077210",
+      "id": 6934077210,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/104",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnU2fGg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934077210/reactions"
+      },
+      "updated_at": "2026-11-17T00:44:29Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934077210",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Orchestrator check, committed as f3b5e81 and pushed. Clean clone with the patch, Release: 0 warnings; Differential 241 of 241; Sattle.Tests 670 passed, 2 skipped; KQL 229 of 229 (lab overlay with the new selections source). Digests match the author's exactly: estate 32bcad1f...a422 (2 Selects edges, the first legitimate estate move today), lab/fixtures 4a1560a5...ffd0 unchanged, captures de8fe8a8...4520 and bd7dd356...cb13. The local space overlay with the selections source is installed. Follow-ups: the canvas static demo is regenerated next; an unbound row type stopping a run is #107.\n",
+      "created_at": "2026-11-17T00:53:26Z",
+      "html_url": "https://github.com/abossard/sattle/issues/104#issuecomment-6934259274",
+      "id": 6934259274,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/104",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnVBmSg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934259274/reactions"
+      },
+      "updated_at": "2026-11-17T00:53:26Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934259274",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Canvas static demo regenerated for the new estate (Release build of main at f3b5e81, `npm run demo`).\n\n- State digest `sha256:32bcad1fe77cdfb8d85119b9238d9e1cebb3aa063c2554eab6ce922c52ffa422`, as expected. The master has 73 nodes and 69 edges, 2 of them `Selects`. Graph counts are otherwise unchanged (workloadStructure 35/60, workload 55/66).\n- The workload history gained 5 leading revisions (deployments, services and selections arrive one by one), so the cache fault moved from revision 8 to 13 and the database fault from 11 to 16. The cause-tree tests now seek 13 and 16, and the scrub test walks to 960 s instead of 660 s. Origins and paths are the same as before.\n- canvas `tsc --noEmit` clean, `npm test` 64 files, 1179 of 1179 passed.\n- Patch `tmp/live-stream/demo-104.patch` (66 files, 4.2 MB, `git diff --binary`), applies cleanly on f3b5e81.\n",
+      "created_at": "2026-11-17T05:51:22Z",
+      "html_url": "https://github.com/abossard/sattle/issues/104#issuecomment-6939951709",
+      "id": 6939951709,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/104",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnadCXQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6939951709/reactions"
+      },
+      "updated_at": "2026-11-17T05:51:22Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6939951709",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Demo regenerated and committed as c828ff7, pushed. Canvas tsc clean, npm test 1179 of 1179 (author); one canvas flake seen once under load (languages.test.tsx), tracked in #98. All boxes of this issue are done.\n",
+      "created_at": "2026-11-17T05:51:53Z",
+      "html_url": "https://github.com/abossard/sattle/issues/104#issuecomment-6939962478",
+      "id": 6939962478,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/104",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnadsbg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6939962478/reactions"
+      },
+      "updated_at": "2026-11-17T05:51:53Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6939962478",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Goal: the link between a Service and its Deployment comes from the Service's selector, the real domain relationship, not from which pods currently have endpoints (#102, box \"served\").\n\nShape: the Kubernetes adapter matches a Service's spec.selector against each Deployment's pod template labels and emits a Service to Deployment row; acme.ops gains a Selects relationship; workloadStructure places a Deployment under the Services that select it. Rejected for now: inferring from EndpointSlices (flips when no pod has an IP).\n\nCost: the Kubernetes source and acme.ops pins move, and with them most pins in acme.space; do it when no other session edits acme.space.\n\nDone when: a Deployment scaled to 0 and a Deployment with no ready pods both stay under their Service in the workload tree, with tests, and the pins are updated with the reason.\n",
+    "closed_at": "2026-11-17T05:51:55Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 5,
+    "created_at": "2026-11-16T21:55:09Z",
+    "html_url": "https://github.com/abossard/sattle/issues/104",
+    "id": 6431650368,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 1,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABf1syQA",
+    "number": 104,
+    "parent_issue_url": "https://api.github.com/repos/abossard/sattle/issues/8",
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/104/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Service selects Deployment: the real link, from the selector",
+    "type": null,
+    "updated_at": "2026-11-17T05:51:55Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/104",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [
+      {
+        "id": "I_kwDOVop0w88AAAABf1f5KA",
+        "number": 102,
+        "url": "https://github.com/abossard/sattle/issues/102"
+      }
+    ],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": {
+      "id": "I_kwDOVop0w88AAAABfhKpQw",
+      "number": 8,
+      "url": "https://github.com/abossard/sattle/issues/8"
+    },
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T21:55:09Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 36332196424,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABf1syQM8AAAAIdZFSSA",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36332196424"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T21:55:13Z",
+      "event": "parent_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36332202353,
+      "node_id": "PIAE_lADOVop0w88AAAABf1syQM8AAAAIdZFpcQ",
+      "parent_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 8,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Use cases run outside the engine, starting with the Azure health model mirror"
+      },
+      "performed_via_github_app": null,
+      "typename": "ParentIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36332202353"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T21:55:14Z",
+      "event": "added_to_project_v2",
+      "graphql_actor": "github-project-automation",
+      "id": 36332205854,
+      "node_id": "ATPVTE_lADOVop0w88AAAABf1syQM8AAAAIdZF3Hg",
+      "performed_via_github_app": null,
+      "typename": "AddedToProjectV2Event",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36332205854",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "blocked_by": {
+        "issue_type": null,
+        "number": 102,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Robustness after the Now milestone review"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T21:55:15Z",
+      "event": "blocked_by_added",
+      "graphql_actor": "abossard",
+      "id": 36332207566,
+      "node_id": "BBAE_lADOVop0w88AAAABf1syQM8AAAAIdZF9zg",
+      "performed_via_github_app": null,
+      "typename": "BlockedByAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36332207566"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T21:55:15Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36332208651,
+      "node_id": "PVTISC_lADOVop0w88AAAABf1syQM8AAAAIdZGCCw",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36332208651",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T22:23:59Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFRxXUUw",
+      "referenced_at": "2026-11-16T22:23:58Z",
+      "source": {
+        "number": 99,
+        "url": "https://github.com/abossard/sattle/issues/99"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T22:23:59Z",
+      "url": "https://github.com/abossard/sattle/issues/104#ref-issue-6429804705",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T22:54:27Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFR3gPpQ",
+      "referenced_at": "2026-11-16T22:54:25Z",
+      "source": {
+        "number": 102,
+        "url": "https://github.com/abossard/sattle/issues/102"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T22:54:27Z",
+      "url": "https://github.com/abossard/sattle/issues/104#ref-issue-6431439144",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T23:08:24Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFR6KDuA",
+      "referenced_at": "2026-11-16T23:08:23Z",
+      "source": {
+        "number": 103,
+        "url": "https://github.com/abossard/sattle/issues/103"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T23:08:24Z",
+      "url": "https://github.com/abossard/sattle/issues/104#ref-issue-6431618179",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T00:07:45Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/104#issuecomment-6933331914",
+      "id": 6933331914,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/104",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnUI_yg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933331914/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T00:07:45Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933331914",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T00:44:29Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/104#issuecomment-6934077210",
+      "id": 6934077210,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/104",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnU2fGg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934077210/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T00:44:29Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934077210",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T00:45:25Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFSLUUqg",
+      "referenced_at": "2026-11-17T00:45:24Z",
+      "source": {
+        "number": 107,
+        "url": "https://github.com/abossard/sattle/issues/107"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T00:45:25Z",
+      "url": "https://github.com/abossard/sattle/issues/104#ref-issue-6434233091",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "f3b5e815ce888a3678782a6ba84713904a2101f9",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/f3b5e815ce888a3678782a6ba84713904a2101f9",
+      "created_at": "2026-11-17T00:53:09Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36347256833,
+      "node_id": "REFE_lADOVop0w88AAAABf1syQM8AAAAIdncgAQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36347256833"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T00:53:26Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/104#issuecomment-6934259274",
+      "id": 6934259274,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/104",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnVBmSg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934259274/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T00:53:26Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934259274",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T05:51:22Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/104#issuecomment-6939951709",
+      "id": 6939951709,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/104",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnadCXQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6939951709/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T05:51:22Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6939951709",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "c828ff7700c7aaa6b7d92559554b4d2423c6dc9f",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/c828ff7700c7aaa6b7d92559554b4d2423c6dc9f",
+      "created_at": "2026-11-17T05:51:50Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36369813732,
+      "node_id": "REFE_lADOVop0w88AAAABf1syQM8AAAAId89Q5A",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36369813732"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T05:51:53Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/104#issuecomment-6939962478",
+      "id": 6939962478,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/104",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnadsbg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6939962478/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T05:51:53Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6939962478",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T05:51:55Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 36369820246,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABf1syQM8AAAAId89qVg",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36369820246"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T05:51:57Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36369823961,
+      "node_id": "PVTISC_lADOVop0w88AAAABf1syQM8AAAAId8942Q",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36369823961",
+      "was_automated": false
+    }
+  ]
+}

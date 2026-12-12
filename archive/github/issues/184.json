@@ -1,0 +1,202 @@
+{
+  "comments": [],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Two benchmarks of the synthetic estate moved to `lab/sattle-lab` with #183 as they were. They did not run before that move either:\n\n- `sattle-lab bench estate` with its readings part (the default; `--no-tree` runs): it ingests the source `signalRules`. The definitions no longer have this source, because the health and policy definitions left (D10 in #122). The command stops with \"unknown source signalRules\".\n- `sattle-lab bench gen-estate`: it writes a capture. Since #144 the sources of the capture (kubernetes-watch, hubble, arg, prometheus, azure-metrics, activity-log, authoring) are not record envelopes. So `sattle bench phases --capture` reads nothing on it. The 10^6 measurements in PERF.md (Gate 1c) were taken on such captures.\n\n## Criteria\n- [ ] A1 `bench estate` runs in its default form, or its readings part goes and the docs (engine/README.md, engine/PERF.md) say so.\n- [ ] A2 `bench gen-estate` writes a capture that `sattle bench phases --capture` replays (record envelopes with definitions that bind them), or the command goes and the docs that use it say how Gate 1c input is made now.\n",
+    "closed_at": null,
+    "closed_by": null,
+    "comments": 0,
+    "created_at": "2026-11-25T21:56:02Z",
+    "html_url": "https://github.com/abossard/sattle/issues/184",
+    "id": 6614553287,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "bfd4f2",
+        "default": false,
+        "description": "Azure lab, capture, fixtures",
+        "id": 13094836188,
+        "name": "area:lab",
+        "node_id": "LA_kwDOVop0w88AAAADDINX3A",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:lab"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABikISxw",
+    "number": 184,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/184/reactions"
+    },
+    "state": "open",
+    "state_reason": null,
+    "status": {
+      "category": "backlog",
+      "id": 2,
+      "name": "Backlog"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Lab: the synthetic estate benchmarks estate (readings) and gen-estate do not run",
+    "type": null,
+    "updated_at": "2026-12-02T13:15:33Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/184",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T21:56:02Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 37303594099,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABikISx88AAAAIr3escw",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37303594099"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T21:56:04Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37303596564,
+      "intent": null,
+      "label": {
+        "color": "bfd4f2",
+        "name": "area:lab"
+      },
+      "node_id": "LE_lADOVop0w88AAAABikISx88AAAAIr3e2FA",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37303596564"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T21:56:10Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF0_buRQ",
+      "referenced_at": "2026-11-25T21:56:09Z",
+      "source": {
+        "number": 183,
+        "url": "https://github.com/abossard/sattle/issues/183"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T21:56:10Z",
+      "url": "https://github.com/abossard/sattle/issues/184#ref-issue-6614234023",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-26T07:20:02Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF2b4xLQ",
+      "referenced_at": "2026-11-26T07:20:00Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-26T07:20:02Z",
+      "url": "https://github.com/abossard/sattle/issues/184#ref-issue-6462242223",
+      "will_close_target": false
+    }
+  ]
+}

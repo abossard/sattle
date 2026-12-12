@@ -1,0 +1,647 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Andre decided (2026-11-24): part of this run; #7 closes only with it.",
+      "created_at": "2026-11-24T15:09:40Z",
+      "html_url": "https://github.com/abossard/sattle/issues/161#issuecomment-7135557743",
+      "id": 7135557743,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/161",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqU_4bw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7135557743/reactions"
+      },
+      "updated_at": "2026-11-24T15:09:40Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7135557743",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "### Proof #161, checked at `3ea8ebe`\n\nThis issue is #159's gap G5 (D7 on #159): the same fix covers both. Where an operator keeps one of several equal decimals it now keeps the number without trailing zeros: `min`, `max`, `arg_max`, `arg_min`, a decimal key of `summarize` and `join`, and the row `distinct` emits. The reference's `min` and `max` do the same.\n\n| Id | State | Evidence |\n|---|---|---|\n| A1 | proven | `min`, `max` over Decimal give the number without trailing zeros (stored digits kept by number in the operator's multiset). PROTOCOL 3.64. |\n| A2 | proven | `DifferentialTests.A_decimal_maximum_is_its_number_whatever_digits_came_first`, 8 cases: the sequence of this issue (`+2.50 +2.5 -2.50`), its permutations with and without the retraction, one row, and with a smaller value; reference and engine under three cuts (one by one, largest, reversed) give `2.5`. Failed before the fix on engine and reference (`tmp/runs/t161-max-dev.txt`, 5 of 8 failed, a lone `+2.50` gave `2.50`). |\n\nRun: `tmp/runs/t161-default.txt` (dirty 0, head `3ea8ebe`): Sattle.Tests 762 passed, 2 skipped (Cosmos, as before); Differential 507 passed.\n",
+      "created_at": "2026-11-25T06:08:43Z",
+      "html_url": "https://github.com/abossard/sattle/issues/161#issuecomment-7154488191",
+      "id": 7154488191,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/161",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqnDTfw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7154488191/reactions"
+      },
+      "updated_at": "2026-11-25T06:08:43Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7154488191",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Review round 1 at `3ea8ebe` (independent reviewer). A1 passes on code (min and max share the normalizing path), A2 fails (small).\n\n- A2: the criterion names the sequence `+2.50 +2.5 -2.50` and its permutations. Four of the six orders are covered (two rows, two through the Reversed cut); `+2.5 +2.50 -2.50` and `-2.50 +2.50 +2.5` are missing. Add both rows.\n- A1: no test covers a decimal minimum (the world's `lo` is an integer); add one decimal min case so min is proven by a test, not only by the shared code.\n- Run the test through `tmp/orch/run-logged.sh` at the commit, with the assertion messages in the log.\n- Nit: `Pack` in `Operators.cs` has two summary tags.\n",
+      "created_at": "2026-11-25T06:16:36Z",
+      "html_url": "https://github.com/abossard/sattle/issues/161#issuecomment-7154623903",
+      "id": 7154623903,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/161",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqnLlnw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7154623903/reactions"
+      },
+      "updated_at": "2026-11-25T06:16:36Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7154623903",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "### Proof #161, round 2, checked at `6492c10`\n\nReview round 1 folded in (`f4f7fb9`).\n\n| Id | State | Evidence |\n|---|---|---|\n| A1 | proven | `min` and `max` over Decimal give the number without trailing zeros, by test for both: the min and max world has a decimal `bottom` (min of `d`) beside `top` (max of `d`). |\n| A2 | proven | `DifferentialTests.A_decimal_extreme_is_its_number_whatever_digits_came_first`, 17 cases: all six orders of `+2.50 +2.5 -2.50` for `top`, the same with the digits swapped, two rows, one row, beside another value; `bottom` for three orders, one row and beside a greater value. Reference and engine under three cuts give `2.5`. Each case is listed as passed in the log. |\n\nRun: `tmp/runs/t159g7-default.txt` (dirty 0, head `6492c10`): Sattle.Tests 762 passed, 2 skipped (Cosmos, as before); Differential 516 passed; then the 17 cases with their names, 17 passed. Nit: `Pack` has one summary.\n",
+      "created_at": "2026-11-25T06:38:12Z",
+      "html_url": "https://github.com/abossard/sattle/issues/161#issuecomment-7154998721",
+      "id": 7154998721,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/161",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqnidwQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7154998721/reactions"
+      },
+      "updated_at": "2026-11-25T06:38:12Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7154998721",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Review round 2 at `1fc12a6` (no engine source or test change after `6492c10`): A1 and A2 pass.\n- A1: min and max over decimals store values through the normalizing `Pack`; the reference normalizes too; the world now has a decimal min (`bottom`) with its own rows.\n- A2: `A_decimal_extreme_is_its_number_whatever_digits_came_first` covers all six orders of `+2.50 +2.5 -2.50` and the digit-swapped forms, reference and engine under one-by-one, from-scratch and reversed cuts; log `tmp/runs/t159g7-default.txt` (head `6492c10`, dirty 0, exit 0), 17 of 17 passed.\nClosed after the full Release run of the review stop.\n",
+      "created_at": "2026-11-25T07:08:29Z",
+      "html_url": "https://github.com/abossard/sattle/issues/161#issuecomment-7155532584",
+      "id": 7155532584,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/161",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqoDDKA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7155532584/reactions"
+      },
+      "updated_at": "2026-11-25T07:08:29Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7155532584",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Part of #7. Found in the review of the #159 design gate.\n\n`min` and `max` over Decimal keep a value \"as it was first written\": 2.5 and 2.50 are one value, and the digits shown are those of the first arrival. The output then depends on arrival order: add 2.50, add 2.5, retract 2.50 gives `2.50` change by change and `2.5` from scratch. That breaks R1 and Theorems 7.1 and 7.3 of the requirements chapter.\n\nFix: give the normalized number (trailing zeros removed), as `percentile` does (#159, design revision 1).\n\nDone when\n- [x] A1 `min`, `max` over Decimal give the normalized number.\n- [x] A2 A parametrized test: the sequence above, and its permutations, give the same value change by change and from scratch.\n\n",
+    "closed_at": "2026-11-25T07:08:40Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 5,
+    "created_at": "2026-11-24T13:26:09Z",
+    "html_url": "https://github.com/abossard/sattle/issues/161",
+    "id": 6582820216,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABiF3deA",
+    "number": 161,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/161/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": {
+      "category": "completed",
+      "id": 5,
+      "name": "Done"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "min and max over Decimal depend on arrival order",
+    "type": null,
+    "updated_at": "2026-11-25T07:08:40Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/161",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-24T13:26:16Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFvCvv_g",
+      "referenced_at": "2026-11-24T13:26:15Z",
+      "source": {
+        "number": 7,
+        "url": "https://github.com/abossard/sattle/issues/7"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-24T13:26:16Z",
+      "url": "https://github.com/abossard/sattle/issues/161#ref-issue-6410118972",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T14:39:50Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37141773602,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:plan"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiF3deM8AAAAIpdJ9Ig",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37141773602"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T14:40:15Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37141827769,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:plan"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABiF3deM8AAAAIpdNQuQ",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37141827769"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-24T15:09:38Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFvYeU6w",
+      "referenced_at": "2026-11-24T15:09:37Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-24T15:09:38Z",
+      "url": "https://github.com/abossard/sattle/issues/161#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-24T15:09:40Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/161#issuecomment-7135557743",
+      "id": 7135557743,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/161",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqU_4bw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7135557743/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-24T15:09:40Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7135557743",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-24T22:07:07Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFwwxfsw",
+      "referenced_at": "2026-11-24T22:07:06Z",
+      "source": {
+        "number": 159,
+        "url": "https://github.com/abossard/sattle/issues/159"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-24T22:07:07Z",
+      "url": "https://github.com/abossard/sattle/issues/161#ref-issue-6581979665",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "3ea8ebe2fed0b4e5ff7739564bfa4ca6f2fbb50b",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/3ea8ebe2fed0b4e5ff7739564bfa4ca6f2fbb50b",
+      "created_at": "2026-11-25T06:08:41Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37217679105,
+      "node_id": "REFE_lADOVop0w88AAAABiF3deM8AAAAIqli3AQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37217679105"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T06:08:43Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/161#issuecomment-7154488191",
+      "id": 7154488191,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/161",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqnDTfw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7154488191/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T06:08:43Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7154488191",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T06:16:36Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/161#issuecomment-7154623903",
+      "id": 7154623903,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/161",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqnLlnw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7154623903/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T06:16:36Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7154623903",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "f4f7fb965d9c5681e6109fdfac3a949d293e8e77",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/f4f7fb965d9c5681e6109fdfac3a949d293e8e77",
+      "created_at": "2026-11-25T06:37:46Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37219782073,
+      "node_id": "REFE_lADOVop0w88AAAABiF3deM8AAAAIqnjNuQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37219782073"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "6492c109055db39e65f3e0c6878061a9e332a5dd",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/6492c109055db39e65f3e0c6878061a9e332a5dd",
+      "created_at": "2026-11-25T06:37:46Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37219782750,
+      "node_id": "REFE_lADOVop0w88AAAABiF3deM8AAAAIqnjQXg",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37219782750"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T06:38:12Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/161#issuecomment-7154998721",
+      "id": 7154998721,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/161",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqnidwQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7154998721/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T06:38:12Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7154998721",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T07:08:29Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/161#issuecomment-7155532584",
+      "id": 7155532584,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/161",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqoDDKA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7155532584/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T07:08:29Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7155532584",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T07:08:40Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37222044732,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABiF3deM8AAAAIqptUPA",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37222044732"
+    }
+  ]
+}

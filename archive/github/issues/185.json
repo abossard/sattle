@@ -1,0 +1,637 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Proof per criterion, checked at `bfb4ebf`. Paper text only, so there is no run to cite. Two referee passes (fresh Opus 5.5 subagents, high effort) read Ch. 6, Ch. 7 and the changed parts of Ch. 1 and Ch. 8. Pass 1 found 16 points, pass 2 found 10. All are fixed. Pass 2 found no error in Def. 6.1, Def. 6.3, Thm 6.3, Prop. 6.4, Def. 6.6, Prop. 6.7 (3), the induction for the extended states, or the proofs of Thm 6.10 (1) and (2). Ch. 6 is 148 lines.\n\n| id | state | where |\n|---|---|---|\n| A1 | proven | Def. 6.1 and the text after it: a late row is read like any other. A projection that leaves late rows out compares the arrival time (a column of the row, Defs. 5.1 and 5.3) with the event time. Def. 6.3 adds `rng` (all rows of the range) next to `on`. Thm 6.3 (1): every row of the range that enters after `θ₁ + λ` is late. Cor. 6.6: a total is first shown at `θ₁ + λ`. Over all rows a late row can replace it (1); over the on-time rows it is final while none is withdrawn (2). |\n| A2 | proven | Def. 6.6 (new): `since` is read with the row, and a row without one has `since = 0`, so it holds from the start of the data. Prop. 6.7 (3): `y(xᵗ)` depends only on the last state, in any order of arrival, so a projection built on it has a meaning (Def. 5.4). It sits in Prop. 6.7, before Thm 6.8, because Thm 6.8 (3) cites it. The old Def. 6.6 and Prop. 6.9 and the text after them are removed. Prop. 8.8 is restated without clock ends: a program that outputs the clock at which a fact entered does not meet R1, and with the tick in the row it reads data. |\n| A3 | proven | Thm 6.8: (1) and (2) hold on runs without late window rows (or with windows that read only on-time rows) and with no policy row that holds from before it enters. (3) is Prop. 6.7 (3). |\n| A4 | proven | Def. 6.7 (cutoff `cut_k(n) ≥ close(n)` per key, checkpoint windows, a drain with two puts and one get, the evaluation step), Lemma 6.9 (extended states with `none`), Thm 6.10. (1): with a faithful drain the output is `y(xʲ)` at every state. (2): an on-time event, no withdrawal and policy rows with `since ≥ τʲ` need no get. (3): a get that returns nothing is reported, and at that step only the clock changes the key's output. This replaces Def. 6.7, Prop. 6.10, Thm 6.11 and Prop. 8.9. The worked example after Def. 6.7 checks against the fold example. |\n| A5 | proven | `docs/gkql-conformance.md` has a new section, \"Late rows, rule start and memory\", which names the three additions: an arrival time column, a `since` column on policy rows, and the cutoff with its patterns written in the projection. It says this supersedes #122 D32, #172 D1 and the key drop of #180. The rows input, windowed `summarize`, `series`, both `fold` rows, G8, G10, G11 and G12 now say \"today\" and \"with #186\". |\n\nFor #186: engine comments and tests still cite the old numbers (Def. 6.6 stamp, Def. 6.7 look-back, Prop. 6.10, Thm 6.11, Prop. 8.9), in `engine/PROTOCOL.md`, `Operators.cs`, `Engine.cs`, `Output.cs`, `DifferentialTests.cs`, `FoldLookBackTests.cs` and `Worlds.cs`. Numbers 6.9 and 6.10 now mean something else.\n",
+      "created_at": "2026-11-26T07:53:16Z",
+      "html_url": "https://github.com/abossard/sattle/issues/185#issuecomment-7185944093",
+      "id": 7185944093,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/185",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrFDOHQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185944093/reactions"
+      },
+      "updated_at": "2026-11-26T07:53:16Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185944093",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "# #185 review 1 (bfb4ebf, no later commits on paper/ or docs/)\n\nPaper only, no run to cite. Read Ch. 6 in full at HEAD, the diff of Ch. 1, Ch. 8, README and docs/gkql-conformance.md, Def. 5.1 and 5.3, and grepped paper/core and the note for stale numbers.\n\n- A1 PASS. Def. 6.1 and the paragraph after it (ch06-time.md:39-41): a late row is read like any other, a projection that leaves late rows out compares `arr(e)` (Def. 5.1 function, bound by Def. 5.3 cond. 2) with `time(e)`, nothing else drops it. Thm 6.3 (1) (line 57): every row of the range entering after `θ₁ + λ` is late. Cor. 6.6 (line 73): the total is first shown at the first `i` with `τⁱ ≥ θ₁ + λ`; over `rng` it changes only by a late or withdrawn row (the replacement `−1·r + 1·r'`), over `on` it is final while none is withdrawn. Proofs checked.\n- A2 PASS. Def. 6.6 (line 116): `since` read with the row, none means `since = 0`, holds at every window since `close(n) > 0`. Old Def. 6.6 stamp and Prop. 6.9 gone; Prop. 8.8 restated as a tick taken from the clock with a two-run proof (ch08:95-99), old 8.8 (1) to (3) removed. Prop. 6.7 (3) (line 118): `y(xᵗ)` is a function of `xᵗ` for window and policy rows in any order and cut of arrival. No stale reference to the stamp, Props. 6.9, 6.10, Thm 6.11 or Prop. 8.9 left in paper/core.\n- A3 PASS. Thm 6.8 (line 126): (1) and (2) on runs without withdrawn rows, with on-time rows (`W = rng`) or windows over `on`, and no policy row with `since` below its entry clock; (3) is Prop. 6.7 (3). Proof of (2) checked, including the policy part via `Pʲ⁻¹ ⊆ Pʲ`.\n- A4 PASS. Def. 6.7 + Lemma 6.9 + Thm 6.10 (lines 132-146) replace Def. 6.7, Prop. 6.10, Thm 6.11, Prop. 8.9. Cutoff per key with `close(n) ≤ cut_k(n)` (window plus lateness), monotone in `n`; puts of window rows and checkpoints, `get(k, m, β)` from the checkpoint at or before `m`. (1) faithful drain gives `y(xʲ)` at every `j` (invariant `I_j(k)` checked, including new keys and the re-puts for `v ≤ n < β'`). (3) a get returning nothing reports the rows and changes the key's output only by the clock move. Worked example recomputed: normal at 1:10, busy at hour 2 at 3:10, `β = 2` at 4:10, move to hour 1 after the get, puts of hours 0, 1 and checkpoint 0. All correct.\n- A5 PASS. docs/gkql-conformance.md: new section \"Late rows, rule start and memory\" names the three additions (arrival time column, `since` column, cutoff with patterns per graph, projection or keys, written in the projection, refused below `close(n)`). Rows input, windowed `summarize`, `series`, both `fold` rows, G8, G10, G11 (and G12) say \"today\" vs \"with #186\".\n\nNo FAIL reasons.\n\nNotes (non-blocking):\n1. A4 text says a failed get \"changes no output\"; Thm 6.10 (3) says the key's output changes only by the clock move in that step. That is the correct form (the clock selection must still happen), not a weaker one. The paper states cutoff patterns only as \"cut_k per key\"; the pattern form lives in the note, which is fine for the paper's generality.\n2. The note's cutoff \"counts from the window start\" gives `cut_k(n) = beg(n) + C`, which meets Def. 6.7's `cut_k(n) ≤ cut_k(n + 1)` only if `beg` is nondecreasing; Def. 6.4 does not require that. #186 should refuse or state it.\n3. A policy row without `since` (`since = 0`) that enters later reaches every window, so it always costs a get (outside Thm 6.10 (2)). Expected, but worth a line for #186's cost tests. Also paper/core/README.md:54 cites \"Def 6.9\", which Ch. 6 does not have (pre-existing, not from this commit).\n",
+      "created_at": "2026-11-26T09:01:00Z",
+      "html_url": "https://github.com/abossard/sattle/issues/185#issuecomment-7187305963",
+      "id": 7187305963,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/185",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrGWV6w",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187305963/reactions"
+      },
+      "updated_at": "2026-11-26T09:01:00Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187305963",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "# #185 review 1 (bfb4ebf, no later commits on paper/ or docs/)\n\nPaper only, no run to cite. Read Ch. 6 in full at HEAD, the diff of Ch. 1, Ch. 8, README and docs/gkql-conformance.md, Def. 5.1 and 5.3, and grepped paper/core and the note for stale numbers.\n\n- A1 PASS. Def. 6.1 and the paragraph after it (ch06-time.md:39-41): a late row is read like any other, a projection that leaves late rows out compares `arr(e)` (Def. 5.1 function, bound by Def. 5.3 cond. 2) with `time(e)`, nothing else drops it. Thm 6.3 (1) (line 57): every row of the range entering after `θ₁ + λ` is late. Cor. 6.6 (line 73): the total is first shown at the first `i` with `τⁱ ≥ θ₁ + λ`; over `rng` it changes only by a late or withdrawn row (the replacement `−1·r + 1·r'`), over `on` it is final while none is withdrawn. Proofs checked.\n- A2 PASS. Def. 6.6 (line 116): `since` read with the row, none means `since = 0`, holds at every window since `close(n) > 0`. Old Def. 6.6 stamp and Prop. 6.9 gone; Prop. 8.8 restated as a tick taken from the clock with a two-run proof (ch08:95-99), old 8.8 (1) to (3) removed. Prop. 6.7 (3) (line 118): `y(xᵗ)` is a function of `xᵗ` for window and policy rows in any order and cut of arrival. No stale reference to the stamp, Props. 6.9, 6.10, Thm 6.11 or Prop. 8.9 left in paper/core.\n- A3 PASS. Thm 6.8 (line 126): (1) and (2) on runs without withdrawn rows, with on-time rows (`W = rng`) or windows over `on`, and no policy row with `since` below its entry clock; (3) is Prop. 6.7 (3). Proof of (2) checked, including the policy part via `Pʲ⁻¹ ⊆ Pʲ`.\n- A4 PASS. Def. 6.7 + Lemma 6.9 + Thm 6.10 (lines 132-146) replace Def. 6.7, Prop. 6.10, Thm 6.11, Prop. 8.9. Cutoff per key with `close(n) ≤ cut_k(n)` (window plus lateness), monotone in `n`; puts of window rows and checkpoints, `get(k, m, β)` from the checkpoint at or before `m`. (1) faithful drain gives `y(xʲ)` at every `j` (invariant `I_j(k)` checked, including new keys and the re-puts for `v ≤ n < β'`). (3) a get returning nothing reports the rows and changes the key's output only by the clock move. Worked example recomputed: normal at 1:10, busy at hour 2 at 3:10, `β = 2` at 4:10, move to hour 1 after the get, puts of hours 0, 1 and checkpoint 0. All correct.\n- A5 PASS. docs/gkql-conformance.md: new section \"Late rows, rule start and memory\" names the three additions (arrival time column, `since` column, cutoff with patterns per graph, projection or keys, written in the projection, refused below `close(n)`). Rows input, windowed `summarize`, `series`, both `fold` rows, G8, G10, G11 (and G12) say \"today\" vs \"with #186\".\n\nNo FAIL reasons.\n\nNotes (non-blocking):\n1. A4 text says a failed get \"changes no output\"; Thm 6.10 (3) says the key's output changes only by the clock move in that step. That is the correct form (the clock selection must still happen), not a weaker one. The paper states cutoff patterns only as \"cut_k per key\"; the pattern form lives in the note, which is fine for the paper's generality.\n2. The note's cutoff \"counts from the window start\" gives `cut_k(n) = beg(n) + C`, which meets Def. 6.7's `cut_k(n) ≤ cut_k(n + 1)` only if `beg` is nondecreasing; Def. 6.4 does not require that. #186 should refuse or state it.\n3. A policy row without `since` (`since = 0`) that enters later reaches every window, so it always costs a get (outside Thm 6.10 (2)). Expected, but worth a line for #186's cost tests. Also paper/core/README.md:54 cites \"Def 6.9\", which Ch. 6 does not have (pre-existing, not from this commit).\n",
+      "created_at": "2026-11-26T09:01:10Z",
+      "html_url": "https://github.com/abossard/sattle/issues/185#issuecomment-7187309393",
+      "id": 7187309393,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/185",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrGWjUQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187309393/reactions"
+      },
+      "updated_at": "2026-11-26T09:01:10Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187309393",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Follows #182 D3 and #122 D36: no input is dropped for being late, a late input revises what it reaches, a rule's start comes from the data, and memory stays bounded by a cutoff and a drain. Design note: `paper/research/16-fold-state-per-key.md`.\n\nOrder as D31 in #122: this paper step, then the test reference written from it (not by the engine session), then the engine step. Ch. 7 stays unchanged.\n\n## Acceptance criteria\n- [x] A1 Def. 6.1 and the text after it: a late row is read like any other row. A projection that leaves late rows out does so with a filter on the row's arrival time, which is a column of the row (Def. 5.3). Thm 6.3 and Cor. 6.6 state when a total is first shown, and that a late row replaces it.\n- [x] A2 Def. 6.6 and Prop. 6.9 are replaced: a policy row's `since` is a column of the row, and a row without one holds from the start of the data. Every result that reads the clock stamp (Prop. 6.9, Prop. 8.8 (1), the text after Def. 6.6) is restated or removed. A proposition shows that the fold's output is a function of the last input state (R1) for window rows and policy rows in any order of arrival.\n- [x] A3 Thm 6.8 is restated: items (1) and (2) on runs without late rows, item (3) as the statement of A2.\n- [x] A4 Def. 6.7, Prop. 6.10, Thm 6.11 and Prop. 8.9 are replaced by one statement with a proof. An evaluation keeps per key the windows within a cutoff (chosen by pattern per graph, projection or key, never shorter than a window plus its lateness). It puts older windows and a checkpoint state into a drain, and gets them back when a row reaches them. If the drain returns what was last put, the evaluation gives the fold of Def. 6.5 at every state. If the drain returns nothing, the evaluation reports the row and changes no output.\n- [x] A5 The conformance note (fold, rows input, windowed `summarize`, `series`, G8, G10, G11) says what changes, and names the three language additions: an arrival time column, a `since` column of policy rows, and the cutoff with its patterns, written in the projection.\n\n## Decisions\n- None yet.\n",
+    "closed_at": "2026-11-26T09:01:14Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 3,
+    "created_at": "2026-11-26T07:17:53Z",
+    "html_url": "https://github.com/abossard/sattle/issues/185",
+    "id": 6621574717,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "c5def5",
+        "default": false,
+        "description": "Paper and research notes",
+        "id": 13094836138,
+        "name": "area:paper",
+        "node_id": "LA_kwDOVop0w88AAAADDINXqg",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:paper"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABiq02PQ",
+    "number": 185,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/185/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": {
+      "category": "completed",
+      "id": 5,
+      "name": "Done"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Paper Ch. 6: a late input revises what it reaches, a rule's start comes from the data, a projection can read the arrival time",
+    "type": null,
+    "updated_at": "2026-11-26T09:04:45Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/185",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T07:17:53Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 37339485415,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABiq02Pc8AAAAIsZtU5w",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37339485415"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T07:17:55Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37339486967,
+      "intent": null,
+      "label": {
+        "color": "c5def5",
+        "name": "area:paper"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiq02Pc8AAAAIsZta9w",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37339486967"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-26T07:18:03Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF2bjRNw",
+      "referenced_at": "2026-11-26T07:18:02Z",
+      "source": {
+        "number": 186,
+        "url": "https://github.com/abossard/sattle/issues/186"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-26T07:18:03Z",
+      "url": "https://github.com/abossard/sattle/issues/185#ref-issue-6621576521",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-26T07:18:27Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF2bng3g",
+      "referenced_at": "2026-11-26T07:18:26Z",
+      "source": {
+        "number": 182,
+        "url": "https://github.com/abossard/sattle/issues/182"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-26T07:18:27Z",
+      "url": "https://github.com/abossard/sattle/issues/185#ref-issue-6611666333",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-26T07:19:59Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF2b4NtA",
+      "referenced_at": "2026-11-26T07:19:57Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-26T07:19:59Z",
+      "url": "https://github.com/abossard/sattle/issues/185#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T07:21:04Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37339712401,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:plan"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiq02Pc8AAAAIsZ7LkQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37339712401"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T07:36:13Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37340818493,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:plan"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABiq02Pc8AAAAIsa-sPQ",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37340818493"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T07:36:16Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37340822449,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:doing"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiq02Pc8AAAAIsa-7sQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37340822449"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "bfb4ebfc05d965df498c7e6739459533dda49221",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/bfb4ebfc05d965df498c7e6739459533dda49221",
+      "created_at": "2026-11-26T07:53:00Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37342053478,
+      "node_id": "REFE_lADOVop0w88AAAABiq02Pc8AAAAIscKEZg",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37342053478"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-26T07:53:16Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/185#issuecomment-7185944093",
+      "id": 7185944093,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/185",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrFDOHQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185944093/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-26T07:53:16Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185944093",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T07:53:29Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37342088319,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:doing"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABiq02Pc8AAAAIscMMfw",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37342088319"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T07:53:32Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37342091525,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:review"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiq02Pc8AAAAIscMZBQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37342091525"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-26T09:01:00Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/185#issuecomment-7187305963",
+      "id": 7187305963,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/185",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrGWV6w",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187305963/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-26T09:01:00Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187305963",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-26T09:01:10Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/185#issuecomment-7187309393",
+      "id": 7187309393,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/185",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrGWjUQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187309393/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-26T09:01:10Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187309393",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T09:01:14Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37347946999,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABiq02Pc8AAAAIshxx9w",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37347946999"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T09:04:44Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37348265907,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:review"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABiq02Pc8AAAAIsiFPsw",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37348265907"
+    }
+  ]
+}

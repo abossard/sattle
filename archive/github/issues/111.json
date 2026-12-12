@@ -1,0 +1,453 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Fill over hop windows: the fill came early. Patch: `tmp/live-stream/issue-111.patch` (7 files), applies and builds on a clean clone of f3d5e22.\n\n```mermaid\nflowchart LR\n  G[\"grid window [s, s+h)\"] -->|\"covered at s+h+L (before)\"| F1[fill too early]\n  W[\"hop window [s, s+w)\"] -->|\"covered at s+w+L (now)\"| F2[fill when the window has ended]\n```\n\n- **Defect**: coverage (Def. 7.14) was decided on the grid of the hop. The window `[s, s+3m)` was filled with 0 once `[s, s+60s)` was covered, before it ended. A hit later in the window then revised the fill, and a run of fills could end a state early. Loss marks and the time to live used the grid window too.\n- **Fix**, the same in the engine and the reference: the walk that finds the sources feeding a property also gives its lag, `w − h` of the hop windows that write it (0 for tumbling windows, carried through a series). A window is covered, a loss mark reaches it, and its record ends (Def. 7.16) that much later. No new setting or operator.\n- **World** `fill and no data over hop windows`: hits in windows of 3 m every 60 s, read with a fill of 0 and a time to live, with gaps and loss marks. The engine equals the reference however the log is cut (5 theories).\n- **Five smallest logs in `SilenceTests`**:\n  - reported to 240 s: no fill, the state stays `on`;\n  - reported to 360 s: two windows of 0, `off`;\n  - a hit at 250 s keeps the window from 120 s out of the fill, `on`;\n  - a loss at 250 s, before or after the fill, `on`.\n  - With the lag set to 0, 4 of the 5 fail.\n- **Tests**: engine default 677 passed, 8 skipped; KQL 235; Differential 287. `lab/fixtures` still gives `4a1560a5...ffd0`. Pinned digests unchanged (no tumbling window changes).\n- **Paper**: ch. 5 lists `hop` in the library sentence and has two rows in the table of forms (`hop`, `t ± d`). Def. 7.14 and 7.16 in ch. 7 still say \"end of the window\"; for a hop window that end is now `s + w`, which the definitions read correctly but do not say.\n",
+      "created_at": "2026-11-17T13:09:23Z",
+      "html_url": "https://github.com/abossard/sattle/issues/111#issuecomment-6948963608",
+      "id": 6948963608,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/111",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnjDFGA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6948963608/reactions"
+      },
+      "updated_at": "2026-11-17T13:09:23Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6948963608",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Committed as e8e134b and pushed. Clean clone of f3d5e22 with the patch: 0 warnings; Differential 287 of 287 (new world fill and no data over hop windows); X12 16 of 16; KQL 235 of 235; Sattle.Tests 677 passed, 8 skipped (5 new SilenceTests cases that fail with the lag at 0); all four digests unchanged. For the next paper sync: Def. 7.14 and 7.16 could say that a hop window ends at s+w.\n",
+      "created_at": "2026-11-17T13:16:57Z",
+      "html_url": "https://github.com/abossard/sattle/issues/111#issuecomment-6949147148",
+      "id": 6949147148,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/111",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnjOSDA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6949147148/reactions"
+      },
+      "updated_at": "2026-11-17T13:16:57Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6949147148",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Follow-up of #101: series fill over hop windows. Today telemetry_filled fills absent windows of tumbling windows; with hop windows a sample belongs to several windows, so the fill must cover each window of the hop grid exactly once.\n\nDone when: a differential world with hop windows and gaps shows the filled windows equal to the reference, and the paper's ch. 5 library sentence names hop.\n",
+    "closed_at": "2026-11-17T13:17:01Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 2,
+    "created_at": "2026-11-17T12:48:33Z",
+    "html_url": "https://github.com/abossard/sattle/issues/111",
+    "id": 6444889107,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABgCU0Ew",
+    "number": 111,
+    "parent_issue_url": "https://api.github.com/repos/abossard/sattle/issues/2",
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/111/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Series fill over hop windows",
+    "type": null,
+    "updated_at": "2026-11-17T13:17:01Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/111",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": {
+      "id": "I_kwDOVop0w88AAAABfhKdYg",
+      "number": 2,
+      "url": "https://github.com/abossard/sattle/issues/2"
+    },
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T12:48:33Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 36405224449,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABgCU0E88AAAAIeeukAQ",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36405224449"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T12:48:36Z",
+      "event": "parent_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36405232242,
+      "node_id": "PIAE_lADOVop0w88AAAABgCU0E88AAAAIeevCcg",
+      "parent_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 2,
+        "state": "open",
+        "state_reason": null,
+        "title": "Whitepaper: concepts of a domain-neutral incremental graph engine and requirements on a projection language"
+      },
+      "performed_via_github_app": null,
+      "typename": "ParentIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36405232242"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T12:48:38Z",
+      "event": "added_to_project_v2",
+      "graphql_actor": "github-project-automation",
+      "id": 36405234071,
+      "node_id": "ATPVTE_lADOVop0w88AAAABgCU0E88AAAAIeevJlw",
+      "performed_via_github_app": null,
+      "typename": "AddedToProjectV2Event",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36405234071",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T12:48:39Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36405238289,
+      "node_id": "PVTISC_lADOVop0w88AAAABgCU0E88AAAAIeevaEQ",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36405238289",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T12:48:42Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFUKfj1g",
+      "referenced_at": "2026-11-17T12:48:41Z",
+      "source": {
+        "number": 101,
+        "url": "https://github.com/abossard/sattle/issues/101"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T12:48:42Z",
+      "url": "https://github.com/abossard/sattle/issues/111#ref-issue-6429846587",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T13:09:23Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/111#issuecomment-6948963608",
+      "id": 6948963608,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/111",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnjDFGA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6948963608/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T13:09:23Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6948963608",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "e8e134b707534c5af65cab840c1818cf022e66fd",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/e8e134b707534c5af65cab840c1818cf022e66fd",
+      "created_at": "2026-11-17T13:16:55Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36408053313,
+      "node_id": "REFE_lADOVop0w88AAAABgCU0E88AAAAIehbOQQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36408053313"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T13:16:57Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/111#issuecomment-6949147148",
+      "id": 6949147148,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/111",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnjOSDA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6949147148/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T13:16:57Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6949147148",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T13:17:01Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 36408062717,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABgCU0E88AAAAIehby_Q",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36408062717"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T13:17:03Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36408067110,
+      "node_id": "PVTISC_lADOVop0w88AAAABgCU0E88AAAAIehcEJg",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36408067110",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T13:44:33Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFUVwHUQ",
+      "referenced_at": "2026-11-17T13:44:32Z",
+      "source": {
+        "number": 41,
+        "url": "https://github.com/abossard/sattle/issues/41"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T13:44:33Z",
+      "url": "https://github.com/abossard/sattle/issues/111#ref-issue-6410153045",
+      "will_close_target": false
+    }
+  ]
+}

@@ -1,0 +1,2000 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "## Phase 1 plan: tests at the engine boundary (no code changed yet)\n\nRead for this plan: every file of `Sattle.Tests`, `Sattle.Differential`, `Sattle.Reference`, `Sattle.Kql.Tests`, `experiments/X12-picture-c`, `canvas/tests`, `lab/tests`, the run settings, PROTOCOL.md, the paper's Ch. 5 to 7, 13, 14, its inventory and appendix A.8. The claim map per file is the next comment.\n\n### The idea behind the cleanup\n\nTwo functions, and every test belongs to exactly one of them:\n\n- **Engine:** definitions (a graph) plus recorded input in; graphs, measurements, digests and protocol answers out.\n- **Projection language:** text in; definition graph and diagnostics out.\n\nToday many tests sit between the two: they drive the engine and then read its internals, or they state an engine claim through KQL text, KQL diagnostic codes and the operator names the KQL lowering happens to produce. The cleanup sorts each test to its side and deletes the ones whose claim a stronger test on the same side already carries.\n\n### What the inventory found\n\n| # | Finding | Evidence |\n|---|---|---|\n| 1 | `dotnet test` in `engine/` never runs the KQL tests | `Sattle.slnx` lists neither `Sattle.Kql` nor `Sattle.Kql.Tests` (229 cases, run by a separate command) nor X12. X12 probably no longer compiles: its source implements `Reads(string)`, the seam now has `Language(string)` (#106). Not verified by a build |\n| 2 | One claim, many tests | Batch invariance (Thm 6.2) in 7 places; plane separation (Thm 7.1) in 5; seal and snapshot restore in 5; windows of merged identities (Law 7.5) in 4; live restart in 5 files; `replay --out` files in 3; value roles in the served ontology in 3; serve equals replay in 2; kernel digest pinned twice |\n| 3 | Pinned digests in the wrong place | 21 pinned digests in `Sattle.Kql.Tests` (left from the move to KQL, no stated property). None for the two real captures or the live recordings |\n| 4 | Few tests cross the real boundary | Only `ServerTests` talks HTTP and only `ProcessKillTests` starts the process. The rest call `SpaceHost` or `Engine` in process and then read internals: the in-memory telemetry store dump in 7 or more files, `Graph.State` with internal ids, identity counters, rule tables |\n| 5 | Language coupling in both directions | `new KqlSource()` is wired in 4 test helpers and the worlds; 12 engine test files hold KQL text; engine tests assert the code `Kusto` and names like `services_1`. In the other direction, host and replay claims sit in the KQL project (`KqlHostTests`, the pins) |\n| 6 | Every test builds its own run | About 190 places in `Sattle.Tests` build a replay, a host or a catalog. The real captures already share one run per capture and chunk size (`CaptureRuns`); the tracked fixtures do not |\n| 7 | The paper cites tests by name and count | Appendix A.8, Ch. 14 (14.3, 14.6) and the inventory. Already stale: 32 worlds stated, 42 exist; the test named for premise B4 does not exist (a world covers it) |\n| 8 | Canvas | 64 files, 1,179 tests, 326 s. Every run builds and serves a real engine, which only 2 files (15 tests, both for the KQL editor) use. The viewer's connection to the engine is tested against a fake only. `tests/defects/*` (41 tests) repeat general tests |\n| 9 | Lab | 5 files test the capture tooling (scrubber, hooks, forwarder, polls) without Azure. They are boundary tests of the lab already. No change |\n\n### Target shape\n\n```mermaid\nflowchart LR\n  subgraph IN[\"Inputs: data, not test code\"]\n    DEF[\"Definitions<br/>modules plus projection files<br/>of any registered language\"]\n    REC[\"Recorded input<br/>tracked: estate, estate-wide, deploy-health<br/>local: lab fixtures, 2 captures, live recordings\"]\n    WLD[\"Worlds<br/>42 small spaces<br/>with generated logs\"]\n  end\n  subgraph FE[\"Language front ends, own projects\"]\n    KQL[\"Sattle.Kql.Tests<br/>text to definition graph,<br/>refusals, Kusto semantics,<br/>editor services\"]\n    GK[\"gKQL tests, later<br/>same shape\"]\n  end\n  REF[\"Reference evaluator<br/>written from the paper\"]\n  subgraph ENG[\"Engine suites, language-neutral\"]\n    S1[\"1 Laws<br/>Ch. 1 to 4, storage port<br/>seeded properties\"]\n    S2[\"2 Check<br/>definitions in,<br/>diagnostics and digests out<br/>Ch. 2, 5\"]\n    S3[\"3 Differential<br/>engine equals reference<br/>under every cut<br/>Thm 5.2, 6.1, 6.2, Prop 5.9\"]\n    S4[\"4 Scenarios<br/>pinned digest, 3 chunk sizes,<br/>a few assertions on served graphs<br/>Ch. 5.8, 7.4, 10, 14\"]\n    S5[\"5 Protocol<br/>reads, stream, tags, lineage,<br/>drafts, backward edits<br/>Ch. 8, 9, 12\"]\n    S6[\"6 Durability<br/>restart, seal, live resume,<br/>process kill<br/>Ch. 10, 11\"]\n  end\n  CAN[\"Canvas<br/>model tests plus one replica test<br/>against the real engine\"]\n  LAB[\"Lab<br/>capture tooling tests\"]\n  KQL -->|\"definition graph\"| DEF\n  GK -.-> DEF\n  DEF --> S2\n  DEF --> S4\n  REC --> S4\n  WLD --> S3\n  REF --> S3\n  S4 -->|\"one shared run per scenario\"| S5\n  S4 --> S6\n  CAN --> S5\n  LAB --> REC\n```\n\nFive rules hold the shape:\n\n1. **In and out only.** An engine test gets definitions as files and input as recorded rows, and asserts digests, served graph content and protocol answers. Three places may look inside, because there the unit is the claim: Laws (the definitions of Ch. 1 to 4), the storage port contract, and the byte comparison of a seal.\n2. **One place names the languages.** One helper builds the catalog with the registered languages, as the CLI does. No engine test names a language, a front end's diagnostic code, or an operator name produced by a lowering.\n3. **One run per scenario.** A scenario (definitions, recorded input, options) is replayed once per test run; tests are assertions on that shared run. This is `CaptureRuns` widened to every data set.\n4. **One file of pinned digests.** Scenario name to state digest, with one way to pin again. A second language is one more definitions folder that must reach the same pins (X12 showed that this works).\n5. **Every test class names its claim.** Its summary starts with the statement or lab behaviour it backs. The claim map and appendix A.8 are then lists read from the code.\n\nCategories go from 5 (`Slow`, `Capture`, `Fixtures`, `KnownDefect`, `Differential`) to 2 (`Slow`, `Capture`); run settings files from 8 to 4. Lab fixtures run in the default run when the data is there and are skipped with the reason when not.\n\n### Real data as scenarios\n\n| Scenario | Data | Run | Pinned | Assertions on served graphs |\n|---|---|---|---|---|\n| estate | tracked, synthetic, 548 records | default | state digest | the five health situations A to E give their states (Prop 7.7, 7.8); lifted flows add up per window (Prop 5.10 to 5.12); no dangling edge and every reference explained (Def. 3.14); lineage complete; the report documents |\n| estate-wide | tracked, 3 subscriptions, 2 clusters | default | state digest | every element has one parent and reaches a root; a failure on a pod rolls up through three levels by the policy of each element; a pod that starts to fail changes only its path to the root |\n| deploy-health | tracked, 12 envelopes | default | two digests (`minReady` 0 and 1) | a parameter is a constant of the binding (Prop 5.8); one report row per deployment |\n| lab fixtures | local, scrubbed | default when present | none (the data differ per machine) | properties only: no rejected record, rows of every source, one digest at three chunk sizes, serve equals replay |\n| the 95-minute and the 17-minute capture | local | `Capture` | one state digest each | one digest at chunk sizes 1, 50 and 100000 (Thm 6.2, 6.3); 35 and 43 merges, no conflict; far fewer master versions than flows (Thm 7.1); workload graphs without a dangling edge |\n| live recordings of the AKS lab | local | `Capture` | one state digest each | a replay of the recording ends in the digest of the live run (Prop 10.7); the failed pod and the pod whose calls are dropped are each found as the origin of an unhealthy workload (Ch. 7.4) |\n\n### Cleanup list\n\nEach step is one small patch for one suite. Each reports the claim map before and after and the measured run time.\n\n**Step 0, wiring (no test removed)**\n- Add `Sattle.Kql` and `Sattle.Kql.Tests` to `Sattle.slnx`. Reason: finding 1.\n- One catalog helper in place of the 4 `new KqlSource()` sites; the differential harness takes the projection source as a parameter. Reason: rule 2.\n- Shared runs for the tracked fixtures. Reason: rule 3; this is where most of the run time goes.\n- Categories and run settings as above; delete the empty folder `fixtures/sattle-projections`; correct the comments that leave out `Fixtures`.\n\n**Step 1, Differential (the core signal stays and grows)**\n- Add as worlds: a window with two supporting rows (`SharedWindow`), a view's series over a merged pod, rows that differ in decimal scale. Then delete their single-case twins.\n- Delete, covered by the harness on every world: `Two_groups_by_two_keys...`, `A_sink_adds_weights...`, the test of the windows a merge hands on (both `Review2MergeTests`, one in each project), the lineage-after-merge theory (`LineageTests` has it on the estate).\n- Keep the shrunk smallest logs as one table of named cases; the `KnownDefect` category goes, every defect is fixed.\n- `OperatorTests` (44 cases, all inline KQL) dissolves: operator examples with a world are deleted; the 7 tests of KQL messages move to the KQL project; 2 lineage tests move to Protocol; the parameter tests move to Check and the deploy-health scenario.\n- Seal: `SealRestoreTests` (every world, every field) stays; the two snapshot theories of `SnapshotTests` are deleted as covered.\n- Move out what has nothing to do with the reference: `HostDefectTests` (5) to Protocol, 2 white-box cases to Check.\n- The harness reads the engine's result through one public read, not through store casts. The serial setting of this assembly has no stated reason; if the worlds prove independent they run in parallel.\n\n**Step 2, Scenarios**\n- `ReplayTests`, `BatchInvarianceTests`, `EstateTests`, `WorkloadTests`, `HealthTreeTests`, `ProjectionEdgesTests`, `ReferencesTests`, `DeployHealthTests`, `DocumentTests`, `RetentionTests` become assertions on the shared runs of the table above.\n- Chunk-size invariance once per scenario: delete the 5 other chunk theories. Plane separation once per scenario: delete 4 twins. `replay --out` files: 3 tests to 1. Value roles: 3 to 1.\n- `EngineTests`: keep the hysteresis test (Thm 7.4) on served patches; delete the rest as covered. `Review2MergeTests` of `Sattle.Tests`: delete.\n- Adapters (`EvidenceAdapterTests`, `PrometheusAdapterTests`, `ForwarderMarkerTests`, the adapter cases of `ReplayTests`): one class, envelopes in, served graph out (Ch. 10, the lab's sources).\n- Tests that cut and paste KQL text (`ago(24h)`, a `datatable`) read a definitions folder variant or authored rows.\n- The pin file gets the scenarios of the table; the 21 pins in the KQL project are deleted.\n\n**Step 3, Protocol**\n- `HostTests`, `ServerTests`, `EtagTests` (reads the served header instead of computing the tag itself), `RetentionOfHistoryTests`, `LineageTests`, `AuthoredGraphTests`, `DraftTests`, `LensTests` with `LensLawTests`, the three palette files as one.\n- `ProtocolFixTests` is a bucket named after history: each case moves next to its endpoint.\n- In from the KQL project: the host claims of `KqlHostTests`, said for \"a projection file\". Out to the KQL project: the `/kql/*` cases of `ServerTests`, the two `.kql` file tests of `HostTests`.\n- Delete: the PutGet and GetPut tests of `LensTests` (`LensLawTests` covers them on generated edits), two palette facts in `DraftTests`.\n\n**Step 4, Durability**\n- `RestartTests`, `SealTests`, `RestartSmokeTests` (the default-run smoke), `LiveResumeTests` with `LiveCrashTests`, `ProcessKillTests`, `LiveStopTests`.\n- Delete: the estate theory and the arrival-order fact of `LiveReproducibilityTests` (the test of the real reader loop in `LiveResumeTests` covers them); the commit-and-restart twins in `KqlHostTests` (the `SealTests` theory is the language-neutral form); the snapshot and chunk theories of `SourceProgressTests`.\n\n**Step 5, the KQL front end**\n- Stays: authoring (74 cases), refusals and file naming, lowering of spellings (asserted as equal results across spellings), Kusto semantics of text, placement of diagnostics. The three review files merge into one, named by claim.\n- Delete duplicates: a `let` that shadows its table (2 copies), the kernel digest pin, two `arg_max` tests (a world covers them), the serve digest pin.\n- The null-semantics theory replays the whole estate 8 times; it gets a two-row space.\n\n**Step 6, Canvas**\n- Two vitest projects: the pure tests need no engine build; the engine starts only for the engine tests.\n- `tests/defects/*` dissolves into the general files; repeats are deleted. Cause tree: 2 files to 1, reading its revisions from the demo data. Edge kinds: 3 files to 1. Data pane: 4 to 2. Axe once per view.\n- One new test, the only addition of this plan: the viewer's replica against the real engine reaches the engine's digests (the paper lists this as open, Ch. 12).\n\n**Step 7, paper and READMEs**\n- Appendix A.8, the counts of Ch. 14 and the inventory follow each patch, since test names change. The paper session does this.\n\n### Run time of the default run\n\n| | Before (2026-11-17, loaded machine) | After (estimate, to be replaced by measured values per step) |\n|---|---|---|\n| `Sattle.Tests` | 674 cases, 6 m 59 s (5 m 31 s in another run) | under 3 min: tracked scenarios replayed once each, duplicates gone |\n| `Sattle.Differential` | 241 cases, 3 m 51 s, run serially | about 1 to 2 min if the worlds run in parallel, else unchanged |\n| `Sattle.Kql.Tests` | 229 cases, 3 m 50 s, not in the default run | under 2 min, in the default run |\n| Engine default, wall time | about 7 min, plus 3 m 50 s for the separate KQL run | about 3 min, KQL included |\n| Canvas | 1,179 tests, 326 s, always with an engine build | pure tests under 2 min without the engine |\n\nThe \"after\" column is reasoning, not measurement: the only per-test timing files on disk are from 2026-11-11 and name classes that no longer exist. The orchestrator's next verify run writes fresh ones; step 0 starts from them.\n\n### Open decisions\n\n1. **Live recordings.** They sit under `tmp/` (40 to 308 MB each). Which ones become scenarios, and where do they live for good? Proposed: one short recording with the failed pod and the dropped calls, next to the captures under `lab/`.\n2. **Pins of local data in the public repository.** Proposed: yes, as digests only, keyed by the capture's time stamp; nothing of the data is in a digest.\n3. **X12.** It is the model for \"two languages, same digests\" and it is rotting outside the solution. Proposed: not in this issue; the pin file is the hook for gKQL, and X12 is repaired or removed with the gKQL work.\n4. **Counters the protocol does not serve** (for example rows dropped as late). A test that must stay black-box needs them in `/space`. Proposed: list them as found, as engine follow-ups; such a test keeps its internal read until then.\n",
+      "created_at": "2026-11-17T08:04:28Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6942335305",
+      "id": 6942335305,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABncuhSQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942335305/reactions"
+      },
+      "updated_at": "2026-11-17T08:04:28Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942335305",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "## Claim map before the cleanup (phase 1 of the plan above)\n\nOne row per test file at 4fa7f8c. Nothing was built or run for this map; case counts are read from the attributes.\n\n- **Cases:** default run unless a category is named.\n- **Looks at:** B = black-box (digests, served graphs, protocol answers), G = grey (boundary in, internals out), W = white (internal types).\n- **Run time:** not per file yet. The only timing files on disk are from 2026-11-11 and name classes that no longer exist; fresh ones come with the orchestrator's next verify run. Suite totals are in the plan.\n- Statement numbers are the paper's. T-names are the inventory's wanted tests.\n\n### Target suite 1, Laws\n\n| File | Cases | Backs | Looks at | Overlap | Action |\n|---|---|---|---|---|---|\n| `ValueTests` | 31 | Thm 1.1, 1.4, Rule 1.2 | W, the unit is the definition | Thm 1.4 also in `EngineTests` and T-B3 | keep |\n| `IdentityMergeTests` | 11 | Thm 1.5 to 1.7, Prop 1.8 | W | T-B3, identity order in `BatchInvarianceTests` | keep |\n| `AlgebraTests` | 85 (4,000 seeded cases per property) | Thm 3.1 to 3.3, 4.1 to 4.9 | W | `HotGraphTests` | keep |\n| `KernelTests` | 12 | Thm 2.1, 2.2, 2.4 | W | kernel digest pinned again in `KqlProjectionTests`; the count test says less than the digest | keep, delete the count test |\n| `HotGraphTests` | 10 | hot graph layout (Ch. 11, Claim 13.5) | W, against a simple oracle | none | keep |\n| `StructureTests` | 23 | engine tables and values against models; Thm 13.1 by subject | W | decimal-scale sink test equals an `OperatorTests` theory | keep the models, delete 1, move 2 timing tests to the benchmarks |\n| `StoreTests` (store conformance) | 34, more with Cosmos | Thm 11.1 to 11.5, 11.7, 11.8, 6.4 | B on the storage port (memory, SQLite, Cosmos) | none | keep as the port contract |\n| `StoreTests` (telemetry store) | 22 | Thm 7.1, Law 7.5, Def. 7.13 | B on the port | 2 cases equal T-MERGE-TELE; 1 of 5 plane-separation tests | keep the port cases, delete 3 |\n\n### Target suite 2, Check\n\n| File | Cases | Backs | Looks at | Overlap | Action |\n|---|---|---|---|---|---|\n| `LanguageTests` | 20 | Thm 5.1, 5.6, 2.4 | G | 2 tests assert operator names of the KQL lowering | keep as definitions in, diagnostics and text out; drop the KQL names |\n| `CheckerTests` | 24 | typing rules of Thm 5.1 to 5.3 | G to W, inline KQL | 2 rows expect the code `Kusto`; `RollupTemporalityTests` | split: typing rules stay, the `Kusto` rows go to the KQL project |\n| `RollupTemporalityTests` | 12 | Def. 5.6 | G, expectation from an internal table | `PaletteAggregateTests` | merge: the palette and the checker agree |\n| `ProjectionLanguagesTests` (KQL project) | 7 | the seam for several languages (#106) | B | X12 has the independent second source | move here from the KQL project |\n\n### Target suite 3, Differential\n\n| File | Cases | Backs | Looks at | Overlap | Action |\n|---|---|---|---|---|---|\n| `DifferentialTests` | 151, and 42 `Slow` | Thm 6.1, 6.2 per operator kind on 42 worlds; Prop 5.9; Law 7.5 item 3; Prop 1.8 and premise B3 | B in what it compares, reads through internals | lineage after a merge equals a `LineageTests` test | keep, the core; one public read; projection source as a parameter |\n| `SealRestoreTests` | 42 | Prop 11.10, premise S1 | W for the bytes, B for commits and digests | `SnapshotTests`, `SealTests` | keep |\n| `TypeSoundnessTests` | 7 | Thm 5.2 | G | none, the only check of Thm 5.2 | keep |\n| `SilenceTests` | 15 | Def. 7.14 to 7.16 | B, reference as oracle plus stated results | fill and no-data worlds | keep, the readable form of these definitions |\n| `KnownDefectTests` | 15 | review defects, all fixed | mixed | 4 covered by the harness, 6 shrunk logs with worlds, 2 white-box | keep the smallest logs as one table, add 1 world, delete 3, move 2 |\n| `HostDefectTests` | 5 | host defects | B, 1 W | 1 probably covered by `SealTests` | move to Protocol |\n| `Review2MergeTests` (Differential) | 6 | Law 7.5 item 3, PROTOCOL 3.22 | B, 1 W | 1 equals the `Sattle.Tests` class of the same name | 1 becomes a world, delete 1, keep 3, 1 refusal to Check |\n| `OperatorTests` (`Sattle.Tests`) | 44 | Thm 6.1 by example, Prop 5.8, Def. 6.4 | G, all inline KQL | the worlds, `KqlOperatorTests`; 7 tests assert KQL messages | dissolve: delete what a world covers, 7 to the KQL project, 2 to lineage, parameters to Check |\n\n### Target suite 4, Scenarios\n\n| File | Cases | Backs | Looks at | Overlap | Action |\n|---|---|---|---|---|---|\n| `ReplayTests` | 36, of them 8 `Fixtures` | Thm 6.2, 6.3, 7.1; adapters (Thm 10.x) | G | chunk invariance in 7 places, plane separation in 5 | the core of Scenarios; adapter cases to the adapters class |\n| `BatchInvarianceTests` | about 22, and 2 per capture (`Capture`) | Thm 6.2 with premises B1 to B3; Ch. 14.5 | G, 1 inline KQL | identity order equals T-B3 | keep the capture theory and the B1, B2 tests; identity order to T-B3 |\n| `CaptureRuns` (helper) | 0 | one run per capture and chunk size | n/a | none | widen to every scenario |\n| `EstateTests` | 26 | the synthetic estate has data for every operator (Ch. 14.2) | G, 4 inline KQL projections | `ProjectionEdgesTests`, `WorkloadTests`, value roles in 3 files | merge into the estate scenario |\n| `WorkloadTests` | 46, 1 `Capture` | Prop 7.7, 7.8, Cor 7.9; the health situations A to E | G | chunk theory, dangling edges, no data | keep A to E, delete the chunk part, no KQL text surgery |\n| `HealthTreeTests` | 31 | health tree of the estate (Ch. 7.4) | G, 1 W | chunk theory, value roles | keep the core, delete 1, merge 3 |\n| `ProjectionEdgesTests` | about 32 | Prop 5.10 to 5.12 | G | static files in 3 files, lineage of lifted edges | keep the lift theories on host reads; static files 3 to 1 |\n| `ReferencesTests` | 7, 1 `Capture` | Def. 3.14 | B mostly | 1 test covered inside the file | keep, delete 1 |\n| `DeployHealthTests` | 6 | Prop 5.8, Prop 2.7 | G | value roles | keep on host reads |\n| `DocumentTests` | 8 | Thm 12.6 to 12.8, Prop 12.11 | G | none | keep on host reads |\n| `RetentionTests` | about 15 (7 default, 7 `Fixtures`, 1 per capture) | Prop 5.9 | G, edits KQL text | T-RETAIN, chunk theory | keep estate and capture, definitions variant as data |\n| `EvidenceAdapterTests`, `PrometheusAdapterTests`, `ForwarderMarkerTests` | 10, 4, 14 `Slow` | Thm 10.1 to 10.6, Def. 10.4; the lab's sources | G | none | one adapters class, envelopes in, served graph out |\n| `SourceProgressTests` | 8 `Slow` | Def. 7.14 to 7.16, 10.9 on adapter progress | G, 1 W | `SilenceTests`, `SealRestoreTests`, the fill worlds | keep 1 theory, delete 2 |\n| `ServeReplayTests` | 13, 1 `Fixtures`, 1 `Capture` | serving a capture is a replay | B and G | `KqlHostTests` serve digest | keep, the language-neutral form |\n| `EngineTests` | 8 | Thm 1.4, 7.1, 7.4 | W | `ReplayTests`, `BatchInvarianceTests` | keep the hysteresis test (Thm 7.4) on served patches, delete the rest |\n| `Review2MergeTests` (`Sattle.Tests`) | 1 | Law 7.5 item 3 | W | 2 differential tests | delete |\n\n### Target suite 5, Protocol\n\n| File | Cases | Backs | Looks at | Overlap | Action |\n|---|---|---|---|---|---|\n| `HostTests` | 9 | Thm 9.1; Thm 12.1, Prop 12.2 (event stream); Thm 7.1 | B | 2 tests on `.kql` files, code `Kusto` | keep; 2 to the KQL project |\n| `ServerTests` | about 28 | the HTTP form of PROTOCOL.md | B, real HTTP | `/kql/*` cases are one language's | keep, the place for boundary tests; `/kql/*` to the KQL project |\n| `EtagTests` | 4 | Prop 12.10 | G, computes the tag itself | none | rewrite on the served header |\n| `ProtocolFixTests` | 5 | protocol corrections (PROTOCOL 3.1) | B | `DraftTests`, `HostTests` | dissolve, each case next to its endpoint |\n| `RetentionOfHistoryTests` | 6 `Slow` | served history is capped (PROTOCOL 3.8) | B | event stream gap in `HostTests` | keep |\n| `LineageTests` | 8 | Thm 9.7 | B | lifted edges; role names are KQL variable names | keep; role names to the KQL project |\n| `AuthoredGraphTests` | 10 | a second input graph (PROTOCOL 3.29) | G, inline KQL | merge counters | keep on snapshots |\n| `DraftTests` | 13 `Slow` | Prop 4.10, 9.9, 9.10 (T-PREVIEW) | B mostly | 2 palette facts, KQL-lowered names | keep the core |\n| `LensTests`, `LensLawTests` | 17 and 8, `Slow` | Thm 8.1, 8.2, 8.5, 8.6 (T-LENS) | B | PutGet and GetPut twice | keep refusals and T-LENS, delete the twins |\n| `PaletteAggregateTests`, `PaletteQuantityTests`, `PaletteReferenceTests` | 1, 8, 7 | palette from the kernel (PROTOCOL v3), Def. 5.6 | B and G | each other, `DraftTests` | one palette class |\n| `KqlHostTests` (KQL project) | about 21 | host handling of projection files: commit, restart, drafts, refusals | B | `SealTests`, `ServeReplayTests`, `DraftTests` | move here, said for \"a projection file\"; delete 3 twins; 1 stays with KQL |\n\n### Target suite 6, Durability\n\n| File | Cases | Backs | Looks at | Overlap | Action |\n|---|---|---|---|---|---|\n| `RestartTests` | about 21 `Slow` | Prop 11.9; the journal's stored form | G, 3 W | `SealTests`, `RestartSmokeTests` | keep |\n| `SealTests` | about 15 `Slow` | Prop 11.10 | G | `SealRestoreTests`, `SnapshotTests`, 2 `KqlHostTests` | keep; its projection-files theory is the language-neutral one |\n| `RestartSmokeTests` | 7 | restart, seal and live resume in the default run | G | by intent | keep |\n| `SnapshotTests` | 8 `Slow`, 2 also `Fixtures` | Prop 11.10, premise S1 | W | `SealRestoreTests` on every world, 2 `SealTests` | delete 2 theories, keep or drop the serializer case |\n| `LiveResumeTests` | 26 `Slow` | Prop 10.7 (T-LIVE), 10.8 | B at the live input | `LiveReproducibilityTests` | keep |\n| `LiveCrashTests` | 13 `Slow` | Prop 10.8, a kill at each of four steps | G | `LiveResumeTests` | keep, same file as live resume |\n| `LiveReproducibilityTests` | 7 `Slow`, 3 also `Fixtures` | Prop 10.7 against a stand-in | G | superseded by T-LIVE | delete 2, fixtures case to the scenario |\n| `LiveStopTests` | 11 | the stop rule of the live input (a state machine) | W, 1 CLI | none | keep |\n| `ProcessKillTests` | 4 `Slow` | Prop 11.9, premise J1 (T-RESTART), a real process kill | G, the nearest to the boundary | in-process kill tests | keep |\n\n### The KQL front end (`Sattle.Kql.Tests`, 229 cases, not in the solution today)\n\n| File | Cases | What is KQL's own | What is an engine claim | Action |\n|---|---|---|---|---|\n| `KqlAuthoringTests` | about 74 | all: outline, completion, hover, placement | none | keep |\n| `KqlProjectionTests` | about 55 | refusals with what to write, file naming, shared operators | 13 pinned digests, the kernel digest | keep the KQL part, delete the pins |\n| `KqlReviewTests`, `Review2KqlTextTests`, `Review2TimeKqlTests` | 17, 15, 6 | all: lowering never throws, literals, names | none | one file named by claim; delete 1 duplicate |\n| `KqlReviewRunTests` | 16 | front end and catalog agree; Kusto semantics of text | none | keep; a two-row space in place of 8 estate replays |\n| `KqlOperatorTests` | 7 | spellings that mean the same | the aggregates themselves (worlds cover them) | keep as \"equal results across spellings\" |\n| `Review2KqlRunTests` | 3 | 1: a union keeps identity domains apart | 2: `arg_max` semantics | keep 1, delete 2 |\n| `KqlLineageTests`, `Review2KqlLineageTests` | 5 and 2 | role names are column names | 6 pinned lineage digests | keep the role names; a property (every report block names a source) in place of the pins |\n| `Review2TestsTests` | 1 | none | a changed definition file changes the digest | move to Scenarios |\n\n### Experiment, canvas and lab\n\n| Group | Cases | Backs | Looks at | Action |\n|---|---|---|---|---|\n| `experiments/X12-picture-c` | 17, not in the solution, probably not compiling | one projection in two languages gives the same digests | B | open decision 3 of the plan |\n| Canvas, pure model and calculation files | about 450 | Ch. 12 (view model, alignment, colors, layout) | pure functions | keep; merge edge kinds 3 to 1, data pane 4 to 2, telemetry 2 to 1 |\n| Canvas, protocol and stream | about 100 | Thm 12.1, Prop 12.2, 12.9 | a fake engine; the stream as a state machine | keep; add the one replica test against the real engine |\n| Canvas, KQL editor (`tests/editors`) | about 260 | the editor of one language | recorded answers; 15 tests on the real engine | keep as that language's tests |\n| Canvas, UI in jsdom (`tests/ui`) | about 105 | Ch. 12 views, accessibility | components | keep; one cause-tree scenario; axe once per view |\n| Canvas, `tests/defects` | about 41 | past defects, titled by source line | mixed | dissolve into the general files, delete repeats |\n| Canvas, synthetic generator | about 30 | test data only | pure | keep |\n| Lab (`lab/tests`, 5 files) | not counted | capture tooling: scrubber, hooks, forwarder sink, the two polls | scripts with stand-ins, no Azure | keep unchanged |\n",
+      "created_at": "2026-11-17T08:04:31Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6942336085",
+      "id": 6942336085,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABncukVQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942336085/reactions"
+      },
+      "updated_at": "2026-11-17T08:04:31Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942336085",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Orchestrator decisions on the four open points (2026-11-17): 1) one short live recording with the failed pod and the dropped calls becomes a scenario, kept beside the captures under lab/captures (local, git-ignored), skipped when absent; 2) digests of local data may be pinned in the repo, digests only, keyed by capture time stamp; 3) X12 is the health-model experiment of #79 and #80, not gKQL: it is built in the run from step 0 on and repaired there if #106 broke it; 4) counters the protocol does not serve go to a follow-up engine issue, and such a test keeps its internal read until /space serves them. Step 0 also adds the KQL projects to the solution and states or removes the serial Differential run. Phase 2 starts with step 0 and Differential.\n",
+      "created_at": "2026-11-17T08:05:09Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6942348539",
+      "id": 6942348539,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABncvU-w",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942348539/reactions"
+      },
+      "updated_at": "2026-11-17T08:05:09Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942348539",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Step 0 committed as 006f7b6 and pushed. No test removed and no test body changed; wiring only. Verified by the author in a clean clone of 4fa7f8c: build 0 warnings; Differential 241 of 241, X12 16 of 16 (the 17th needs local fixtures), KQL 229 of 229 now inside the solution run, Sattle.Tests 672 passed, 2 skipped. I did not re-run it: the machine load was above 200 from the other sessions, and the patch changes no test logic. Per-test timings are in the author's trx files.\n",
+      "created_at": "2026-11-17T08:36:21Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6942988739",
+      "id": 6942988739,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABndWZww",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942988739/reactions"
+      },
+      "updated_at": "2026-11-17T08:36:21Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942988739",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Step 1 committed as 2729b70 and pushed. My check on HEAD with #39: Sattle.Differential 252 of 252, 0 warnings.\n\n# #109 step 1: Differential\n\nPatch: `tmp/tests-109/step1.patch` (38 KB, 7 files, all under `engine/tests/Sattle.Differential`), on top of 006f7b6. Also unstaged in the main tree; `SmallestLogTests.cs` is new, `Review2MergeTests.cs` is deleted.\n\n## What changes\n\n- **Three more worlds in the generated set (42 to 45).** `shared window` (two items whose keys differ only in case give one signal, so two rows support one window; it now has advances and such keys), `a view's series over a pod that a link merges`, `a view named by the element of a linked domain`. Each has a witness, so a world whose logs stop reaching its case fails.\n- **One table of smallest logs** (`SmallestLogTests`, 15 rows): every \"engine equals reference on this log\" test of the two code reviews and the harness. Each row is now compared after every batch of every cut and with the rows of a batch reversed. Before, most rows compared only the final state at one row per batch.\n- **Each harness test spreads its seeds over the cores** (`Differential.Check`); the report is still that of the smallest seed that differs. The assembly keeps running one test at a time, now with that as the stated reason.\n- `KnownDefectTests` keeps the four regression tests that are not comparisons with the reference; they move with their suites (Check, Protocol).\n\n## Claim map, before and after\n\n| Before | Claim | After |\n|---|---|---|\n| `KnownDefectTests.A_state_inside_the_hysteresis_band_survives_the_look_back` | Def. 7.10 | table row 1, with its witness `state=t:on` |\n| `KnownDefectTests.A_telemetry_window_stays_while_one_of_its_two_supporting_rows_remains` | support of a window (Def. 6.4) | table row 2, and the world joins the generated set |\n| `KnownDefectTests.Last_breaks_a_tie_by_the_greater_text` | `last` of one row | table row 3 |\n| `KnownDefectTests.The_engine_equals_the_reference_on_the_smallest_input_the_harness_found` (6 cases) | Thm 6.1 on six shrunk logs | table rows 4 to 9 |\n| `KnownDefectTests.Of_two_relationships_on_one_pair_and_type_the_smaller_id_is_present_whatever_arrived_first` | Def. 6.4 | table rows 10 and 11 (the two orders) |\n| `KnownDefectTests.A_sink_adds_weights_whatever_the_order_inside_a_batch` | linearity of a sink | table row 12 (the reversed cut gives the retraction first) |\n| `KnownDefectTests.Two_groups_by_two_keys_of_one_class_combine_in_one_telemetry_window` | Law 7.5 item 3 | deleted: it ran the harness on a world of the generated set, which the three harness theories already do. It used 18 inputs per log, the default theories use 14, the `Slow` theory 20 |\n| `Review2MergeTests.The_windows_a_merge_moves_are_handed_on_in_the_step_of_the_merge` | PROTOCOL 3.33 | deleted: white-box twin of `Sattle.Tests/Review2MergeTests` on the estate, which stays |\n| `Review2MergeTests.A_view_reads_the_windows_of_a_merged_pod_in_the_step_of_the_merge` | Law 7.5 item 3 | table row 13, and the world joins the generated set |\n| `Review2MergeTests.A_window_without_a_value_under_one_id_has_none_after_the_merge` | Law 7.5 item 3 | table row 14 |\n| `Review2MergeTests.The_state_digest_does_not_depend_on_the_order_of_the_link_and_the_rows` | PROTOCOL 3.22 | moved unchanged to `DifferentialTests` |\n| `Review2MergeTests.A_view_names_its_elements_by_the_element_not_by_a_key_of_a_linked_domain` (2 cases) | `IdentityLinked`; a view follows a merge | the refusal is `KnownDefectTests.A_view_that_names_its_elements_by_a_key_of_a_linked_domain_is_refused`; the accepted form is table row 15 and a world of the generated set |\n| `KnownDefectTests`: minted identity, unset column, what a Match reads | review defects | unchanged |\n| everything else | | unchanged |\n\nNo claim is lost. Kept against the plan: `An_entity_that_a_link_forwards_to_another_id_keeps_its_lineage` (PERF.md cites it, and it varies row by row against one batch, which the estate test does not).\n\n## Counts (default run of the project)\n\n| | Before | After |\n|---|---|---|\n| Cases | 241 | 252 |\n| Worlds | 42 | 45 |\n| Test classes | 7 | 7 (`Review2MergeTests` out, `SmallestLogTests` in) |\n| `Slow` cases | 42 | 45 |\n\nThe count goes up because each new world adds four cases (three harness theories and the seal restore). The gain of this step is strength and time, not count; the count falls when `OperatorTests` dissolves into the worlds (held by #39 for now).\n\n## Run time\n\nTwo pairs of runs of the project in clean clones (before = 006f7b6, after = this patch), Debug, on a machine with a load average of 150 to 500 from other sessions. Wall times are therefore rough; CPU time is the steadier figure.\n\n| Pair | | Cases | Wall | CPU (user) | Test durations summed | of them the four harness theories |\n|---|---|---|---|---|---|---|\n| 1 (after ran first) | before | 241 | 7 m 14 s | 159 s | 434 s | 270 s |\n| 1 | after | 250 (one world still failing its witness, since fixed) | 2 m 52 s | 196 s | 172 s | 75 s |\n| 2 (before ran first) | before | 241 | 3 m 21 s | 149 s | 201 s | 137 s |\n| 2 | after | 252, all pass | 1 m 52 s | 192 s | 113 s | 72 s |\n\n- Wall time falls by 44 percent (pair 2) to 60 percent (pair 1), with three more worlds and a stronger table.\n- CPU time rises by about a quarter: the seeds run side by side, and the three new worlds and the table's extra cuts are new work.\n- What is left of the run is mostly not the harness: the five `HostDefectTests` (about 50 s of test time, they replay the estate) leave with the Protocol step.\n- Timing files: `tmp/tests-109/trx/step1-before`, `step1-after`, `step1b-before`, `step1b-after`.\n\nVerified: build of the project with 0 errors in the clean clone; 252 of 252 in the default run of `Sattle.Differential`. The `Slow` theory (150 seeds) was not run by me.\n\n## For the paper session\n\n- `paper/inventory.md` line 336 and `paper/ch14-evaluation.md` line 101 say 32 worlds; there are 45. (Line 186 of the inventory and Ch. 14 line 54 are figures of evaluation 12 and stay.)\n- `paper/inventory.md` line 178 names a test for premise B4 that does not exist; the world `threshold over a roll-up whose members leave` covers it.\n- Appendix A.8 names none of the tests this step moves or deletes.\n- `engine/PERF.md` line 338 cites the kept lineage theory; nothing to change.\n\n## Not in this step\n\n- `HostDefectTests` (5) move with the Protocol step; the two checker tests left in `KnownDefectTests` with the Check step.\n- `OperatorTests` is held by #39.\n- The harness still reads telemetry through the in-memory store's dump. The storage port reads windows per element and property; a list of every window of a graph, which the comparison needs to see windows of elements that left, exists only on the in-memory store. Listed for the follow-up issue on what the boundary does not serve.\n",
+      "created_at": "2026-11-17T09:18:33Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6943880675",
+      "id": 6943880675,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABneM14w",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6943880675/reactions"
+      },
+      "updated_at": "2026-11-17T09:18:33Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6943880675",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Step 1b committed as bcea888 and pushed. My check on HEAD (with #110 step a): build 0 warnings; Differential 271 of 271; OperatorTests 15 of 15; KqlProjectionTests 57 of 57.\n\n# #109 step 1b: the operator examples go into the worlds\n\nPatch: `tmp/tests-109/step1b.patch`, on top of 2729b70. Files: `engine/tests/Sattle.Differential/Worlds.cs`, `SmallestLogTests.cs`, `engine/tests/Sattle.Tests/OperatorTests.cs`, `engine/tests/Sattle.Kql.Tests/KqlProjectionTests.cs`.\n\n## What changes\n\n- `OperatorTests` checked each operator by one hand-written example in inline KQL, with the expected values written by hand. The differential worlds check the same operators against the reference on generated logs under every cut. The examples a world covers are deleted; where no world covered a case, the world is added.\n- **Four more worlds (45 to 49):** `group extremes with countDistinct`, `group countif`, `traverse either way`, and `optional property` (existed, now generated too).\n- **Three more rows in the table of smallest logs (15 to 18):** one number at two scales (1.5 and 1.50) cancels at a sink, through `Distinct` and through a `Join` on the number (code review 2, defect 20). The generator never retracts a row at another scale, so these stay written out.\n- **Two refusals are the KQL front end's** and move to `Sattle.Kql.Tests`: a path that starts at more than one edge (a row of the profile theory) and a join on anything but an equality (Kusto's own message). A third, a union of tables with unequal columns, was already there (`project each to`), so the copy is deleted.\n- `OperatorTests` keeps 15 cases that are not operator semantics, and names no language any more: lineage through the steps (7), the checker's and the space check's refusals (3), parameters (5). They move with the Protocol and Check steps.\n\n## Claim map, before and after\n\n| Before (`OperatorTests`) | Cases | Claim | After |\n|---|---|---|---|\n| `Min_and_max_follow_inserts_and_retractions_and_are_null_over_no_value` | 1 | Thm 6.1 for `min`, `max` | world `group min and max` |\n| `Min_and_max_equal_the_extremes_of_the_rows_a_group_has_after_every_step` | 5 | the same, generated | world `group min and max` |\n| `An_extreme_and_a_count_of_distinct_values_in_one_group_do_not_mix_their_values` | 3 | each aggregate has its own state | new world `group extremes with countDistinct` (an extreme before and after the count) |\n| `The_values_of_an_arg_max_come_from_one_input_row` | 1 | `last` of one row (review 2, defect 9) | world `group last of one row`, table row \"breaks a tie\" |\n| `Avg_countif_and_arg_max_follow_inserts_and_retractions_and_are_null_over_no_value` | 1 | Thm 6.1 for `mean`, `countif`, `last` | worlds `group mean`, `group last of one row`, new world `group countif` |\n| `Union_adds_signed_rows_and_distinct_keeps_one_copy_while_any_copy_remains` | 1 | Thm 6.1 for `Union`, `Distinct` | worlds `union`, `distinct` |\n| `A_union_takes_element_columns_and_a_step_uses_them` | 1 | PROTOCOL 3.27 | world `a view that unions, groups and joins by a pod that a link merges` |\n| `Join_follows_inserts_and_retractions_on_both_sides_and_a_where_after_it_filters` | 2 | Thm 6.1 for `Join` | world `join` (it has the `where` after the join) |\n| `Traverse_reaches_to_the_depth_and_follows_edge_node_and_property_changes` | 2 | Def. 6.3, Prop 7.8 | world `traverse`, new world `traverse either way`, table row \"exactly the maximum depth\" |\n| `A_datatable_is_constant_rows_that_join_with_data` | 1 | `Values` | world `values` |\n| `Rows_that_differ_only_in_decimal_scale_leave_nothing_when_they_are_retracted` | 6 | review 2, defect 20 | three table rows (the two chunkings of the old test are two of the cuts every row runs) |\n| `A_view_reads_the_graph_of_another_view_and_follows_its_changes` | 1 | a projection reads a derived graph | world `lifted and derived dependency` (its last graph reads the membership graph) |\n| `A_pattern_binds_the_ends_of_a_relationship_whose_entities_are_in_another_graph` | 1 | Def. 3.14, PROTOCOL 3.28 | world `ends of relationships that are entities of another graph` |\n| `Union_of_unequal_rows_is_rejected_with_a_typed_reason` | 1 | a refusal of the KQL lowering | already in `KqlProjectionTests` (`project each to`) |\n| `Join_rejects_a_condition_without_an_equality` | 1 | Kusto refuses it | `KqlProjectionTests.A_join_on_anything_but_an_equality_is_refused` |\n| `Traverse_rejects_bad_path_bounds` | 1 | a refusal of the KQL lowering | a row of `KqlProjectionTests.The_profile_refuses...` |\n| lineage (2 methods), checker and space check refusals (3), parameters (2) | 15 | Thm 9.7, Def. 3.14, Thm 5.1, Prop 5.8 | unchanged |\n\nAppendix A.8 names nine of the tests this step deletes or moves (rows 7.7 and 7.8, 6.5 and 6.6): for the paper patch at the end. The two parameter tests it names for Proposition 5.8 and `Datatable_rows_must_have_the_types_of_its_columns` stay.\n\n## Counts (default run)\n\n| | Before | After |\n|---|---|---|\n| `Sattle.Tests` `OperatorTests` | 44 | 15 |\n| `Sattle.Differential` | 252 | 271 (4 worlds with 4 cases each, 3 table rows) |\n| `Sattle.Kql.Tests` `KqlProjectionTests` | 55 | 57 |\n| Sum of the three | 351 | 343 |\n| Worlds | 45 | 49 |\n| Engine test cases with inline KQL in `OperatorTests` | 44 | 15 |\n\nVerified in a clean clone of 2729b70: build of the solution with 0 errors; `Sattle.Differential` 271 of 271; `OperatorTests` 15 of 15; `KqlProjectionTests` 57 of 57. Every new world agreed with the reference at once. Not run by me: the rest of `Sattle.Tests` and `Sattle.Kql.Tests` (their files are untouched), the `Slow` theory.\n\nTime: the Differential project took 2 m 52 s wall and 200 s CPU at a load average of 200 to 300 (before this step, at similar load: 1 m 52 s to 2 m 52 s and 192 to 196 s). `OperatorTests` was cheap before and after (15 s summed test time before), so this step buys strength and language-neutral tests, not time. Timing file: `tmp/tests-109/trx/ops-after`.\n\n## Not in this step\n\n- The 15 cases left in `OperatorTests` (file and class keep their name until they move).\n- No engine code is touched.\n",
+      "created_at": "2026-11-17T09:33:00Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6944188933",
+      "id": 6944188933,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnefqBQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6944188933/reactions"
+      },
+      "updated_at": "2026-11-17T09:33:00Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6944188933",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Step 3 committed as a6bd6c4 and pushed. My clean-clone run of the whole solution on da345cc plus the patch: 0 warnings; Differential 266 of 266 (HostDefectTests moved into the Protocol suites), X12 16 of 16, KQL 227 of 227 (host claims moved to the language-neutral ProjectionFileTests, editor routes to KqlServerTests), Sattle.Tests 670 passed, 2 skipped; estate digest unchanged.\n\n# #109 step 3: Protocol\n\nPatch: `tmp/tests-109/step3.patch` (137 KB, 19 files, all under `engine/tests`), made on bcea888; it applies to da345cc and is unstaged in the main tree. No engine code is touched.\n\n## What changes\n\n- **Protocol tests assert on answers of the protocol.** `HostTests`, `DraftTests`, `LineageTests` and `AuthoredGraphTests` read served snapshots, `/space`, `/definitions`, patches, telemetry and lineage where they read `h.Engine...` before. One small helper (`Served.cs`) gives the elements of a snapshot by type, a property of a served element and the file of a projection as `/definitions` names it.\n- **The Protocol tests on the example definitions name no language.** The file of a projection is read from `/definitions`, not written as `acme.svc.serviceDeps.kql`. The code `Kusto` and the operator names of the KQL lowering (`services_1`, `flows_6`) are gone from the engine tests; operators are found by the columns they hold.\n- **Host handling of projection files is one class, `ProjectionFileTests`**, said for every projection file of the definitions folder whatever its language. It takes the host claims of `KqlHostTests` and the two file tests of `HostTests`. `KqlHostTests` keeps what is KQL's (2 tests).\n- **`EtagTests` reads the `ETag` header over real HTTP** and no longer computes the tag itself.\n- **`ProtocolFixTests` is dissolved**, each case next to its endpoint. The three palette files and the two palette facts of `DraftTests` are one class, `PaletteTests`.\n- **The `/kql/*` cases of `ServerTests` are `KqlServerTests`** in the KQL project.\n- **The merge test is a subscriber test.** `Review2MergeTests` hooked the engine's commit event and read the telemetry store. Now a subscriber applies every telemetry batch of the feed while the estate replays, and must hold at the end exactly the windows the range read answers.\n- **Shared hosts for tests that only read**: one fresh and one driven host in `HostTests`, one fresh host each in `ProjectionFileTests`, `DraftTests` and `ServerTests`.\n- `DraftTests` was `Slow` as a class. Now only its five cases that drive a world are `Slow`; the others run in the default run, as the cases that move in did before.\n\n## Claim map, before and after\n\n| Before | Cases | Claim | After |\n|---|---|---|---|\n| `HostTests`: definitions as a graph, check, definition commit, no-op commit, event stream, telemetry and meters, lineage | 7 | Thm 9.1, 12.1, Prop 12.2, Thm 7.1, 9.7 | stay, on served answers. The catalog history is read through its patches, as the history of `serviceTree` is |\n| `HostTests.Check_reports...`: the code `Kusto` | (part) | a column unknown to the KQL text is Kusto's finding | `KqlHostTests.A_check_of_a_KQL_file_places_its_errors_in_that_file`; the engine test asserts an error with file, line and column |\n| `HostTests.Definitions_loaded_without_a_projection_source...` | 2 | the seam for several languages | `ProjectionFileTests`, same name, for every file that is no module text |\n| `HostTests.A_committed_projection_file_is_written_as_committed...` | 1 | definitions are written back as committed | `ProjectionFileTests`, compared on the served catalog snapshot |\n| `ProtocolFixTests.Space_carries_the_event_sequence` | 1 | PROTOCOL 3.1 | `HostTests` |\n| `ProtocolFixTests.The_catalog_has_empty_meters` | 1 | PROTOCOL 3.1 | `HostTests` |\n| `ProtocolFixTests.A_version_bump_commits...` | 1 | PROTOCOL 3.1 | `HostTests`, version and digest read from `/definitions` |\n| `ProtocolFixTests.Restore_returns_the_patch_it_applied` | 1 | PROTOCOL 3.1 | `DraftTests` |\n| `ProtocolFixTests.A_patch_that_removes_and_recreates...` | 1 | PROTOCOL 3.1 | `DraftTests` |\n| `EtagTests.Two_hosts_whose_definitions_differ...` | 1 | Prop 12.10 (b) | `EtagTests`, same name, on the header of `GET /graphs/workload/ontology` of two servers; the tag's form is asserted here |\n| `EtagTests.The_same_content_has_the_same_ETag_after_a_restart...` | 1 | Prop 12.10 | same name, on the headers of seven resources before and after a restart; all seven tags differ, also the two formats of one document (Prop 12.11) |\n| `EtagTests.A_stale_If_None_Match_answers_the_body...` | 1 | Prop 12.10, `If-None-Match` | `A_matching_If_None_Match_answers_304_without_a_body...`: 200 for an unknown tag, 304 while the content is the same, 200 and a new tag once it changed, 304 for content that stayed the same while the host moved on |\n| `EtagTests.The_tag_depends_on_the_media_type_and_on_nothing_but_the_content` | 1 | Prop 12.10 | form of the tag: first test. Nothing but the content: restart test. See \"Not kept\" for the media type |\n| `PaletteAggregateTests`, `PaletteQuantityTests`, `PaletteReferenceTests` | 16 | Def. 5.6, PROTOCOL v3 palette | `PaletteTests`, unchanged bodies |\n| `DraftTests`: two palette facts | 2 | PROTOCOL v3 palette | `PaletteTests` |\n| `DraftTests.A_draft_check_returns_the_row_schema_after_each_operator`, `A_preview_with_rows...` | 3 | PROTOCOL v3 preview | stay; operators found by their columns, not by `services_1`, `serviceNode_1`, `flows_6` |\n| `DraftTests.A_complete_preview_equals_the_activation_a_commit_performs` | 2 | Prop 9.10 (b), T-PREVIEW | stays; telemetry windows counted through the range read. The digest per graph is still read inside the engine (not served) |\n| `DraftTests`, the other 6 | 6 | Prop 4.10, 9.9 | stay |\n| `LensTests.GetPut_putting_back_the_unchanged_view_changes_nothing` | 1 | Thm 8.2, GetPut | deleted: `LensLawTests` puts an element back unchanged on generated edits of every step kind and asserts digest and heads |\n| `LensTests.PutGet_and_atomic_rejection_hold_on_generated_edit_sequences` | 8 | Thm 8.2, PutGet | kept, against the plan: it is the only generated test with relationship edits (create, delete, delete with the entity); `LensLawTests` edits entities only |\n| `LensTests`, the other 8; `LensLawTests` | 9, 8 | Thm 8.1, 8.5, 8.6, T-LENS | unchanged |\n| `LineageTests` | 8 | Thm 9.7 | stay; the pods of the master are read from its snapshot |\n| `AuthoredGraphTests` | 10 | PROTOCOL 3.29 | stay, on snapshots. The count of merges is no longer asserted; the two notes becoming one is the merge |\n| `RetentionOfHistoryTests` | 6 | PROTOCOL 3.8 | unchanged |\n| `ServerTests`: origins, bad body, unknown graph, the lock | 13 | HTTP form of PROTOCOL.md | stay, on one shared host |\n| `ServerTests`: the `/kql/*` cases and the `/kql/analyse` origin row | 15 | the editors' calls on a KQL text | `Sattle.Kql.Tests/KqlServerTests` |\n| `Sattle.Tests/Review2MergeTests.On_the_estate_every_step_that_merges...` | 1 | PROTOCOL 3.33, Law 7.5 item 3 | `HostTests.A_subscriber_that_applies_every_telemetry_batch_holds_the_windows_the_range_read_answers` |\n| `HostDefectTests.A_subscriber_that_reads_everything...` | 1 | event stream | `HostTests` |\n| `HostDefectTests.A_subscriber_is_told_when_a_telemetry_window_is_retracted` | 1 | event stream | `HostTests` |\n| `HostDefectTests.An_exported_threshold_never_claims...` | 1 | meters | `HostTests` |\n| `HostDefectTests.An_untouched_draft_reports_no_change_after_another_commit` | 1 | a draft is compared with its base | `DraftTests` |\n| `HostDefectTests.A_row_writer_that_went_through_a_snapshot...` | 1 | Prop 11.10 | `RestartSmokeTests`, unchanged. Not deleted: the smoke test seals at the end of its input, so no default-run test replays rows after a seal |\n| `KqlHostTests.A_printed_module_leaves_out_its_projection_in_KQL` | 5 | a projection file is the only text of its projection | `ProjectionFileTests.Every_projection_file_is_served_as_it_is...`: one test over every projection file `/definitions` names, and that list equals the folder's |\n| `KqlHostTests.A_definition_name_that_is_no_plain_name_is_refused` | 3 | `BadName` | `ProjectionFileTests` |\n| `KqlHostTests.A_KQL_file_of_a_missing_module_is_refused` | 1 | `UnreadFile` | `ProjectionFileTests` |\n| `KqlHostTests.A_store_written_with_projections_in_KQL_is_refused_without_a_source` | 1 | the seam | `ProjectionFileTests` |\n| `KqlHostTests`: five draft tests (edit and commit, a text that does not check, text of a module, structural edit, a patch adding a graph) | 5 | drafts of a projection file | `DraftTests` |\n| `KqlHostTests.A_draft_text_set_after_a_commit_elsewhere_takes_nothing_of_that_commit` | 1 | a draft's patch holds only the draft's change | `DraftTests`, now with a real commit elsewhere; its last line \"the draft still commits\" is gone, see \"Finding\" |\n| `KqlHostTests.A_commit_of_a_KQL_file_changes_its_graph_and_a_restart_keeps_it` | 2 | Prop 11.9, 11.10 for a projection file | deleted: `SealTests.Projections_in_KQL_stay_with_the_space_through_a_definition_commit_and_a_restart` (journal and seal). That test is `Slow`, see \"To decide\" |\n| `KqlHostTests.Serve_with_projections_in_KQL_serves_the_state_digest_of_the_estate` | 1 | serving is a replay | deleted: `ServeReplayTests.Serving_the_estate_gives_the_state_digest_of_replaying_it` |\n| `KqlHostTests.A_check_of_a_KQL_file_places_its_errors_in_that_file`, `The_operators_of_a_preview_are_named_by_ids_the_outline_shows` | 2 | KQL's own | stay; the first also asserts the code `Kusto` |\n\n## Finding (engine, not changed here)\n\n- `KqlHostTests.A_draft_text_set_after_a_commit_elsewhere...` committed \"another module\" by `Replace(\"param Integer = 0\", \"param Integer = 1\")` on a module text that has no such text since the parameter moved into the projection file. The commit was a no-op, so the test never had a commit elsewhere, and its last line (the draft still commits) said nothing.\n- With a real commit of another projection file (`minReady:long = 0` to `1` in the deployment health projection), the first claim holds: the draft's patch names nothing of that commit. The draft is then **refused at commit**: `StaleRevision` (409), \"module acme.space changed after the draft's base revision\". Both changes rewrite a pin of the space module, so any draft made before a commit of any module the space imports is stale.\n- Whether that is wanted (a typed, safe refusal) or a defect (pins of dependents are derived, not edited) is a protocol decision. The test now ends at the claim that holds and says so in its summary. Proposed: a follow-up issue.\n\n## Not kept, and why\n\n- `EtagTests` asserted that a 304 does not build the body (a counter inside `Etags.Decide`) and that one text under two media types has two tags. Neither can be seen from outside: no resource is served as the same bytes under two media types. The first is a cost, not a statement of Proposition 12.10. Both are dropped with the unit test.\n- Three reads inside the engine that only repeated a served answer (`Engine.Identities.Minted` beside the preview's `live.minted`, the relationship count beside the snapshot, the host instance ids of two hosts).\n\n## Still read inside the engine (for the follow-up issue of decision 4), and other leftovers\n\n- The number of identity merges (`Engine.Identities.Merges`): `HostTests` (the subscriber test) and `LineageTests` assert that the estate merges at all.\n- A digest per graph: `DraftTests.A_complete_preview_equals_the_activation_a_commit_performs` compares the preview's digest per graph with the graph after the commit. `/health` serves the digest of the whole state only.\n- Definitions written inside a test are still KQL text with `.kql` file names: `AuthoredGraphTests`, `LensLawTests`, `LensTests` (one helper) and one test of `LineageTests`. They are data of the test, not assertions; a second language would need them as files.\n- `LensTests` and `LensLawTests` read the view and the authored graph as engine graphs throughout (not changed in this step; the snapshot serves the same).\n\n## Against the plan\n\n- `HostTests`' two projection file tests do not go to the KQL project. Said for \"every file that is no module text\" they hold for any language, and they are the same kind of claim as the ones that come in from `KqlHostTests`. One class holds both.\n- The `PutGet` theory of `LensTests` stays (see the map).\n- The seven lineage cases of `OperatorTests` do not move yet: the file is operator-related and #110 may touch it. They move when the Check step dissolves the file.\n- Text surgery on KQL text (`Replace(\"above = 0.05\", ...)`) stays in the engine tests that commit an edited projection. The claim is language-neutral, the edit is not. The plan handles it with definitions variants in step 2.\n\n## To decide (orchestrator)\n\n- \"A commit of a projection file survives a restart\" was in the default run (`KqlHostTests`, 178 s summed at step 0) and is now in the `Slow` run only (`SealTests`). The default run still has the commit of a projection file (`HostTests`, `ProjectionFileTests`) and the restarts (`RestartSmokeTests`) apart. If the default run should hold the combination, one case of the `SealTests` theory can lose its `Slow` trait in step 4.\n\n## Counts\n\n| | Before | After |\n|---|---|---|\n| Default run, the classes of this step | 108 | 108 |\n| of them `Sattle.Tests` | 82 | 91 |\n| of them `Sattle.Kql.Tests` (`KqlHostTests`, `KqlServerTests`) | 21 | 17 |\n| of them `Sattle.Differential` (`HostDefectTests`) | 5 | 0 |\n| `Slow`, the classes of this step | 44 | 35 |\n| Test files | 14 | 11, and the helper `Served.cs` |\n| Reads of `h.Engine` or `h.Catalog` in `HostTests`, `DraftTests`, `LineageTests`, `AuthoredGraphTests` | 31 | 4 |\n| Lines that name `.kql` or `Kusto` in `HostTests`, `DraftTests`, `ServerTests`, `LineageTests`, `AuthoredGraphTests` | 14 | 4 (file names of definitions written inside two tests) |\n\n- The default run keeps its number of cases: 8 leave (5 rows of the printed-module theory become 1 test over every file, 2 commit-and-restart twins, 1 serve digest twin, 1 ETag unit test), 8 come in from `Slow` (6 draft tests that drive no world, the 2 palette facts).\n- Project totals of the default run: `Sattle.Differential` 271 to 266; `Sattle.Kql.Tests` 231 to 227; `Sattle.Tests` plus 9.\n\n## Run time\n\nTest durations summed from the trx files, Debug, the default run of the classes of this step. The machine had a load average of 100 to 360 from other sessions in every run, so the figures are rough.\n\n| Class | Before (step 0, 4fa7f8c) | After |\n|---|---|---|\n| `HostTests` | 491 s, 10 cases | 135 s, 14 cases |\n| `ProtocolFixTests` | 184 s, 5 | gone |\n| `Review2MergeTests` (`Sattle.Tests`) | 27 s, 1 | gone |\n| `ProjectionFileTests` | | 122 s, 9 |\n| `DraftTests`, default run | none, all `Slow` | 172 s, 15 |\n| `EtagTests` | 217 s, 4 | 60 s, 3 |\n| `ServerTests` | 228 s, 28 | 40 s, 13 |\n| `LineageTests` | 294 s, 8 | 91 s, 8 |\n| `AuthoredGraphTests`, palette | 5 s, 26 | 2 s, 28 |\n| `HostDefectTests` (Differential) | 74 s, 5 | gone |\n| `KqlHostTests` | 757 s, 21 | 180 s, 2 |\n| `KqlServerTests` | | 176 s, 15 |\n| Sum | 2,276 s, 108 cases | 977 s, 107 cases, and 1 in `RestartSmokeTests` |\n\n- The sum falls by more than half with the same number of cases. The gain is the shared hosts and the three deleted twins that replayed the estate.\n- `KqlHostTests` and `KqlServerTests` share one host; each class is charged its load once (about 170 s at this load), so the true cost is lower than the two rows say.\n- The `Sattle.Differential` project took 2 m 3 s wall for 266 cases (2 m 52 s for 271 at step 1b).\n- `Slow`, at a load average above 300 (first run, before four fixes of my test code): `LensTests` 1,348 s for its 16 cases, `DraftTests` 797 s for all its 20 cases. No baseline of the `Slow` classes exists.\n- Timing files: `tmp/tests-109/trx/step3-head` (default run on da345cc), `step3-kql`, `step3-diff`, `step3-tests`, `step3-tests2`.\n\n## Verified\n\n- Clean clone of da345cc with the patch: build of the solution, 0 errors, 0 warnings.\n- On that clone, default run of `HostTests`, `ProjectionFileTests`, `DraftTests`, `ServerTests`, `EtagTests`, `PaletteTests`, `LineageTests`, `AuthoredGraphTests`, `RestartSmokeTests`: 98 of 98. After that run one test body changed (module digests read from `/definitions`); it and the commit-elsewhere test were run again on the final patch: 2 of 2.\n- On the clone of bcea888: `KqlHostTests` and `KqlServerTests` 17 of 17; `Sattle.Differential` default run 266 of 266; the `Slow` cases of `DraftTests` (5) and `LensTests` (16) passed, `LensLawTests` and `RetentionOfHistoryTests` are untouched.\n- Not run: the rest of `Sattle.Tests` and of `Sattle.Kql.Tests` (their files are untouched and compile), the `Slow` theory of the Differential, the `Capture` and `Fixtures` categories.\n- Not shown: that the subscriber test fails on an engine before the correction of PROTOCOL 3.33. By its construction it does (the moved windows were in no feed, so the replica would lack them); I did not build an old engine to see it.\n\n## For the paper patch (step 7)\n\n- `paper/appendix-artifact.md` line 173 and `paper/research/chapter-notes.md` line 164: `PaletteAggregateTests.cs` is now `PaletteTests.cs`.\n- `paper/appendix-artifact.md` line 190 and `chapter-notes.md` line 181 describe `EtagTests.cs`: the file stays; it now reads the served header, and the sentence on a stale `If-None-Match` still holds.\n- `paper/inventory.md` line 150 names `EtagTests.cs`: unchanged.\n- No other moved or deleted test of this step is named in the paper or in `engine/PERF.md`.\n\n## Not in this step\n\n- The seven lineage cases of `OperatorTests` (with the Check step).\n- `LensTests` and `LensLawTests` on snapshots; definitions variants for the tests that edit KQL text.\n- `SealTests`, `ServeReplayTests` (steps 4 and 2).\n",
+      "created_at": "2026-11-17T10:48:05Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6945870420",
+      "id": 6945870420,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABngGSVA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6945870420/reactions"
+      },
+      "updated_at": "2026-11-17T10:48:05Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6945870420",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Step 2a committed as f715c0c and pushed. My clean clone of c8badbe with the patch: 0 warnings; Differential 266 of 266; X12 16 of 16; KQL 227 of 227; Sattle.Tests 677 passed, 8 skipped without lab data; with this machine's lab data the six scenario classes pass 147 of 147; estate digest unchanged and pinned.\n\n# #109 step 2a: Scenarios, the shared runs and the pins\n\nPatch: `tmp/tests-109/step2a.patch` (39 KB, 16 files: `engine/tests`, `engine/README.md`, `lab/README.md`), on top of a6bd6c4, unstaged in the main tree. No engine code is touched.\n\nStep 2 is cut in three patches. This one lays the ground: one shared run per scenario and chunk size, one file of pinned digests, one chunk-size theory per scenario, and the `Fixtures` category folded into the default run. 2b puts the assertions of the estate, workload, health tree and deploy-health files on the shared runs and on host reads. 2c makes the adapters one class and cuts `EngineTests` to the hysteresis test.\n\n## What changes\n\n- **`CaptureRuns` is `Scenarios`.** It was already one replay per (capture, chunk size) with the settings of `sattle replay`. It now serves every recorded input: the tracked fixtures `estate`, `estate-wide`, `deploy-health`, `lab/fixtures`, the real captures.\n- **One file of pinned state digests**, `engine/tests/Sattle.Tests/fixtures/pinned-digests.json`: scenario name to state digest. `Scenarios.AssertPinned` compares; a run with `SATTLE_PIN=1` writes the file instead. The pin of the estate is the digest the KQL project pinned until step 3 (`32bcad1f...`).\n- **One chunk-size theory per scenario** in `ReplayTests`: chunk sizes 1 and 50 give the state digest, the graph digests and the integrated output of chunk size 100000, the integrated output of every graph is its final state, and the state digest is the pinned one. A row each for `estate`, `estate-wide` and `deploy-health`; one test for `lab/fixtures` without a pin.\n- **The chunk theories of other files are gone**: `HealthTreeTests`, `WorkloadTests` (its conformance check stays), `RetentionTests` on the estate (the one on `lab/fixtures` stays: it is the real-data evidence the paper cites for Proposition 5.9).\n- **The category `Fixtures` is folded into the default run.** The tests on `lab/fixtures` run when the data is there and are skipped with the reason when not. `tests/fixtures.runsettings` and `tests/Sattle.Tests/full.runsettings` are deleted (`tests/all.runsettings` runs everything); the READMEs of `engine` and `lab` name the new commands.\n- `ReplayTests` and `BatchInvarianceTests` take the projection languages from `Repo.Projections`; `ServeReplayTests` ties its own replay of the estate to the shared run.\n\n## Claim map, before and after\n\n| Before | Cases | Claim | After |\n|---|---|---|---|\n| `ReplayTests.T6_batch_invariance_chunking_changes_patches_but_not_the_result_on_the_estate` | 6 | Thm 6.2 | `ReplayTests.A_tracked_scenario_ends_in_its_pinned_state_digest_at_chunk_sizes_1_50_and_100000`, row `estate`. Chunk sizes 2, 3 and 7 are dropped: the Differential compares every cut on generated logs |\n| `ReplayTests.T6_..._on_the_fixtures` | 6, `Fixtures` | Thm 6.2 on real data | `ReplayTests.The_lab_fixtures_end_in_one_state_digest_at_chunk_sizes_1_50_and_100000`, in the default run when the data is there |\n| `HealthTreeTests.The_state_digest_of_the_health_tree_does_not_depend_on_the_chunk_size` | 3 | Thm 6.2 on the health tree | row `estate-wide`: equal graph digests imply equal rolled states |\n| `WorkloadTests.The_workload_graphs_do_not_depend_on_the_chunk_size_and_conform_to_their_ontology` | 3 | Thm 6.2; conformance | chunk size: row `estate` (the state digest holds both workload graphs). Conformance: `The_workload_graphs_conform_to_their_ontology` (2) |\n| `RetentionTests.Retained_state_and_digests_do_not_depend_on_the_chunk_size_on_the_estate` | 4 | Prop 5.9 under any chunking | deleted: the world `retain` of the Differential is compared with the reference under every cut; the capture theory of this file still compares chunk sizes 50 and 100000 with an age that expires half the evidence |\n| `RetentionTests.Retained_state_..._on_the_fixtures` | 4, `Fixtures` | the same on real data; cited by appendix A.8 for Prop 5.9 | unchanged, default run when the data is there |\n| none | | Thm 6.3 across runs and machines | three pinned digests |\n| `ReplayTests.T7_...` (estate, fixtures), `..._replay_into_a_master_graph_and_a_service_tree` (estate, fixtures) | 4 | Thm 6.3, replay | unchanged; the two on fixtures lose the category |\n| `RetentionTests.The_master_keeps_exactly_the_evidence..._on_the_fixtures` | 3, `Fixtures` | Prop 5.9 | unchanged, default run when the data is there |\n| `ServeReplayTests.Serving_lab_fixtures...` | 1, `Fixtures` | serving is a replay | unchanged, default run when the data is there |\n| `ServeReplayTests.Serving_the_estate_gives_the_state_digest_of_replaying_it` | 1 | serving is a replay | unchanged, and its replay with the options the CLI parses must equal the shared run |\n| `SnapshotTests`: the fixtures theory | 2, `Slow` and `Fixtures` | Prop 11.10 | unchanged, `Slow` only |\n\n## Not in this patch\n\n- Pins for the two real captures (decision 2): the capture theory still compares chunk sizes with each other. The digests come from a `Capture` run, which is the orchestrator's; with them the pins are two lines in the file.\n- `LiveReproducibilityTests` still carries the trait `Fixtures` on one theory (the class is `Slow`, so nothing changes for the default run). The file belongs to the Live files another session edits; the trait goes with step 4.\n- Plane separation once per scenario and the deletion of its twins: with `EngineTests` and the store tests in 2c.\n- `engine/PERF.md` names `full.runsettings` in a table of past measurements (line 171) and the old default filter (line 478). Both are records of past runs; the file is being edited by another session, so it is not touched here.\n\n## Counts (default run on a clone without `lab` data)\n\n| Class | Before | After |\n|---|---|---|\n| `ReplayTests` | 30 | 27, and 3 skipped (lab fixtures) |\n| `HealthTreeTests` | 31 | 28 |\n| `WorkloadTests` | 46 | 45 |\n| `RetentionTests` | 7 | 3, and 2 theories skipped (lab fixtures) |\n| `ServeReplayTests` | 11 | 11, and 1 skipped (lab fixtures) |\n| `BatchInvarianceTests` | 22 | 22 |\n| Sum | 147 | 136, and 5 skipped |\n\n- With `lab/fixtures` present the default run has 11 more cases (3 in `ReplayTests`, 7 rows in `RetentionTests`, 1 in `ServeReplayTests`). Measured here: the 7 without the retention chunk rows 47 s wall and 113 s CPU; `RetentionTests` with all its 10 rows 1 m 52 s wall.\n- Run settings files: 8 to 6. Categories in use: `Slow`, `Capture`, and `Fixtures` on one `Slow` theory of `LiveReproducibilityTests` until step 4.\n\n## Run time\n\nTest durations from the trx files, Debug, load average 60 to 220 from other sessions, so rough.\n\n| | Before (step 0) | After |\n|---|---|---|\n| Chunk sizes on the estate, `ReplayTests` | 201 s, 6 cases | 44 s, row `estate` (three replays, shared with the tests that read the run) |\n| Chunk sizes on the health tree | in the 366 s of `HealthTreeTests`, 3 cases | 41 s, row `estate-wide` |\n| Chunk sizes of the workload graphs | in the 658 s of `WorkloadTests`, 3 cases | none, row `estate` |\n| Chunk sizes under retention, estate | 261 s, 4 cases | none, the Differential |\n| `deploy-health` | no chunk test | 24 s, row `deploy-health` |\n\n- The six classes together, 136 cases: 7 m 15 s wall, 947 s CPU, 2,007 s summed at a load average near 200. A like-for-like figure for before does not exist (the step 0 run was the whole project at another load); the rows above are the per-test figures.\n- Timing files: `tmp/tests-109/trx/step2a` (default run of the six classes), `trx/step2a-fix` (the lab fixtures tests).\n\n## Verified\n\n- Clean clone of a6bd6c4 with the patch: build of the solution, 0 errors, 0 warnings; the scenario theory (3 rows, against the pins), the conformance theory and the serve test of the estate: 6 of 6.\n- On the working clone: default run of `ReplayTests`, `ServeReplayTests`, `HealthTreeTests`, `WorkloadTests`, `RetentionTests`, `BatchInvarianceTests`: 136 passed, 5 skipped (the lab fixtures tests, no data in a clone). With the lab data of this machine (`SATTLE_LAB`): the 11 lab fixtures cases of the default run pass.\n- The pins were written by a run with `SATTLE_PIN=1` and then compared in two more runs (one in the clean clone). The estate's pin equals the digest pinned in the KQL project until step 3.\n- Not run: the `Capture` category (the capture theory only changed the name of the helper), the `Slow` category (`SnapshotTests` lost a trait only), the rest of the solution (untouched, compiles).\n\n## For the paper patch (step 7)\n\n- `paper/appendix-artifact.md` line 167 names `The_workload_graphs_do_not_depend_on_the_chunk_size_and_conform_to_their_ontology`: now `The_workload_graphs_conform_to_their_ontology`, and the chunk sizes are the row `estate` of `ReplayTests.A_tracked_scenario_ends_in_its_pinned_state_digest_at_chunk_sizes_1_50_and_100000`.\n- Lines 171 and 172 (the capture theory, the retention theory on the fixtures) keep their test names.\n- No paper file names the T6 tests of `ReplayTests`, the health tree chunk theory or `CaptureRuns`.\n",
+      "created_at": "2026-11-17T11:23:38Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6946650231",
+      "id": 6946650231,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABng14dw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946650231/reactions"
+      },
+      "updated_at": "2026-11-17T11:23:38Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946650231",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Step 2b and the console fix are committed together as bd7e3d6. The pin file was rebased on HEAD: the patch was made before estate-wide moved to debc3276.\n\nVerified in a clean clone together with #49 hog 4 (the details are on #49). Two `KqlServerTests` cases from step 3 failed once under machine load 300, and passed on both reruns. They should not depend on wall time; worth a look in step 2c or 4.\n",
+      "created_at": "2026-11-17T17:05:37Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6955099612",
+      "id": 6955099612,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABno5l3A",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6955099612/reactions"
+      },
+      "updated_at": "2026-11-17T17:05:37Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6955099612",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Decisions on the two questions left open by step 2c (orchestrator, a recommendation existed):\n1. A test that edits the KQL text of the definitions: where the edit is a value (`ago(24h)`, a `datatable`), the value becomes a parameter of the definitions, bound per test with the existing parameter binding (as `deploy-health minReady=1`). A definitions folder per variant is only for a structural difference. Reason: parameters already exist, and folders would duplicate definitions.\n2. The estate as one scenario: only if the existing parameter binding carries it. A new `space-arguments.json` kind of file would be a new concept, so in that case the two estate runs stay.\n\nAlso: the shared run of a scenario stays a replay read through its export (the step 2c worker's decision). Steps 4 to 7 continue in a fresh session.\n",
+      "created_at": "2026-11-17T19:54:52Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6959225884",
+      "id": 6959225884,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABns1cHA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6959225884/reactions"
+      },
+      "updated_at": "2026-11-17T19:54:52Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6959225884",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Step 2c is committed as c74b353.\n- AdapterTests is now the one adapter class (39 default cases, 18 Slow), running on a host with served reads.\n- EngineTests is gone. Hysteresis and the service tree are now checked on served answers.\n- Plane separation is one theory over the tracked scenarios.\n- The scenario tests read served elements: about 150 reads inside the engine before, 5 after.\n\nVerification in one clean clone of f50d6fc with step 2c and #114, Release: build 0 warnings; Differential 364/364, X12 16/16, KQL 235/235, Sattle.Tests 700 passed and 8 skipped; the Capture category on the lab captures 10/10; state digests unchanged on the estate, the lab fixtures and both captures.\n\nSteps 4 to 7 continue in a fresh session, with the decisions in the comment above.\n",
+      "created_at": "2026-11-17T20:09:33Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6959570564",
+      "id": 6959570564,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABntKehA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6959570564/reactions"
+      },
+      "updated_at": "2026-11-17T20:09:33Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6959570564",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Step 4 (durability) handed over. Recorded:\n- Decision 1, a parameter in place of a KQL text edit: the parameter mechanism cannot carry it. A parameter is a string, long, real or bool; ago() takes a literal; a datatable is not a parameter value. Adding a parameter kind would be a new concept, so RetentionTests and the WorkloadTests datatable test keep their text edits, with the reason in each test's summary.\n- Decision 2, the estate as one scenario: it already is one, since the estate folder's space file is a copy of the tracked one. The pin stays.\nSteps 4, 2d and 5 will be verified together and committed one by one.",
+      "created_at": "2026-11-17T21:52:11Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6962043444",
+      "id": 6962043444,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnvhaNA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6962043444/reactions"
+      },
+      "updated_at": "2026-11-17T21:52:11Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6962043444",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Steps 4, 2d and 5 are committed and pushed (last one 3cc0e11):\n- step 4, durability: 123 cases to 108; CPU for those classes 3,761 s to 2,989 s;\n- step 2d: the estate is one scenario;\n- step 5, the KQL project: 244 cases to 237; CPU 525 s to 325 s. The missing-text theory now reads an absent property through a pattern, and its summary names that claim.\n\nVerification, one clean clone of 493fbbc with segments, working arrays and #109 steps 4, 2d and 5, Release, build 0 warnings:\n- Differential 384/384, slow Differential 444/444\n- X12 16/16, KQL 237/237\n- Sattle.Tests 771 passed and 8 skipped\n- the Slow category of Sattle.Tests with the lab data 142/142\n- Capture 10/10\n- state digests unchanged\n\nSteps 6 (canvas) and 7 (paper) are in progress in a fresh session.",
+      "created_at": "2026-11-18T04:43:10Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6969287144",
+      "id": 6969287144,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABn2bh6A",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6969287144/reactions"
+      },
+      "updated_at": "2026-11-18T04:43:10Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6969287144",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Steps 6 and 7 are committed and pushed (c0e2d5c, e96e6f8).\n- Step 6, the canvas:\n  - two vitest projects: pure (52 files, 1,158 cases, no engine) and engine (3 files, 16 cases, one real engine);\n  - a new replica test follows the real engine on the estate and equals the served state after every patch;\n  - 65 files become 55 and 1,202 cases become 1,174.\n- Step 7, the paper: names that no longer exist now point to where each claim lives; 60 worlds (checked against the differential run: 60 cases of each world theory); premise B3 and the rows of #47 say what exists; the replica check is stated with its limits.\n\nVerification on main aecc185 with step 6: tsc clean, pure 1,158/1,158, the build passes, engine 16/16 (9 min 23 s). Step 7 changes the paper only.\n\nOpen, to be judged:\n- The kql-engine test 'a new projection made the KQL way' had its time limit raised from 120 s to 300 s. The two KQL engine files took 274 s on 2026-11-16 and about 800 s now. A worker is checking whether the engine got slower, by timing against the main of 2026-11-16.\n- The canvas JSON reporter output is tracked and rewritten by every run.\n\nStill on this issue: the follow-up issue of decision 4, the final claim map, and the Check suite.",
+      "created_at": "2026-11-18T05:17:19Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6969823948",
+      "id": 6969823948,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABn28SzA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6969823948/reactions"
+      },
+      "updated_at": "2026-11-18T05:17:19Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6969823948",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "The final claim map. Main is at 5e86f36, with the Check step (b96476d..5e86f36) and the names memo committed. The Check step was verified in one clean clone of c57264e, Release, build 0 warnings:\n- Differential 382/382, slow Differential 442/442\n- X12 16/16, KQL 232/232\n- Sattle.Tests 781 passed, 8 skipped\n- Capture 10/10\n- state digests unchanged\n\nRun time of the default run on Release after the cleanup: the four projects run side by side and end in 6 min 16 s (Sattle.Tests the longest; KQL 3 min 48 s; Differential 3 min 9 s). Before the cleanup it was about 7 min for Sattle.Tests, plus 3 min 50 s for a separate KQL run. Both were measured under load.\n\n## Final claim map: where each claim lives after the cleanup\n\nState: main at c57264e with the Check step on top (`tmp/tests-109/check.patch`, the last patch of this issue). The class tables are generated from the code (`tmp/tests-109/claim-map-final.py`): the claim of a row is the first sentence of the class summary, the tests are its facts and theories of every category. A theory has several cases; the cases per class are in the result files of a run.\n\n```mermaid\nflowchart LR\n  DEF[\"Definitions<br/>modules and projection files\"] --> CHK[\"2 Check\"]\n  DEF --> SCN[\"4 Scenarios\"]\n  REC[\"Recorded input<br/>estate, estate-wide, deploy-health<br/>local: fixtures, captures\"] --> SCN\n  WLD[\"60 worlds<br/>generated logs\"] --> DIF[\"3 Differential\"]\n  REF[\"Reference evaluator\"] --> DIF\n  SCN -->|\"one shared run per scenario\"| PRO[\"5 Protocol\"]\n  SCN --> DUR[\"6 Durability\"]\n  PIN[\"One pin file<br/>4 digests\"] --- SCN\n  KQL[\"KQL front end<br/>own project\"] -->|\"definition graph\"| DEF\n  LAW[\"1 Laws<br/>Ch. 1 to 4, storage port\"]\n  CAN[\"Canvas<br/>pure project, engine project\"] --> PRO\n```\n\n### Suites\n\n| Suite | Classes | Tests (facts and theories) |\n|---|---|---|\n| 1 Laws | 9 | 91 |\n| 2 Check | 4 | 24 |\n| 3 Differential | 9 | 32 |\n| 4 Scenarios | 14 | 114 |\n| 5 Protocol | 11 | 91 |\n| 6 Durability | 7 | 38 |\n| KQL front end | 9 | 59 |\n| X12 | 2 | 6 |\n| All | 65 | 455 |\n\nThe table counts every category (`Slow` and `Capture` included) and the classes other issues added while this one ran (`HotGraphTests`, `InternerTests`, `RecordReadingTests`, `TimeSignalTests`), so it is no before and after of this issue. The case counts per step below are. `StoreTests.cs` holds two classes (the store port and the telemetry store), counted as one row.\n\n### What each step did\n\n| Step | Commit | Result |\n|---|---|---|\n| 0 wiring | 006f7b6 | the solution runs the KQL tests and X12; one registration of languages; categories 5 to 2 |\n| 1, 1b Differential | 2729b70, bcea888 | hand-written operator examples are generated worlds (42 to 49, now 60 with later issues); one table of smallest logs; `OperatorTests` 44 to 15 cases |\n| 3 Protocol | a6bd6c4 | host tests assert on served answers and name no language; palette one class; `/kql/*` routes tested in the KQL project |\n| 2a to 2d Scenarios | f715c0c, bd7e3d6, c74b353, e450136 | one shared run per scenario, one pin file, adapters one class on a host, `EngineTests` gone, the estate one scenario |\n| 4 Durability | 857cdba | the live tests one class; 123 cases to 108 |\n| 5 KQL front end | 3cc0e11 | no pinned digest left in the KQL project; five files to two; 244 cases to 237 |\n| 6 Canvas | c0e2d5c | two projects, pure (no engine) and engine; `tests/defects` folded in; a replica test against the real engine (Thm 12.1); 1,202 cases to 1,174 |\n| 7 Paper | e96e6f8 | the paper names where each claim lives now |\n| Check | `tmp/tests-109/check.patch` | `OperatorTests.cs` and `KnownDefectTests.cs` gone: 7 lineage cases on served answers in `LineageTests`, 7 refusals as rows of `CheckerTests`, 3 engine facts in `DifferentialTests`, 2 Kusto refusals in the KQL project, the language seam tests in `Sattle.Tests`; 2 cases deleted as covered |\n\n### The five rules, as they stand\n\n| Rule | Holds | Left open, with the reason |\n|---|---|---|\n| 1. In and out only | Protocol, Scenarios and Durability read served elements, patches, windows and digests through `Served.cs` | Four values nothing outside serves: #120. Conformance of a graph is a calculation of the Laws on the graph. `BatchInvarianceTests` feeds an engine batch by batch. `RetentionTests` compares event times in nanoseconds. `LensTests` and `LensLawTests` read the view as an engine graph |\n| 2. One place names the languages | `Repo.Projections` and `EngineRun.Projections`, both the registration of the CLI. No engine test asserts a front end's diagnostic code | Definitions written inside a test are still KQL text (data of the test, not assertions): a second language needs them as files. Two tests edit KQL text because the edit is no parameter value (decision 1) |\n| 3. One run per scenario | `Scenarios.cs`: estate, estate-wide, deploy-health with two bindings, the lab fixtures and the captures when present | Tests that change definitions or options replay their own variant |\n| 4. One file of pinned digests | `fixtures/pinned-digests.json`, four digests; `SATTLE_PIN=1` pins again | The two captures and the live recording get their pins from a `Capture` run on the machine that holds them |\n| 5. Every class names its claim | The tables below are read from the summaries | Summaries of classes other issues added start with an issue number, not with a statement (`InternerTests`, `TimeSignalTests`) |\n\n### Run time\n\nMeasured per step, before and after on the same base, Debug, on a machine under load from other sessions (CPU time is the steady figure):\n\n| Step | Before | After |\n|---|---|---|\n| 2b, its six classes | 588 s CPU, 1,064 s summed test time | 498 s CPU, 636 s summed |\n| 4, its classes | 123 cases, 3,761 s CPU | 108 cases, 2,989 s CPU |\n| 5, the KQL project | 13 m 36 s wall, 525 s CPU | 8 m 8 s wall, 325 s CPU |\n| 6, canvas tests without an engine | behind an engine build and a replay in every run | 1 m 9 s wall, no engine |\n| 6, canvas whole suite | 27 m 26 s wall | about 15 m |\n| 1, 1b, 3, Check | no gain in time: these steps buy stronger and language-neutral tests | |\n\nNot measured by this worker: the whole default run of the engine in one run after the last patch. Before the cleanup it was about 7 min plus 3 m 50 s for the separate KQL run (2026-11-17, loaded machine). The figure after is the orchestrator's verify run on Release.\n\n### Not done, and where it goes\n\n- What the boundary does not serve yet (decision 4): #120.\n- From #47, for the Laws: an oracle of Def. 3.7 and 3.9 that does not use `Graph.Check`, and fixed expected encodings for Def. 3.5. Both are new tests, not cleanup.\n- A place for definitions variants of a test (a folder per variant in every language), which the two text-edit tests and the inline definitions would need for a second language. Goes with the gKQL work (#7).\n\n## Every test class, by suite\n\n### 1 Laws\n\nThe definitions of Ch. 1 to 4 and the storage port, as units. One of the three places that may look inside.\n\n| Class | Tests | The claim its summary names |\n|---|---|---|\n| `AlgebraTests` | 15 | Ch. 4 theorems T1 to T4 and the well-formedness invariants of Ch. 3, as properties over seeded random cases (O3.1, O4.1). |\n| `ValueTests` | 11 | Ch. 1: normal forms, canonical encoding, Theorem 1.1, Rule 1.2. |\n| `KernelTests` | 7 | Research 03 section 2.8 and open question Q2: the kernel is a fixed point of the generic checker. |\n| `StructureTests` | 16 | The four structures of the core (core step 1): segments, the stored values, the table and its arrangements, each against a model built on `Dictionary` under generated operations. |\n| `IdentityMergeTests` | 4 | Theorem 1.7 (paper ch. 1): merge is an additive forwarding record from the larger id to the smaller; chains are acyclic and finite, rep is idempotent, uninvolved keys keep their identity, no binding is modified; the survivor does not depend on the order of merges. |\n| `StoreConformanceTests` | 23 | One conformance suite for the six-operation storage port, run against every implementation (research 02 section 3.2). |\n| `SnapshotTests` | 1 | The stored form of a seal, for a field no definition reaches. |\n| `HotGraphTests` | 9 | The hot layout (interned handles, byte pools, intrusive adjacency, open-addressing uniqueness index) against the reference model, on random edit sequences. |\n| `InternerTests` | 5 | #41: the texts of rows that a step drops die with the step. A text an adapter row or a stateless step brings in is young; it becomes old only when it reaches state. |\n\n### 2 Check\n\nDefinitions in, diagnostics and definition graph out (Ch. 2, 5).\n\n| Class | Tests | The claim its summary names |\n|---|---|---|\n| `LanguageTests` | 12 | Step 3: the .sattle front end of the modules. Parser, lowering to the catalog graph, canonical printer, checks K1 to K11, typing judgments, release digests. |\n| `CheckerTests` | 6 | The checker on whole definitions (Ch. 2 and 5; Prop. 5.8, Def. 3.14, Def. 7.15): a wrong definition is refused with a diagnostic of a stated code that says what is wrong, a right one loads, and no input is answered with an exception. |\n| `RollupTemporalityTests` | 2 | A Rollup aggregates telemetry, and what it may do depends on the temporality of the value: a delta (counts per window) sums and takes extremes; a gauge (a level) does too; a cumulative (a counter that only grows) does neither until `Delta` makes it a delta. |\n| `ProjectionLanguagesTests` | 4 | #106: projection languages behind one seam. A second, tiny language loads next to KQL in one space; each file is read by the one source that claims it. |\n\n### 3 Differential\n\nThe engine equals the reference evaluator on generated logs under every cut (Thm 5.2, 6.1, 6.2, Prop 5.9).\n\n| Class | Tests | The claim its summary names |\n|---|---|---|\n| `ConflictReportTests` | 2 | Def. 6.4, conflicts reported with the commit: a commit reports the conflicts that appeared, changed or ended with it. |\n| `DifferentialTests` | 14, some `Slow` | T-INC and batch invariance per operator kind (Theorem 6.1, Theorem 6.2, obligation O6.1): on generated logs the engine's incremental result equals the reference evaluator's batch result after every batch, for every way of cutting the log. |\n| `ExpressivenessTests` | 5 | What the language expresses with no operator of its own, and what it refuses (Ch. 5, 5.9, claims E2 to E7 and E9): the difference of two relations by tags and a group, the product of two relations by a join on a constant, and a conjunctive pattern of two edges with homomorphism semantics. |\n| `LevelTests` | 1 | Def. 5.17 and 5.18 hold for a level written as the shipped levels are written (Ch. 5, 5.8), on generated graphs. |\n| `RefactoringTests` | 2 | Proposition 5.7 at the engine boundary: a refactoring (Def. 5.12) is an edit of the projection text of one module, so each case is two definition sets, before and after the edit, run on the same generated log, compared by `Out` (Def. 5.13): the multiset of the lines of all graphs, the graph name ... |\n| `SealRestoreTests` | 2 | T-SEAL (premise S1 of Proposition 11.10): on every world's generated log, the engine state is sealed at a generated position and restored into a new engine; the restored engine equals the one that went on in every field (the whole state snapshot: interner, identity catalog, support counts, fold ... |\n| `SilenceTests` | 3 | Def. 7.14 to 7.16 on the smallest logs that show them, in the world `fill and no data`: hits filled with 0, a look-back of five minutes, a time to live of three, \"on\" at one window of 3 or more, \"off\" after two windows of 1 or less, \"silent\" for no data. |\n| `SmallestLogTests` | 1 | Theorem 6.1 and Theorem 6.2 on the smallest log of every defect that the code reviews and the harness found, and on a written log of every case a review named that generated logs may miss: after every batch of every cut, and with the rows of a batch reversed, the engine equals the reference. |\n| `TypeSoundnessTests` | 2 | T-SOUND (Theorem 5.2, O5.1): generated well-typed operator chains (filters, maps with arithmetic that divides by zero and overflows, groups with aggregates, distinct), ending in two create sinks on one key, run on generated rows. |\n\n### 4 Scenarios\n\nRecorded input in, pinned digest and served graphs out; one shared run per scenario (Ch. 5.8, 7.4, 10, 14).\n\n| Class | Tests | The claim its summary names |\n|---|---|---|\n| `ReplayTests` | 5 | The scenarios replayed (Theorem 6.2, T6, and 6.3, T7): each tracked scenario ends in its pinned state digest at every chunk size, and a replay is deterministic patch by patch. |\n| `BatchInvarianceTests` | 5, some `Capture` | Batch invariance (T6) on every capture present, and the premise it rests on for identities: the order in which identity keys get bound does not change the result. |\n| `EstateTests` | 11 | The synthetic capture `estate` (tests/Sattle.Tests/fixtures/estate, written by build-estate.py, invented names only) has data for every operator of the projection language: the workload model with its scenarios, containment and dependency edges for a closure, a Link that merges, a Union of two ... |\n| `WorkloadTests` | 12, some `Capture` | The workload model (acme.workload) on the estate: the workload `shop` with web, api and the database Service, the nodes and the cluster they run on, and the Azure resources they use. |\n| `HealthTreeTests` | 18 | The health tree of the whole estate (README, \"Health tree of the estate\"): derived from the master with no names in the definitions, signals and roll-up policies and curation are authored records, and a record changes the result without a definition change. |\n| `ProjectionEdgesTests` | 9 | A projection is an abstraction of the graph below it, with its edges: an edge between two lower nodes becomes an edge between their images (README, \"Edge lifting\"). |\n| `ReferencesTests` | 6, some `Capture` | A relationship whose endpoint is not an entity of the graph says so: the snapshot lists the endpoint as a reference (absent from every graph, or held by another graph, which it names) with the key it was minted from, and `/space` counts the relationships by cause. |\n| `DeployHealthTests` | 2 | Deployment health as definitions only (acme.deployhealth): the state of a Deployment follows its ready pods by patches in both directions, and the ontology carries the value roles a client colors by. |\n| `DocumentTests` | 5 | Document projections: a graph of Block entities rendered by one generic renderer. |\n| `RetentionTests` | 1, some `Capture` | Evidence retention is a declaration in the projection (`/> retain on time for 24h`): the master keeps an event while the logical frontier is less than its time plus the age, and not longer. |\n| `AdapterTests` | 29, some `Slow` | The adapters of the lab's sources (Ch. 10, lab/CAPTURE-FORMAT.md): envelopes of a capture in, served graph out. |\n| `ServeReplayTests` | 4, some `Capture` | Serving a recorded capture is a replay: `sattle serve CAPTURE` ends in the state `sattle replay CAPTURE` computes. |\n| `RecordReadingTests` | 6 | Records are read once, as UTF-8 bytes, into one token index per record, and the adapters write their texts straight from it into the rows (#45). |\n| `TimeSignalTests` | 1 | #72: health signals over time written with the forms the KQL profile has, each read by a rule of the workload health on node-a of the estate. |\n\n### 5 Protocol\n\nAnswers of the protocol: reads, stream, tags, lineage, drafts, backward edits (Ch. 8, 9, 12).\n\n| Class | Tests | The claim its summary names |\n|---|---|---|\n| `HostTests` | 18, some `Slow` | PROTOCOL.md on a host in process, each test on the answers of one family of endpoints: definitions served as a graph (Theorem 9.1), check, a definition commit with its re-activation, the event stream (Theorem 12.1, Proposition 12.2), telemetry and meters (Theorem 7.1), the hysteresis of a ... |\n| `ServerTests` | 4 | The HTTP form of PROTOCOL.md on a real listener: who may call it from a browser, what a bad body and an unknown graph answer, and that a served replay adapts its input under the host's lock (the one test here that looks inside, at the lock and the interner). |\n| `EtagTests` | 3 | Proposition 12.10 on the `ETag` header the server sends: a tag is the digest of the content it names, so it never names two contents. |\n| `RetentionOfHistoryTests` | 3, some `Slow` | The host keeps a declared number of patches per graph and events of the stream (`RetainPatches`, `RetainEvents`). |\n| `LineageTests` | 11 | Theorem 9.7, lineage of lifted elements: an edge or node of a higher level names every lower element it is made of (complete, paged), and a lower element names the higher elements it is part of. |\n| `AuthoredGraphTests` | 6 | PROTOCOL 3.29, a second input graph. A space with two graphs that ingest: the master holds what was observed, `authored` what people wrote. |\n| `DraftTests` | 19, some `Slow` | PROTOCOL.md v3, drafts (Proposition 4.10, 9.9, 9.10): a draft is edited by patches with inverse-patch undo and by the text of a projection file, is checked against its base, previewed without touching anything live (T-PREVIEW), committed, and every release is listed and restorable. |\n| `LensTests` | 9, some `Slow` | Theorem 8.1, 8.5, 8.6 on the capability view of the examples, a lens with a complement (research 03, example 3): backward edits land in the authored graph, refusals are typed and change nothing, PutGet holds on generated sequences of entity and relationship edits, and PutPut does not hold. |\n| `LensLawTests` | 1, some `Slow` | T-LENS (Theorem 8.2, experiment Q3): one lens per step kind over authored items (a filter with a delete that retires, a one-element match, an emit with a literal, a map that drops fields), random source tables and random view edits. |\n| `PaletteTests` | 11 | PROTOCOL.md v3, `/palette`: what an editor may offer is read from the kernel (Def. 5.6 for the aggregates): operators with ports and parameters and what the engine cannot run, declarations, aggregates with their contexts, the quantity and unit of every numeric parameter, and the references of ... |\n| `ProjectionFileTests` | 6 | The text of a projection is a definition file of the space beside the module texts, written in a registered language (PROTOCOL `/definitions`, the seam for several languages). |\n\n### 6 Durability\n\nRestart, seal, live resume, process kill (Ch. 10, 11).\n\n| Class | Tests | The claim its summary names |\n|---|---|---|\n| `RestartTests` | 8, some `Slow` | A served space survives a process restart from its durable store alone: the journal is replayed, every recomputed commit is compared with the stored one, and a subscription that resumes by sequence number sees neither a gap nor a duplicate. |\n| `SealTests` | 8, some `Slow` | A seal is the state of the whole space after some journal entries. |\n| `RestartSmokeTests` | 6 | One quick case each of restart from a journal, restart from a seal, and a live run resumed from its store, on the small deploy-health fixture and the memory store. |\n| `LiveResumeTests` | 11, some `Slow` | Proposition 10.7 and 10.8, the live input. A live run killed and restarted from its store resumes its source after the last position the space saw: nothing is processed twice (the position is journaled with the envelope, before it is processed), nothing is lost, an envelope delivered again is ... |\n| `LiveStopTests` | 3 | #102: how a live run stops. One state machine (`LiveInput.Next`, a calculation) and its edge (`LiveInput.RunUntilStopped`) over the host's own lifetime, which ASP.NET's console lifetime stops on Ctrl-C and SIGTERM. |\n| `ProcessKillTests` | 1, some `Slow` | T-RESTART (premise J1 of Proposition 11.9, Proposition 10.8): `sattle serve` of the estate into a SQLite store, in its own process, killed (not an exception) at a generated journal position, sometimes in the middle of writing an entry or a seal. |\n| `SourceProgressTests` | 1, some `Slow` | Def. 7.14 to 7.16 and Def. 10.9 through the adapters, the replay and a durable host, read from the served graph. |\n\n### KQL front end\n\nText in, definition graph and diagnostics out; its own project.\n\n| Class | Tests | The claim its summary names |\n|---|---|---|\n| `KqlAuthoringTests` | 13 | What the editors ask of a KQL text while it is written (research 11, section 2): the outline, what is wrong and where, completion, hover and the places that name the same let. |\n| `KqlHostTests` | 2 | What is KQL's own on a served space: an error of a `.kql` text is placed in that file with Kusto's code, and the operators of a preview carry ids the outline of the KQL text shows. |\n| `KqlLineageTests` | 1 | Lineage of the projections in KQL, the part that is the language's own: each role is the name the KQL text gives a column, or that name with a number when a join renames the right side's copy (`fromPod1`). |\n| `KqlOperatorTests` | 3 | Operators the cases of research note 13 need, run on a small world of atoms and bonds: a bond has a direction in the graph, and a chemist reads it in both. |\n| `KqlProjectionTests` | 13 | A projection written in KQL (research 10, stage 1): what the profile refuses and what it says to write, how a file is named and found, and where the operators and the errors of a text are placed. |\n| `KqlServerTests` | 4 | The `/kql/*` routes of the server on a real listener: the calls of the editors on a projection's KQL text (research 11, section 2). |\n| `KqlTextTests` | 19 | Text in, definition graph and diagnostics out. The front end answers any text with operators that mean what Kusto binds the text to, or with a diagnostic: never with an exception, and never with another meaning. |\n| `KqlTimeFormTests` | 1 | D3 (#101): the time forms of the KQL rules, written into the pod warnings of the master: shift (`t + 90s`), hop windows (`hop(t, 3m, 60s)`), and what the front end and the checker refuse. |\n| `KustoSemanticsTests` | 3 | What the front end accepts, the engine computes as Kusto defines it: a text the front end lowers loads in the catalog, and its result on given rows is the result Kusto gives for the text. |\n\n### X12\n\nA second way to write the definitions reaches the same digests.\n\n| Class | Tests | The claim its summary names |\n|---|---|---|\n| `HealthModelTests` | 5 | The health model written as program graphs in picture C (the model with resource states, and one level of roll-up stacked three times) replays to the state of its KQL twins. |\n| `PictureCTests` | 1 | Deployment health written as a program graph in picture C and lowered to the engine's operators replays to the state of its KQL twin. |\n\n",
+      "created_at": "2026-11-18T06:52:50Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6971418044",
+      "id": 6971418044,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABn4dlvA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6971418044/reactions"
+      },
+      "updated_at": "2026-11-18T06:52:50Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6971418044",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Done. Steps 0 to 7 and the Check step are committed, and the final claim map is in the comment above. What is left is filed: the reads the boundary does not serve yet are #120; the two new Laws tests are https://github.com/abossard/sattle/issues/121; definitions variants for a second language go with the gKQL work (#106).",
+      "created_at": "2026-11-18T06:53:14Z",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6971425113",
+      "id": 6971425113,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABn4eBWQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6971425113/reactions"
+      },
+      "updated_at": "2026-11-18T06:53:14Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6971425113",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Andre (2026-11-17): review the tests so they align with the white paper and the lab: they show the language's expressiveness and work with real data. They sit at the outermost boundary possible: engine-level and black-box, not tied to one projection language (no KQL- or gKQL-specific assertions where the claim is about the engine). A cleanup round, then simplify: fewer tests, strong signals, less maintenance.\n\nPlan:\n- [ ] Inventory: every test project and category, what claim of the paper (or lab behaviour) each group backs, how it observes (black-box: digests, served graphs, protocol; white-box: internals), runtime, and overlap.\n- [ ] Target shape: a small set of black-box suites at the engine boundary (definitions plus input in, graphs, digests and protocol answers out), language-neutral, each tied to a paper statement or a lab scenario; the differential check against the reference evaluator stays the core correctness signal.\n- [ ] Cleanup: remove duplicate and internals-only tests whose claim a boundary test already covers; move language-specific tests to the language front end's own project (KQL front end tests stay there, and say only what is KQL's).\n- [ ] Real data: the lab captures and the live recordings as scenario tests with pinned digests and a few semantic assertions each.\n- [ ] Runtime: the default run gets faster, and a heavy run stays opt-in.\n\nDone when: the plan is agreed (posted here), the cleanup lands in reviewed patches, every remaining test names the claim it backs, and the default run is faster with no lost claim (a claim map before and after).\n",
+    "closed_at": "2026-11-18T06:53:15Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 16,
+    "created_at": "2026-11-17T07:26:17Z",
+    "html_url": "https://github.com/abossard/sattle/issues/109",
+    "id": 6439632846,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABf9T_zg",
+    "number": 109,
+    "parent_issue_url": "https://api.github.com/repos/abossard/sattle/issues/2",
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/109/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Tests at the engine boundary: fewer, stronger, language-neutral, aligned with the paper and the lab",
+    "type": null,
+    "updated_at": "2026-11-18T06:53:15Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/109",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": {
+      "id": "I_kwDOVop0w88AAAABfhKdYg",
+      "number": 2,
+      "url": "https://github.com/abossard/sattle/issues/2"
+    },
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T07:26:17Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 36376571876,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABf9T_zs8AAAAIeDZv5A",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36376571876"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T07:26:20Z",
+      "event": "parent_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36376576464,
+      "node_id": "PIAE_lADOVop0w88AAAABf9T_zs8AAAAIeDaB0A",
+      "parent_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 2,
+        "state": "open",
+        "state_reason": null,
+        "title": "Whitepaper: concepts of a domain-neutral incremental graph engine and requirements on a projection language"
+      },
+      "performed_via_github_app": null,
+      "typename": "ParentIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36376576464"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T07:26:22Z",
+      "event": "added_to_project_v2",
+      "graphql_actor": "github-project-automation",
+      "id": 36376578000,
+      "node_id": "ATPVTE_lADOVop0w88AAAABf9T_zs8AAAAIeDaH0A",
+      "performed_via_github_app": null,
+      "typename": "AddedToProjectV2Event",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36376578000",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T07:26:23Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36376581361,
+      "node_id": "PVTISC_lADOVop0w88AAAABf9T_zs8AAAAIeDaU8Q",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36376581361",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T08:04:28Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6942335305",
+      "id": 6942335305,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABncuhSQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942335305/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T08:04:28Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942335305",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T08:04:31Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6942336085",
+      "id": 6942336085,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABncukVQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942336085/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T08:04:31Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942336085",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T08:05:09Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6942348539",
+      "id": 6942348539,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABncvU-w",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942348539/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T08:05:09Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942348539",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "006f7b6b85f226347e1219a0fa50fc73bd6f8c12",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/006f7b6b85f226347e1219a0fa50fc73bd6f8c12",
+      "created_at": "2026-11-17T08:36:13Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36382110285,
+      "node_id": "REFE_lADOVop0w88AAAABf9T_zs8AAAAIeIryTQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36382110285"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T08:36:21Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6942988739",
+      "id": 6942988739,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABndWZww",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942988739/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T08:36:21Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6942988739",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T09:09:17Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFTgCP5w",
+      "referenced_at": "2026-11-17T09:09:16Z",
+      "source": {
+        "number": 39,
+        "url": "https://github.com/abossard/sattle/issues/39"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T09:09:17Z",
+      "url": "https://github.com/abossard/sattle/issues/109#ref-issue-6410151246",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "2729b707cff1de407116b433f42f8c7293e5b2a3",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/2729b707cff1de407116b433f42f8c7293e5b2a3",
+      "created_at": "2026-11-17T09:18:32Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36385865683,
+      "node_id": "REFE_lADOVop0w88AAAABf9T_zs8AAAAIeMQ_0w",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36385865683"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T09:18:33Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6943880675",
+      "id": 6943880675,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABneM14w",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6943880675/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T09:18:33Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6943880675",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "bcea8880d008ef7b0b5f695ab42044bbc2f7f379",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/bcea8880d008ef7b0b5f695ab42044bbc2f7f379",
+      "created_at": "2026-11-17T09:32:59Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36387184685,
+      "node_id": "REFE_lADOVop0w88AAAABf9T_zs8AAAAIeNhgLQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36387184685"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T09:33:00Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6944188933",
+      "id": 6944188933,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnefqBQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6944188933/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T09:33:00Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6944188933",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "a6bd6c4bebfd4e6c3aaaa2842241f6643e64ff36",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/a6bd6c4bebfd4e6c3aaaa2842241f6643e64ff36",
+      "created_at": "2026-11-17T10:47:59Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36394203556,
+      "node_id": "REFE_lADOVop0w88AAAABf9T_zs8AAAAIeUN5pA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36394203556"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T10:48:05Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6945870420",
+      "id": 6945870420,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABngGSVA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6945870420/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T10:48:05Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6945870420",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "f715c0c2c6355c15208b703017e981f2e29dc034",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/f715c0c2c6355c15208b703017e981f2e29dc034",
+      "created_at": "2026-11-17T11:23:37Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36397523957,
+      "node_id": "REFE_lADOVop0w88AAAABf9T_zs8AAAAIeXYj9Q",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36397523957"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T11:23:38Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6946650231",
+      "id": 6946650231,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABng14dw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946650231/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T11:23:38Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946650231",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T11:59:38Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFUAx6Iw",
+      "referenced_at": "2026-11-17T11:59:37Z",
+      "source": {
+        "number": 97,
+        "url": "https://github.com/abossard/sattle/issues/97"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T11:59:38Z",
+      "url": "https://github.com/abossard/sattle/issues/109#ref-issue-6429786288",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T12:05:11Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFUB1zlw",
+      "referenced_at": "2026-11-17T12:05:10Z",
+      "source": {
+        "number": 101,
+        "url": "https://github.com/abossard/sattle/issues/101"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T12:05:11Z",
+      "url": "https://github.com/abossard/sattle/issues/109#ref-issue-6429846587",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T13:39:53Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFUU2_uA",
+      "referenced_at": "2026-11-17T13:39:52Z",
+      "source": {
+        "number": 41,
+        "url": "https://github.com/abossard/sattle/issues/41"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T13:39:53Z",
+      "url": "https://github.com/abossard/sattle/issues/109#ref-issue-6410153045",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T16:37:40Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFU70k6Q",
+      "referenced_at": "2026-11-17T16:37:04Z",
+      "source": {
+        "number": 113,
+        "url": "https://github.com/abossard/sattle/issues/113"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T16:37:40Z",
+      "url": "https://github.com/abossard/sattle/issues/109#ref-issue-6449337559",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "bd7e3d68940912343ec281ccc6f96da3c9111f19",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/bd7e3d68940912343ec281ccc6f96da3c9111f19",
+      "created_at": "2026-11-17T17:05:23Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36432789773,
+      "node_id": "REFE_lADOVop0w88AAAABf9T_zs8AAAAIe5BBDQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36432789773"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T17:05:36Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFVDafvA",
+      "referenced_at": "2026-11-17T17:05:35Z",
+      "source": {
+        "number": 49,
+        "url": "https://github.com/abossard/sattle/issues/49"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T17:05:36Z",
+      "url": "https://github.com/abossard/sattle/issues/109#ref-issue-6410158366",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T17:05:37Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6955099612",
+      "id": 6955099612,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABno5l3A",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6955099612/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T17:05:37Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6955099612",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T19:43:39Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFVl1yKA",
+      "referenced_at": "2026-11-17T19:43:37Z",
+      "source": {
+        "number": 47,
+        "url": "https://github.com/abossard/sattle/issues/47"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T19:43:39Z",
+      "url": "https://github.com/abossard/sattle/issues/109#ref-issue-6410157169",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T19:54:52Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6959225884",
+      "id": 6959225884,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABns1cHA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6959225884/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T19:54:52Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6959225884",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "c74b353f198b332180235bd91931ca0cf373c898",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/c74b353f198b332180235bd91931ca0cf373c898",
+      "created_at": "2026-11-17T20:09:16Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36450405872,
+      "node_id": "REFE_lADOVop0w88AAAABf9T_zs8AAAAIfJ0N8A",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36450405872"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T20:09:33Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6959570564",
+      "id": 6959570564,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABntKehA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6959570564/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T20:09:33Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6959570564",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T21:52:11Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6962043444",
+      "id": 6962043444,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnvhaNA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6962043444/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T21:52:11Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6962043444",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "857cdbae422ced7dd1a5340f8cbab0e5d1a05d2c",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/857cdbae422ced7dd1a5340f8cbab0e5d1a05d2c",
+      "created_at": "2026-11-18T04:43:01Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36487954762,
+      "node_id": "REFE_lADOVop0w88AAAABf9T_zs8AAAAIftoBSg",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36487954762"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "e450136041c43a5881fe7108ce8fa7a4519bd05c",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/e450136041c43a5881fe7108ce8fa7a4519bd05c",
+      "created_at": "2026-11-18T04:43:02Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36487955089,
+      "node_id": "REFE_lADOVop0w88AAAABf9T_zs8AAAAIftoCkQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36487955089"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "3cc0e110907395d355ec14e2416b38b1c4b4c0c2",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/3cc0e110907395d355ec14e2416b38b1c4b4c0c2",
+      "created_at": "2026-11-18T04:43:02Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36487955328,
+      "node_id": "REFE_lADOVop0w88AAAABf9T_zs8AAAAIftoDgA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36487955328"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-18T04:43:09Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFXMS6fw",
+      "referenced_at": "2026-11-18T04:43:08Z",
+      "source": {
+        "number": 115,
+        "url": "https://github.com/abossard/sattle/issues/115"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-18T04:43:09Z",
+      "url": "https://github.com/abossard/sattle/issues/109#ref-issue-6452254599",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-18T04:43:10Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6969287144",
+      "id": 6969287144,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABn2bh6A",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6969287144/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-18T04:43:10Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6969287144",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "c0e2d5c259c67524e6828a43d4e68b5ba0cc9266",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/c0e2d5c259c67524e6828a43d4e68b5ba0cc9266",
+      "created_at": "2026-11-18T05:17:09Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36490104349,
+      "node_id": "REFE_lADOVop0w88AAAABf9T_zs8AAAAIfvrOHQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36490104349"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "e96e6f80b580be5ac46cf66ae7e09b43a7f534ab",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/e96e6f80b580be5ac46cf66ae7e09b43a7f534ab",
+      "created_at": "2026-11-18T05:17:09Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36490104984,
+      "node_id": "REFE_lADOVop0w88AAAABf9T_zs8AAAAIfvrQmA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36490104984"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-18T05:17:19Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6969823948",
+      "id": 6969823948,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABn28SzA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6969823948/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-18T05:17:19Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6969823948",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-18T05:49:27Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFXXHK4Q",
+      "referenced_at": "2026-11-18T05:49:26Z",
+      "source": {
+        "number": 120,
+        "url": "https://github.com/abossard/sattle/issues/120"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-18T05:49:27Z",
+      "url": "https://github.com/abossard/sattle/issues/109#ref-issue-6460919479",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "75b00e5ac6a9f29928bf84c59a4688fcc05d7ecf",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/75b00e5ac6a9f29928bf84c59a4688fcc05d7ecf",
+      "created_at": "2026-11-18T06:52:35Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36496383245,
+      "node_id": "REFE_lADOVop0w88AAAABf9T_zs8AAAAIf1qdDQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36496383245"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "5e86f3692d855e671b11ca79af465cfe775f6247",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/5e86f3692d855e671b11ca79af465cfe775f6247",
+      "created_at": "2026-11-18T06:52:36Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36496383544,
+      "node_id": "REFE_lADOVop0w88AAAABf9T_zs8AAAAIf1qeOA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36496383544"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-18T06:52:50Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6971418044",
+      "id": 6971418044,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABn4dlvA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6971418044/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-18T06:52:50Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6971418044",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-18T06:53:04Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFXifxUQ",
+      "referenced_at": "2026-11-18T06:53:03Z",
+      "source": {
+        "number": 121,
+        "url": "https://github.com/abossard/sattle/issues/121"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-18T06:53:04Z",
+      "url": "https://github.com/abossard/sattle/issues/109#ref-issue-6461728300",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-18T06:53:14Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/109#issuecomment-6971425113",
+      "id": 6971425113,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/109",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABn4eBWQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6971425113/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-18T06:53:14Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6971425113",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-18T06:53:16Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 36496429965,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABf9T_zs8AAAAIf1tTjQ",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36496429965"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-18T06:53:17Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36496431802,
+      "node_id": "PVTISC_lADOVop0w88AAAABf9T_zs8AAAAIf1taug",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36496431802",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-18T07:30:11Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFXpDgdw",
+      "referenced_at": "2026-11-18T07:30:10Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-18T07:30:11Z",
+      "url": "https://github.com/abossard/sattle/issues/109#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-19T11:16:43Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFcimWDg",
+      "referenced_at": "2026-11-19T11:16:42Z",
+      "source": {
+        "number": 7,
+        "url": "https://github.com/abossard/sattle/issues/7"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-19T11:16:43Z",
+      "url": "https://github.com/abossard/sattle/issues/109#ref-issue-6410118972",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-19T11:17:43Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFciyEKA",
+      "referenced_at": "2026-11-19T11:17:42Z",
+      "source": {
+        "number": 126,
+        "url": "https://github.com/abossard/sattle/issues/126"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-19T11:17:43Z",
+      "url": "https://github.com/abossard/sattle/issues/109#ref-issue-6488377073",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-19T11:29:49Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFck4m4Q",
+      "referenced_at": "2026-11-19T11:29:48Z",
+      "source": {
+        "number": 67,
+        "url": "https://github.com/abossard/sattle/issues/67"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-19T11:29:49Z",
+      "url": "https://github.com/abossard/sattle/issues/109#ref-issue-6410169441",
+      "will_close_target": false
+    }
+  ]
+}

@@ -1,0 +1,831 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "#106 design: one seam for projection languages\n\n**Theory.** A projection is facts in the catalog (ProjectionFacts, then the operator plan). A language is only a way to write those facts in a file of its own. So the seam is \"a file of a kind becomes facts\", and everything below it speaks facts. A second language is a second reader of files, nothing else.\n\n```mermaid\nflowchart LR\n  A[\"module.p.kql\"] --> K[\"KqlSource\"]\n  B[\"module.p.gkql (later)\"] --> G[\"gKQL source\"]\n  K --> S[\"ProjectionSources<br/>one source per file\"]\n  G --> S\n  S --> C[\"Catalog<br/>facts, file of each projection\"]\n  C --> E[\"Engine, drafts, protocol\"]\n```\n\n**Shape**\n- `IProjectionSource` keeps `Lower(catalog, module, files)`. `Reads(fileName) -> bool` becomes `Language(fileName) -> string?`: the language of a file the source reads, null otherwise. One method answers both \"is it a projection file\" and \"in which language\", so no new member.\n- `ProjectionSources(params IProjectionSource[])` is itself an `IProjectionSource`: it gives each source only the files it claims and merges the facts. Two sources that read one file, or one projection written in two files, are an error. Catalog, HostOptions and the host keep their one `IProjectionSource`, so nothing above changes shape.\n- One registration place in the CLI (`Program.Projections`) instead of `new KqlSource()` at each use.\n- Below the seam (Sattle.Core, Language, Runtime) no KQL name: the definitions folder is read as every file in it (each file is a module text or claimed by a source; anything else is the existing \"no module read this file\" error); the messages in the parser, the checker and the catalog name projection files, not KQL.\n- Drafts: already language-neutral. A draft changes a projection file by text (`PUT /drafts/{id}/text/{file}`) and the source lowers it. The refusal of a structural edit of a projection names the projection's file from the catalog (which already records it), under the code `ProjectionText` instead of `KqlProjection`.\n- Protocol: `GET /definitions` adds, per module, `projections: [{ projection, file, language }]`. That is the minimum a client needs to pick its editor. The `/kql/*` routes stay as the KQL language support, above the seam.\n- Canvas: opens its KQL editor only for a projection whose language is `kql`; for another language it says there is no editor for it. That is a follow-up in the canvas, after this protocol change lands.\n\n**Removed or not added**\n- Removed: `Reads` (folded into `Language`), the KQL file pattern below the seam, five separate registrations.\n- Not added: a language registry, a language id on catalog facts (it would change every module digest), per-language draft routes.\n\n**Test.** A tiny second language in the KQL tests: a file `module.name.heading` with one statement, `heading \"Text\" from input : module`, lowered to a document projection with one heading block. It loads next to the KQL projections in the acme space, the space binds it, and `/definitions` names both languages. Two sources claiming one file give an error.\n\n**Paper.** The paper speaks of the projection language as KQL with a front end; it gets one sentence that projections are written in files of their own, read by a source per language, and that the facts below are the same for every language.\n",
+      "created_at": "2026-11-16T23:36:27Z",
+      "html_url": "https://github.com/abossard/sattle/issues/106#issuecomment-6932696207",
+      "id": 6932696207,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/106",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnTiMjw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932696207/reactions"
+      },
+      "updated_at": "2026-11-16T23:36:27Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932696207",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "The seam is in `tmp/fix-102/issue-106.patch` (16 files, +159 -28), on 46d265c plus the #102 phase 2 patch (both touch Program.cs). It still needs the orchestrator's verification and commit.\n\n**What changed**\n- `IProjectionSource.Reads(name) -> bool` is now `Language(name) -> string?`, so one member tells whether a file is a projection file and which language it's in.\n- `ProjectionSources(params IProjectionSource[])` is an `IProjectionSource` too. Each source gets only the files it claims, and their facts are merged. A file two sources read, or a projection written in two files, is an error (`ProjectionFile`). Catalog, HostOptions and the host keep their one source.\n- The CLI registers the languages in one place, `Program.Projections`, instead of 8 `new KqlSource()`.\n- Below the seam, Sattle.Core, Language and Runtime no longer mention KQL (`grep -i kql` finds 0 lines). The definitions folder is read as every non-hidden file. The parser, checker and catalog messages talk about projection files.\n- Drafts: refusing a structural edit of a projection now names the file the catalog read it from, under the code `ProjectionText` (was `KqlProjection`).\n- Protocol 3.50: `GET /definitions` adds `projections: [{ projection, file, language }]` per module. PROTOCOL.md has the entry.\n- README and paper ch05 now say a projection is read by the source of its language and is the same facts below.\n\n**Tests** (`ProjectionLanguagesTests`, 7 cases)\n- A tiny second language, `heading \"Text\" from input : module` in `module.projection.heading`, loads next to the KQL projections in the acme space. The space binds it beside `deploymentReport`, and `/definitions` lists `kql` and `heading` for acme.report.\n- Each file is claimed by at most one language (4 file names).\n- Two sources reading one file is an error that names the file.\n- A statement the tiny language doesn't know is reported in its own file.\n- Updated: the refusal code in KqlHostTests and the unread-file message in HostTests.\n\n**Proof** (clean clone of 46d265c with phase 2 and this patch, own bin)\n- Release build of Sattle.slnx and Sattle.Kql.Tests: 0 warnings, 0 errors. `sattle check`: 30 files, 13 projections, 0 errors.\n- Default run (empty `SATTLE_LAB`): Sattle.Differential 241 of 241; Sattle.Tests 659 passed, 3 skipped.\n- KQL tests (lab, all.runsettings): 229 of 229 (222 plus the 7 new).\n- Digests unchanged: estate `6b8c3048…b2eb`, `lab/fixtures` `4a1560a5…ffd0`, 20261110T105738Z `fbccf1ec…e59f`, 20261110T140542Z `2f532fa1…0dd2`.\n\n**Still open**\n- Canvas: open the KQL editor only for a projection whose `language` is `kql`, and say there's no editor for other languages. It's a small change in the canvas's editor service and needs the web-guidance pass, so I left it for its own change.\n- The palette's description of `last` still says `arg_max`. I kept it: it's the general name of the operation, not a KQL reference, and the palette text is served to clients.\n",
+      "created_at": "2026-11-17T00:02:06Z",
+      "html_url": "https://github.com/abossard/sattle/issues/106#issuecomment-6933211071",
+      "id": 6933211071,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/106",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnUBnvw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933211071/reactions"
+      },
+      "updated_at": "2026-11-17T00:02:06Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933211071",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Orchestrator check, committed as cbd2ad8 and pushed. Clean clone with the patch, Release: 0 warnings; Differential 241 of 241; Sattle.Tests 662 passed, 2 skipped; KQL 229 of 229; all four digests unchanged; grep finds no KQL reference in Sattle.Core, Sattle.Language or Sattle.Runtime. Design review (a different model): no blocking findings, the seam is deep (Language plus Lower). Its nits come as a small follow-up (claims counted before lowering, a stronger conflict test, a protocol note). Still open here: the canvas editor picks its language support by the projection's language.\n",
+      "created_at": "2026-11-17T00:14:44Z",
+      "html_url": "https://github.com/abossard/sattle/issues/106#issuecomment-6933477530",
+      "id": 6933477530,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/106",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnUR4mg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933477530/reactions"
+      },
+      "updated_at": "2026-11-17T00:14:44Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933477530",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Follow-up committed as 49d3737 and pushed. Clean clone of HEAD (with #105) plus the patch: Release 0 warnings; Differential 241 of 241; Sattle.Tests 662 passed, 2 skipped; estate digest unchanged. Author: KQL 229 of 229, all four digests unchanged. Left: the canvas editor by language (in progress).\n",
+      "created_at": "2026-11-17T00:30:24Z",
+      "html_url": "https://github.com/abossard/sattle/issues/106#issuecomment-6933803900",
+      "id": 6933803900,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/106",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnUlzfA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933803900/reactions"
+      },
+      "updated_at": "2026-11-17T00:30:24Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933803900",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Last box: the canvas opens a projection in the editor of its language. Patch: `tmp/fix-102/issue-106c.patch` (canvas only, 15 files, +135 -43), on 49d3737.\n\n**Theory**\n- The engine decides which language a projection file is in. The canvas never guesses it from a file name; it asks `GET /definitions` and keeps each projection's file and language in the editor session.\n- `src/ui/editor/languages.tsx` is the one place that maps a language to editor support. KQL is the only entry. Any other language opens as its text (`GET /definitions/{file}`), read-only, with the note \"The canvas has no editor for X projections, so this text is read-only.\"\n- A new projection is written by the KQL support (the new projection dialog), so it says its own language when the session stores its file. That is the only place, besides the map and the KQL editor itself, that names KQL.\n- So the canvas has the same seam as the engine: one registration per language, and nothing between the session and the editor knows a language.\n\n```mermaid\nflowchart LR\n  D[\"GET /definitions<br/>projection, file, language\"] --> S[\"editor session<br/>fileOf(projection)\"]\n  N[\"new projection (KQL support)\"] --> S\n  S --> M{\"languages.tsx<br/>editorFor(language)\"}\n  M -- kql --> K[\"KQL editor\"]\n  M -- other --> R[\"read-only text<br/>GET /definitions/{file}\"]\n```\n\n**What changed**\n- Editor service: `projectionFiles()` and `definitionText(file)` (the text comes back as sent, never parsed as JSON).\n- Session: `fileOf(projection)`; `storeKql` is now `storeText`, since it stores any projection file.\n- The KQL editor takes the file instead of building `module.name.kql`; the editor view no longer imports it.\n- Canvas README: the editor section describes the map and the read-only view.\n\n**Proof** (clean clone of 49d3737 with the patch)\n- `tsc --noEmit`: clean.\n- `npm test` (engine Release build of the clone, 0 warnings, 0 errors, then the engine-gated KQL tests): 64 files, 1179 tests passed.\n- New test `tests/editors/languages.test.tsx`, parametrized: `kql` opens the KQL editor (a textbox, no note); `gkql`, `KQL` and an empty language open the read-only text with the note.\n",
+      "created_at": "2026-11-17T00:49:27Z",
+      "html_url": "https://github.com/abossard/sattle/issues/106#issuecomment-6934178961",
+      "id": 6934178961,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/106",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnU8skQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934178961/reactions"
+      },
+      "updated_at": "2026-11-17T00:49:27Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934178961",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Canvas part committed as e150797 and pushed; tsc clean on main after the commit. Author run in a clean clone: canvas npm test 64 files, 1179 passed. Theory: one map from a projection's language to its editor support (KQL only); any other language opens read-only with a note; the canvas takes projection files and their language from GET /definitions, so nothing else in the canvas assumes KQL. All boxes of this issue are done: the seam (cbd2ad8), the follow-up (49d3737), the canvas (e150797).\n",
+      "created_at": "2026-11-17T00:50:12Z",
+      "html_url": "https://github.com/abossard/sattle/issues/106#issuecomment-6934194821",
+      "id": 6934194821,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/106",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnU9qhQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934194821/reactions"
+      },
+      "updated_at": "2026-11-17T00:50:12Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934194821",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "**Historical decision.** This issue records the projection-source seam and the November 17 parallel-language plan. On November 19 the owner chose gkql as the sole authored format. #7 carries the current direction, including migration of existing stores and retirement of tracked `.kql` and `.sattle` files. The seam remains relevant reference code for #127. [Current migration decision and queue](https://github.com/abossard/sattle/issues/7)\n\nDecision (Andre, 2026-11-17): KQL stays; the graph-native language (gKQL, epic #7, note 14) comes later, in parallel. The whole projection layer must be pluggable.\n\nWhere it stands: the engine already has one seam, `IProjectionSource` in Sattle.Language/Catalog.cs (`Lower(catalog, module, files)` and `Reads(fileName)`), with one implementation, `KqlSource`, passed to `Catalog` at five places in the CLI. Below the seam everything is language-neutral facts (ProjectionFacts, the operator plan). Above it, three places are KQL-only: drafts and authoring (KqlAuthoring), the draft routes of the protocol, and the canvas editor (KQL text with Steps, Outline and Wires).\n\n```mermaid\nflowchart LR\n  F1[\"*.kql\"] --> K[\"KqlSource\"]\n  F2[\"*.gkql (later)\"] --> G[\"gKQL source\"]\n  K --> S[\"IProjectionSource<br/>one per file kind\"]\n  G --> S\n  S --> P[\"ProjectionFacts<br/>operator plan\"]\n  P --> E[\"Engine\"]\n```\n\nShape (to confirm in the design note):\n- [ ] Catalog takes a set of sources, chosen by file kind; two sources may not claim one file; one registration place instead of five `new KqlSource()`.\n- [ ] Nothing KQL-specific below the seam (check Sattle.Language, Runtime, Core for Kql references).\n- [ ] Drafts and authoring go through the same seam: a source can say whether it supports text edits, and the protocol names the language of a projection file.\n- [ ] The canvas editor picks its language support by the projection's language; the KQL editor is the first.\n- [ ] A tiny second source in the tests (for example a trivial language that lowers one statement) proves two languages load side by side in one space.\n- [ ] The paper and README state the seam.\n\nDone when: two sources load in one space with a test, no Kql type is referenced below the seam, and the design note states the theory. gKQL itself is not part of this issue.\n",
+    "closed_at": "2026-11-17T00:50:14Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 6,
+    "created_at": "2026-11-16T23:30:31Z",
+    "html_url": "https://github.com/abossard/sattle/issues/106",
+    "id": 6433153927,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABf3Ijhw",
+    "number": 106,
+    "parent_issue_url": "https://api.github.com/repos/abossard/sattle/issues/7",
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/106/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Pluggable projection languages: KQL now, gKQL later, one seam",
+    "type": null,
+    "updated_at": "2026-11-19T13:57:42Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/106",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": {
+      "id": "I_kwDOVop0w88AAAABfhKnPA",
+      "number": 7,
+      "url": "https://github.com/abossard/sattle/issues/7"
+    },
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T23:30:32Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 36340442294,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABf3Ijh88AAAAIdg8ktg",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36340442294"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T23:30:35Z",
+      "event": "parent_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36340447219,
+      "node_id": "PIAE_lADOVop0w88AAAABf3Ijh88AAAAIdg838w",
+      "parent_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 7,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Neutral engine core with gkql as the only language"
+      },
+      "performed_via_github_app": null,
+      "typename": "ParentIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36340447219"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T23:30:36Z",
+      "event": "added_to_project_v2",
+      "graphql_actor": "github-project-automation",
+      "id": 36340449411,
+      "node_id": "ATPVTE_lADOVop0w88AAAABf3Ijh88AAAAIdg9Agw",
+      "performed_via_github_app": null,
+      "typename": "AddedToProjectV2Event",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36340449411",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T23:30:38Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36340451967,
+      "node_id": "PVTISC_lADOVop0w88AAAABf3Ijh88AAAAIdg9Kfw",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36340451967",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T23:36:27Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/106#issuecomment-6932696207",
+      "id": 6932696207,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/106",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnTiMjw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932696207/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T23:36:27Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6932696207",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T00:02:06Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/106#issuecomment-6933211071",
+      "id": 6933211071,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/106",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnUBnvw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933211071/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T00:02:06Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933211071",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "cbd2ad84aabc932dfe327c2b0d6c8ab1ed562a36",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/cbd2ad84aabc932dfe327c2b0d6c8ab1ed562a36",
+      "created_at": "2026-11-17T00:14:41Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36344097098,
+      "node_id": "REFE_lADOVop0w88AAAABf3Ijh88AAAAIdkbpSg",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36344097098"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T00:14:44Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/106#issuecomment-6933477530",
+      "id": 6933477530,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/106",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnUR4mg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933477530/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T00:14:44Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933477530",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "49d3737808607b228aa3eb28c057ad4a43be4fc0",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/49d3737808607b228aa3eb28c057ad4a43be4fc0",
+      "created_at": "2026-11-17T00:30:23Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36345435768,
+      "node_id": "REFE_lADOVop0w88AAAABf3Ijh88AAAAIdltWeA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36345435768"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T00:30:24Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/106#issuecomment-6933803900",
+      "id": 6933803900,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/106",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnUlzfA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933803900/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T00:30:24Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6933803900",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T00:49:27Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/106#issuecomment-6934178961",
+      "id": 6934178961,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/106",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnU8skQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934178961/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T00:49:27Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934178961",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "e1507971a3ea7e882c3f0b40be91feb8510339dc",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/e1507971a3ea7e882c3f0b40be91feb8510339dc",
+      "created_at": "2026-11-17T00:50:02Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36347010439,
+      "node_id": "REFE_lADOVop0w88AAAABf3Ijh88AAAAIdnNdhw",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36347010439"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T00:50:12Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/106#issuecomment-6934194821",
+      "id": 6934194821,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/106",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnU9qhQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934194821/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T00:50:12Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6934194821",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T00:50:14Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 36347025959,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABf3Ijh88AAAAIdnOaJw",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36347025959"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T00:50:17Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36347029683,
+      "node_id": "PVTISC_lADOVop0w88AAAABf3Ijh88AAAAIdnOosw",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36347029683",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T08:04:29Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFTUOSQw",
+      "referenced_at": "2026-11-17T08:04:28Z",
+      "source": {
+        "number": 109,
+        "url": "https://github.com/abossard/sattle/issues/109"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T08:04:29Z",
+      "url": "https://github.com/abossard/sattle/issues/106#ref-issue-6439632846",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-19T11:16:43Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFcimWDQ",
+      "referenced_at": "2026-11-19T11:16:42Z",
+      "source": {
+        "number": 7,
+        "url": "https://github.com/abossard/sattle/issues/7"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-19T11:16:43Z",
+      "url": "https://github.com/abossard/sattle/issues/106#ref-issue-6410118972",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-19T11:20:59Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFcjXWOg",
+      "referenced_at": "2026-11-19T11:20:58Z",
+      "source": {
+        "number": 99,
+        "url": "https://github.com/abossard/sattle/issues/99"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-19T11:20:59Z",
+      "url": "https://github.com/abossard/sattle/issues/106#ref-issue-6429804705",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-19T11:29:45Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFck35ZQ",
+      "referenced_at": "2026-11-19T11:29:44Z",
+      "source": {
+        "number": 67,
+        "url": "https://github.com/abossard/sattle/issues/67"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-19T11:29:45Z",
+      "url": "https://github.com/abossard/sattle/issues/106#ref-issue-6410169441",
+      "will_close_target": false
+    }
+  ]
+}

@@ -1,0 +1,750 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Decision (Andre, 2026-11-16): parents do not ask for impact. Impact belongs to the relationship from the child to the parent and is specific to it. The mapping must keep impact per relationship; first confirm against the service documentation how the real model stores it (the earlier finding: roll-up through signal group dependencies), and drop the premise that the service stores impact only on the child if the docs show otherwise.\n",
+      "created_at": "2026-11-16T10:58:33Z",
+      "html_url": "https://github.com/abossard/sattle/issues/80#issuecomment-6914507952",
+      "id": 6914507952,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/80",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnCMEsA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6914507952/reactions"
+      },
+      "updated_at": "2026-11-16T10:58:33Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6914507952",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "The service cannot hold impact per relationship. In both the 2025-05-01-preview and 2026-11-01 resource schemas impact (Standard, Limited, Suppressed) is a property of the entity, and a relationship has only parent, child, display name and labels or tags ([entities](https://learn.microsoft.com/en-us/azure/templates/microsoft.cloudhealth/healthmodels/entities), [relationships](https://learn.microsoft.com/en-us/azure/templates/microsoft.cloudhealth/healthmodels/relationships), [preview entities](https://learn.microsoft.com/en-us/azure/templates/microsoft.cloudhealth/2025-05-01-preview/healthmodels/entities); the [concepts page](https://learn.microsoft.com/en-us/azure/azure-monitor/health-models/concepts) says the child's impact decides how its state reaches its parents). The roll-up sits on the parent's signal group dependencies: Thresholds or WorstOf in the preview, BestOf, MaxNotHealthy, MinHealthy or WorstOf (absolute or percentage, ignoreUnknown default true) in 2026-11-01. Average exists in neither; MaxNotHealthy only in 2026-11-01 ([roll-up](https://learn.microsoft.com/en-us/azure/azure-monitor/health-models/rollup)).\n\nSo the closest exact encoding is a proxy. A child whose links all ask for one impact carries it. A child whose links ask for several carries Standard, and each other impact gets one entity `<key>--limited` (or `--suppressed`) with that impact, no signals and the child as its only dependency; the parents that ask for it depend on the proxy. The proxy passes the child's state on unchanged and each link is replaced one for one, so child counts for MaxNotHealthy and MinHealthy stay the same. One premise the docs don't state: an entity without signals whose only dependency is Unknown is Unknown. In X12 this is a new KQL graph `service`; on the example, storefront and api get `storefront--limited` and `api--limited`. The new test checks the proxies and edges, and evaluates the service's rule (impact read from the child) on that graph against the roll-up with impact on the link: same state for all 9 entities, on estate (minReady 0, 2) and deploy-health (0, 1). X12 on net11: 12 passed, 0 failed.\n\nFields: healthObjective, canvas position, the Degraded and Unhealthy alert severity and the Resource Health switch are optional authored fields now, carried to the service form. Open: alert descriptions and action groups (Azure resource ids, a deployment concern), icons and the signals. GUID names aren't required, but the name pattern needs 3 to 260 characters, and the test caught the fixture key `db`, now `database`.\n\nTwo differences from the roll-up in #79, not changed here: the docs say a Suppressed child makes the parent \"appear as healthy\", while X12 doesn't count it, which differs when nothing else is counted. And Unknown under Limited is unspecified in the docs.\n",
+      "created_at": "2026-11-16T14:12:26Z",
+      "html_url": "https://github.com/abossard/sattle/issues/80#issuecomment-6918830692",
+      "id": 6918830692,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/80",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnGT6ZA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6918830692/reactions"
+      },
+      "updated_at": "2026-11-16T14:12:26Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6918830692",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Orchestrator check, committed as e351a59. Patch applies to 79a147a; scan 0 hits, no em dashes. Author run on .NET 11: X12 12 of 12. Independent review: no blocking findings; the proxy encoding gives the same parent state as per-link impact for the fixture, names are deterministic and match the service pattern, the KQL lowers, doc claims are cited.\n\nDecision (Andre, 2026-11-16) on Suppressed: suppression does not make a parent healthy; it reduces the impact of the child. X12 keeps leaving a Suppressed child out of the parent's count.\n\nSmall follow-ups for the next patch: refuse an authored key that collides with a proxy name; cover Limited plus Suppressed and all three impacts on one child; split the healthObjective and alert assertion into its own test; drop the dead fallback for a proxy without children.\n",
+      "created_at": "2026-11-16T14:18:02Z",
+      "html_url": "https://github.com/abossard/sattle/issues/80#issuecomment-6918973486",
+      "id": 6918973486,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/80",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnGcoLg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6918973486/reactions"
+      },
+      "updated_at": "2026-11-16T14:18:02Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6918973486",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Review follow-up. The adapter now refuses an authored key, parent or child ending in `--limited` or `--suppressed` (any case), so nothing authored can share a name with a proxy; a test checks the entity and its link are dropped for `web--limited` and `Api--Suppressed`. A second test adds links so that reporting is asked for Limited and Suppressed (no Standard) and web for all three impacts: each keeps Standard, gets one proxy per other impact, and the service's rule still gives the roll-up's state for all 9 entities on estate and deploy-health. The real-field check is its own test, and the dead fallback for a proxy without children is gone. Per Andre, suppression reduces the child's impact and does not make the parent healthy, so X12's rule (a Suppressed child is not counted) stays. X12 on net11: 17 passed, 0 failed.\n",
+      "created_at": "2026-11-16T14:29:43Z",
+      "html_url": "https://github.com/abossard/sattle/issues/80#issuecomment-6919272386",
+      "id": 6919272386,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/80",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnGu3wg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6919272386/reactions"
+      },
+      "updated_at": "2026-11-16T14:29:43Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6919272386",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Follow-up committed as 2a5566d: authored keys that collide with proxy names are refused, Limited plus Suppressed and all three impacts on one child are covered, the real fields have their own test. Author run on .NET 11: X12 17 of 17. The mapping is stated and tested on shared children, so the issue is done.\n",
+      "created_at": "2026-11-16T14:30:04Z",
+      "html_url": "https://github.com/abossard/sattle/issues/80#issuecomment-6919280760",
+      "id": 6919280760,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/80",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnGvYeA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6919280760/reactions"
+      },
+      "updated_at": "2026-11-16T14:30:04Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6919280760",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Goal: writing a real health model from the authored input, where impact is set per relationship (#79), while the service stores impact on the child entity.\n\nScope:\n- Choose and build the mapping: refuse a shared child whose parents ask for different impacts, or emit one entity per distinct impact.\n- Confirm Average and MaxNotHealthy roll-up against Microsoft's docs.\n- Cover the real fields the authored shape lacks: healthObjective, per-entity alerts, canvasPosition, the Resource Health switch, GUID entity names.\n\nDone when: the mapping is stated and tested on the example's shared children.\n\nDepends on: #79.\n",
+    "closed_at": "2026-11-16T14:30:06Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 5,
+    "created_at": "2026-11-15T23:18:46Z",
+    "html_url": "https://github.com/abossard/sattle/issues/80",
+    "id": 6410865692,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "6e7781",
+        "default": false,
+        "description": "Phase 2: live health model on real Azure data (low priority)",
+        "id": 13094836356,
+        "name": "phase:2",
+        "node_id": "LA_kwDOVop0w88AAAADDINYhA",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/phase:2"
+      }
+    ],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABfh4MHA",
+    "number": 80,
+    "parent_issue_url": "https://api.github.com/repos/abossard/sattle/issues/8",
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/80/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Health model: map per-relationship impact onto the service's per-child impact",
+    "type": null,
+    "updated_at": "2026-11-16T14:30:06Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/80",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": {
+      "id": "I_kwDOVop0w88AAAABfhKpQw",
+      "number": 8,
+      "url": "https://github.com/abossard/sattle/issues/8"
+    },
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T23:18:47Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 36221087091,
+      "intent": null,
+      "label": {
+        "color": "6e7781",
+        "name": "phase:2"
+      },
+      "node_id": "LE_lADOVop0w88AAAABfh4MHM8AAAAIbvHtcw",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36221087091"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T23:18:57Z",
+      "event": "parent_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36221094795,
+      "node_id": "PIAE_lADOVop0w88AAAABfh4MHM8AAAAIbvILiw",
+      "parent_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 8,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Use cases run outside the engine, starting with the Azure health model mirror"
+      },
+      "performed_via_github_app": null,
+      "typename": "ParentIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36221094795"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T23:18:57Z",
+      "event": "added_to_project_v2",
+      "graphql_actor": "github-project-automation",
+      "id": 36221095568,
+      "node_id": "ATPVTE_lADOVop0w88AAAABfh4MHM8AAAAIbvIOkA",
+      "performed_via_github_app": null,
+      "typename": "AddedToProjectV2Event",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36221095568",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T23:18:58Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36221097495,
+      "node_id": "PVTISC_lADOVop0w88AAAABfh4MHM8AAAAIbvIWFw",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36221097495",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-15T23:19:00Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFNqgx3g",
+      "referenced_at": "2026-11-15T23:18:59Z",
+      "source": {
+        "number": 79,
+        "url": "https://github.com/abossard/sattle/issues/79"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-15T23:19:00Z",
+      "url": "https://github.com/abossard/sattle/issues/80#ref-issue-6410854307",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T10:58:33Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/80#issuecomment-6914507952",
+      "id": 6914507952,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/80",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnCMEsA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6914507952/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T10:58:33Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6914507952",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T10:59:37Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "abossard",
+      "id": 36267398468,
+      "node_id": "PVTISC_lADOVop0w88AAAABfh4MHM8AAAAIcbSVRA",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36267398468",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T13:10:42Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFP6388g",
+      "referenced_at": "2026-11-16T13:10:41Z",
+      "source": {
+        "number": 92,
+        "url": "https://github.com/abossard/sattle/issues/92"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T13:10:42Z",
+      "url": "https://github.com/abossard/sattle/issues/80#ref-issue-6421101955",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T14:12:26Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/80#issuecomment-6918830692",
+      "id": 6918830692,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/80",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnGT6ZA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6918830692/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T14:12:26Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6918830692",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T14:18:02Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/80#issuecomment-6918973486",
+      "id": 6918973486,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/80",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnGcoLg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6918973486/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T14:18:02Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6918973486",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T14:29:43Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/80#issuecomment-6919272386",
+      "id": 6919272386,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/80",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnGu3wg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6919272386/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T14:29:43Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6919272386",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T14:30:04Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/80#issuecomment-6919280760",
+      "id": 6919280760,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/80",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnGvYeA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6919280760/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T14:30:04Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6919280760",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T14:30:07Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 36287345942,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABfh4MHM8AAAAIcuT1Fg",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36287345942"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T14:30:08Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36287349621,
+      "node_id": "PVTISC_lADOVop0w88AAAABfh4MHM8AAAAIcuUDdQ",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36287349621",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "e351a59fc4f3e5bdff92eb1166f4c34936ec22a0",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/e351a59fc4f3e5bdff92eb1166f4c34936ec22a0",
+      "created_at": "2026-11-16T15:11:29Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36291784845,
+      "node_id": "REFE_lADOVop0w88AAAABfh4MHM8AAAAIcyiwjQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36291784845"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "2a5566dcfe3119c29fa4948b089a3d1a8e82ce74",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/2a5566dcfe3119c29fa4948b089a3d1a8e82ce74",
+      "created_at": "2026-11-16T15:11:30Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36291786832,
+      "node_id": "REFE_lADOVop0w88AAAABfh4MHM8AAAAIcyi4UA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36291786832"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T08:05:10Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFTUWgqg",
+      "referenced_at": "2026-11-17T08:05:09Z",
+      "source": {
+        "number": 109,
+        "url": "https://github.com/abossard/sattle/issues/109"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T08:05:10Z",
+      "url": "https://github.com/abossard/sattle/issues/80#ref-issue-6439632846",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-19T11:29:53Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFck5Uqw",
+      "referenced_at": "2026-11-19T11:29:52Z",
+      "source": {
+        "number": 67,
+        "url": "https://github.com/abossard/sattle/issues/67"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-19T11:29:53Z",
+      "url": "https://github.com/abossard/sattle/issues/80#ref-issue-6410169441",
+      "will_close_target": false
+    }
+  ]
+}

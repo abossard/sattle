@@ -1,0 +1,740 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "B5 patch ready for review (base d220748, 19 files, +144 -1241, notes `phase-b-5-notes.md` in the notes folder).\n\nWhat it does:\n- Syntax, Lowering and Printer lose the projection productions, the expression parser and printer, `ExprText` and `except`. The word `projection` in a module text is a Syntax error that names the `.kql` file.\n- `KqlFiles.Of` hands over the module texts and the `.kql` files as they are, no printing.\n- A `.sattle` space now binds a `.kql` projection of its own module: Lowering reads the module's projections after its ontology and before its spaces. Tested by `A_space_binds_a_projection_in_KQL_of_its_own_module`.\n- `DraftText` loses its module branch (no route caller); `InFiles` goes, and a draft patch that touches any projection is `KqlProjection`.\n- Checker diagnostics and palette rule policies speak KQL (nodes, edges, extend nodes, rule settings, telemetry_filled, hysteresis). Codes unchanged.\n- PROTOCOL 3.47.\n\nProof on a clean clone with the patch, Release: build 0 warnings. Every category with the lab overlay: Sattle.Tests 799 passed, 2 skipped (801); Differential 283 of 283. Fresh default: 631 passed, 2 skipped (633); 241 of 241. KQL 220 of 220. X12 7 of 7. Counts as at d220748. The four replay digests are unchanged (estate 6b8c3048, fixtures 4a1560a5, 105738Z 327db7db, 140542Z dd752dca), 0 conflicts.\n\nNot in this patch: engine parts no text reaches stay with #81; the paper still shows the old notation (paper sync).\n",
+      "created_at": "2026-11-16T05:12:17Z",
+      "html_url": "https://github.com/abossard/sattle/issues/35#issuecomment-6907949780",
+      "id": 6907949780,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/35",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABm77y1A",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6907949780/reactions"
+      },
+      "updated_at": "2026-11-16T05:12:17Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6907949780",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Orchestrator verification, committed as 91d1922.\n\nClean clone of d220748 with the patch, Release: build 0 warnings. Every category with the lab overlay: Sattle.Tests 799 passed, 2 skipped; Differential 283 of 283. Fresh default: 631 passed, 2 skipped; Differential 241 of 241. KQL tests 220 of 220. X12 7 of 7. All four replay digests unchanged (estate 6b8c3048...b2eb). Committed tree equals the verified clone tree.\n\nIndependent review: no blocking findings. Five small items (Rollup message wording, leftover \"emit\" wording in three checker messages, one test that no longer checks what its name says, one early return in the lowering, no test for the 400 on a module draft) are tracked in #82.\n",
+      "created_at": "2026-11-16T06:10:08Z",
+      "html_url": "https://github.com/abossard/sattle/issues/35#issuecomment-6908852463",
+      "id": 6908852463,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/35",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABm8y47w",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6908852463/reactions"
+      },
+      "updated_at": "2026-11-16T06:10:08Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6908852463",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Plan row B5 of phase B.\n\nGoal: the `.sattle` projection syntax is gone from the engine.\n\nScope:\n- Delete the projection productions from Syntax, Lowering and Printer (about 500, 330 and 290 lines).\n- `KqlFiles.Of` hands over the `.kql` files instead of printing modules with projections.\n- Rewrite the diagnostics that name `.sattle` constructs.\n- `Drafts.cs` `DraftText`: its module branch has no route caller any more (B1 review); remove or keep with a reason.\n- A `.sattle` space cannot bind a `.kql` projection of its own module today (found in #33); decide and fix or document.\n- PROTOCOL 3.47.\n- Reviewed by a separate review session before commit.\n\nDone when (proof as a comment here): clean clone with the patch, Release build 0 warnings; every category with the lab overlay; fresh default; KQL tests; X12; the four replay digests unchanged.\n\nDepends on: #33, #34 and the fixture removal issue.\n",
+    "closed_at": "2026-11-16T06:10:10Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 2,
+    "created_at": "2026-11-15T22:07:20Z",
+    "html_url": "https://github.com/abossard/sattle/issues/35",
+    "id": 6410147524,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 2,
+      "total_blocking": 1
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "1d76db",
+        "default": false,
+        "description": "Engine, runtime, stores",
+        "id": 13094835961,
+        "name": "area:engine",
+        "node_id": "LA_kwDOVop0w88AAAADDINW-Q",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:engine"
+      },
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "0e8a16",
+        "default": false,
+        "description": "KQL front end and retirement of .sattle projections",
+        "id": 13094836013,
+        "name": "area:kql",
+        "node_id": "LA_kwDOVop0w88AAAADDINXLQ",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:kql"
+      },
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "b60205",
+        "default": false,
+        "description": "Take first",
+        "id": 13094883590,
+        "name": "priority:1",
+        "node_id": "LA_kwDOVop0w88AAAADDIQRBg",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/priority:1"
+      }
+    ],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABfhMWxA",
+    "number": 35,
+    "parent_issue_url": "https://api.github.com/repos/abossard/sattle/issues/4",
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/35/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Remove the .sattle projection parser, printer and checker path",
+    "type": {
+      "color": "yellow",
+      "created_at": "2026-08-19T19:11:52Z",
+      "description": "A specific piece of work",
+      "id": 36504921,
+      "is_enabled": true,
+      "name": "Task",
+      "node_id": "IT_kwDOAAFSU84CLQVZ",
+      "updated_at": "2026-08-19T19:11:52Z"
+    },
+    "updated_at": "2026-11-16T06:10:10Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/35",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [
+      {
+        "id": "I_kwDOVop0w88AAAABfhdgVw",
+        "number": 78,
+        "url": "https://github.com/abossard/sattle/issues/78"
+      },
+      {
+        "id": "I_kwDOVop0w88AAAABfhMQLQ",
+        "number": 34,
+        "url": "https://github.com/abossard/sattle/issues/34"
+      }
+    ],
+    "blocking": [
+      {
+        "id": "I_kwDOVop0w88AAAABfhNdfg",
+        "number": 61,
+        "url": "https://github.com/abossard/sattle/issues/61"
+      }
+    ],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": {
+      "id": "I_kwDOVop0w88AAAABfhKhvA",
+      "number": 4,
+      "url": "https://github.com/abossard/sattle/issues/4"
+    },
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:07:22Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 36217614687,
+      "intent": null,
+      "label": {
+        "color": "1d76db",
+        "name": "area:engine"
+      },
+      "node_id": "LE_lADOVop0w88AAAABfhMWxM8AAAAIbrzxXw",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217614687"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:07:22Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 36217614853,
+      "intent": null,
+      "label": {
+        "color": "0e8a16",
+        "name": "area:kql"
+      },
+      "node_id": "LE_lADOVop0w88AAAABfhMWxM8AAAAIbrzyBQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217614853"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "blocked_by": {
+        "issue_type": {
+          "color": "yellow",
+          "id": 36504921,
+          "name": "Task",
+          "node_id": "IT_kwDOAAFSU84CLQVZ"
+        },
+        "number": 34,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Phase B3: differential worlds in KQL"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:07:23Z",
+      "event": "blocked_by_added",
+      "graphql_actor": "abossard",
+      "id": 36217617029,
+      "node_id": "BBAE_lADOVop0w88AAAABfhMWxM8AAAAIbrz6hQ",
+      "performed_via_github_app": null,
+      "typename": "BlockedByAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217617029"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:07:24Z",
+      "event": "parent_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36217616710,
+      "node_id": "PIAE_lADOVop0w88AAAABfhMWxM8AAAAIbrz5Rg",
+      "parent_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 4,
+        "state": "closed",
+        "state_reason": null,
+        "title": "KQL as the only projection language"
+      },
+      "performed_via_github_app": null,
+      "typename": "ParentIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217616710"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:07:24Z",
+      "event": "issue_type_added",
+      "graphql_actor": "abossard",
+      "id": 36217616906,
+      "intent": null,
+      "issue_type": {
+        "color": "yellow",
+        "id": 36504921,
+        "name": "Task"
+      },
+      "node_id": "ITAE_lADOVop0w88AAAABfhMWxM8AAAAIbrz6Cg",
+      "performed_via_github_app": null,
+      "typename": "IssueTypeAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217616906"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "blocking": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 61,
+        "state": "closed",
+        "state_reason": "not_planned",
+        "title": "Game 1: puzzle source, per-graph digest, cases 0 to 6"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:09:07Z",
+      "event": "blocking_added",
+      "graphql_actor": "abossard",
+      "id": 36217711139,
+      "node_id": "BAE_lADOVop0w88AAAABfhMWxM8AAAAIbr5qIw",
+      "performed_via_github_app": null,
+      "typename": "BlockingAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217711139"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:11:06Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 36217809813,
+      "intent": null,
+      "label": {
+        "color": "b60205",
+        "name": "priority:1"
+      },
+      "node_id": "LE_lADOVop0w88AAAABfhMWxM8AAAAIbr_rlQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217809813"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:13:36Z",
+      "event": "added_to_project_v2",
+      "graphql_actor": "abossard",
+      "id": 36217942934,
+      "node_id": "ATPVTE_lADOVop0w88AAAABfhMWxM8AAAAIbsHzlg",
+      "performed_via_github_app": null,
+      "typename": "AddedToProjectV2Event",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217942934",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:13:38Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36217945893,
+      "node_id": "PVTISC_lADOVop0w88AAAABfhMWxM8AAAAIbsH_JQ",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217945893",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "blocked_by": {
+        "issue_type": null,
+        "number": 78,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Phase B4: remove the frozen fixture sattle-projections"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:35:12Z",
+      "event": "blocked_by_added",
+      "graphql_actor": "abossard",
+      "id": 36219001498,
+      "node_id": "BBAE_lADOVop0w88AAAABfhMWxM8AAAAIbtIamg",
+      "performed_via_github_app": null,
+      "typename": "BlockedByAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36219001498"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-15T23:10:07Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFNpTqzw",
+      "referenced_at": "2026-11-15T23:10:06Z",
+      "source": {
+        "number": 33,
+        "url": "https://github.com/abossard/sattle/issues/33"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-15T23:10:07Z",
+      "url": "https://github.com/abossard/sattle/issues/35#ref-issue-6410143546",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T00:55:35Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFN4SgGA",
+      "referenced_at": "2026-11-16T00:55:34Z",
+      "source": {
+        "number": 81,
+        "url": "https://github.com/abossard/sattle/issues/81"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T00:55:35Z",
+      "url": "https://github.com/abossard/sattle/issues/35#ref-issue-6411891525",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T04:29:24Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "abossard",
+      "id": 36237776460,
+      "node_id": "PVTISC_lADOVop0w88AAAABfhMWxM8AAAAIb_CWTA",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36237776460",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T05:12:17Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/35#issuecomment-6907949780",
+      "id": 6907949780,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/35",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABm77y1A",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6907949780/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T05:12:17Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6907949780",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T06:10:04Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFOouyFg",
+      "referenced_at": "2026-11-16T06:10:03Z",
+      "source": {
+        "number": 82,
+        "url": "https://github.com/abossard/sattle/issues/82"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T06:10:04Z",
+      "url": "https://github.com/abossard/sattle/issues/35#ref-issue-6415365057",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T06:10:08Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/35#issuecomment-6908852463",
+      "id": 6908852463,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/35",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABm8y47w",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6908852463/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T06:10:08Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6908852463",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T06:10:10Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 36243810367,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABfhMWxM8AAAAIcEyoPw",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36243810367"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T06:10:12Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36243813247,
+      "node_id": "PVTISC_lADOVop0w88AAAABfhMWxM8AAAAIcEyzfw",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36243813247",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "91d192205917220c779fec5150cb98e36d56b402",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/91d192205917220c779fec5150cb98e36d56b402",
+      "created_at": "2026-11-16T06:45:07Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36246147111,
+      "node_id": "REFE_lADOVop0w88AAAABfhMWxM8AAAAIcHBQJw",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36246147111"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T08:41:20Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFPG4rtA",
+      "referenced_at": "2026-11-16T08:41:19Z",
+      "source": {
+        "number": 51,
+        "url": "https://github.com/abossard/sattle/issues/51"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T08:41:20Z",
+      "url": "https://github.com/abossard/sattle/issues/35#ref-issue-6410159533",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T20:11:44Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFRWPX8g",
+      "referenced_at": "2026-11-16T20:11:43Z",
+      "source": {
+        "number": 4,
+        "url": "https://github.com/abossard/sattle/issues/4"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T20:11:44Z",
+      "url": "https://github.com/abossard/sattle/issues/35#ref-issue-6410117564",
+      "will_close_target": false
+    }
+  ]
+}

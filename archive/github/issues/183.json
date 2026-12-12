@@ -1,0 +1,1212 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Andre (2026-11-25): \"I don't think the word 'health' should appear in the engine.\"\n\nA search finds it on 171 lines in 23 files under engine/:\n- 13 files under `tests/Sattle.Tests` (fixtures such as `deploy-health`, scenario names, the guard's own planted literals);\n- 3 files in Sattle.Cli (`healthTree`, the `GET /health` route);\n- 5 files of the tutorial space (`tutorial.health`, `tutorial.workloadHealth` and others);\n- README.md, standard/README.md, PERF.md and PROTOCOL.md.\n\nA health model is a use case, so all of this goes. The health tutorial goes to `lab/` or gets neutral names. The test fixtures get neutral names. The route gets a neutral name such as `/live`, and the canvas and scripts that call it follow. PROTOCOL.md and PERF.md say \"the old domain names\" in place of the word.\n",
+      "created_at": "2026-11-25T21:40:27Z",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7175390979",
+      "id": 7175390979,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq6_HAw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7175390979/reactions"
+      },
+      "updated_at": "2026-11-25T21:40:27Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7175390979",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "A3 asks that each bench the default run or a documented command uses still runs after the move. Two of the moved benches did not run before #183 either: `bench estate` with its readings part (it ingests `signalRules`, gone since D10 in #122) and `bench gen-estate` (its capture sources are no record envelopes since #144). Their code moved unchanged (`bench q14` needed one fix: definitions load with pins updated, as replay does). Repairing them needs domain definitions, which is lab work, not the engine's neutrality. So A3 is checked on what ran at HEAD before the move: q14, estate --no-tree, phases, and the capture benches; the two go to #184 with their own criteria.\n",
+      "created_at": "2026-11-25T21:56:09Z",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7175727587",
+      "id": 7175727587,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq7Tp4w",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7175727587/reactions"
+      },
+      "updated_at": "2026-11-25T21:56:09Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7175727587",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Proof for #183, checked at `3d810d0` (`git log 3d810d0..HEAD -- engine lab/sattle-lab scripts` is empty). Logs under `tmp/runs/`, each with `# dirty 0`.\n\n- A1 proven. `NeutralityTests.An_engine_project_names_no_domain` runs once per folder under engine/src that has a project file (Sattle.Cli, Core, Gkql, Language, Runtime). It scans `.cs` and `.csproj` files. `The_guard_scans_the_command_line` checks that Sattle.Cli is in that list. The pattern now also covers Deployment, ReplicaSet, resource group, `/subscriptions/`, subscription ids, Kusto, KQL (gkql passes), acme, estate, pod compounds and Cosmos. `A_planted_domain_literal_is_found` has one case per family; `A_generic_symbol_passes` covers tenant, a publish-subscribe subscription, container, an OS signal, gkql and the liveness route. There is no allowlist. Run: 50 passed, 0 failed (`183-guard.txt`).\n- A2 proven. `bench phases --census` counts master entities. `--unit-types A,B` counts only the entities of those types. No type and no budget is hardcoded. On the test estate the default unit gives 73 and `--unit-types Pod,Service,AzureResource` gives 3, both exit 0 (`183-bench-phases.txt`, `183-bench-phases-types.txt`).\n- A3 proven, with the scope set by D2.\n  - The synthetic estate (`Synthetic.cs`), `bench q14` (formerly the bare `sattle bench`), `bench estate` and `bench gen-estate` moved to `lab/sattle-lab` (`sattle-lab bench ...`).\n  - The replay report no longer prints the service tree summary.\n  - The capture overlay is now any `*.module.gkql.json` next to the captures, so no file name is hardcoded.\n  - `b10` takes `--repeat SOURCES` and no longer has hardcoded source names. `b8` uses neutral names.\n  - Runs: `q14` and `estate --no-tree` exit 0 (`183-bench-q14.txt`, `183-bench-estate.txt`), and so does `phases`.\n  - `estate` with readings and `gen-estate` were already broken before the move. They go to #184 (D2).\n  - engine/README.md and the command note in engine/PERF.md give the new place and options.\n- A4 proven. The Cosmos store and the Event Hubs source live in `lab/sattle-lab`. That is the `sattle-lab` host, not an engine project; it adds them through `Extensions` (store kinds by `--store KIND=SPEC`, plus a live source). No engine project references an `Azure.*` or Cosmos package (`git grep` on engine/src/*.csproj: 0 hits). The guard scans the project files too. Scripts and docs that use `--eh-namespace` now call `sattle-lab`.\n- A5 proven. PROTOCOL.md 3.71: the normative part uses neutral names (tree, m.items, Item, count, ratio). `POST /palette/skeleton` and `/drafts/{id}/refactor` were removed because the server does not have them. The live status names its source by `source`. The changelog is unchanged apart from the new entry.\n- A6 proven. Default Release run `dotnet test engine/Sattle.slnx -c Release`: Sattle.Tests 802 passed, 2 skipped, 0 failed; Sattle.Differential 659 passed, 0 failed; exit 0 (`183-default.txt`).\n- A7 proven by D1. `git grep -i health 3d810d0 -- engine/src` finds only `app.MapGet(\"/health\", ...)`, which serves `host.Liveness()` (the engine's own liveness). The comment that named `GET /health` now says \"the liveness route\". The guard matches `\"/health\"` only in that exact form, and `\"/healthz\"`, `GET /health`, healthTree and HealthModel are found. The criterion's sentence \"The route and every caller of it are renamed\" is not done: by D1 the liveness route keeps its name. I asked the orchestrator on 2026-11-25 and had no answer when I posted this.\n",
+      "created_at": "2026-11-25T21:59:26Z",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7175796274",
+      "id": 7175796274,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq7X2Mg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7175796274/reactions"
+      },
+      "updated_at": "2026-11-25T21:59:26Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7175796274",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "A7: the orchestrator took the recommendation (keep GET /health, the engine's own liveness, by D1) and removed the rename sentence from A7, so the open note in the proof comment no longer applies. Still checked at 3d810d0.",
+      "created_at": "2026-11-26T07:14:22Z",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7185243563",
+      "id": 7185243563,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrEYdqw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185243563/reactions"
+      },
+      "updated_at": "2026-11-26T07:14:22Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185243563",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Review round 1 at 3d810d0. A2, A4, A5 and A6 pass. A1, A3 and A7 fail, each on a narrow gap.\n\n- A2 pass. `bench phases --census` counts master entities, or only the types given by `--unit-types`. Nothing is hardcoded.\n- A4 pass. No engine project references an Azure, Cosmos or Newtonsoft package. Only `lab/sattle-lab` does, and it adds the store and the live source through `Extensions`.\n- A5 pass. The normative part of PROTOCOL.md has no domain words. Every route it names exists, and the removed ones did not exist before either. The changelog is untouched.\n- A6 pass. `183-default` and the orchestrator's `orch-release-183`, both at 3d810d0, dirty 0, exit 0: Sattle.Tests 802 passed, 2 skipped. Differential 659 passed.\n- A1 fail. The guard misses plural and inner pod compounds: `PodsReady`, `podsByNode`, `kubePod` and `nodePods` pass it (probed). Fix: extend the pattern, for example `\\b[Pp]ods(?=[A-Z_0-9])|(?<=[a-z])Pods?(?![a-z])`, keep `spods` and `Podium` passing, and add planted cases `PodsReady`, `podsByNode` and `nodePod`.\n- A3 fail, on evidence. The moves, the removed summary and the overlay are right, no test was deleted, and Sattle.Lab is in the solution. But this commit changed b7 (`--cosmos` became `--store KIND=SPEC`) and b10 (`--repeat`, `--store`), and no log runs them, or b5 and b8, at 3d810d0. Fix: run each documented bench once through the run log script and cite the logs.\n- A7 fail. The `/health` exception is wider than the exact form. `\"/Health\"`, `\"/HealthModel\"` and `\"/HealthTree\"` pass the guard (probed). Fix: make the second alternative `\"/[Hh]ealth(?!\")` and add planted cases `\"/Health\"` and `\"/HealthTree\"`.\n\nNotes, not blocking:\n- Sattle.Tests now references Sattle.Lab, so the engine tests pull in the Azure packages. A lab test project would keep them neutral.\n- The tree roles of the language (own, rolledUp, severity, curatedBy, critical) are older than #183. Whether they name a use case is a question for Andre.\n- `engine/experiments` was already broken and points at a namespace that no longer exists.\n",
+      "created_at": "2026-11-26T07:18:27Z",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7185315529",
+      "id": 7185315529,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrEc2yQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185315529/reactions"
+      },
+      "updated_at": "2026-11-26T07:18:27Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185315529",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Round 1 fixes, checked at `6075f08` (`git log 6075f08..HEAD -- engine lab/sattle-lab scripts` is empty). Logs under `tmp/runs/`, each with `# dirty 0`.\n\n- A1 fixed in `a1eae66`. The pattern adds `\\b[Pp]ods?(?=[A-Z_0-9])` and `(?<=[a-z])Pods?(?![a-z])`. New planted cases `PodsReady`, `podsByNode`, `nodePod`, `kubePod` and `nodePods` are each found. `Podium` and `nodePodcast` pass. Guard run: 58 passed, 0 failed (`183-guard.txt`).\n- A7 fixed in `a1eae66`. Only the exact lowercase form `\"/health\"` is exempt: `(?<!\"/)[Hh]ealth|\"/Health|\"/health(?!\")`. New planted cases `\"/Health\"` and `\"/HealthTree\"` are found; `\"/health\"` passes. The review's suggested `\"/[Hh]ealth(?!\")` would still let `\"/Health\"` through, so I used this form. Same guard run.\n- A3, every documented bench run once through `run-logged.sh` at `6075f08`, all exit 0:\n  - `sattle bench b5 --capture <test estate> --runs 1` (`183-bench-b5.txt`)\n  - `b7 --runs 1 --store sqlite=...`, which exercises `--store KIND=SPEC` through `Program.OpenStore` (`183-bench-b7.txt`)\n  - `b8 --runs 1` (`183-bench-b8.txt`)\n  - `b10-graphs --capture <test estate> --runs 1` (`183-bench-b10-graphs.txt`)\n  - `b10 --runs 1 --hours 0.5 --repeat records:FlowRow,records:MetricRow,records:ResourceMetricRow`, once without and once with `--store sqlite=...` (`183-bench-b10.txt`, `183-bench-b10-store.txt`)\n  - `phases --census`, with and without `--unit-types` (`183-bench-phases*.txt`)\n  - `sattle-lab bench q14` and `bench estate --no-tree` (`183-bench-q14.txt`, `183-bench-estate.txt`)\n- A3 fix in `6075f08`: b5 and b10-graphs stopped at ImportPinMissing, as q14 had. This predates #183: the tracked definitions carry no pins. Their load now updates pins, as replay does.\n- Not run: `sattle-lab bench b7 --store cosmos=...`. It needs a Cosmos emulator, which this machine does not have. The kind goes through the same `OpenStore` path that the sqlite run covers.\n- A6 still holds at `6075f08`: Sattle.Tests 810 passed, 2 skipped, 0 failed; Sattle.Differential 659 passed, 0 failed; exit 0 (`183-default.txt`).\n- The lab test project is not done, because the change is not small:\n  - Cosmos is a parameter of the store conformance suite (`StoreConformanceTests.Stores`, the backing store in `Open`, two `CosmosFact`s) and of `RestartTests`.\n  - Moving it out means a lab test project that references Sattle.Tests to reuse both suites, plus a hook for an added store kind.\n  - SyntheticWorld feeds about seven host tests (HostTests, EtagTests, LensTests) that test the host, not the lab.\n  - If wanted, this can be its own issue.\n",
+      "created_at": "2026-11-26T07:26:04Z",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7185451895",
+      "id": 7185451895,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrElLdw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185451895/reactions"
+      },
+      "updated_at": "2026-11-26T07:26:04Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185451895",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Review round 2 of #183 at 6075f08 (A1, A3, A7). `git log 6075f08..HEAD -- engine lab/sattle-lab scripts` is empty.\n\n- A1 PASS. a1eae66 adds `\\b[Pp]ods?(?=[A-Z_0-9])` and `(?<=[a-z])Pods?(?![a-z])`. Planted cases PodsReady, podsByNode, nodePod, kubePod, nodePods are found, Podium and nodePodcast pass (NeutralityTests.cs:75-79, 97). Guard still enumerates every folder under engine/src with a csproj, .cs and .csproj, no allowlist. Log tmp/runs/183-guard.txt: head 6075f08, dirty 0, exit 0, 58 passed 0 failed.\n- A7 PASS. Pattern is now `(?<!\"/)[Hh]ealth|\"/Health|\"/health(?!\")`, so only the exact form \"/health\" is exempt. Planted \"/Health\" and \"/HealthTree\" are found (NeutralityTests.cs:80-81), \"/healthz\" was already. Probed: \"/api/health\" and \"/health/x\" are found too. Same guard log.\n- A3 FAIL. All benches in the engine and lab hosts ran at 6075f08 with dirty 0 and exit 0 (183-bench-b5, b7 with --store sqlite, b8, b10-graphs, b10 with and without --store, phases with and without --unit-types, sattle-lab q14 and estate), and the b5/b10-graphs ImportPinMissing fix (Bench.Latency.cs:64, updatePins: true) is right. engine/PERF.md:5 maps every old command to its new place. But paper/appendix-artifact.md:116-122, the reproduction guide, still documents `sattle bench` and `sattle bench estate`. Neither runs any more: Bench.Run throws \"bench needs one of phases, b5, b7, b8, b10-graphs, b10\", and the appendix does not state the new place.\n\nFAIL reason for the worker:\n- A3: paper/appendix-artifact.md:116-122 lists `sattle bench` and `sattle bench estate`, which no longer exist in the engine CLI. Change them to `sattle-lab bench q14` and `sattle-lab bench estate` (the host is dotnet lab/sattle-lab/bin/Release/net11.0/sattle-lab.dll), or hand the two lines to the paper session. No new run is needed, the logs already cover both commands.\n\nNotes, not blocking:\n- The guard misses snake_case and upper-case forms: kube_pod, node_pods, HEALTH_TREE pass (probed). engine/src has none of them today.\n- The cosmos store kind of `sattle-lab bench b7` is not run (no emulator). It goes through the same OpenStore path as the sqlite run, which is enough for A3.\n- paper/research/04 and chapter-notes still name `sattle bench estate`. They are dated research history, so they can stay.\n",
+      "created_at": "2026-11-26T09:01:03Z",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7187306859",
+      "id": 7187306859,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrGWZaw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187306859/reactions"
+      },
+      "updated_at": "2026-11-26T09:01:03Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187306859",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Review round 2 of #183 at 6075f08 (A1, A3, A7). `git log 6075f08..HEAD -- engine lab/sattle-lab scripts` is empty.\n\n- A1 PASS. a1eae66 adds `\\b[Pp]ods?(?=[A-Z_0-9])` and `(?<=[a-z])Pods?(?![a-z])`. Planted cases PodsReady, podsByNode, nodePod, kubePod, nodePods are found, Podium and nodePodcast pass (NeutralityTests.cs:75-79, 97). Guard still enumerates every folder under engine/src with a csproj, .cs and .csproj, no allowlist. Log tmp/runs/183-guard.txt: head 6075f08, dirty 0, exit 0, 58 passed 0 failed.\n- A7 PASS. Pattern is now `(?<!\"/)[Hh]ealth|\"/Health|\"/health(?!\")`, so only the exact form \"/health\" is exempt. Planted \"/Health\" and \"/HealthTree\" are found (NeutralityTests.cs:80-81), \"/healthz\" was already. Probed: \"/api/health\" and \"/health/x\" are found too. Same guard log.\n- A3 FAIL. All benches in the engine and lab hosts ran at 6075f08 with dirty 0 and exit 0 (183-bench-b5, b7 with --store sqlite, b8, b10-graphs, b10 with and without --store, phases with and without --unit-types, sattle-lab q14 and estate), and the b5/b10-graphs ImportPinMissing fix (Bench.Latency.cs:64, updatePins: true) is right. engine/PERF.md:5 maps every old command to its new place. But paper/appendix-artifact.md:116-122, the reproduction guide, still documents `sattle bench` and `sattle bench estate`. Neither runs any more: Bench.Run throws \"bench needs one of phases, b5, b7, b8, b10-graphs, b10\", and the appendix does not state the new place.\n\nFAIL reason for the worker:\n- A3: paper/appendix-artifact.md:116-122 lists `sattle bench` and `sattle bench estate`, which no longer exist in the engine CLI. Change them to `sattle-lab bench q14` and `sattle-lab bench estate` (the host is dotnet lab/sattle-lab/bin/Release/net11.0/sattle-lab.dll), or hand the two lines to the paper session. No new run is needed, the logs already cover both commands.\n\nNotes, not blocking:\n- The guard misses snake_case and upper-case forms: kube_pod, node_pods, HEALTH_TREE pass (probed). engine/src has none of them today.\n- The cosmos store kind of `sattle-lab bench b7` is not run (no emulator). It goes through the same OpenStore path as the sqlite run, which is enough for A3.\n- paper/research/04 and chapter-notes still name `sattle bench estate`. They are dated research history, so they can stay.\n",
+      "created_at": "2026-11-26T09:01:16Z",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7187311419",
+      "id": 7187311419,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrGWrOw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187311419/reactions"
+      },
+      "updated_at": "2026-11-26T09:01:16Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187311419",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Round 2 passed A1 and A7. A3 is open only on two lines in the paper's reproduction guide (paper/appendix-artifact.md, the `sattle bench` and `sattle bench estate` commands, which moved to `sattle-lab bench q14` and `sattle-lab bench estate`). The bench runs at 6075f08 already cover both commands, so there is no third review round: engine-183 fixes the two lines and the orchestrator checks the diff and ticks A3.\n",
+      "created_at": "2026-11-26T09:01:27Z",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7187315428",
+      "id": 7187315428,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrGW65A",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187315428/reactions"
+      },
+      "updated_at": "2026-11-26T09:01:27Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187315428",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "A3 passes at 8961e30: the paper's reproduction guide now lists `sattle-lab bench q14` and `sattle-lab bench estate` (D3, no third review round). Closing Release run at 8961e30, dirty 0, exit 0: Sattle.Tests 810 passed, 2 skipped; Differential 659 passed. The word search for health, azure, kubernetes, k8s and telemetry over the engine sources finds nothing.\n",
+      "created_at": "2026-11-26T09:05:13Z",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7187398136",
+      "id": 7187398136,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrGb9-A",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187398136/reactions"
+      },
+      "updated_at": "2026-11-26T09:05:13Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187398136",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "The engine must name no domain: no health model, Azure, Kubernetes or monitoring vocabulary (#122 Goal 2, #144). A search on 2026-11-25 found that the neutrality guard (`NeutralityTests`) scans only Sattle.Core, Language, Runtime and Gkql, and never Sattle.Cli. Its pattern also misses several families: Deployment, ReplicaSet, AzureResource, resource group and subscription ids, the Kusto and KQL family, `acme`, `estate`, and compounds such as `podCode`. The core assemblies are essentially clean. Sattle.Cli and the normative part of PROTOCOL.md are not.\n\nFound (engine/):\n- `src/Sattle.Cli/Bench.Phases.cs:213-215`: the bench's memory unit \"per master node\" counts the hardcoded types Pod, Service and AzureResource. By #182 D2 no budget or budget unit is hardcoded.\n- `src/Sattle.Cli/Program.cs:278-286`: the replay summary hardcodes a domain graph (`serviceTree`, `acme.svc`, `DependsOn`, `ServiceGroup`, `ServiceNode`). Lines 131 and 140 default to `acme.space.module.gkql.json`, and lines 26-27 hold help text for `--pods`, `--services` and `gen-estate`.\n- `src/Sattle.Cli/Bench.cs` (lines 64-166, 204-219, 254, 348-356), `Bench.Latency.cs:181, 294-295`, `Bench.Scale.cs:35-283` (`gen-estate`) and `Synthetic.cs:7-49`: synthetic Azure, AKS, Kubernetes, Hubble and Prometheus data, signal rules, and source names in control flow.\n- `src/Sattle.Cli/Live.cs` (Event Hubs input) and `CosmosGraphStore.cs` (Cosmos store): Azure transport and storage inside the engine's CLI, with the `Azure.*` packages.\n- `PROTOCOL.md`: the current spec uses domain examples (`serviceTree`, `acme.ops`, `acme.svc`, `flows`, `dropRatio`) and documents `/kql/*` routes that `Server.cs` no longer has. The changelog may keep the old names as history.\n\n## Criteria\n- [x] A1 The neutrality guard scans every engine project, Sattle.Cli included, and its pattern covers the missed families and compounds (Deployment, ReplicaSet, AzureResource, resource group and subscription ids, Kusto and KQL, acme, estate, pod compounds). Parametrized tests show a planted literal of each family is found and the generic words pass (tenant, a publish-subscribe subscription, container as a tree term, an OS signal). The guard is green with no allowlist entry.\n- [x] A2 The bench's per-unit memory figure takes its unit from its input (a type list or a count passed in, or a neutral definition such as master entities). No type name is hardcoded, and no budget is hardcoded (#182 D2).\n- [x] A3 The domain synthetic generators and the domain replay summary leave the engine, for `lab/`, or become neutral. Each bench the default run or a documented command uses still runs, with its new place or input stated.\n- [x] A4 The Azure transport and storage adapters (Event Hubs input, Cosmos store) live outside the neutral engine projects, for example in their own adapter project, and the engine projects reference no `Azure.*` package. If one must stay, a D-id says why.\n- [x] A5 The normative part of PROTOCOL.md uses neutral examples and documents only routes that exist. The changelog keeps its history.\n- [x] A7 The word health appears nowhere in the engine's code or behaviour (#183 D1 as narrowed by Andre): no source of any engine project, route, wire name, default or message uses it for a use case's health. The engine's own health may keep the word (for example the process liveness route `/health`). The guard scans every engine project and tells the two apart without a per-file allowlist (for example by matching the domain compounds such as healthTree or healthModel, and the engine's own route by its exact form). Tests, fixtures, the tutorial data and the docs may keep it.\n- [x] A6 The default Release run passes, logged through the run log script.\n\n## Decisions\n- D1 2026-11-25: (Andre) The word 'health' appears nowhere in the engine's code or behaviour (Andre, narrowed: 'just not in the engine core or behavior'; tests, fixtures, tutorial data and docs may keep it): sources of every engine project, wire names, defaults, messages; the engine's own health (its liveness route /health) may keep the word, but the engine never names what is in the data or a use case it could serve; the guard scans every engine project Reason: https://github.com/abossard/sattle/issues/183#issuecomment-7175390979\n- D2 2026-11-25: A3 counts the benches that ran before the move; bench estate's readings part and bench gen-estate were already broken (signalRules gone by D10, capture sources not record envelopes since #144) and go to #184 Reason: https://github.com/abossard/sattle/issues/183#issuecomment-7175727587\n- D3 2026-11-26: A3 closes on a two-line doc fix checked by the orchestrator, no third review round Reason: https://github.com/abossard/sattle/issues/183#issuecomment-7187315428\n",
+    "closed_at": "2026-11-26T09:05:17Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 10,
+    "created_at": "2026-11-25T21:36:14Z",
+    "html_url": "https://github.com/abossard/sattle/issues/183",
+    "id": 6614234023,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "1d76db",
+        "default": false,
+        "description": "Engine, runtime, stores",
+        "id": 13094835961,
+        "name": "area:engine",
+        "node_id": "LA_kwDOVop0w88AAAADDINW-Q",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:engine"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABij0zpw",
+    "number": 183,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/183/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": {
+      "category": "completed",
+      "id": 5,
+      "name": "Done"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Engine: Sattle.Cli and PROTOCOL.md name the domain; the neutrality guard does not scan Sattle.Cli",
+    "type": null,
+    "updated_at": "2026-11-26T09:06:12Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/183",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T21:36:14Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 37302019018,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABij0zp88AAAAIr1-jyg",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37302019018"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T21:36:15Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37302021220,
+      "intent": null,
+      "label": {
+        "color": "1d76db",
+        "name": "area:engine"
+      },
+      "node_id": "LE_lADOVop0w88AAAABij0zp88AAAAIr1-sZA",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37302021220"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T21:40:27Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7175390979",
+      "id": 7175390979,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq6_HAw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7175390979/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T21:40:27Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7175390979",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T21:41:44Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF08uwww",
+      "referenced_at": "2026-11-25T21:41:43Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T21:41:44Z",
+      "url": "https://github.com/abossard/sattle/issues/183#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T21:42:03Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37302481313,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:plan"
+      },
+      "node_id": "LE_lADOVop0w88AAAABij0zp88AAAAIr2axoQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37302481313"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T21:51:34Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37303238891,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:plan"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABij0zp88AAAAIr3JA6w",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37303238891"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T21:51:38Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37303244081,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:verify"
+      },
+      "node_id": "LE_lADOVop0w88AAAABij0zp88AAAAIr3JVMQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37303244081"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "3d810d0eaa7f05623c6d36d707e82c232e3845e2",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/3d810d0eaa7f05623c6d36d707e82c232e3845e2",
+      "created_at": "2026-11-25T21:55:21Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37303537956,
+      "node_id": "REFE_lADOVop0w88AAAABij0zp88AAAAIr3bRJA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37303537956"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T21:56:03Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF0_aa2w",
+      "referenced_at": "2026-11-25T21:56:02Z",
+      "source": {
+        "number": 184,
+        "url": "https://github.com/abossard/sattle/issues/184"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T21:56:03Z",
+      "url": "https://github.com/abossard/sattle/issues/183#ref-issue-6614553287",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T21:56:09Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7175727587",
+      "id": 7175727587,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq7Tp4w",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7175727587/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T21:56:09Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7175727587",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T21:59:26Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7175796274",
+      "id": 7175796274,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq7X2Mg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7175796274/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T21:59:26Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7175796274",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T21:59:36Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37303881088,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:verify"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABij0zp88AAAAIr3wNgA",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37303881088"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T21:59:39Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37303884986,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:review"
+      },
+      "node_id": "LE_lADOVop0w88AAAABij0zp88AAAAIr3wcug",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37303884986"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-26T07:14:22Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7185243563",
+      "id": 7185243563,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrEYdqw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185243563/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-26T07:14:22Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185243563",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-26T07:18:27Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7185315529",
+      "id": 7185315529,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrEc2yQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185315529/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-26T07:18:27Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185315529",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "a1eae6627f806741dcae65431cffe21fdf3c6fce",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/a1eae6627f806741dcae65431cffe21fdf3c6fce",
+      "created_at": "2026-11-26T07:19:54Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37339629823,
+      "node_id": "REFE_lADOVop0w88AAAABij0zp88AAAAIsZ2I_w",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37339629823"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "6075f08a8d204aea8bdd04592728f57e519cc694",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/6075f08a8d204aea8bdd04592728f57e519cc694",
+      "created_at": "2026-11-26T07:21:22Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37339734335,
+      "node_id": "REFE_lADOVop0w88AAAABij0zp88AAAAIsZ8hPw",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37339734335"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-26T07:26:04Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7185451895",
+      "id": 7185451895,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrElLdw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185451895/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-26T07:26:04Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7185451895",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-26T09:01:03Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7187306859",
+      "id": 7187306859,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrGWZaw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187306859/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-26T09:01:03Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187306859",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-26T09:01:16Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7187311419",
+      "id": 7187311419,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrGWrOw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187311419/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-26T09:01:16Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187311419",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-26T09:01:27Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7187315428",
+      "id": 7187315428,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrGW65A",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187315428/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-26T09:01:27Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187315428",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-26T09:01:44Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF2uIiUw",
+      "referenced_at": "2026-11-26T09:01:43Z",
+      "source": {
+        "number": 187,
+        "url": "https://github.com/abossard/sattle/issues/187"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-26T09:01:44Z",
+      "url": "https://github.com/abossard/sattle/issues/183#ref-issue-6623130510",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "8961e307fdba9b3aa7daeb3c7ba3ef1b988ee567",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/8961e307fdba9b3aa7daeb3c7ba3ef1b988ee567",
+      "created_at": "2026-11-26T09:01:53Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37348005903,
+      "node_id": "REFE_lADOVop0w88AAAABij0zp88AAAAIsh1YDw",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37348005903"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-26T09:05:13Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/183#issuecomment-7187398136",
+      "id": 7187398136,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/183",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrGb9-A",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187398136/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-26T09:05:13Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7187398136",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T09:05:17Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37348317419,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABij0zp88AAAAIsiIY6w",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37348317419"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T09:06:12Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37348404125,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:review"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABij0zp88AAAAIsiNrnQ",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37348404125"
+    }
+  ]
+}

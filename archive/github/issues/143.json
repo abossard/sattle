@@ -1,0 +1,246 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Merged into #142: Container Apps entities and flow membership from inventory. The open Event Hubs refresh item moved to #147.\n",
+      "created_at": "2026-11-24T10:47:30Z",
+      "html_url": "https://github.com/abossard/sattle/issues/143#issuecomment-7129249734",
+      "id": 7129249734,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/143",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqO-3xg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129249734/reactions"
+      },
+      "updated_at": "2026-11-24T10:47:30Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129249734",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Reuse the same Container Apps GKQL and ontology across Azure deployments.\n\n- [x] A read-only resource-group export yields each deployed Container App under its full ARM identity and links it to its declared environment. No app code, image contents or secrets enter the graph.\n- [x] Replay an additional Container App as a later inventory event. It must appear under its environment with the same running definitions. A redeployed inventory row must not duplicate the app.\n- [x] Curated flow types and membership come from observable declarations or explicit tags. An unassigned app is visible and acquires no invented business flow or measured health.\n- [x] Withhold and restore an existing app from the real deployment in an isolated replay. The same GKQL must recover the real app’s memberships without a rebuild. The verifier must fail on a false membership or missing app.\n- [x] Measure role health using project evidence and trace the resulting links in Canvas. The original Azure mirror must still pass its structure, state and signal checks.\n- [ ] The shell can refresh inventory, send it to Event Hubs, and update an existing listener without rebuilding its definitions.\n- [x] Curators can map Container App names to ontology classes. A separate editable GKQL gaps projection lists uncovered or conflicting matches with reasons and rule evidence.\n- [x] A new unmatched app enters the gaps view and stays in inventory. Correcting a rule removes the gap. Overlapping matches for the same class agree. Classification alone must never create an observed call, business dependency, or health reading.\n\nVerified on the selected deployment by withholding and restoring actual inventory, then previewing alternative naming rules in a local copy. Replaying deployment data alone preserves discovered apps while withholding business-flow membership.\n\nThe collector was checked on two complete Azure polls. Event Hubs delivery and app arrival were verified separately with the same captured project records.\n",
+    "closed_at": "2026-11-24T10:47:31Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 1,
+    "created_at": "2026-11-21T20:16:55Z",
+    "html_url": "https://github.com/abossard/sattle/issues/143",
+    "id": 6533884838,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABhXMrpg",
+    "number": 143,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/143/reactions"
+    },
+    "state": "closed",
+    "state_reason": "not_planned",
+    "status": {
+      "category": "not_planned",
+      "id": 6,
+      "name": "Not planned"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Derive Container Apps health and user flows from inventory and ontology in GKQL",
+    "type": null,
+    "updated_at": "2026-11-24T10:47:31Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/143",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-21T22:06:53Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFliI-5A",
+      "referenced_at": "2026-11-21T22:06:52Z",
+      "source": {
+        "number": 149,
+        "url": "https://github.com/abossard/sattle/issues/149"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-21T22:06:53Z",
+      "url": "https://github.com/abossard/sattle/issues/143#ref-issue-6535013282",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-24T10:46:57Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFukrWKA",
+      "referenced_at": "2026-11-24T10:46:56Z",
+      "source": {
+        "number": 142,
+        "url": "https://github.com/abossard/sattle/issues/142"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-24T10:46:57Z",
+      "url": "https://github.com/abossard/sattle/issues/143#ref-issue-6532944141",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-24T10:47:00Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFukr79A",
+      "referenced_at": "2026-11-24T10:46:59Z",
+      "source": {
+        "number": 147,
+        "url": "https://github.com/abossard/sattle/issues/147"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-24T10:47:00Z",
+      "url": "https://github.com/abossard/sattle/issues/143#ref-issue-6534446643",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-24T10:47:30Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/143#issuecomment-7129249734",
+      "id": 7129249734,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/143",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqO-3xg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129249734/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-24T10:47:30Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129249734",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:47:32Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37118753267,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABhXMrps8AAAAIpHM58w",
+      "performed_via_github_app": null,
+      "state_reason": "not_planned",
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118753267"
+    }
+  ]
+}

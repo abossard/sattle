@@ -1,0 +1,623 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "A second flaky canvas test: tests/editors/languages.test.tsx \"kql opens editable\" failed once in a full run under load (after #106c), passed alone and on rerun. Same treatment as the keyboard test: find the race.\n",
+      "created_at": "2026-11-17T05:51:56Z",
+      "html_url": "https://github.com/abossard/sattle/issues/98#issuecomment-6939963606",
+      "id": 6939963606,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/98",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnadw1g",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6939963606/reactions"
+      },
+      "updated_at": "2026-11-17T05:51:56Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6939963606",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Both flaky canvas tests are fixed, each in its test file. The races and the proof:\n\n- keyboard.test.tsx \"? opens the shortcut list\": under load, the component library's late modal pass also sets aria-hidden on the open dialog's own portal. A name computed under aria-hidden is empty, so findByRole(\"dialog\", { name, hidden: true }) never matched, even though the dialog was open. A probe under load showed it in 3 of 90 runs (portal ancestor aria-hidden=true, computed name \"\"). The test now finds the dialog by role and reads its title through aria-labelledby.\n- languages.test.tsx \"kql opens editable\": the KQL editor builds its CodeMirror text into a body that stays `hidden` until React renders the ready state. findAllByText ignores visibility and could resolve in that gap, while the textbox query skips hidden elements. A probe under load showed it in 1 of 200 runs (text found inside [hidden], no textbox). The test now waits for the text to be shown (no [hidden] ancestor).\n- No timers or longer limits; both waits are on the real condition.\n- 50 runs in a row of each file under extra CPU load: keyboard 50 of 50, languages 50 of 50. canvas tsc clean, full npm test 64 files, 1179 of 1179 passed.\n- Patch tmp/live-stream/issue-98.patch (2 files, 5 insertions, 2 deletions), against 8564071.\n",
+      "created_at": "2026-11-17T07:11:41Z",
+      "html_url": "https://github.com/abossard/sattle/issues/98#issuecomment-6941369748",
+      "id": 6941369748,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/98",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnbzllA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6941369748/reactions"
+      },
+      "updated_at": "2026-11-17T07:11:41Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6941369748",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Real browser check of the shortcut dialog (Chrome in the desktop app, canvas dev server, demo source), reading the dialog's aria-hidden, its modalizer state and whether focus is inside:\n\n- Window focused: 16 of 16 opens correct (modalizer active, focus inside, no aria-hidden on the dialog or its ancestors). That covers 4 reopens without load, 2 first opens right after a reload with 10 busy processes on the machine, and 10 rapid reopens under that load with the main thread blocked up to 200 ms after the key.\n- Window not focused (document.hasFocus() false): the dialog ended up aria-hidden every time. Chrome holds back focus events in an unfocused window, so the focus library never sees focus enter the dialog and hides it as \"other\" content. A person who presses ? has a focused window, so I read this as not a user-facing bug. It is the same failure shape as the jsdom race.\n- So the patch stays. One line was added to the test comment: the name in real Chrome is checked by npm run a11y, whose axe pass on the open dialog fails on aria-dialog-name and aria-hidden-focus (both on by default in axe-core 4.14).\n- Patch tmp/live-stream/issue-98.patch updated (2 files, 6 insertions, 2 deletions), on 8564071. Keyboard file passes, tsc clean.\n",
+      "created_at": "2026-11-17T07:24:05Z",
+      "html_url": "https://github.com/abossard/sattle/issues/98#issuecomment-6941596657",
+      "id": 6941596657,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/98",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABncBb8Q",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6941596657/reactions"
+      },
+      "updated_at": "2026-11-17T07:24:05Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6941596657",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Committed as 4fa7f8c and pushed. 50 of 50 runs of each file under extra CPU load, full npm test 1179 of 1179, tsc clean (author). Real Chrome checked: with a focused window the dialog is named and not aria-hidden (16 of 16 opens); the aria-hidden case needs an unfocused window, which pressing ? cannot produce; the axe run guards the name.\n",
+      "created_at": "2026-11-17T07:24:27Z",
+      "html_url": "https://github.com/abossard/sattle/issues/98#issuecomment-6941603401",
+      "id": 6941603401,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/98",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABncB2SQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6941603401/reactions"
+      },
+      "updated_at": "2026-11-17T07:24:27Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6941603401",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "keyboard.test.tsx \"? opens the shortcut list\" failed once in a full canvas run (dialog not found) and passed alone and on rerun (split from #94).\n\nDone when: the race is found and fixed; the test passes 50 runs in a row.\n",
+    "closed_at": "2026-11-17T07:24:28Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 4,
+    "created_at": "2026-11-16T20:11:27Z",
+    "html_url": "https://github.com/abossard/sattle/issues/98",
+    "id": 6429790135,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABfz7Ptw",
+    "number": 98,
+    "parent_issue_url": "https://api.github.com/repos/abossard/sattle/issues/5",
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/98/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Canvas: flaky keyboard test for the shortcut list",
+    "type": null,
+    "updated_at": "2026-11-17T07:24:28Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/98",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": {
+      "id": "I_kwDOVop0w88AAAABfhKjwQ",
+      "number": 5,
+      "url": "https://github.com/abossard/sattle/issues/5"
+    },
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T20:11:28Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 36322188968,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABfz7Pt88AAAAIdPieqA",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36322188968"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T20:11:30Z",
+      "event": "parent_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36322193286,
+      "node_id": "PIAE_lADOVop0w88AAAABfz7Pt88AAAAIdPivhg",
+      "parent_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 5,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Canvas: viewer and KQL editors"
+      },
+      "performed_via_github_app": null,
+      "typename": "ParentIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36322193286"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T20:11:31Z",
+      "event": "added_to_project_v2",
+      "graphql_actor": "github-project-automation",
+      "id": 36322196037,
+      "node_id": "ATPVTE_lADOVop0w88AAAABfz7Pt88AAAAIdPi6RQ",
+      "performed_via_github_app": null,
+      "typename": "AddedToProjectV2Event",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36322196037",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T20:11:33Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36322200049,
+      "node_id": "PVTISC_lADOVop0w88AAAABfz7Pt88AAAAIdPjJ8Q",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36322200049",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T20:12:15Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFRWWU8g",
+      "referenced_at": "2026-11-16T20:12:14Z",
+      "source": {
+        "number": 99,
+        "url": "https://github.com/abossard/sattle/issues/99"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T20:12:15Z",
+      "url": "https://github.com/abossard/sattle/issues/98#ref-issue-6429804705",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T21:52:56Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFRrNUDQ",
+      "referenced_at": "2026-11-16T21:52:55Z",
+      "source": {
+        "number": 94,
+        "url": "https://github.com/abossard/sattle/issues/94"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T21:52:56Z",
+      "url": "https://github.com/abossard/sattle/issues/98#ref-issue-6424684343",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T05:51:54Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFS9gnQg",
+      "referenced_at": "2026-11-17T05:51:53Z",
+      "source": {
+        "number": 104,
+        "url": "https://github.com/abossard/sattle/issues/104"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T05:51:54Z",
+      "url": "https://github.com/abossard/sattle/issues/98#ref-issue-6431650368",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T05:51:56Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/98#issuecomment-6939963606",
+      "id": 6939963606,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/98",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnadw1g",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6939963606/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T05:51:56Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6939963606",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T07:11:41Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/98#issuecomment-6941369748",
+      "id": 6941369748,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/98",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnbzllA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6941369748/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T07:11:41Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6941369748",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T07:24:05Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/98#issuecomment-6941596657",
+      "id": 6941596657,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/98",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABncBb8Q",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6941596657/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T07:24:05Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6941596657",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "4fa7f8c60eab4723954d44e7de224a8f5929200d",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/4fa7f8c60eab4723954d44e7de224a8f5929200d",
+      "created_at": "2026-11-17T07:24:25Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36376429824,
+      "node_id": "REFE_lADOVop0w88AAAABfz7Pt88AAAAIeDRFAA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36376429824"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T07:24:27Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/98#issuecomment-6941603401",
+      "id": 6941603401,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/98",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABncB2SQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6941603401/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T07:24:27Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6941603401",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T07:24:29Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 36376434097,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABfz7Pt88AAAAIeDRVsQ",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36376434097"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T07:24:31Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36376438782,
+      "node_id": "PVTISC_lADOVop0w88AAAABfz7Pt88AAAAIeDRn_g",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36376438782",
+      "was_automated": false
+    }
+  ]
+}

@@ -1,0 +1,217 @@
+{
+  "comments": [],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Andre asked on 2026-12-02 that all user-facing text follows ASD-STE100 (Simplified Technical English).\n\n## Scope\n- Markdown for persons: README.md, paper/README.md, paper/core, paper/ch*.md, paper/references.md, docs/, engine/PROTOCOL.md and the other engine docs for persons, lab/.\n- Not in scope: paper/research, engine/PERF.md, paper/inventory.md, .agents/skills, .github/skills, brainstorm/.\n- The bodies of the open issues (46). Do not change comments or closed issues.\n- The Claude artifacts about Sattle.\n\n## Criteria\n- A1: The markdown files in scope follow ASD-STE100. Code, identifiers, ids (D1, A1, R1), links, quotes and math do not change.\n- A2: No claim in the paper changes its meaning. A review of each diff against the original text shows this.\n- A3: The bodies of the open issues follow ASD-STE100. A copy of each old body is kept before the edit.\n- A4: The Sattle artifacts follow ASD-STE100.\n",
+    "closed_at": "2026-12-02T14:24:31Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 0,
+    "created_at": "2026-12-02T13:05:20Z",
+    "html_url": "https://github.com/abossard/sattle/issues/209",
+    "id": 6745433168,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABkg8kUA",
+    "number": 209,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/209/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": {
+      "category": "completed",
+      "id": 5,
+      "name": "Done"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Rewrite the user-facing text in ASD-STE100",
+    "type": null,
+    "updated_at": "2026-12-02T14:24:31Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/209",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [
+      {
+        "number": 210,
+        "state": "MERGED",
+        "url": "https://github.com/abossard/sattle/pull/210"
+      },
+      {
+        "number": 213,
+        "state": "MERGED",
+        "url": "https://github.com/abossard/sattle/pull/213"
+      }
+    ],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-12-02T13:23:44Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGOVRXmA",
+      "referenced_at": "2026-12-02T13:23:43Z",
+      "source": {
+        "number": 210,
+        "url": "https://github.com/abossard/sattle/pull/210"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-12-02T13:23:44Z",
+      "url": "https://github.com/abossard/sattle/issues/209#ref-pullrequest-6745796386",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "90baf9a10a14adafabbbb31499c7c13a77f39077",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/90baf9a10a14adafabbbb31499c7c13a77f39077",
+      "created_at": "2026-12-02T14:24:31Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37969331214,
+      "node_id": "REFE_lADOVop0w88AAAABkg8kUM8AAAAI1yYEDg",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37969331214"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-02T14:24:32Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37969333286,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABkg8kUM8AAAAI1yYMJg",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37969333286"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "9d1e366df285deba9483066fe208ee6ace9acdaa",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/9d1e366df285deba9483066fe208ee6ace9acdaa",
+      "created_at": "2026-12-02T14:40:38Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37971223932,
+      "node_id": "REFE_lADOVop0w88AAAABkg8kUM8AAAAI10LlfA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37971223932"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-12-02T14:40:44Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGOm920g",
+      "referenced_at": "2026-12-02T14:40:43Z",
+      "source": {
+        "number": 213,
+        "url": "https://github.com/abossard/sattle/pull/213"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-12-02T14:40:44Z",
+      "url": "https://github.com/abossard/sattle/issues/209#ref-pullrequest-6747406311",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "bb7682532c4a063ee98e06148b22d66e9b36b5e4",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/bb7682532c4a063ee98e06148b22d66e9b36b5e4",
+      "created_at": "2026-12-03T09:22:18Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 38067066272,
+      "node_id": "REFE_lADOVop0w88AAAABkg8kUM8AAAAI3PlVoA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/38067066272"
+    }
+  ]
+}

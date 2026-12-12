@@ -1,0 +1,152 @@
+{
+  "comments": [],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Andre asked on 2026-12-02 to delete the `tmp/` folder. Git ignores `tmp/`, but the orchestrator workflow (D22, D27 on #122) keeps its rules and scripts there.\n\n## Criteria\n- A1: The rules for workers, reviewers and the orchestrator are in `docs/agents/briefs/`.\n- A2: The orchestrator scripts and the worker settings are in `scripts/orch/`. The scripts make their runtime folders under `tmp/` when these folders are not there.\n- A3: The files that move contain no local paths, ids or secrets.\n- A4: #122 refers to the new paths.\n- A5: The parked patch for #189 is on the branch `wip/189`.\n",
+    "closed_at": "2026-12-02T14:24:00Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 0,
+    "created_at": "2026-12-02T13:36:07Z",
+    "html_url": "https://github.com/abossard/sattle/issues/211",
+    "id": 6746050569,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABkhiQCQ",
+    "number": 211,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/211/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": {
+      "category": "completed",
+      "id": 5,
+      "name": "Done"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Move the orchestrator rules and scripts out of tmp/",
+    "type": null,
+    "updated_at": "2026-12-02T14:24:00Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/211",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [
+      {
+        "number": 212,
+        "state": "MERGED",
+        "url": "https://github.com/abossard/sattle/pull/212"
+      }
+    ],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-12-02T13:36:47Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGOYJKmA",
+      "referenced_at": "2026-12-02T13:36:45Z",
+      "source": {
+        "number": 212,
+        "url": "https://github.com/abossard/sattle/pull/212"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-12-02T13:36:47Z",
+      "url": "https://github.com/abossard/sattle/issues/211#ref-pullrequest-6746064035",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "31fb81d261e3dd90effefba2e2b9edf41948a71c",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/31fb81d261e3dd90effefba2e2b9edf41948a71c",
+      "created_at": "2026-12-02T14:23:59Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37969270518,
+      "node_id": "REFE_lADOVop0w88AAAABkhiQCc8AAAAI1yUW9g",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37969270518"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-12-02T14:24:01Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37969275904,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABkhiQCc8AAAAI1yUsAA",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37969275904"
+    }
+  ]
+}

@@ -1,0 +1,883 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Decision for A2: no default lateness, a program without one is refused.\n\n- Ch. 6 chooses the lateness per event input (D13 in #122). A default would be a host horizon under another name, which A1 removes.\n- Where a program reads events, it declares the lateness:\n  - a rows input names `time` and `lateness` (exists). Every rows input upstream of a `window` must now declare them; a windowed `summarize` or a `fold` over a window without them is refused at check.\n  - a `series` read gets an optional `lateness`. A view's `fold` over a series reads windows of a graph input, whose events were judged in another projection; the view states how late those windows can still change (Def. 6.4 fixes λ with the windows). A `fold` over a series without one is refused. A series not read by a fold needs none: its state is bounded by its look-back, not by a lateness.\n- A lateness longer than the window retention is refused, as a look-back longer than the retention already is (Def. 7.13). So carried state lasts exactly until the declared lateness.\n- The host setting goes: `--late-horizon`, the engine and host option, the `lateHorizon` field of journal headers and seals (an older store's field is ignored on read).\n- Fewer concepts: one source of λ (the program), no fallback rule.\n- Cost: test worlds and the shipped definitions declare their lateness; the lab collector's ingest program needs the same two fields (outside the engine paths, routed by the orchestrator).\n",
+      "created_at": "2026-11-25T12:08:34Z",
+      "html_url": "https://github.com/abossard/sattle/issues/169#issuecomment-7161974822",
+      "id": 7161974822,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/169",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABquMQJg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7161974822/reactions"
+      },
+      "updated_at": "2026-11-25T12:08:34Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7161974822",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Proof for #169, checked at `ae552c8` (engine, docs, scripts) and `f2f2693` (lab collector lateness only).\n\n| Id | State | Evidence |\n|---|---|---|\n| A1 | proven | No host horizon left: `OpContext` keeps a window until its end plus the declared lateness only; `EngineOptions`/`HostOptions.LateHorizonWindows`, `--late-horizon` and the `lateHorizon` field of journal headers and seals are removed. Tests: `ServeReplayTests.A_replay_ends_in_one_state_whatever_late_horizon_its_command_line_names` (1, 3, 1000000), `RestartTests.An_older_journal_header_with_a_late_horizon_reads_without_it` (null, 3, 1000000), `ServeReplayTests.A_stored_run_restarts_in_its_state_from_a_seal_or_the_journal`. A lateness beyond the window retention is refused at activation. |\n| A2 | proven, by D1 | No default: a program that windows events without a lateness is refused at check. `CheckerTests.A_wrong_definition_is_refused_with_a_diagnostic`: \"a window over a rows input that declares no lateness (#169 D1)\" (Group), \"a fold over a series that declares no lateness (#169 D1)\" (Fold). |\n| A3 | proven | `DifferentialTests.A_window_is_held_until_its_end_plus_the_declared_lateness_and_no_longer`: lateness 0, 1, 3, 10 min x 4 arrival orders (on time; a row at the last clock before the close; clock first; a row at the close is late). Asserts the windows held after each clock, the late count, and engine = reference under every cut and with each batch reversed. `DifferentialTests.The_reference_agrees_under_every_cut_whatever_lateness_is_declared`: windowed Group and Fold over a series, lateness 0, 1, 10 min, 4 seeds. |\n| A4 | proven | PROTOCOL 3.68; `docs/gkql-conformance.md` rows time, windowed summarize, fold, and G8 (fixed with #169). Default run `tmp/runs/169-default.txt` at `ae552c8`, dirty 0: Sattle.Tests 762 passed, 2 skipped (as before); Sattle.Differential 556 passed. |\n\nMigration\n- Shipped definitions, tutorial, kiln, flows and the test worlds declare 3m on the rows inputs of their 1-minute windows and on the series their folds read (the former 3-window horizon); 9m for the 3-minute windows of two worlds (series of the hop world stays 3m, its period is 1 min).\n- Estate pinned digest repinned: the replay drops 0 late rows; only the definition texts changed.\n- Lab collector metrics: 25m (`f2f2693`). ANALYSIS gives Azure's platform metric delay as 7 to 30 s after a minute closes, but the collector's first poll reaches back 900 s and each poll overlaps 300 s, so a reading arrives up to about 21 min after its minute (1253 s measured in the #147 A5 sample). With 3m the A5 replay dropped 48 rows; with 25m it drops 0.\n- Health model definitions have no window: nothing to declare.\n\nRuns on the Release build (engine code of `ae552c8`)\n- #147 A5 replay: `tmp/runs/169-health-147-a5-replay.txt` at `f2f2693`, dirty 0, 0 late rows, state digest equal to the run before #169.\n- #142 checkpoint replays (cp1, cp4, their mutants, p95): `tmp/runs/health-142-replays.txt` at `f2f2693`, exit 0 (dirty 1: an untracked Python cache under lab/health-model).\n\nWire: no HTTP or WebSocket field changes; the canvas client needs none. Store: `lateHorizon` is no longer written.\n",
+      "created_at": "2026-11-25T12:44:40Z",
+      "html_url": "https://github.com/abossard/sattle/issues/169#issuecomment-7162794318",
+      "id": 7162794318,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/169",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqu-RTg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7162794318/reactions"
+      },
+      "updated_at": "2026-11-25T12:44:40Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7162794318",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "## Handover: engine worker, #169 (and #151 A2 paper check)\n\n1. Header: engine worker, #169, HEAD `f2f2693` (engine code `ae552c8`), context about 25%.\n\n2. Criteria\n- #169 A1: proven, https://github.com/abossard/sattle/issues/169#issuecomment-7162794318\n- #169 A2: proven by D1, same comment\n- #169 A3: proven, same comment\n- #169 A4: proven, same comment (default run `tmp/runs/169-default.txt` at `ae552c8`, dirty 0)\n- #151 A2: paper (`2786ae9`) checked against engine and reference (`a077747`); four divergences mailed to the orchestrator (`tmp/151/paper-check.md`); review round 3 runs in parallel. Open until its verdict.\n\n3. Commits since the last handover\n- `ae552c8` lateness declared where a program reads events, no host late horizon; definitions, worlds, tests, PROTOCOL 3.68, conformance note (#169)\n- `f2f2693` lab collector metrics lateness 25m (#169)\n\n4. In flight: nothing uncommitted under engine, docs, scripts or lab/collector. Next: the #169 review verdict; for #151 the orchestrator's call on the four divergences (silent-window cap 65536, since before the first advance, an epoch with rows and an advance, rows without a key).\n\n5. New decisions: #169 D1.\n\n6. Artifacts\n- `tmp/169/declare.py`: adds time + lateness to refused rows inputs and lateness to refused series, from `sattle check` output (needs pins filled in a copy: `check --update-pins`)\n- `tmp/169/d1-reason.md`, `tmp/169/proof.md`; `tmp/runs/169-default.txt`, `tmp/runs/169-health-147-a5-replay.txt`, `tmp/runs/health-142-replays.txt`\n- `tmp/151/paper-check.md`: #151 paper vs engine divergences\n\n7. Pitfalls\n- A windowed summarize or a fold without a declared lateness is refused; test programs written inline need `\"time\"` and `\"lateness\"` on rows inputs and `\"lateness\"` on a series a fold reads.\n- A lateness above the window retention (48 h, or a world's own) is refused at activation; the retention-2-minutes world uses 1m.\n- Collector input arrives up to about 21 min late (900 s backfill, 300 s overlap): its lateness is 25m, not Azure's 30 s.\n- `sattle check --defs engine/definitions` reports missing pins; check a copy with `--update-pins`.\n- D6 of #151: a look-back below width + λ folds nothing; worlds needing a witness need long look-backs.\n- Durations: `d` is not a unit (`50d` parses as 50 hours); use `h`.\n- Snapshot: no `Cell[]` keys in per-key dictionaries.\n- zsh does not split strings: use a function or array for the CLI path.\n- No Slow, scenario or all.runsettings runs (D30).\n\n8. Read next\n- https://github.com/abossard/sattle/issues/169\n- https://github.com/abossard/sattle/issues/169#issuecomment-7162794318\n- https://github.com/abossard/sattle/issues/151\n",
+      "created_at": "2026-11-25T12:44:58Z",
+      "html_url": "https://github.com/abossard/sattle/issues/169#issuecomment-7162801133",
+      "id": 7162801133,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/169",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqu-r7Q",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7162801133/reactions"
+      },
+      "updated_at": "2026-11-25T12:44:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7162801133",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Review at `f2f2693` (`ae552c8`, `f2f2693`): pass, A1 to A4.\n\n- A1 pass. No host horizon is left in engine/src; the only drop rule takes the lateness the program declares; activation refuses a lateness above retention; journal header and seal no longer write a horizon, and older headers still read (tests).\n- A2 pass (D1). A program that reads events without a declared lateness is refused at check, with the full diagnostic asserted for a windowed summarize and for a fold; texts match PROTOCOL 3.68.\n- A3 pass. A window is held until its end plus the declared lateness and no longer: parametrized over lateness 0, 1, 3, 10 min and four arrival orders, engine equals reference under every cut; the reference no longer falls back to a horizon.\n- A4 pass. PROTOCOL 3.68 and the gkql conformance note say it. Runs at `ae552c8` (worker) and `f2f2693` (orchestrator Release), dirty 0: 762 passed with the 2 Cosmos skips, 556 passed, no warnings. The three fewer tests are horizon tests ported to lateness or removed with the horizon itself.\n- Lab: the collector's metrics input declares 25 min, which covers the worst measured arrival (about 20 min after the minute ends); the #147 A5 replay drops 0 rows with the same state digest as before; the #142 checkpoints still compare with 0 mismatches.\n\nNon-blocking: no test pins the refusal of a lateness above retention; stale \"horizon\" wording in one current PROTOCOL section and three lab files; the checker's series message names a fold for a windowed summarize too; after a collector outage readings can arrive later than 25 min and are dropped (worth a note on #147).\n",
+      "created_at": "2026-11-25T13:09:45Z",
+      "html_url": "https://github.com/abossard/sattle/issues/169#issuecomment-7163379369",
+      "id": 7163379369,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/169",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqvh-qQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7163379369/reactions"
+      },
+      "updated_at": "2026-11-25T13:09:45Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7163379369",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Non-blocking notes of the review (https://github.com/abossard/sattle/issues/169#issuecomment-7163379369), checked at `979090a`.\n\n- Refusal of a lateness above retention: `A_lateness_beyond_the_window_retention_is_refused_at_activation` (1h window with 49h, 24h window with 72h; the full message asserted), in `3f2a7f2`.\n- Checker: a windowed summarize over a series without a lateness says \"summarizes the windows of series\", a fold still \"folds\" (`3f2a7f2`).\n- PROTOCOL: the current Windows section says \"a late retraction inside the lateness of its input\", not horizon (`979090a`). The lab files that still say horizon (`lab/README.md`, `lab/CAPTURE-FORMAT.md`, `lab/capture/eh-forward.mjs`, `lab/capture/lib/azure-metrics-poll.mjs`) are outside the engine's paths and left to the orchestrator.\n- Collector outage: note on #147 (https://github.com/abossard/sattle/issues/147#issuecomment-7164153675).\n- Changed tests: `tmp/runs/169-notes-changed.txt` (74 passed). Default run at `979090a`: Sattle.Tests 764 passed (2 Cosmos skips), Sattle.Differential 562 passed, 0 failed.\n",
+      "created_at": "2026-11-25T13:46:28Z",
+      "html_url": "https://github.com/abossard/sattle/issues/169#issuecomment-7164269387",
+      "id": 7164269387,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/169",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqwYTSw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7164269387/reactions"
+      },
+      "updated_at": "2026-11-25T13:46:28Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7164269387",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "The engine still drops carried state at a host late horizon: a windowed summarize or a fold falls back to the host horizon when its input declares no lateness (#159 conformance note, D33 on #159). Ch. 6 of the core paper chooses lateness per event input (D13 in #122). The health rebuild (#142) has no windowed or fold state of its own, so its A9 is an engine requirement and moves here.\n\nParent: #142 (its A9 moves here).\n\n## Acceptance criteria\n- [x] A1 The host late horizon is removed: no state of a windowed summarize or a fold is dropped at a host horizon.\n- [x] A2 Events get a lateness declared where a program reads them; a program that reads events without one is refused with a diagnostic, or the issue records by decision the default and why.\n- [x] A3 Carried state lasts until that lateness and no longer (test, parametrized over lateness and arrival order), and the differential reference agrees under every cut.\n- [x] A4 PROTOCOL and the gkql conformance note say it; the default test run passes, logged through `tmp/orch/run-logged.sh`.\n\n## Decisions\n- None yet.\n- D1 2026-11-25: No default lateness: a windowed summarize or fold whose events declare none is refused; rows inputs upstream of a window declare time and lateness, a series read by a fold declares lateness; a lateness beyond the retention is refused; the host late horizon and its flag go. Reason: https://github.com/abossard/sattle/issues/169#issuecomment-7161974822\n",
+    "closed_at": "2026-11-25T13:09:50Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 5,
+    "created_at": "2026-11-25T12:04:12Z",
+    "html_url": "https://github.com/abossard/sattle/issues/169",
+    "id": 6604054155,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "1d76db",
+        "default": false,
+        "description": "Engine, runtime, stores",
+        "id": 13094835961,
+        "name": "area:engine",
+        "node_id": "LA_kwDOVop0w88AAAADDINW-Q",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:engine"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABiaHeiw",
+    "number": 169,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/169/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": {
+      "category": "completed",
+      "id": 5,
+      "name": "Done"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Engine: lateness declared per event input, no host late horizon",
+    "type": null,
+    "updated_at": "2026-11-25T13:46:28Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/169",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T12:04:12Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 37248276322,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABiaHei88AAAAIrCuXYg",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37248276322"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T12:04:13Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37248278409,
+      "intent": null,
+      "label": {
+        "color": "1d76db",
+        "name": "area:engine"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiaHei88AAAAIrCufiQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37248278409"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T12:04:19Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFzILhuA",
+      "referenced_at": "2026-11-25T12:04:18Z",
+      "source": {
+        "number": 142,
+        "url": "https://github.com/abossard/sattle/issues/142"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T12:04:19Z",
+      "url": "https://github.com/abossard/sattle/issues/169#ref-issue-6532944141",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T12:04:34Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFzIO-HQ",
+      "referenced_at": "2026-11-25T12:04:33Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T12:04:34Z",
+      "url": "https://github.com/abossard/sattle/issues/169#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T12:05:12Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFzIWh5w",
+      "referenced_at": "2026-11-25T12:05:11Z",
+      "source": {
+        "number": 151,
+        "url": "https://github.com/abossard/sattle/issues/151"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T12:05:12Z",
+      "url": "https://github.com/abossard/sattle/issues/169#ref-issue-6535016454",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T12:05:48Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37248427563,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:plan"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiaHei88AAAAIrC3mKw",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37248427563"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T12:08:34Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/169#issuecomment-7161974822",
+      "id": 7161974822,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/169",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABquMQJg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7161974822/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T12:08:34Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7161974822",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T12:08:47Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37248711022,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:plan"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABiaHei88AAAAIrDI5bg",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37248711022"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T12:08:51Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37248715884,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:doing"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiaHei88AAAAIrDJMbA",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37248715884"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "ae552c87235a1298224e1a9c9b254acb71d9279e",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/ae552c87235a1298224e1a9c9b254acb71d9279e",
+      "created_at": "2026-11-25T12:34:52Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37251153977,
+      "node_id": "REFE_lADOVop0w88AAAABiaHei88AAAAIrFeAOQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37251153977"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "f2f2693ffd36534912df6fca0cb662780e60892e",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/f2f2693ffd36534912df6fca0cb662780e60892e",
+      "created_at": "2026-11-25T12:42:08Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37251844349,
+      "node_id": "REFE_lADOVop0w88AAAABiaHei88AAAAIrGII_Q",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37251844349"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T12:44:40Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/169#issuecomment-7162794318",
+      "id": 7162794318,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/169",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqu-RTg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7162794318/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T12:44:40Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7162794318",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T12:44:53Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37252111330,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:doing"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABiaHei88AAAAIrGYb4g",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37252111330"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T12:44:56Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37252117092,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:review"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiaHei88AAAAIrGYyZA",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37252117092"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T12:44:58Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/169#issuecomment-7162801133",
+      "id": 7162801133,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/169",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqu-r7Q",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7162801133/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T12:44:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7162801133",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "df416ae2547cf5cf96d695fbdca07b85a902b6f5",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/df416ae2547cf5cf96d695fbdca07b85a902b6f5",
+      "created_at": "2026-11-25T13:06:53Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37254280913,
+      "node_id": "REFE_lADOVop0w88AAAABiaHei88AAAAIrIc20Q",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37254280913"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T13:09:45Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/169#issuecomment-7163379369",
+      "id": 7163379369,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/169",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqvh-qQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7163379369/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T13:09:45Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7163379369",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T13:09:50Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37254589828,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABiaHei88AAAAIrIvthA",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37254589828"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T13:12:40Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37254871838,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:review"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABiaHei88AAAAIrJA7Hg",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37254871838"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T13:13:53Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFzV0fIg",
+      "referenced_at": "2026-11-25T13:13:51Z",
+      "source": {
+        "number": 147,
+        "url": "https://github.com/abossard/sattle/issues/147"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T13:13:53Z",
+      "url": "https://github.com/abossard/sattle/issues/169#ref-issue-6534446643",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "3f2a7f2616619464bdec7acf32868f0978a81b9c",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/3f2a7f2616619464bdec7acf32868f0978a81b9c",
+      "created_at": "2026-11-25T13:46:15Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37258291271,
+      "node_id": "REFE_lADOVop0w88AAAABiaHei88AAAAIrMRoRw",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37258291271"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "979090ab8bdaf8c220d62f2440be6e1c1af318c8",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/979090ab8bdaf8c220d62f2440be6e1c1af318c8",
+      "created_at": "2026-11-25T13:46:16Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37258292915,
+      "node_id": "REFE_lADOVop0w88AAAABiaHei88AAAAIrMRusw",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37258292915"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T13:46:28Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/169#issuecomment-7164269387",
+      "id": 7164269387,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/169",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqwYTSw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7164269387/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T13:46:28Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7164269387",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ]
+}

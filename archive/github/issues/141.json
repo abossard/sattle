@@ -1,0 +1,267 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Merged into #142: the scrubbed fixture that keeps inventory to metric joins.\n",
+      "created_at": "2026-11-24T10:47:34Z",
+      "html_url": "https://github.com/abossard/sattle/issues/141#issuecomment-7129251109",
+      "id": 7129251109,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/141",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqO-9JQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129251109/reactions"
+      },
+      "updated_at": "2026-11-24T10:47:34Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129251109",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Part of #137. Use the lab's real Azure Resource Graph and Azure Monitor recordings. Prepare the tutorial input locally using the scrub and verification pipeline.\n\n## Pass when\n\n- [ ] One command takes a real local capture and emits a verified, local-only fixture. The command rejects missing Azure inventory or metric inputs.\n- [ ] The scrubbed export retains inventory-to-metric ARM ID joins and enough ordered metric windows to trigger and recover under the lesson's two thresholds and dwell times.\n- [ ] The authoring example exposes the C# adapter boundary and the executable GKQL mapping. The resulting graph links the records with consistent IDs.\n- [ ] Replay works without Azure credentials. A runnable live path accepts new Azure Monitor metrics through the existing feed and shows the same graph being updated.\n- [ ] Verification emits counts and outcome checks without publishing identifying data or captured records.",
+    "closed_at": "2026-11-24T10:47:35Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 1,
+    "created_at": "2026-11-20T20:04:24Z",
+    "html_url": "https://github.com/abossard/sattle/issues/141",
+    "id": 6518760202,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABhIxjCg",
+    "number": 141,
+    "performed_via_github_app": {
+      "client_id": "Iv23liVemv8A9if9v0F2",
+      "created_at": "2025-02-14T01:37:05Z",
+      "description": "Bring ChatGPT and Codex to your GitHub repositories.",
+      "events": [
+        "check_run",
+        "check_suite",
+        "commit_comment",
+        "issues",
+        "issue_comment",
+        "pull_request",
+        "pull_request_review",
+        "pull_request_review_comment",
+        "pull_request_review_thread",
+        "repository",
+        "status",
+        "sub_issues"
+      ],
+      "external_url": "https://www.chatgpt.com",
+      "html_url": "https://github.com/apps/chatgpt-codex-connector",
+      "id": 1144995,
+      "name": "ChatGPT Codex Connector",
+      "node_id": "A_kwHOAOQ6Gs4AEXij",
+      "owner": {
+        "html_url": "https://github.com/openai",
+        "id": 14957082,
+        "login": "openai",
+        "node_id": "MDEyOk9yZ2FuaXphdGlvbjE0OTU3MDgy",
+        "type": "Organization"
+      },
+      "permissions": {
+        "actions": "write",
+        "checks": "read",
+        "contents": "write",
+        "emails": "read",
+        "issues": "write",
+        "metadata": "read",
+        "pull_requests": "write",
+        "statuses": "read",
+        "workflows": "write"
+      },
+      "slug": "chatgpt-codex-connector",
+      "updated_at": "2026-09-23T18:52:59Z"
+    },
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/141/reactions"
+    },
+    "state": "closed",
+    "state_reason": "not_planned",
+    "status": {
+      "category": "not_planned",
+      "id": 6,
+      "name": "Not planned"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Prepare a join-preserving scrubbed Azure tutorial fixture and metrics feed",
+    "type": null,
+    "updated_at": "2026-11-24T10:47:35Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/141",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-20T20:25:38Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFiSA_5A",
+      "referenced_at": "2026-11-20T20:25:37Z",
+      "source": {
+        "number": 137,
+        "url": "https://github.com/abossard/sattle/issues/137"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-20T20:25:38Z",
+      "url": "https://github.com/abossard/sattle/issues/141#ref-issue-6518752812",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-24T10:46:57Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFukrWJw",
+      "referenced_at": "2026-11-24T10:46:56Z",
+      "source": {
+        "number": 142,
+        "url": "https://github.com/abossard/sattle/issues/142"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-24T10:46:57Z",
+      "url": "https://github.com/abossard/sattle/issues/141#ref-issue-6532944141",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-24T10:47:34Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/141#issuecomment-7129251109",
+      "id": 7129251109,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/141",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqO-9JQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129251109/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-24T10:47:34Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129251109",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:47:36Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37118759212,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABhIxjCs8AAAAIpHNRLA",
+      "performed_via_github_app": null,
+      "state_reason": "not_planned",
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118759212"
+    }
+  ]
+}

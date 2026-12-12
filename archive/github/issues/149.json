@@ -1,0 +1,176 @@
+{
+  "comments": [],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Ask which observed entities, relationships and operations an ontology explains, and which declarations have supporting evidence. Provide a standard projection with the same output in Canvas, the CLI and downstream GKQL. Select source, graph revision, time window and role independently of the mapping rules of the ontology.\n\n**Pass/fail checks**\n\n- [ ] With an empty project ontology, inject a previously unseen in-scope entity, relationship and operation through the adapter. Each reaches the master graph and the coverage projection as unmapped. Repeat with an unrelated, non-cloud source.\n- [ ] A five-item role fixture reconciles to two mapped, one unmapped, one ambiguous and one excluded. For a single-valued role, matches to different targets are ambiguous. Two rules that agree on a target, and multiple memberships that are explicitly permitted, are valid.\n- [ ] An exclusion shows its reason, owner and effective rule revision. When you exclude an unmapped item, the scoped population and the number of evidence-supported bindings stay the same.\n- [ ] In the reverse direction, a declared step that lacks qualifying evidence is unverified. An exclusive receiver that is not compatible with the observed receiver of the same request is in conflict. A downstream participant and an ingress receiver can coexist.\n- [ ] A known-empty source shows zero eligible observations. An unavailable source shows unknown coverage for its affected scope. A sampled or filtered source reports its limits. None earns credit for unobserved items.\n- [ ] A finding shows its role, rule version and available source reference. After a correction, you can query the previous finding at its original retained revision. Canvas, CLI and downstream GKQL agree on the same revision.\n\nThe existing example-specific name mapping is covered by #143 and #145.\n",
+    "closed_at": null,
+    "closed_by": null,
+    "comments": 0,
+    "created_at": "2026-11-21T22:06:52Z",
+    "html_url": "https://github.com/abossard/sattle/issues/149",
+    "id": 6535013282,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "d4c5f9",
+        "default": false,
+        "description": "Decided to wait",
+        "id": 13094836411,
+        "name": "parked",
+        "node_id": "LA_kwDOVop0w88AAAADDINYuw",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/parked"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 7,
+      "created_at": "2026-11-16T20:07:12Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Game, exploration, storage experiments, canvas polish.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/3",
+      "id": 19597756,
+      "node_id": "MI_kwDOVop0w84BKwm8",
+      "number": 3,
+      "open_issues": 25,
+      "state": "open",
+      "title": "Later",
+      "updated_at": "2026-11-24T10:49:14Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/3"
+    },
+    "node_id": "I_kwDOVop0w88AAAABhYRjog",
+    "number": 149,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/149/reactions"
+    },
+    "state": "open",
+    "state_reason": null,
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Expose ontology gaps as a standard versioned graph in GKQL",
+    "type": null,
+    "updated_at": "2026-12-02T13:15:59Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/149",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:43:47Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37118408733,
+      "intent": null,
+      "label": {
+        "color": "d4c5f9",
+        "name": "parked"
+      },
+      "node_id": "LE_lADOVop0w88AAAABhYRjos8AAAAIpG34HQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118408733"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:43:47Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 37118409075,
+      "milestone": {
+        "title": "Later"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABhYRjos8AAAAIpG35cw",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118409075"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-24T10:46:57Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFukrWLQ",
+      "referenced_at": "2026-11-24T10:46:56Z",
+      "source": {
+        "number": 142,
+        "url": "https://github.com/abossard/sattle/issues/142"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-24T10:46:57Z",
+      "url": "https://github.com/abossard/sattle/issues/149#ref-issue-6532944141",
+      "will_close_target": false
+    }
+  ]
+}

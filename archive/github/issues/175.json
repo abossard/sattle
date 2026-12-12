@@ -1,0 +1,864 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Proof for #175, checked at `ef0eab2` (commits ab9fa32, 2de2714, 10c1f31, ef0eab2). Default Release run at `ef0eab2`: 771 + 657 passed, 0 failed (tmp/runs/175-default-2.txt, dirty 0).\n\n| id | state | evidence |\n|---|---|---|\n| A1 | proven | Policy library fold, 4,000 keys x 60 minutes, 240,000 present windows, `bench phases --census` (tmp/runs/175-a1-before.txt, dll built from main's fold before the change; tmp/runs/175-a1-after.txt at `ef0eab2`, dirty 0). Fold state 241.3 MB and 2,820,979 objects before, 85.2 MB and 247,104 objects after; of that 46 MB are the trace and transition rows (per change, unchanged). Per present window about 814 bytes before (a `Win`, one Dictionary per aggregate, a tree node, a `held` node), about 146 bytes after (1 + aggregates `Seen` entries in a per-key sorted array, slack included), no object per window. Whole live heap 304 MB to 148 MB, against 8 KB per master node of Gate 1c. Fold allocation in closes 721 MB to 382 MB (writer), proportional to the windows stepped. An aggregate with two or more distinct values in one window keeps the values beyond the first aside (one set per such window and aggregate); test `A_window_with_several_values_observes_them_after_one_leaves` (3 cases, every cut and reordered) passes. |\n| A2 | proven | `ByWindow.Find/From` (binary search) give the next event (`NextEvent`), the last state before a window (`JobOf`) and the transitions from a window (`Retract`, a merge from the found index). After the search `NextEvent` passes over held windows of weight 0 or below, which exist only while their rows cancel. Code at `ef0eab2`, Operators.cs `FoldOp`. |\n| A3 | proven | `A_policy_row_withdrawn_and_added_back_in_one_step_refolds_nothing` (2 orders): no window stepped, output unchanged, reference agrees under every cut. With the old per-row touch the same test steps 7 windows and fails (checked by reverting that line, tmp/175/mutation.txt). |\n| A4 | proven | `A_key_with_no_policy_in_force_jumps_to_its_next_event` (jumps of 30 and 2,000 windows): one look per jump, reference agrees under every cut; stepping window by window gives 30 and 2,000 and fails (reverted line). An inactive key with no policy row is not scheduled at its windows' closes (ef0eab2). |\n| A5 | proven | `Phase` {Inactive, Moving, Resting, Stopped, Dirty}, `Event`, pure `Mode.Next`; the schedule is a function of the mode (`DueWindow`); one window of a job is the calculation `StepWindow`, the job loop writes trace, rows and the fault. Test `A_key_mode_follows_its_transition_function` (12 cases). |\n| A6 | proven | `A_code_cache_finds_a_decimal_by_its_value` (5 cases, a hit allocates nothing) and the split cases of `A_withdrawn_link_splits_a_class_unless_another_path_holds_it` assert the linked ids count (no empty entries); default run at `ab9fa32` 771 + 638 passed (tmp/runs/175-a6-default.txt). |\n\nAlso: the estate bench failed at its first flow batch on renamed flows columns, fixed in 2de2714; it holds no fold state at a size this machine runs, so A1 is measured on the policy library. A pre-existing engine/reference difference found on the way is #181.\n",
+      "created_at": "2026-11-25T18:59:50Z",
+      "html_url": "https://github.com/abossard/sattle/issues/175#issuecomment-7171682078",
+      "id": 7171682078,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/175",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq3cvHg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171682078/reactions"
+      },
+      "updated_at": "2026-11-25T18:59:50Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171682078",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Review round 1 at ef0eab2. Behaviour is unchanged: no Differential world, expected value or reference test changed. `175-default-2` at ef0eab2, dirty 0, exit 0: Sattle.Tests 771 passed, Differential 657 passed, 0 failed (19 new cases).\n\n- A1: fail, on the proof only. The window cost is measured: `175-a1-after` shows about 146 B per present window and no object per window (`ByWindow<Seen>`), against 2.8 million objects before. But the criterion asks for the measurement against the Gate 1c budget, and the proof names \"8 KB per master node\" without a comparison or a verdict. From the log: fold state is 85.2 MB over 4,000 keys, about 21 KB per key. `Seen` is about 7.8 KB per key (146 B times 60 windows of look-back). The whole heap is about 37 KB per key. Fix: state the measurement next to the Gate 1c limits (10^6 within 8 GB live, 12 GB peak) and give a verdict. Say what one fold key is against one Gate 1c record or master node. If the fold is over the limit (the trace and transition rows are 46 MB of Cell[]), file the gap as an issue with a criterion.\n- A2: pass. `ByWindow<T>` is a sorted array of window starts searched by binary search. Next event, last trace entry and outputs from a window use it.\n- A3: pass. `A_policy_row_withdrawn_and_added_back_in_one_step_refolds_nothing` (2 orders) holds steps and output rows unchanged. The mutation fails it, though its log has no run header.\n- A4: pass. A key with no policy in force jumps to its next event in one counted step, and an inactive key with no policy row is not scheduled. `A_key_with_no_policy_in_force_jumps_to_its_next_event` (30 and 2000).\n- A5: pass. `Phase` is a closed enum with a pure `Mode.Next(m, e, ws)`, and every mode change goes through it. The schedule is a function of the mode, and `StepWindow` is the pure step. `A_key_mode_follows_its_transition_function` has 12 cases.\n- A6: pass. Decimal identity components are cached by value, with 0 bytes allocated on a hit. `Unlink` drops empty entries, and a test asserts it.\n\nNotes: the window could drop to about 114 B if the row weight were its own `long` stride. `pending` and `Phase.Dirty` are kept in step by hand.\n",
+      "created_at": "2026-11-25T19:03:22Z",
+      "html_url": "https://github.com/abossard/sattle/issues/175#issuecomment-7171760178",
+      "id": 7171760178,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/175",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq3hgMg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171760178/reactions"
+      },
+      "updated_at": "2026-11-25T19:03:22Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171760178",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "A1 again, against Gate 1c, checked at `ef0eab2` (no engine change since). Gate 1c: 10^6 master nodes within 8 GB live and 12 GB peak, about 8 KB per master node; at most 37 us per record.\n\n| measure | before (60 min) | after (60 min) | after, steady (6 h look-back full) |\n|---|---|---|---|\n| keys x minutes | 4,000 x 60 | 4,000 x 60 | 1,000 x 420 |\n| fold objects | 2,820,979 | 247,104 | 296,344 |\n| fold state per key | 60 KB | 21 KB | 142 KB |\n| windows per key (bytes per window) | about 49 KB (814 B) | about 8.8 KB (146 B) | 61.5 KB (168 B) |\n| states and transitions per key | 11.5 KB | 11.5 KB | 69 KB |\n| live heap per key | 76 KB | 37 KB | 229 KB |\n| us per record (writer / process) | | | 16.6 / 21.4 |\n\nLogs: tmp/runs/175-a1-before.txt (dll from main's fold before the change), tmp/runs/175-a1-after.txt and tmp/runs/175-a1-steady.txt (both `ef0eab2`, dirty 0). The capture's values change the state often, so states and transitions are near their most.\n\nVerdict:\n- What A1 asks of the window holds: a present window is a fixed 1 + aggregates entries in place, about 146 to 168 B with array slack, no object and no dictionary per aggregate (beyond the first value of an aggregate with several), down from about 814 B and 11 objects.\n- Against Gate 1c the fold is over. With one fold key per master node at the shipped 6 h of 1 minute windows, one key holds about 142 KB against 8 KB per master node, about 142 GB live at 10^6. The windows alone are 41 KB per key even at 114 B per window, because Def. 6.7 keeps every window's observation in the look-back. Time per record is within (21.4 us against 37 us).\n- The gap is a design question, filed as #182 with criteria (a design note first, then the measurement).\n",
+      "created_at": "2026-11-25T19:05:16Z",
+      "html_url": "https://github.com/abossard/sattle/issues/175#issuecomment-7171802120",
+      "id": 7171802120,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/175",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq3kECA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171802120/reactions"
+      },
+      "updated_at": "2026-11-25T19:05:16Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171802120",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Correction to the table above: on the same basis as before (fold state less the states and transitions, so per-key overhead included), the 60-minute after run is 9.8 KB per key, about 163 B per window, not 8.8 KB and 146 B (146 B is the window arrays alone). The verdict does not change.",
+      "created_at": "2026-11-25T19:05:26Z",
+      "html_url": "https://github.com/abossard/sattle/issues/175#issuecomment-7171805897",
+      "id": 7171805897,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/175",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq3kSyQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171805897/reactions"
+      },
+      "updated_at": "2026-11-25T19:05:26Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171805897",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Review round 2 of A1: pass. The proof now states the measurement next to Gate 1c and gives a verdict.\n\n- What A1 asks of the window holds. A present window is a fixed 1 + aggregates entries in place, about 146 to 168 B, with no object and no dictionary per aggregate. Before the change it was about 814 B and 11 objects. Logs `175-a1-before`, `175-a1-after` and `175-a1-steady`; the last two are at ef0eab2, dirty 0.\n- Against Gate 1c the fold is over. At the shipped 6 h look-back one key holds about 142 KB against 8 KB per master node. The cause is Def. 6.7, which keeps every window's observation in the look-back. The data structure is not the cause. The gap is filed as #182 with criteria, design first. Time is within the limit: 21.4 µs per record against 37 µs.\n\nThe orchestrator's default Release run at ef0eab2, dirty 0, exit 0: Sattle.Tests 771 passed, 2 skipped. Differential 657 passed, 0 failed. Neutrality grep: no match.\n",
+      "created_at": "2026-11-25T19:05:42Z",
+      "html_url": "https://github.com/abossard/sattle/issues/175#issuecomment-7171811644",
+      "id": 7171811644,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/175",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq3kpPA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171811644/reactions"
+      },
+      "updated_at": "2026-11-25T19:05:42Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171811644",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Non-blocking engine findings of the end-of-day review of 2026-11-25, in the fold operator and identities. Each costs work or memory that grows with the look-back or with history, not with the change (streaming rule, Gate 1c limits).\n\n## Acceptance criteria\n- [x] A1 A present window of a key costs a small fixed number of bytes, not one object and one dictionary per observe aggregate; measured against the Gate 1c budget.\n- [x] A2 Finding the next event, the last trace entry before a window and the outputs from a window are range lookups, not linear scans over the key's windows.\n- [x] A3 A policy row withdrawn and added back unchanged in one step refolds nothing.\n- [x] A4 A key with no policy in force jumps to its next event, bounded as a quiet key is, instead of stepping window by window.\n- [x] A5 A key's mode in the fold (inactive, moving, resting, stopped, dirty, scheduled) is one explicit state with a pure transition function; the step semantics are a calculation apart from scheduling and emission.\n- [x] A6 A decimal identity component is cached like integers and instants; the identity link index keeps no empty entries for ids no longer linked.\n\n## Decisions\n- None yet.\n",
+    "closed_at": "2026-11-25T19:05:46Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 5,
+    "created_at": "2026-11-25T15:55:49Z",
+    "html_url": "https://github.com/abossard/sattle/issues/175",
+    "id": 6608406342,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "1d76db",
+        "default": false,
+        "description": "Engine, runtime, stores",
+        "id": 13094835961,
+        "name": "area:engine",
+        "node_id": "LA_kwDOVop0w88AAAADDINW-Q",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:engine"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABieRHRg",
+    "number": 175,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/175/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": {
+      "category": "completed",
+      "id": 5,
+      "name": "Done"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Engine: fold and identity cost proportional to changes (review notes 2026-11-25)",
+    "type": null,
+    "updated_at": "2026-11-25T19:08:56Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/175",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T15:55:50Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 37271577185,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABieRHRs8AAAAIrY8iYQ",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37271577185"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T15:55:52Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37271579672,
+      "intent": null,
+      "label": {
+        "color": "1d76db",
+        "name": "area:engine"
+      },
+      "node_id": "LE_lADOVop0w88AAAABieRHRs8AAAAIrY8sGA",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37271579672"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T16:00:24Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFz305Bw",
+      "referenced_at": "2026-11-25T16:00:23Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T16:00:24Z",
+      "url": "https://github.com/abossard/sattle/issues/175#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T18:15:51Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37284566016,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:doing"
+      },
+      "node_id": "LE_lADOVop0w88AAAABieRHRs8AAAAIrlVUAA",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37284566016"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T18:17:26Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37284706516,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:doing"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABieRHRs8AAAAIrld41A",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37284706516"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T18:17:29Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37284711241,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:plan"
+      },
+      "node_id": "LE_lADOVop0w88AAAABieRHRs8AAAAIrleLSQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37284711241"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "ab9fa324286ad0b16d019a3ce03a2434160a55e5",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/ab9fa324286ad0b16d019a3ce03a2434160a55e5",
+      "created_at": "2026-11-25T18:22:52Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37285193714,
+      "node_id": "REFE_lADOVop0w88AAAABieRHRs8AAAAIrl7n8g",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37285193714"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T18:45:15Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF0Z2P-g",
+      "referenced_at": "2026-11-25T18:45:14Z",
+      "source": {
+        "number": 181,
+        "url": "https://github.com/abossard/sattle/issues/181"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T18:45:15Z",
+      "url": "https://github.com/abossard/sattle/issues/175#ref-issue-6611332484",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "2de271465005e5ad00135b354de275fcf74dc51c",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/2de271465005e5ad00135b354de275fcf74dc51c",
+      "created_at": "2026-11-25T18:50:06Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37287688637,
+      "node_id": "REFE_lADOVop0w88AAAABieRHRs8AAAAIroT5vQ",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37287688637"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "10c1f31cc53c08b4879f1ad24c196314f2246281",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/10c1f31cc53c08b4879f1ad24c196314f2246281",
+      "created_at": "2026-11-25T18:50:06Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37287689032,
+      "node_id": "REFE_lADOVop0w88AAAABieRHRs8AAAAIroT7SA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37287689032"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "ef0eab2007bf5b9e966ab89b9e25a12cd2845915",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/ef0eab2007bf5b9e966ab89b9e25a12cd2845915",
+      "created_at": "2026-11-25T18:59:17Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37288505163,
+      "node_id": "REFE_lADOVop0w88AAAABieRHRs8AAAAIrpFvSw",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37288505163"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T18:59:50Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/175#issuecomment-7171682078",
+      "id": 7171682078,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/175",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq3cvHg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171682078/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T18:59:50Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171682078",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T19:00:08Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37288577923,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:plan"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABieRHRs8AAAAIrpKLgw",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37288577923"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T19:00:13Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37288585191,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:review"
+      },
+      "node_id": "LE_lADOVop0w88AAAABieRHRs8AAAAIrpKn5w",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37288585191"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T19:03:22Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/175#issuecomment-7171760178",
+      "id": 7171760178,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/175",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq3hgMg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171760178/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T19:03:22Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171760178",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T19:05:06Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF0d9Luw",
+      "referenced_at": "2026-11-25T19:05:05Z",
+      "source": {
+        "number": 182,
+        "url": "https://github.com/abossard/sattle/issues/182"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T19:05:06Z",
+      "url": "https://github.com/abossard/sattle/issues/175#ref-issue-6611666333",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T19:05:16Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/175#issuecomment-7171802120",
+      "id": 7171802120,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/175",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq3kECA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171802120/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T19:05:16Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171802120",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T19:05:26Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/175#issuecomment-7171805897",
+      "id": 7171805897,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/175",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq3kSyQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171805897/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T19:05:26Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171805897",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T19:05:42Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/175#issuecomment-7171811644",
+      "id": 7171811644,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/175",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABq3kpPA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171811644/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T19:05:42Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7171811644",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T19:05:46Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37289080373,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABieRHRs8AAAAIrpo2NQ",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37289080373"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T19:08:56Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37289363146,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:review"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABieRHRs8AAAAIrp6Gyg",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37289363146"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-26T07:18:03Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF2bjRNQ",
+      "referenced_at": "2026-11-26T07:18:02Z",
+      "source": {
+        "number": 186,
+        "url": "https://github.com/abossard/sattle/issues/186"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-26T07:18:03Z",
+      "url": "https://github.com/abossard/sattle/issues/175#ref-issue-6621576521",
+      "will_close_target": false
+    }
+  ]
+}

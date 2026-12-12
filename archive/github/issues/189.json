@@ -1,0 +1,883 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Engine fixes for the high GPT findings, checked at `f105cf6`.\n\n| Finding | Commit | Regression test (engine/tests) | Harness case |\n|---|---|---|---|\n| F05 unit separator in a text | `8d29713` | `GkqlSpaceTests.A_text_with_the_unit_separator_is_retracted_as_it_was_sent` (4 cases): red before the fix (old link stays), green after | `F05_*` 2/2 green |\n| F06 live input after a rename | `2f5bf83` | `GkqlSpaceTests.A_renamed_source_feeds_the_live_input_once_activated` (3 cases, incl. a row pending at the commit): red before, green after | `F06_*` 2/2 green |\n| F10 apply before the store commits | `f105cf6` | `CommitVisibilityTests.A_commit_the_store_refuses_leaves_the_head_state_unchanged` (rejection, conflict): red before, green after | `F10_*` 2/2 green |\n\n- Default run at `f105cf6`: 819 passed, 0 failed, 2 skipped (`tmp/runs/189-default-after.txt`, dirty 0).\n- Whole GPT harness after the fixes: 6 green (F05, F06, F10), 17 red as before (F01 F02 F03 F04 F07 F08 F09 F11); `tmp/runs/189-harness-all-after.txt`.\n- Red runs: `tmp/runs/189-f05-red.txt`, `189-f06-red.txt`, `189-f10-red.txt`.\n- F06 left one case out: a rename after rows of the source were flushed is refused at activation (kept inputs carry the old source name). It needs a design choice, filed as #190 with options.\n- F10 makes the head graph and the pending identity bindings safe; operator state of the refused step is still advanced, as before (the engine throws and does not roll back).\n",
+      "created_at": "2026-11-26T23:05:08Z",
+      "html_url": "https://github.com/abossard/sattle/issues/189#issuecomment-7205240467",
+      "id": 7205240467,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/189",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrXc-kw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7205240467/reactions"
+      },
+      "updated_at": "2026-11-26T23:05:08Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7205240467",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "A4, orchestrator run of both harnesses at f105cf6 (after the fixes of GPT F05, F06, F10):\n- GPT harness: 23 cases, 6 green (F05, F06, F10, fixed), 17 red, every red case on its assertion (Assert.Equal, Contains, DoesNotContain, Null).\n- Gemini harness: 39 findings, 122 cases, all red, every one on its assertion or on the test's own failure message; no compile, setup or timeout failure.\n- Gemini F09 is the same defect as GPT F05 (unit separator) and is fixed with it.\n\nNext, without Andre's input (his ask: the most critical findings): neutrality F31; shared id pool on clone F25; silent value loss F19, F20; replay splitting a batch F24; host state changed before validation or write F16, F17; crashes F21, F23; memory never released F10, F14, F15 (as far as they need no new concept). Kept rows on a source rename: #190 D1.\n",
+      "created_at": "2026-11-27T14:19:38Z",
+      "html_url": "https://github.com/abossard/sattle/issues/189#issuecomment-7220641907",
+      "id": 7220641907,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/189",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrmJAcw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7220641907/reactions"
+      },
+      "updated_at": "2026-11-27T14:19:38Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7220641907",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "BossyCode review follow-up at `abd356f0d2d8f2f77e10335ad034b874e4b8347a` added new external proof cases for the live/recovery boundary.\n\nNew P1 owners:\n- #193: a downstream processing/store failure is retried as a source failure; a later event can be accepted and restart can fail on a divergent stored patch.\n- #193 also covers a recording callback failure after journal append, which can append the same envelope twice and double a loss count on restart (3 live, 6 recovered).\n- #190: source rename after flushed rows reproduced in memory and durable hosts; progress remapping and an unpaired commit/crash window remain.\n- #194: malformed non-empty captures disappear without a rejection.\n\nThe external harness had 13 expected-red correctness cases and one passing characterization of current retry behavior. Tracker: #203. A research-note PR will record the complete result.",
+      "created_at": "2026-11-29T18:06:48Z",
+      "html_url": "https://github.com/abossard/sattle/issues/189#issuecomment-7260221393",
+      "id": 7260221393,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/189",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABsL4v0Q",
+      "performed_via_github_app": {
+        "client_id": "Iv23ctzlsVrAf9UtZ48B",
+        "created_at": "2025-02-12T20:26:08Z",
+        "description": "",
+        "events": [],
+        "external_url": "https://github.com/features/copilot",
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 1143301,
+        "name": "Copilot SWE Agent",
+        "node_id": "A_kwHNJr_OABFyBQ",
+        "owner": {
+          "html_url": "https://github.com/github",
+          "id": 9919,
+          "login": "github",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "actions_variables": "read",
+          "administration": "read",
+          "agent_secrets": "read",
+          "agent_tasks": "write",
+          "agent_variables": "read",
+          "checks": "read",
+          "code_quality": "read",
+          "contents": "write",
+          "copilot_requests": "write",
+          "discussions": "write",
+          "environments": "write",
+          "gists": "write",
+          "issues": "write",
+          "metadata": "read",
+          "organization_agent_secrets": "read",
+          "organization_agent_variables": "read",
+          "organization_noodles": "write",
+          "packages": "read",
+          "plugin_gateway_connections": "write",
+          "pull_requests": "write",
+          "repo_secret_scanning_dismissal_requests": "write",
+          "secret_scanning_alerts": "write",
+          "secrets": "read",
+          "security_events": "write",
+          "statuses": "read",
+          "user_noodles": "write",
+          "vulnerability_alerts": "write",
+          "workflows": "write"
+        },
+        "slug": "copilot-swe-agent",
+        "updated_at": "2026-12-01T17:36:16Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7260221393/reactions"
+      },
+      "updated_at": "2026-11-29T18:06:48Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7260221393",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "## Quick visual summary of new proof paths\n\n```mermaid\nflowchart LR\n  Source[Live source] --> Journal[Journal]\n  Journal --> Process[Record, flush, process, store]\n  Process -. failure .-> Retry[Retry enters source scope]\n  Retry --> Diverge[Skipped or duplicate event]\n  Diverge --> Restart[Restart disagrees with stored state]\n\n  Rename[Source rename] --> Retained[Flushed rows keep old name]\n  Retained --> Candidate[Candidate expects new name]\n  Candidate --> Refuse[ActivationRejected]\n```\n\n**New P1 owners:** #193 covers downstream retry and recording failure. #190 owns flushed source rename, progress mapping, and crash recovery. #194 owns malformed capture input.\n\n**Proof status:** 13 external correctness cases failed on the reviewed behavior, and one current-behavior characterization passed. Tracker: #203. Full visual record: PR #204.",
+      "created_at": "2026-11-29T19:10:37Z",
+      "html_url": "https://github.com/abossard/sattle/issues/189#issuecomment-7261069760",
+      "id": 7261069760,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/189",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABsMshwA",
+      "performed_via_github_app": {
+        "client_id": "Iv23ctzlsVrAf9UtZ48B",
+        "created_at": "2025-02-12T20:26:08Z",
+        "description": "",
+        "events": [],
+        "external_url": "https://github.com/features/copilot",
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 1143301,
+        "name": "Copilot SWE Agent",
+        "node_id": "A_kwHNJr_OABFyBQ",
+        "owner": {
+          "html_url": "https://github.com/github",
+          "id": 9919,
+          "login": "github",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "actions_variables": "read",
+          "administration": "read",
+          "agent_secrets": "read",
+          "agent_tasks": "write",
+          "agent_variables": "read",
+          "checks": "read",
+          "code_quality": "read",
+          "contents": "write",
+          "copilot_requests": "write",
+          "discussions": "write",
+          "environments": "write",
+          "gists": "write",
+          "issues": "write",
+          "metadata": "read",
+          "organization_agent_secrets": "read",
+          "organization_agent_variables": "read",
+          "organization_noodles": "write",
+          "packages": "read",
+          "plugin_gateway_connections": "write",
+          "pull_requests": "write",
+          "repo_secret_scanning_dismissal_requests": "write",
+          "secret_scanning_alerts": "write",
+          "secrets": "read",
+          "security_events": "write",
+          "statuses": "read",
+          "user_noodles": "write",
+          "vulnerability_alerts": "write",
+          "workflows": "write"
+        },
+        "slug": "copilot-swe-agent",
+        "updated_at": "2026-12-01T17:36:16Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7261069760/reactions"
+      },
+      "updated_at": "2026-11-29T19:10:37Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7261069760",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Asked by Andre on 2026-11-26: a deep code review of the engine in ten aspects by two outside reviewers (Copilot CLI: GPT 6.2 SOL and Gemini 4 Carbon). Every finding comes with a test that proves it exists. The implementation does not change. The result is a test harness outside the default run.\n\nCriteria\n- [ ] A1 Ten aspects are reviewed, five for each reviewer. Each aspect has its findings, or a note that it found none.\n- [ ] A2 Every finding has a parametrized xunit test in the harness that fails today because of the finding (the test states the correct behaviour). The test names the finding, its aspect, file and line. Findings without a failing test are listed apart as unproven.\n- [ ] A3 No file under engine/src, engine/definitions or engine/tests changes. The harness lives outside the default run and builds with its own artifacts path.\n- [ ] A4 The orchestrator runs the harness once and records for each test red or green with the reason. A red test that fails for another reason (compile, setup) is not proof.\n- [ ] A5 A ranked list of proven findings is on this issue, with a recommendation for each finding (fix, follow-up issue, or drop).\n",
+    "closed_at": null,
+    "closed_by": null,
+    "comments": 4,
+    "created_at": "2026-11-26T21:54:43Z",
+    "html_url": "https://github.com/abossard/sattle/issues/189",
+    "id": 6635716614,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "1d76db",
+        "default": false,
+        "description": "Engine, runtime, stores",
+        "id": 13094835961,
+        "name": "area:engine",
+        "node_id": "LA_kwDOVop0w88AAAADDINW-Q",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:engine"
+      },
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "ededed",
+        "default": false,
+        "description": "",
+        "id": 13207129089,
+        "name": "board:review",
+        "node_id": "LA_kwDOVop0w88AAAADEzTMAQ",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/board:review"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABi4UABg",
+    "number": 189,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/189/reactions"
+    },
+    "state": "open",
+    "state_reason": null,
+    "status": {
+      "category": "backlog",
+      "id": 2,
+      "name": "Backlog"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Engine review in ten aspects by two outside reviewers, every finding proven by a test",
+    "type": null,
+    "updated_at": "2026-12-02T13:15:23Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/189",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T21:54:43Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 37413516580,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABi4UABs8AAAAItgT1JA",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37413516580"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T21:54:44Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37413517842,
+      "intent": null,
+      "label": {
+        "color": "1d76db",
+        "name": "area:engine"
+      },
+      "node_id": "LE_lADOVop0w88AAAABi4UABs8AAAAItgT6Eg",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37413517842"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-26T22:47:20Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF5GgkGQ",
+      "referenced_at": "2026-11-26T22:47:18Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-26T22:47:20Z",
+      "url": "https://github.com/abossard/sattle/issues/189#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T22:52:02Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37416876585,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:doing"
+      },
+      "node_id": "LE_lADOVop0w88AAAABi4UABs8AAAAItjg6KQ",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37416876585"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "8d29713bf967362fd90ea34a71372973bdb96051",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/8d29713bf967362fd90ea34a71372973bdb96051",
+      "created_at": "2026-11-26T22:53:28Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37416950058,
+      "node_id": "REFE_lADOVop0w88AAAABi4UABs8AAAAItjlZKg",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37416950058"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "2f5bf83526994fdd606141f8beb47ddf9e95fad4",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/2f5bf83526994fdd606141f8beb47ddf9e95fad4",
+      "created_at": "2026-11-26T22:59:07Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37417253333,
+      "node_id": "REFE_lADOVop0w88AAAABi4UABs8AAAAItj351Q",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37417253333"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "f105cf6e49b2d4e3dd94ed0f4de0a4e73a679a90",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/f105cf6e49b2d4e3dd94ed0f4de0a4e73a679a90",
+      "created_at": "2026-11-26T23:04:02Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37417512896,
+      "node_id": "REFE_lADOVop0w88AAAABi4UABs8AAAAItkHvwA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37417512896"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-26T23:04:57Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF5JF7Ug",
+      "referenced_at": "2026-11-26T23:04:56Z",
+      "source": {
+        "number": 190,
+        "url": "https://github.com/abossard/sattle/issues/190"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-26T23:04:57Z",
+      "url": "https://github.com/abossard/sattle/issues/189#ref-issue-6636525394",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-26T23:05:08Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/189#issuecomment-7205240467",
+      "id": 7205240467,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/189",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrXc-kw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7205240467/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-26T23:05:08Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7205240467",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T23:05:22Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37417585511,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:doing"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABi4UABs8AAAAItkMLZw",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37417585511"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-26T23:05:26Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37417588611,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:review"
+      },
+      "node_id": "LE_lADOVop0w88AAAABi4UABs8AAAAItkMXgw",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37417588611"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-27T14:19:38Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/189#issuecomment-7220641907",
+      "id": 7220641907,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/189",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABrmJAcw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7220641907/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-27T14:19:38Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7220641907",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-29T18:06:48Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/189#issuecomment-7260221393",
+      "id": 7260221393,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/189",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABsL4v0Q",
+      "performed_via_github_app": {
+        "client_id": "Iv23ctzlsVrAf9UtZ48B",
+        "created_at": "2025-02-12T20:26:08Z",
+        "description": "",
+        "events": [],
+        "external_url": "https://github.com/features/copilot",
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 1143301,
+        "name": "Copilot SWE Agent",
+        "node_id": "A_kwHNJr_OABFyBQ",
+        "owner": {
+          "html_url": "https://github.com/github",
+          "id": 9919,
+          "login": "github",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "actions_variables": "read",
+          "administration": "read",
+          "agent_secrets": "read",
+          "agent_tasks": "write",
+          "agent_variables": "read",
+          "checks": "read",
+          "code_quality": "read",
+          "contents": "write",
+          "copilot_requests": "write",
+          "discussions": "write",
+          "environments": "write",
+          "gists": "write",
+          "issues": "write",
+          "metadata": "read",
+          "organization_agent_secrets": "read",
+          "organization_agent_variables": "read",
+          "organization_noodles": "write",
+          "packages": "read",
+          "plugin_gateway_connections": "write",
+          "pull_requests": "write",
+          "repo_secret_scanning_dismissal_requests": "write",
+          "secret_scanning_alerts": "write",
+          "secrets": "read",
+          "security_events": "write",
+          "statuses": "read",
+          "user_noodles": "write",
+          "vulnerability_alerts": "write",
+          "workflows": "write"
+        },
+        "slug": "copilot-swe-agent",
+        "updated_at": "2026-12-01T17:36:16Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7260221393/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-29T18:06:48Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7260221393",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-29T19:10:37Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/189#issuecomment-7261069760",
+      "id": 7261069760,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/189",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABsMshwA",
+      "performed_via_github_app": {
+        "client_id": "Iv23ctzlsVrAf9UtZ48B",
+        "created_at": "2025-02-12T20:26:08Z",
+        "description": "",
+        "events": [],
+        "external_url": "https://github.com/features/copilot",
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 1143301,
+        "name": "Copilot SWE Agent",
+        "node_id": "A_kwHNJr_OABFyBQ",
+        "owner": {
+          "html_url": "https://github.com/github",
+          "id": 9919,
+          "login": "github",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "actions_variables": "read",
+          "administration": "read",
+          "agent_secrets": "read",
+          "agent_tasks": "write",
+          "agent_variables": "read",
+          "checks": "read",
+          "code_quality": "read",
+          "contents": "write",
+          "copilot_requests": "write",
+          "discussions": "write",
+          "environments": "write",
+          "gists": "write",
+          "issues": "write",
+          "metadata": "read",
+          "organization_agent_secrets": "read",
+          "organization_agent_variables": "read",
+          "organization_noodles": "write",
+          "packages": "read",
+          "plugin_gateway_connections": "write",
+          "pull_requests": "write",
+          "repo_secret_scanning_dismissal_requests": "write",
+          "secret_scanning_alerts": "write",
+          "secrets": "read",
+          "security_events": "write",
+          "statuses": "read",
+          "user_noodles": "write",
+          "vulnerability_alerts": "write",
+          "workflows": "write"
+        },
+        "slug": "copilot-swe-agent",
+        "updated_at": "2026-12-01T17:36:16Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7261069760/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-29T19:10:37Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7261069760",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-30T16:23:17Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGFjoJ2Q",
+      "referenced_at": "2026-11-30T16:23:16Z",
+      "source": {
+        "number": 204,
+        "url": "https://github.com/abossard/sattle/pull/204"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-30T16:23:17Z",
+      "url": "https://github.com/abossard/sattle/issues/189#ref-pullrequest-6682371248",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-12-02T13:36:08Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGOX_u5g",
+      "referenced_at": "2026-12-02T13:36:07Z",
+      "source": {
+        "number": 211,
+        "url": "https://github.com/abossard/sattle/issues/211"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-12-02T13:36:08Z",
+      "url": "https://github.com/abossard/sattle/issues/189#ref-issue-6746050569",
+      "will_close_target": false
+    }
+  ]
+}

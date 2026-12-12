@@ -1,0 +1,685 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "## A1: the names, chosen before the rename\n\nTwo words, one each (D3): **events** come in, **windows** are kept.\n\n- An **event property**: a property whose values arrive as events and are combined per window. The other kind stays graph data.\n- A **window**: the combined value of one element, one property and one window start. The store, the port, the wire and retention speak of windows.\n\n| was | becomes |\n|---|---|\n| property role `telemetry` (kernel `PropertyType.role`, ontology `role`) | `events` (beside `graphData`) |\n| module field `\"telemetry\": {temporality, combine, period}` | `\"events\": {...}` |\n| `ITelemetryStore`, `InMemoryTelemetryStore`, \"telemetry port\" | `IWindowStore`, `InMemoryWindowStore`, \"window port\" |\n| `EngineOptions.TelemetryFactory`, `TelemetryRetentionNs` | `WindowStoreFactory`, `WindowRetentionNs` |\n| `Engine.Telemetry`, `TelemetryPosition`, `MoveTelemetry`, `FlushTelemetry` | `Windows`, `WindowPosition`, `MoveWindows`, `FlushWindows` |\n| `TelemetryBatch` (C# and wire shape), `TelemetryBatches` | `WindowBatch`, `WindowBatches` |\n| `Support.TelemetryKinds`, palette `role: \"telemetry\"`, palette flag `telemetry` | `WindowKinds`, `role: \"windows\"`, flag `windows` |\n| `Rows.Telemetry`, `TSet.Telemetry`, `telemetryInput` | `Windows`, `Events`, `windowInput` |\n| draft check schema column `role: \"telemetry\"` (beside `\"data\"`) | `role: \"events\"` |\n| diagnostics `TelemetryInGraph`, `TelemetryNotEditable` | `EventsInGraph`, `EventsNotEditable` |\n| `TelemetryKeyCheck` | `WindowKeyCheck` |\n| `GET /graphs/{g}/telemetry` | `GET /graphs/{g}/windows` |\n| WebSocket `{\"type\": \"telemetry\"}`, subscribe `\"telemetry\": false` | `{\"type\": \"windows\"}`, `\"windows\": false` |\n| draft preview `include: [\"telemetry\"]`, result `telemetry`, count `telemetryWindows` | `windows`, `windows`, `windows` |\n| replay output `NAME.telemetry.ndjson` | `NAME.windows.ndjson` |\n| prose \"telemetry property\", \"telemetry window\" | \"event property\", \"window\" |\n\nStored data (A2): the gkql module reader refuses unknown fields, so a journal or seal whose header holds module text with `\"telemetry\"` is refused at load and names the field. No alias (one cut, as D2). The PROTOCOL entry says so; such a space is replayed from its capture with the current definitions.\n\nPROTOCOL: the current sections use the new names. The version entries before this one record what the wire was then and keep their words; the new entry maps each old name to the new one.\n",
+      "created_at": "2026-11-25T09:09:48Z",
+      "html_url": "https://github.com/abossard/sattle/issues/166#issuecomment-7157958441",
+      "id": 7157958441,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/166",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqqXHKQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7157958441/reactions"
+      },
+      "updated_at": "2026-11-25T09:09:48Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7157958441",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "PROTOCOL has current sections (Conventions to Input modes, v3 sections) and version entries (Version 3.1 onward). A version entry records what the wire was at that version; rewriting its words would make it false (a client of 3.22 did receive `type: telemetry`). So the current sections and every term a client uses today say events and windows, the new version entry maps each old name to its new one, and older version entries keep their words. The neutrality guard (A4) scans the core sources, where no old name stays.\n",
+      "created_at": "2026-11-25T09:10:16Z",
+      "html_url": "https://github.com/abossard/sattle/issues/166#issuecomment-7157969213",
+      "id": 7157969213,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/166",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqqXxPQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7157969213/reactions"
+      },
+      "updated_at": "2026-11-25T09:10:16Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7157969213",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "## Proof, checked at `d4a9fe5`\n\n| id | state | evidence |\n|---|---|---|\n| A1 | proven | Names chosen and posted first: https://github.com/abossard/sattle/issues/166#issuecomment-7157958441. At `d4a9fe5` no type, member, file or folder in `engine/src`, `engine/tests`, `engine/definitions`, `engine/tutorial` or `engine/experiments` says telemetry (the folders `X4-window-blocks` and the world `two-groups-by-two-keys-of-one-class-one-event-property` are renamed). PROTOCOL's current sections say events and windows; version entries before 3.66 keep their words (D1 on this issue). README, PERF and `docs/gkql-conformance.md` are renamed too. |\n| A2 | proven | PROTOCOL \"Version 3.66: events and windows, not telemetry (#166)\" lists every changed wire name old to new. Stored data: a journal or seal from before is refused (module reader: `Syntax` on the field `telemetry`; seal: other kernel digest), no alias, replay from the capture. Test row `a property written before #166 (field telemetry) is refused` in `Faulty_definitions_report_typed_errors_with_positions`, passed in the run below. |\n| A3 | proven | `tmp/runs/166-default.txt` (run-logged, head `d4a9fe5`, dirty 0): build 0 warnings, 0 errors; Sattle.Tests 765 passed, 2 skipped (the two Cosmos store cases, skipped before too); Sattle.Differential 518 passed. No all.runsettings, Slow or scenario run (D30). |\n| A4 | proven | `NeutralityTests.DomainWord` gains `[Tt]elemetry`; planted cases `interface ITelemetryStore { }` and `// the telemetry of the step` are found; `A_core_assembly_names_no_domain` passes on all four core assemblies in the run above. No allowlist entry. |\n\nWire names that change (canvas reads them; list for the client change):\n- WebSocket `{\"type\": \"telemetry\"}` is `{\"type\": \"windows\"}` (`canvas/src/source/engine-protocol.ts`, `engine.ts`, `workspace.ts`, `simulated.ts`, tests).\n- Property `role` `telemetry` is `events` in ontology documents (`core/catalog.ts`, `core/wire-types.ts`, `source/types.ts`, `examples/synthetic-estate/synth.ts`).\n- `GET /graphs/{g}/telemetry` is `GET /graphs/{g}/windows`.\n- `replay --out` file `NAME.telemetry.ndjson` is `NAME.windows.ndjson` (`source/static.ts` derives the name from `meters`).\n- Palette operator `role` `telemetry` is `windows`, its flag `telemetry` is `windows` (`editor/palette.ts` `ROLE_ORDER`).\n- Draft preview `include`/result `telemetry` and count `telemetryWindows` are `windows` (`editor/service.ts`); draft check column `role` `telemetry` is `events`.\n- Codes `TelemetryNotEditable`, `TelemetryInGraph` are `EventsNotEditable`, `EventsInGraph`.\n\nOutside my paths, still saying telemetry: the paper file `paper/ch07-telemetry-plane.md` (linked from `engine/standard/README.md`), `paper/research/04-compute-and-memory-efficiency.md` naming `X4-telemetry-blocks` (now `X4-window-blocks`), and `scripts/health-mirror.sh verify-telemetry`, which runs a lab use-case script.\n\nCommit: `d4a9fe5` Engine: time series are events and windows, not telemetry.\n",
+      "created_at": "2026-11-25T09:32:07Z",
+      "html_url": "https://github.com/abossard/sattle/issues/166#issuecomment-7158460447",
+      "id": 7158460447,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/166",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqq1wHw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7158460447/reactions"
+      },
+      "updated_at": "2026-11-25T09:32:07Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7158460447",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Review at `2bfae10` (the only #166 commit is `d4a9fe5`; nothing after it touches the renamed paths): pass.\n\n- A1 pass. Names posted before the rename. `telemetry` remains in engine/ and docs only in PROTOCOL version entries (3.66 maps old to new, older entries unchanged), the planted guard cases, the A2 refusal test row, and one link to an old paper file name. No file name says telemetry; the neutrality grep on engine/src gives 0 lines.\n- A2 pass. PROTOCOL Version 3.66 lists every changed wire name old to new and says why stored data from before does not load (unknown field refused, no alias, replay from the capture); the test row expects a `Syntax` error with file and line.\n- A3 pass. Worker run at `d4a9fe5`, dirty 0: 0 warnings, 765 and 518 passed, 2 Cosmos skips as before. Orchestrator default Release run: `tmp/runs/orch-release-166.txt` at `2bfae10`, dirty 0, Release build with no warning line, 765 passed with 2 Cosmos skips and 518 passed, exit 0.\n- A4 pass. The guard word list gains telemetry, planted cases are found, no allowlist entry.\n\nFollow-ups outside this issue: the Canvas client on the new names is #167. The architecture-review evidence anchors and the research note still name the old store type; they were already partly stale.\n",
+      "created_at": "2026-11-25T09:35:21Z",
+      "html_url": "https://github.com/abossard/sattle/issues/166#issuecomment-7158534063",
+      "id": 7158534063,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/166",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqq6Prw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7158534063/reactions"
+      },
+      "updated_at": "2026-11-25T09:35:21Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7158534063",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "The core keeps time series (D3 in #122), but calls them telemetry: `ITelemetryStore`, the telemetry port and about 110 uses in `engine/src`, plus PROTOCOL. Telemetry names a domain (observability). D3 asks for a neutral name: events and windows.\n\nParent: #7 (its A9 moves here by D28 in #122).\n\n## Acceptance criteria\n- [x] A1 No type, member, file or PROTOCOL term in the engine is called telemetry; the store, port and records use the neutral names (events, windows), chosen once and listed on this issue before the rename.\n- [x] A2 Wire fields that change are listed in a PROTOCOL entry; stored data written before the rename still loads, or the entry says why not.\n- [x] A3 The build has 0 warnings and the default test run passes, logged through `tmp/orch/run-logged.sh`.\n- [x] A4 The neutrality guard (from #144) gains the word telemetry, with no allowlist entry.\n\n## Decisions\n- D1 2026-11-25: PROTOCOL version entries before the rename keep their words (history); current sections and the new entry use events and windows, the new entry maps old to new Reason: https://github.com/abossard/sattle/issues/166#issuecomment-7157969213\n",
+    "closed_at": "2026-11-25T09:35:26Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 4,
+    "created_at": "2026-11-25T08:47:28Z",
+    "html_url": "https://github.com/abossard/sattle/issues/166",
+    "id": 6600653002,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "1d76db",
+        "default": false,
+        "description": "Engine, runtime, stores",
+        "id": 13094835961,
+        "name": "area:engine",
+        "node_id": "LA_kwDOVop0w88AAAADDINW-Q",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:engine"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABiW34yg",
+    "number": 166,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/166/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": {
+      "category": "completed",
+      "id": 5,
+      "name": "Done"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Engine naming: time series are events and windows, not telemetry",
+    "type": null,
+    "updated_at": "2026-11-25T09:36:21Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/166",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T08:47:28Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 37229912499,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABiW34ys8AAAAIqxNhsw",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37229912499"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T08:47:29Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37229914780,
+      "intent": null,
+      "label": {
+        "color": "1d76db",
+        "name": "area:engine"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiW34ys8AAAAIqxNqnA",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37229914780"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T08:47:34Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFyiaitQ",
+      "referenced_at": "2026-11-25T08:47:33Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T08:47:34Z",
+      "url": "https://github.com/abossard/sattle/issues/166#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T08:47:42Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFyicLJQ",
+      "referenced_at": "2026-11-25T08:47:41Z",
+      "source": {
+        "number": 7,
+        "url": "https://github.com/abossard/sattle/issues/7"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T08:47:42Z",
+      "url": "https://github.com/abossard/sattle/issues/166#ref-issue-6410118972",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T09:09:48Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/166#issuecomment-7157958441",
+      "id": 7157958441,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/166",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqqXHKQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7157958441/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T09:09:48Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7157958441",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T09:10:05Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37231939846,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:doing"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiW34ys8AAAAIqzJRBg",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37231939846"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T09:10:16Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/166#issuecomment-7157969213",
+      "id": 7157969213,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/166",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqqXxPQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7157969213/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T09:10:16Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7157969213",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "d4a9fe5ecd5a5ac2ad70e93fe42671e25cfa48f2",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/d4a9fe5ecd5a5ac2ad70e93fe42671e25cfa48f2",
+      "created_at": "2026-11-25T09:28:20Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37233706238,
+      "node_id": "REFE_lADOVop0w88AAAABiW34ys8AAAAIq01E_g",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37233706238"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T09:32:07Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/166#issuecomment-7158460447",
+      "id": 7158460447,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/166",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqq1wHw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7158460447/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T09:32:07Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7158460447",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T09:32:15Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37234062549,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:doing"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABiW34ys8AAAAIq1K01Q",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37234062549"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T09:32:19Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37234068818,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:review"
+      },
+      "node_id": "LE_lADOVop0w88AAAABiW34ys8AAAAIq1LNUg",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37234068818"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T09:33:48Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFyrYyWg",
+      "referenced_at": "2026-11-25T09:33:47Z",
+      "source": {
+        "number": 167,
+        "url": "https://github.com/abossard/sattle/issues/167"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T09:33:48Z",
+      "url": "https://github.com/abossard/sattle/issues/166#ref-issue-6601437272",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-25T09:35:21Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/166#issuecomment-7158534063",
+      "id": 7158534063,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/166",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqq6Prw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7158534063/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-25T09:35:21Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7158534063",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T09:35:26Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37234355122,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABiW34ys8AAAAIq1crsg",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37234355122"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-25T09:36:21Z",
+      "event": "unlabeled",
+      "graphql_actor": "abossard",
+      "id": 37234440351,
+      "intent": null,
+      "label": {
+        "color": "ededed",
+        "name": "board:review"
+      },
+      "node_id": "UNLE_lADOVop0w88AAAABiW34ys8AAAAIq1h4nw",
+      "performed_via_github_app": null,
+      "typename": "UnlabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37234440351"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-25T09:38:18Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFysPuCA",
+      "referenced_at": "2026-11-25T09:38:17Z",
+      "source": {
+        "number": 151,
+        "url": "https://github.com/abossard/sattle/issues/151"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-25T09:38:18Z",
+      "url": "https://github.com/abossard/sattle/issues/166#ref-issue-6535016454",
+      "will_close_target": false
+    }
+  ]
+}

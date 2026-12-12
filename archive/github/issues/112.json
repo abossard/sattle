@@ -1,0 +1,453 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "## #112: delivered as `tmp/fix-102/issue-112.patch` (on 1b89b48, applies on ab54b93)\n\nEach item is fixed with a test, apart from the fourth, which I accept with a reason. Every new test below fails on 1b89b48 without the fix (6 checks fail, run on a copy that reads the holder set by reflection). The writer test can't run there, because a writer could not be disposed before.\n\n**1. Holders that never release**\n- `EngineInput.Derive` now releases in a `finally`. This covers the input in hand when the reader stops, the inputs derived but not handed out yet (also the rest of a list already taken from the collector, which a first version missed), and the pending rows of the re-derived live run (`Replay.DropPending`). So a preview that stops at `maxRows`, a definition commit over a journal whose live rows are not flushed, and a throw inside `Reactivate` (its `foreach` disposes the reader) all leave nothing registered.\n- `RowWriter` is `IDisposable`. Disposing it drops the rows not built and releases them. The two lens writers in `Edits.cs` are `using`, so a throw in `WriteRow` after `Begin` releases.\n- Tests:\n  - `A_preview_of_a_live_space_leaves_nothing_holding_the_interner`: a durable live space on the estate whose last three envelopes are not flushed, previewed with `maxRows` 5 and complete. After the live flush, nothing holds the interner. Before the fix both cases still held a batch.\n  - `A_writer_left_behind_by_a_failure_releases_the_interner_when_disposed`.\n\n**2. The escape set**\n- I derived it from the column types instead of asserting it. `Layout.Of` marks every column whose type is not a number (Integer, Decimal, Boolean, Instant) as holding codes. Today that adds Rel, List and Null columns. A relationship column from a Match holds an interned id, so it was a code column that the old set left out. A type added later is escaped unless someone declares it a number.\n- Test: `Every_column_type_that_is_not_a_number_is_escaped`, over every `Tag`. Before the fix it failed for Rel, List and Null.\n\n**3. `MintYoung`**\n- Reset in a `finally` in `Engine.Execute`.\n- Test: `A_step_that_throws_in_a_stateless_operator_leaves_no_young_minting_behind`. A batch without the columns the Map reads makes the step throw inside the Map. Before the fix the interner was left minting young.\n\n**4. A text computed inside a stateful operator is interned old.** Accepted. The rows a stateful operator receives are in its state, and what it computes from them is a key or value it keeps. Making those texts young would need every stateful operator to say what it stores, which is the per-holder bookkeeping rejected in #41. It costs memory only, and belongs with the shared row primitive.\n\n**5. Code numbers depend on the cut**\n- Stated in the `Interner` summary: which number a text gets depends on where the input was cut into steps, and no result may depend on code numbers. Codes are compared for equality, and an order by code is an order of convenience that no output shows.\n- New differential world, \"traverse over items a where thins\": items pass `extend tag = strcat(k, \"-\", g) | where n > 2`, and a view traverses up to two edges and walks its starts in code order. It runs in every differential test (every cut, rows reordered, seal and restore), and agrees with the reference.\n- Test: `Code_numbers_depend_on_the_cut_where_a_where_drops_rows`. On the default seeds, the text-to-number map differs between one row per batch and the largest batches. So an output that leaked code order would show up as a mismatch in that world.\n\n**Runs (on 1b89b48 with the patch)**\n- Digests unchanged: estate `32bcad1f…a422`, `lab/fixtures` `4a1560a5…ffd0`, 20261110T105738Z `de8fe8a8…4520`, 20261110T140542Z `bd7dd356…cb13`. The census `interner` row on 140542Z is still 19.3 MB.\n- Default run, with the lab fixtures: Sattle.Tests 704 passed and 2 skipped (Cosmos), Differential 292, KQL tests 235, X12 17.\n- Slow: SealTests, RestartTests, RestartSmokeTests, LiveResumeTests and InternerTests, 86 of 86.\n- The patch also applies and builds on ab54b93, which since then changed only the CLI bench. InternerTests and EngineTests pass there (23), and so do KnownDefectTests and the new world (9).\n",
+      "created_at": "2026-11-17T14:34:26Z",
+      "html_url": "https://github.com/abossard/sattle/issues/112#issuecomment-6951078358",
+      "id": 6951078358,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/112",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnlEJ1g",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6951078358/reactions"
+      },
+      "updated_at": "2026-11-17T14:34:26Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6951078358",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Committed as decc2f0 and pushed. Clean clone of ab54b93 with the patch: 0 warnings; Differential 292 of 292; X12 16 of 16; KQL 235 of 235; Sattle.Tests 700 passed, 8 skipped; all four digests unchanged; canvas tsc clean and npm test 1179 of 1179 against this engine (preview rows now show relationship columns as ids).\n",
+      "created_at": "2026-11-17T14:47:26Z",
+      "html_url": "https://github.com/abossard/sattle/issues/112#issuecomment-6951418310",
+      "id": 6951418310,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/112",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnlY5xg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6951418310/reactions"
+      },
+      "updated_at": "2026-11-17T14:47:26Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6951418310",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Follow-ups from the safety review of the interner nursery (#41). No corruption path was found; these are leaks of the freeing and one future trap.\n\n- [ ] Holders that never release switch freeing off until restart: a preview Reactivate stopping at maxRows leaves the next derived batch built but not ingested; Derive never flushes its re-derived live writer, so a definition commit with pending live rows leaves it registered; a throw in Reactivate or in WriteRow after Begin. Release in finally, or hold weakly.\n- [ ] Escape trusts Layout.Interned (Text and Ent columns). A future operator that carries young text codes in a Rel or List column would be a real corruption path: assert it in Debug, or derive the set from the column types.\n- [ ] MintYoung is not reset in a finally (harmless today).\n- [ ] VText inside a stateful operator after a where interns dropped rows' texts as old (memory only).\n- [ ] Code numbers now depend on chunking (smallest-first reuse); outputs depend only on texts today. State it, and keep a differential world that would catch an order that leaks code numbers.\n\nDone when: each box is fixed with a test or stated as accepted with the reason.\n",
+    "closed_at": "2026-11-17T14:47:28Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 2,
+    "created_at": "2026-11-17T13:39:46Z",
+    "html_url": "https://github.com/abossard/sattle/issues/112",
+    "id": 6445839117,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABgDOzDQ",
+    "number": 112,
+    "parent_issue_url": "https://api.github.com/repos/abossard/sattle/issues/3",
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/112/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Interner nursery: release leaks and the escape-set guard",
+    "type": null,
+    "updated_at": "2026-11-17T14:47:28Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/112",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": {
+      "id": "I_kwDOVop0w88AAAABfhKfXw",
+      "number": 3,
+      "url": "https://github.com/abossard/sattle/issues/3"
+    },
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T13:39:46Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 36410347952,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABgDOzDc8AAAAIejnRsA",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36410347952"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T13:39:49Z",
+      "event": "parent_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36410355016,
+      "node_id": "PIAE_lADOVop0w88AAAABgDOzDc8AAAAIejntSA",
+      "parent_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 3,
+        "state": "closed",
+        "state_reason": "not_planned",
+        "title": "Efficient engine core: compute and memory"
+      },
+      "performed_via_github_app": null,
+      "typename": "ParentIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36410355016"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T13:39:51Z",
+      "event": "added_to_project_v2",
+      "graphql_actor": "github-project-automation",
+      "id": 36410358081,
+      "node_id": "ATPVTE_lADOVop0w88AAAABgDOzDc8AAAAIejn5QQ",
+      "performed_via_github_app": null,
+      "typename": "AddedToProjectV2Event",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36410358081",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T13:39:52Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36410362488,
+      "node_id": "PVTISC_lADOVop0w88AAAABgDOzDc8AAAAIejoKeA",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36410362488",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T13:39:53Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFUU2_uQ",
+      "referenced_at": "2026-11-17T13:39:52Z",
+      "source": {
+        "number": 41,
+        "url": "https://github.com/abossard/sattle/issues/41"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T13:39:53Z",
+      "url": "https://github.com/abossard/sattle/issues/112#ref-issue-6410153045",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T14:13:45Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFUbv2Og",
+      "referenced_at": "2026-11-17T14:13:44Z",
+      "source": {
+        "number": 49,
+        "url": "https://github.com/abossard/sattle/issues/49"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T14:13:45Z",
+      "url": "https://github.com/abossard/sattle/issues/112#ref-issue-6410158366",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T14:34:26Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/112#issuecomment-6951078358",
+      "id": 6951078358,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/112",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnlEJ1g",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6951078358/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T14:34:26Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6951078358",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "decc2f01c453b3c87bbaa7d558272ec3e8d69082",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/decc2f01c453b3c87bbaa7d558272ec3e8d69082",
+      "created_at": "2026-11-17T14:47:24Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36417645058,
+      "node_id": "REFE_lADOVop0w88AAAABgDOzDc8AAAAIeqkqAg",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36417645058"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T14:47:26Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/112#issuecomment-6951418310",
+      "id": 6951418310,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/112",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnlY5xg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6951418310/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T14:47:26Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6951418310",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T14:47:28Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 36417652152,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABgDOzDc8AAAAIeqlFuA",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36417652152"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T14:47:29Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36417656098,
+      "node_id": "PVTISC_lADOVop0w88AAAABgDOzDc8AAAAIeqlVIg",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36417656098",
+      "was_automated": false
+    }
+  ]
+}

@@ -1,0 +1,905 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "From #108 (measured on the estate and capture 140542Z): engine ingest allocates about 1.9 MB per Kubernetes record at scale, and the live path parses each envelope four times. Both belong here: one parse per record, straight into rows, allocation in proportion to the record.\n",
+      "created_at": "2026-11-17T09:51:43Z",
+      "html_url": "https://github.com/abossard/sattle/issues/45#issuecomment-6944600277",
+      "id": 6944600277,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/45",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABne4w1Q",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6944600277/reactions"
+      },
+      "updated_at": "2026-11-17T09:51:43Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6944600277",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "## Theory note: one parse per record, straight into rows\n\n### Where the 1.9 MB comes from\nNot from reading or the adapters. On the synthetic capture of #108 (8,000 Kubernetes records, `tmp/issue-108/r2-fix-phases-scale-1.txt`):\n\n| phase | B per record |\n|---|---|\n| read and parse the capture | 2,633 |\n| adapters | 4,966 |\n| engine ingest | 1,903,530 |\n\nOf the 15.2 GB of ingest, `TraverseOp` allocates 8.6 GB and `JoinOp` 3.3 GB, almost all in the graph `healthTree` (8.1 s of 11.2 s). That is the operators making paths and keys per row on a namespace of 100 Services and 100 Deployments: #110 / #3 / #49, not this issue. This issue takes the part that is reading.\n\n### Where reading costs today (capture 20261110T140542Z, 160,300 records)\n- Read and parse: 28.3 KB and about 19 µs per record, 29 % of the replay. Each line becomes a UTF-16 string (2 B per byte), `JsonDocument.Parse(string)` copies it to UTF-8 and builds its token table in rented arrays, and the document is never disposed, so both go to the GC instead of back to the pool.\n- Adapters: 10.0 KB per record. Every field is read with `GetString` (a string per field, interned and dropped), `J.Path` takes `params string[]` (an array per lookup), Hubble builds `to + \"_names\"` per flow, AKS audit unescapes `properties.log` into a string of about 100 KB and parses that, and `Replay.Begin` concatenates `adapter|RowType` per row.\n- Live path: four parses per envelope. `LiveEnvelope` parses for the key (`KeyOf`) and for the envelope (`CaptureReader.Parse`); its journal entry is applied at once and `LiveApply` parses both again.\n\n```mermaid\nflowchart LR\n  A[envelope text] --> K1[KeyOf: parse 1] --> D{duplicate?}\n  A --> P2[Parse: parse 2] --> D\n  D -- no --> J[journal append] --> L[LiveApply]\n  L --> P3[Parse: parse 3] --> R[adapter]\n  L --> K4[KeyOf: parse 4] --> W[dedup window]\n```\n\n### The shape\n```mermaid\nflowchart LR\n  F[capture file bytes] --> B[line buffer, one per file] --> X[token index over the line, pooled]\n  T[live text] --> X\n  X --> E[Envelope: source, time, key on demand, payload]\n  E --> D{dedup by key} --> J[journal] --> AD[adapter]\n  AD -- UTF-8 value decoded on the stack, interned by span --> RW[row writer]\n```\nOne index per record, used by everyone who reads it: dedup, adapter, and on a restart the journal replay. A record's index lives until the next record of the same file is read (the rule of #39: valid until it runs again).\n\n| structure | per record: time | per record: bytes | retained |\n|---|---|---|---|\n| line buffer: one byte array per open file, grown to the longest line, reused | one vectorized search for `\\n` | 0 | the longest line per open file |\n| token index (`JsonDocument` over the line's bytes, no copy; its table of 12 B per token rented from the shared pool, returned when the next line is read) | one tokenizing pass, about 14 µs for a 4.4 KB Hubble flow | 72 (the document object) | none |\n| field lookup (`TryGetProperty`) | linear in the members of the searched object | 0 (`params ReadOnlySpan<string>` paths) | none |\n| text into a row: the value's UTF-8 decoded into a stack buffer, looked up in the interner by span | one hash lookup | 0 for a known text; one string for a new text | the interner (state, grows with new values only) |\n| AKS `properties.log`: unescaped into a rented byte buffer and indexed there | one unescape and one tokenizing pass | 0 | none |\n| live: the envelope `LiveEnvelope` parsed is handed to the apply of its own journal entry; a restart parses each journaled envelope once | one parse | the envelope text (already a string) and its key when consumed | the 20,000-key dedup window, unchanged |\n| `Replay` writers keyed by (adapter, row type), no string per row | one lookup | 0 | one writer per row type |\n\n### Rejected: a `Utf8JsonReader` state machine per adapter\nMeasured on the capture (machine shared, load 300+): one forward pass of a Hubble flow is 10.6 µs and 0 B; the pooled index is 14.4 µs and 72 B. The difference is about 4 µs per record. Against it:\n- JSON member order is not fixed. A watch event can put `kind` after `spec`; Hubble's `is_reply`, which may come last, decides which end is the caller. A forward reader must keep what it read until it knows what it means, which is an index again, written by hand per adapter.\n- Ten adapters (about 600 lines) become hand-written state machines: more code and a second kind of adapter for 4 µs per record.\n\nWhat made the parse expensive was the UTF-16 line, the UTF-8 copy and a token table thrown to the GC, not the index. `JsonDocument` is the read-only DOM of System.Text.Json, but a flat token table over the bytes, no object per node. That is a deviation from \"no DOM parse per record\" in the done-when, taken because of the numbers above; Andre can overrule it, and the line buffer, the single parse and the texts by span carry over to a reader-based design unchanged.\n\n### Measured after the fix\nAllocation per record and parse time per record on the estate and capture 140542Z, before and after, and the four state digests, will follow in the proof comment.\n",
+      "created_at": "2026-11-17T10:15:28Z",
+      "html_url": "https://github.com/abossard/sattle/issues/45#issuecomment-6945127692",
+      "id": 6945127692,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/45",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnfY9DA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6945127692/reactions"
+      },
+      "updated_at": "2026-11-17T10:15:28Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6945127692",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "## Proof: one parse per record, texts straight into rows\n\nPatch `tmp/live-stream/issue-45.patch` on 9211a7f (6 files: Adapters, Replay, Host, Engine, PERF.md, new `RecordReadingTests.cs`). The theory and the rejected alternative are in the note above; the section \"Streaming record reading\" in PERF.md has the structures and their cost per record.\n\nWhat changed:\n- Capture files are read as UTF-8 bytes into one buffer per file, and each line is indexed where it lies. Its index goes back to the pool when the next line is read.\n- Adapters write texts from the record's bytes into the interner by span. Hubble, AKS audit (log unescaped into a rented buffer), VNet tuples (split in place) and Prometheus samples make no string per value.\n- Live: one parse per envelope instead of four. The envelope `LiveEnvelope` parses is handed to the apply of its own journal entry; a restart parses each journaled envelope once.\n- Replay writers are keyed by (adapter, row type), with no key text per row.\n- `Engine.WantsProgress` is computed once when the graphs are built. It was a walk over every graph's operators on every record: about 1.2 KB per record and most of the Hubble adapter's time. This one line is in Engine.cs, outside the file set I was given.\n\n`sattle bench phases`, Release builds of 9211a7f and of the patch, alternating, two runs each, load average 35 to 145:\n\n| | before | after |\n|---|---|---|\n| estate: read, B per record | 2,809 | 523 |\n| estate: adapters, B per record | 4,220 | 2,465 |\n| capture 140542Z: read, B per record | 28,318 | 271 |\n| capture: read and parse, µs per record | 19 to 26 | 15 to 18 |\n| capture: adapters, B per record | 9,993 | 1,797 |\n| capture: adapters, s | 4.3 to 6.2 | 2.6 to 2.9 |\n| capture: allocated in all | 9,762 MB | 3,952 MB |\n| live: `LiveEnvelope`, 20,000 Hubble envelopes, journal in memory, engine included | 106 to 113 µs, 38,960 B | 99 to 100 µs, 15,480 B |\n\nOn the capture, the adapters allocate (B per record, before and after): Hubble 1,977 and 184 (the row batch the engine takes), AKS audit 245,326 and 15,248 (new audit ids and their rows), VNet 398,075 and 129,955 (the rows of about 350 tuples), Kubernetes 2,544 and 1,070.\n\nThe four state digests are unchanged:\n- estate `32bcad1f...a422`\n- `lab/fixtures` `4a1560a5...ffd0`\n- 105738Z `de8fe8a8...4520`\n- 140542Z `bd7dd356...cb13`\n\nTests on 9211a7f plus the patch:\n- `Sattle.Tests` default run: 679 passed, 2 skipped.\n- The live, replay, seal, restart, snapshot, process-kill and adapter classes: 122 of 122.\n- `RecordReadingTests`: 18 of 18. Its allocation test fails before the patch (3,227 B per record, limit 1 KB).\n- `Sattle.Differential` 271 of 271, `Sattle.Kql.Tests` 231 of 231.\n\nNot this issue: the 1.9 MB per Kubernetes record of #108 is `TraverseOp` (8.6 GB) and `JoinOp` (3.3 GB) in `healthTree`, which belongs to #110, #3 and #49.\n",
+      "created_at": "2026-11-17T11:04:58Z",
+      "html_url": "https://github.com/abossard/sattle/issues/45#issuecomment-6946238448",
+      "id": 6946238448,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/45",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABngcv8A",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946238448/reactions"
+      },
+      "updated_at": "2026-11-17T11:05:05Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946238448",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Decision (orchestrator, 2026-11-17): the done-when \"no DOM parse per record\" is replaced by its purpose, allocation in proportion to the record. A pooled JsonDocument over the record bytes stays as the per-record index (271 B per record on capture 140542Z, down from 28,318 B; one parse per envelope instead of four), for the reasons in the theory note. A Utf8JsonReader per adapter stays an option if a later measurement shows the index cost matters.\n",
+      "created_at": "2026-11-17T11:05:54Z",
+      "html_url": "https://github.com/abossard/sattle/issues/45#issuecomment-6946261058",
+      "id": 6946261058,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/45",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABngeIQg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946261058/reactions"
+      },
+      "updated_at": "2026-11-17T11:05:54Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946261058",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Committed as c8badbe and pushed. Clean clone of 506d67b with this patch and the #110 Distinct patch: 0 warnings; Differential 266 of 266; X12 16 of 16; KQL 227 of 227; Sattle.Tests 688 passed, 2 skipped (including RecordReadingTests); all four digests unchanged. The 1.9 MB per Kubernetes record was traverse and join in the health tree, reduced by #110.\n",
+      "created_at": "2026-11-17T11:11:39Z",
+      "html_url": "https://github.com/abossard/sattle/issues/45#issuecomment-6946387440",
+      "id": 6946387440,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/45",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABngl18A",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946387440/reactions"
+      },
+      "updated_at": "2026-11-17T11:11:39Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946387440",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Follows the core rewrite (decision 2026-11-12).\n\n\nDone when (2026-11-16 review): No DOM parse per record in the adapters; parse microseconds per record measured before and after.\n",
+    "closed_at": "2026-11-17T11:11:40Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 5,
+    "created_at": "2026-11-15T22:08:07Z",
+    "html_url": "https://github.com/abossard/sattle/issues/45",
+    "id": 6410155799,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 1,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "1d76db",
+        "default": false,
+        "description": "Engine, runtime, stores",
+        "id": 13094835961,
+        "name": "area:engine",
+        "node_id": "LA_kwDOVop0w88AAAADDINW-Q",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:engine"
+      },
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "d93f0b",
+        "default": false,
+        "description": "Take next",
+        "id": 13094883660,
+        "name": "priority:2",
+        "node_id": "LA_kwDOVop0w88AAAADDIQRTA",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/priority:2"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 83,
+      "created_at": "2026-11-16T20:07:11Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Scale the core, close the Phase 1 gates, live health model gates 2a to 2c.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/2",
+      "id": 19597755,
+      "node_id": "MI_kwDOVop0w84BKwm7",
+      "number": 2,
+      "open_issues": 13,
+      "state": "open",
+      "title": "Next: weeks",
+      "updated_at": "2026-12-04T07:47:58Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/2"
+    },
+    "node_id": "I_kwDOVop0w88AAAABfhM3Fw",
+    "number": 45,
+    "parent_issue_url": "https://api.github.com/repos/abossard/sattle/issues/3",
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/45/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Streaming record reading in the adapters",
+    "type": {
+      "color": "yellow",
+      "created_at": "2026-08-19T19:11:52Z",
+      "description": "A specific piece of work",
+      "id": 36504921,
+      "is_enabled": true,
+      "name": "Task",
+      "node_id": "IT_kwDOAAFSU84CLQVZ",
+      "updated_at": "2026-08-19T19:11:52Z"
+    },
+    "updated_at": "2026-11-17T11:11:40Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/45",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [
+      {
+        "id": "I_kwDOVop0w88AAAABfhMu-Q",
+        "number": 42,
+        "url": "https://github.com/abossard/sattle/issues/42"
+      }
+    ],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": {
+      "id": "I_kwDOVop0w88AAAABfhKfXw",
+      "number": 3,
+      "url": "https://github.com/abossard/sattle/issues/3"
+    },
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:08:08Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 36217657467,
+      "intent": null,
+      "label": {
+        "color": "1d76db",
+        "name": "area:engine"
+      },
+      "node_id": "LE_lADOVop0w88AAAABfhM3F88AAAAIbr2Yew",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217657467"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:08:09Z",
+      "event": "issue_type_added",
+      "graphql_actor": "abossard",
+      "id": 36217658423,
+      "intent": null,
+      "issue_type": {
+        "color": "yellow",
+        "id": 36504921,
+        "name": "Task"
+      },
+      "node_id": "ITAE_lADOVop0w88AAAABfhM3F88AAAAIbr2cNw",
+      "performed_via_github_app": null,
+      "typename": "IssueTypeAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217658423"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "blocked_by": {
+        "issue_type": {
+          "color": "yellow",
+          "id": 36504921,
+          "name": "Task",
+          "node_id": "IT_kwDOAAFSU84CLQVZ"
+        },
+        "number": 42,
+        "state": "closed",
+        "state_reason": "not_planned",
+        "title": "Meet the memory target: 240,000-edge estate and 10^6 nodes"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:08:10Z",
+      "event": "blocked_by_added",
+      "graphql_actor": "abossard",
+      "id": 36217658765,
+      "node_id": "BBAE_lADOVop0w88AAAABfhM3F88AAAAIbr2djQ",
+      "performed_via_github_app": null,
+      "typename": "BlockedByAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217658765"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:08:10Z",
+      "event": "parent_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36217660199,
+      "node_id": "PIAE_lADOVop0w88AAAABfhM3F88AAAAIbr2jJw",
+      "parent_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 3,
+        "state": "closed",
+        "state_reason": "not_planned",
+        "title": "Efficient engine core: compute and memory"
+      },
+      "performed_via_github_app": null,
+      "typename": "ParentIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217660199"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:11:32Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 36217832223,
+      "intent": null,
+      "label": {
+        "color": "d93f0b",
+        "name": "priority:2"
+      },
+      "node_id": "LE_lADOVop0w88AAAABfhM3F88AAAAIbsBDHw",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217832223"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:11:58Z",
+      "event": "added_to_project_v2",
+      "graphql_actor": "github-project-automation",
+      "id": 36217855030,
+      "node_id": "ATPVTE_lADOVop0w88AAAABfhM3F88AAAAIbsCcNg",
+      "performed_via_github_app": null,
+      "typename": "AddedToProjectV2Event",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217855030",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-15T22:11:59Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36217855536,
+      "node_id": "PVTISC_lADOVop0w88AAAABfhM3F88AAAAIbsCeMA",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36217855536",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T20:07:38Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFRVNubQ",
+      "referenced_at": "2026-11-16T20:07:37Z",
+      "source": {
+        "number": 3,
+        "url": "https://github.com/abossard/sattle/issues/3"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T20:07:38Z",
+      "url": "https://github.com/abossard/sattle/issues/45#ref-issue-6410116959",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T20:08:35Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 36321898805,
+      "milestone": {
+        "title": "Next: weeks"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABfhM3F88AAAAIdPQxNQ",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36321898805"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T20:12:15Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFRWWU1A",
+      "referenced_at": "2026-11-16T20:12:14Z",
+      "source": {
+        "number": 99,
+        "url": "https://github.com/abossard/sattle/issues/99"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T20:12:15Z",
+      "url": "https://github.com/abossard/sattle/issues/45#ref-issue-6429804705",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T09:51:43Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/45#issuecomment-6944600277",
+      "id": 6944600277,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/45",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABne4w1Q",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6944600277/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T09:51:43Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6944600277",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T10:06:21Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFTqzEOQ",
+      "referenced_at": "2026-11-17T10:06:20Z",
+      "source": {
+        "number": 108,
+        "url": "https://github.com/abossard/sattle/issues/108"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T10:06:21Z",
+      "url": "https://github.com/abossard/sattle/issues/45#ref-issue-6439000616",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T10:15:28Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/45#issuecomment-6945127692",
+      "id": 6945127692,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/45",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnfY9DA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6945127692/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T10:15:28Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6945127692",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T11:04:58Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/45#issuecomment-6946238448",
+      "id": 6946238448,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/45",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABngcv8A",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946238448/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T11:05:05Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946238448",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T11:05:54Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/45#issuecomment-6946261058",
+      "id": 6946261058,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/45",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABngeIQg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946261058/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T11:05:54Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946261058",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "c8badbe78454085acc77dbebc8894f4ac2830a5c",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/c8badbe78454085acc77dbebc8894f4ac2830a5c",
+      "created_at": "2026-11-17T11:11:26Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36396442975,
+      "node_id": "REFE_lADOVop0w88AAAABfhM3F88AAAAIeWWlXw",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36396442975"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T11:11:37Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFT3d51g",
+      "referenced_at": "2026-11-17T11:11:36Z",
+      "source": {
+        "number": 110,
+        "url": "https://github.com/abossard/sattle/issues/110"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T11:11:37Z",
+      "url": "https://github.com/abossard/sattle/issues/45#ref-issue-6440682011",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-17T11:11:39Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/45#issuecomment-6946387440",
+      "id": 6946387440,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/45",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABngl18A",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946387440/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-17T11:11:39Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6946387440",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T11:11:40Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 36396463560,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABfhM3F88AAAAIeWX1yA",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36396463560"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-17T11:11:42Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36396466324,
+      "node_id": "PVTISC_lADOVop0w88AAAABfhM3F88AAAAIeWYAlA",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36396466324",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-17T11:15:22Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFT4NkVw",
+      "referenced_at": "2026-11-17T11:15:21Z",
+      "source": {
+        "number": 41,
+        "url": "https://github.com/abossard/sattle/issues/41"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-17T11:15:22Z",
+      "url": "https://github.com/abossard/sattle/issues/45#ref-issue-6410153045",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-18T06:52:51Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFXidmtQ",
+      "referenced_at": "2026-11-18T06:52:50Z",
+      "source": {
+        "number": 109,
+        "url": "https://github.com/abossard/sattle/issues/109"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-18T06:52:51Z",
+      "url": "https://github.com/abossard/sattle/issues/45#ref-issue-6439632846",
+      "will_close_target": false
+    }
+  ]
+}

@@ -1,0 +1,1226 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "### Start handover · 19 November 2026\n\nThis is the first implementation issue in #7. Assigned to a fresh Codex session. An isolated clean checkout of published main at `a42e7ad90dc825355d6928101066a67003d35a8c` is prepared locally at `[local home]/Desktop/projects/sattle/tmp/gkql-126`, branch `codex/gkql-126`. The main working copy contains separate performance work. Keep implementation and verification in the named checkout.\n\nRead this body's acceptance criteria and #109. Inspect the public relationship and lineage witnesses in `ProjectionEdgesTests.cs` and `LineageTests.cs`, especially the existing shared-output and withdrawal tests. Establish the baseline before editing. Prefer one test using the existing synthetic host. Run the focused .NET 11 test in the isolated checkout, inspect the diff, and commit issue-owned changes to that branch. Record real output and any fidelity gap. No native compiler changes are required in this issue.\n\nPost the result or an evidence-backed blocker with branch/commit, paths, exact command/results, disposition of each acceptance criterion, and follow-up for #127/#128. Preserve the checkout until commits are recoverable. The linked issue is the only work assignment.",
+      "created_at": "2026-11-19T11:19:55Z",
+      "html_url": "https://github.com/abossard/sattle/issues/126#issuecomment-7007609267",
+      "id": 7007609267,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/126",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABoa-hsw",
+      "original_body_sha256": "b445dcfe633cc9a87fe5b7318fa9b4f91d2c96aad0cf9768851eac0f76c954c6",
+      "performed_via_github_app": {
+        "client_id": "Iv23liVemv8A9if9v0F2",
+        "created_at": "2025-02-14T01:37:05Z",
+        "description": "Bring ChatGPT and Codex to your GitHub repositories.",
+        "events": [
+          "check_run",
+          "check_suite",
+          "commit_comment",
+          "issues",
+          "issue_comment",
+          "pull_request",
+          "pull_request_review",
+          "pull_request_review_comment",
+          "pull_request_review_thread",
+          "repository",
+          "status",
+          "sub_issues"
+        ],
+        "external_url": "https://www.chatgpt.com",
+        "html_url": "https://github.com/apps/chatgpt-codex-connector",
+        "id": 1144995,
+        "name": "ChatGPT Codex Connector",
+        "node_id": "A_kwHOAOQ6Gs4AEXij",
+        "owner": {
+          "html_url": "https://github.com/openai",
+          "id": 14957082,
+          "login": "openai",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjE0OTU3MDgy",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "checks": "read",
+          "contents": "write",
+          "emails": "read",
+          "issues": "write",
+          "metadata": "read",
+          "pull_requests": "write",
+          "statuses": "read",
+          "workflows": "write"
+        },
+        "slug": "chatgpt-codex-connector",
+        "updated_at": "2026-09-23T18:52:59Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7007609267/reactions"
+      },
+      "updated_at": "2026-11-19T11:19:55Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7007609267",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Started #126 on the clean `codex/gkql-126` checkout at `a42e7ad90dc825355d6928101066a67003d35a8c`. The estate already has a two-support capability-edge test with paged lineage. I’m running its baseline and will extend that witness to cover the four input changes and the served patch history.",
+      "created_at": "2026-11-19T11:22:53Z",
+      "html_url": "https://github.com/abossard/sattle/issues/126#issuecomment-7007672264",
+      "id": 7007672264,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/126",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABobCXyA",
+      "performed_via_github_app": {
+        "client_id": "Iv23liVemv8A9if9v0F2",
+        "created_at": "2025-02-14T01:37:05Z",
+        "description": "Bring ChatGPT and Codex to your GitHub repositories.",
+        "events": [
+          "check_run",
+          "check_suite",
+          "commit_comment",
+          "issues",
+          "issue_comment",
+          "pull_request",
+          "pull_request_review",
+          "pull_request_review_comment",
+          "pull_request_review_thread",
+          "repository",
+          "status",
+          "sub_issues"
+        ],
+        "external_url": "https://www.chatgpt.com",
+        "html_url": "https://github.com/apps/chatgpt-codex-connector",
+        "id": 1144995,
+        "name": "ChatGPT Codex Connector",
+        "node_id": "A_kwHOAOQ6Gs4AEXij",
+        "owner": {
+          "html_url": "https://github.com/openai",
+          "id": 14957082,
+          "login": "openai",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjE0OTU3MDgy",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "checks": "read",
+          "contents": "write",
+          "emails": "read",
+          "issues": "write",
+          "metadata": "read",
+          "pull_requests": "write",
+          "statuses": "read",
+          "workflows": "write"
+        },
+        "slug": "chatgpt-codex-connector",
+        "updated_at": "2026-09-23T18:52:59Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7007672264/reactions"
+      },
+      "updated_at": "2026-11-19T11:22:53Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7007672264",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "### Implementation handover · 19 November 2026\n\nThe published frontend now has a regression witness for last-support retraction. Baseline `a42e7ad90dc825355d6928101066a67003d35a8c`, branch `codex/gkql-126`, commit `850fe7f0bd36e8acc95f6025a81cbafc5a650f74`. The isolated checkout at `[local home]/Desktop/projects/sattle/tmp/gkql-126` is clean and preserved. [Commit and diff](https://github.com/abossard/sattle/commit/850fe7f0bd36e8acc95f6025a81cbafc5a650f74) · [Recoverable patch](https://github.com/abossard/sattle/commit/850fe7f0bd36e8acc95f6025a81cbafc5a650f74.patch)\n\nThe only changed file is `engine/tests/Sattle.Tests/LineageTests.cs`. The existing parallel-edge and pagination test now drives one synthetic estate host through all five stages. Its public graph and lineage assertions are in `AssertSharedEdgeHistory(SpaceHost h)`. The four scenario pins in `engine/tests/Sattle.Tests/fixtures/pinned-digests.json` retain baseline blob `f0330f6b04f8774da0ba576665db1538dc67aa26`.\n\n#### Observed graph history\n\nThe starting estate maps `web` to Storefront. Both lower service dependencies, `web → api` and `web → db`, already exist. A signed `realizes` row maps one destination service to Ordering or withdraws that mapping. The four changes use one row per batch, sequence numbers 10001–10004, cluster `synth`, namespace `shop`, and `capId=ordering`.\n\n| Input | Capability revision | Target count | Relationship edits in this patch | Forward lineage |\n|---|---:|---:|---|---|\n| Initial estate | 2 | 0 | Starting snapshot | Edge absent |\n| Add api mapping | 3 | 1 | Create target | 1 contribution, 5 sources, web → api |\n| Add db mapping | 4 | 1 | None | 2 contributions, 7 sources, both dependencies |\n| Withdraw api mapping | 5 | 1 | None | 1 contribution, 5 sources, web → db |\n| Withdraw db mapping | 6 | 0 | Delete target | Lineage lookup returns 404 |\n\nThe served `acme.biz.DependsOn` edge kept ID `r:ghriwdezbx4gecwuh7rpcjik2l`, from Storefront `e:hrlof5d4tmf5zh4hhika2h3wdv` to Ordering `e:uz7p6jwlkl5asl3dfh7za265qz`. Each batch advanced the capability head by one. Ordering’s service count changed in all four patches. The create and delete carried the same relationship payload. The unrelated `Under` edge from Storefront to Commerce, `r:v6xowhgoalnxwfbg4llcpu2mv4`, survived every step with the same served content.\n\n#### Surviving evidence\n\nAll three successful forward lineage reads returned `complete=true`. At revision 4, pages of at most three sources reconstructed the full seven entries in order. At revision 5 the API dependency `r:7z7aida6by3yhn2qlbsr5pm653` and its destination node had left the target’s lineage. These were the five remaining source entries.\n\n| Role | Graph | Kind | Element |\n|---|---|---|---|\n| dependency | serviceTree | relationship | `r:467dvbulyiz2e2tpkjryic5yq2` (web → db) |\n| fromNode | serviceTree | entity | `e:2dy5qu5oq7r4m5z6tvdepbvv63` (web) |\n| toNode | serviceTree | entity | `e:y6hyyrmqcfkhx2ev2beebuu6jw` (db) |\n| fromCapability | authored | entity | `e:hrlof5d4tmf5zh4hhika2h3wdv` (Storefront) |\n| toCapability | authored | entity | `e:uz7p6jwlkl5asl3dfh7za265qz` (Ordering) |\n\nThe public answer identifies each supporting service dependency and its endpoints. The authored `Realizes` relationship IDs and the signed input row sequence numbers are absent from this source list. The test pins the fields the endpoint serves.\n\n#### Verification\n\nRun from the isolated checkout root with SDK `11.0.100`, target `net11.0`.\n\n1. Before editing, the existing two-support/paging fact and five withdrawal theory cases passed. **6 passed, 0 failed, 0 skipped, 1 m 39 s.**\n\n   ```sh\n   dotnet test engine/tests/Sattle.Tests/Sattle.Tests.csproj -m:1 --disable-build-servers --filter 'FullyQualifiedName~A_lifted_edge_of_parallel_edges_names_all_of_them|FullyQualifiedName~An_element_names_what_it_is_made_of_through_project_and_where'\n   ```\n\n2. Final focused regression. **1 passed, 0 failed, 0 skipped, 19 s.**\n\n   ```sh\n   dotnet test engine/tests/Sattle.Tests/Sattle.Tests.csproj --no-restore -m:1 --disable-build-servers --filter FullyQualifiedName~A_shared_capability_edge_retracts_only_after_its_last_service_dependency_is_withdrawn\n   ```\n\n3. Both other lineage tests using the shared edge lookup passed. **2 passed, 0 failed, 0 skipped, 21 s.**\n\n   ```sh\n   dotnet test engine/tests/Sattle.Tests/Sattle.Tests.csproj --no-build --filter 'FullyQualifiedName~A_lifted_capability_edge_names_the_service_edge|FullyQualifiedName~A_lower_element_names_the_higher_elements_it_is_part_of'\n   ```\n\n`git diff --check` and `git show --check --oneline HEAD` passed. The first sandboxed baseline invocation encountered an MSBuild socket permission error before testing. The commands reported above ran with the local sockets enabled.\n\n#### Next session\n\nAll #126 baseline criteria are verified. The next integration step is to review and integrate the published commit. For #127, keep reference and native definitions in separate catalogs and preserve the IDs and authored role names needed by the witness. For #128, apply the same per-input snapshot, patch and lineage checks to readiness transitions. Once the native frontend can load the estate projections used here, replay the same `CopyEstate([\"storefront\", null, null], extraWebToDb: true, retired: null)` input into a fresh native host using the existing `Serve` settings, then call `AssertSharedEdgeHistory` on it. The helper supplies the four signed batches, the pinned IDs, the expected revisions, and the evidence assertions. Native parity remains to be measured.",
+      "created_at": "2026-11-19T11:32:39Z",
+      "html_url": "https://github.com/abossard/sattle/issues/126#issuecomment-7007878306",
+      "id": 7007878306,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/126",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABobO8og",
+      "original_body_sha256": "400c6f603f0468ab8a0ed127450d662ac34e1becd7ebeb042d1723ef84785d69",
+      "performed_via_github_app": {
+        "client_id": "Iv23liVemv8A9if9v0F2",
+        "created_at": "2025-02-14T01:37:05Z",
+        "description": "Bring ChatGPT and Codex to your GitHub repositories.",
+        "events": [
+          "check_run",
+          "check_suite",
+          "commit_comment",
+          "issues",
+          "issue_comment",
+          "pull_request",
+          "pull_request_review",
+          "pull_request_review_comment",
+          "pull_request_review_thread",
+          "repository",
+          "status",
+          "sub_issues"
+        ],
+        "external_url": "https://www.chatgpt.com",
+        "html_url": "https://github.com/apps/chatgpt-codex-connector",
+        "id": 1144995,
+        "name": "ChatGPT Codex Connector",
+        "node_id": "A_kwHOAOQ6Gs4AEXij",
+        "owner": {
+          "html_url": "https://github.com/openai",
+          "id": 14957082,
+          "login": "openai",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjE0OTU3MDgy",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "checks": "read",
+          "contents": "write",
+          "emails": "read",
+          "issues": "write",
+          "metadata": "read",
+          "pull_requests": "write",
+          "statuses": "read",
+          "workflows": "write"
+        },
+        "slug": "chatgpt-codex-connector",
+        "updated_at": "2026-09-23T18:52:59Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7007878306/reactions"
+      },
+      "updated_at": "2026-11-19T11:32:39Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7007878306",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "## Independent verification and Copilot CLI review\n\nI reviewed `850fe7f0bd36e8acc95f6025a81cbafc5a650f74` against published main `a42e7ad`. GitHub reports one commit ahead, one changed test file, and the same four scenario pins. The five-stage compatibility claim is verified for the existing frontend.\n\n- **Independent run:** .NET SDK 11.0.100, `dotnet test engine/tests/Sattle.Tests/Sattle.Tests.csproj --no-restore -m:1 --disable-build-servers --filter 'FullyQualifiedName~LineageTests|FullyQualifiedName~ProjectionEdgesTests'`. **44 passed, 0 failed, 0 skipped.**\n- **Negative control:** in a disposable export of the reviewed commit, change only the guard in `LineageLayer.Support` to discard negative weights. The focused test then fails immediately after the first withdrawal, at `Evidence(db)` (lines 109 and 142): expected one surviving contribution, observed three. The reviewed branch was untouched.\n- **External review:** GitHub Copilot CLI 1.0.114-0 reviewed the submitted diff, surrounding source and #67 write-ups in read-only mode. Its verdict was acceptance for the five-stage witness. I independently checked the following observations against the source.\n\n**Two test improvements before integration**\n\n1. Restore the compact replay-time lineage assertion. The previous capture started with both service mappings; the replacement establishes both using direct ingestion after replay. Another test still checks replay-time edge collapse and flow totals, but it does not assert the two dependency IDs in the replayed edge’s lineage. Keep the new lifecycle witness and cover the original replay path.\n2. Run the four synthetic updates while the host is open. `Serve()` calls `Finish()` before returning. The current host publishes `end` and still accepts these subsequent rows, so the witness presently exercises updates after end-of-input. Put the end event after the fourth row for this scenario.\n\nThe pinned starting revision of 2 is defensible when exactly reproducing this capture and batching. For a portable native test, distinguish that from the relative revision and identity guarantees. Reverse-lineage invalidation and attribution to two different authored rules now have explicit acceptance criteria in #129 and #130. This test supplies two dependencies to one `lifted` rule. It verifies the existing public output; native parity is a later test.\n\n[Reviewed diff](https://github.com/abossard/sattle/compare/a42e7ad...850fe7f) · [Test fixture and source inputs](https://github.com/abossard/sattle/blob/850fe7f0bd36e8acc95f6025a81cbafc5a650f74/engine/tests/Sattle.Tests/LineageTests.cs#L13-L18) · [Replay coverage](https://github.com/abossard/sattle/blob/850fe7f0bd36e8acc95f6025a81cbafc5a650f74/engine/tests/Sattle.Tests/ProjectionEdgesTests.cs#L156-L170)",
+      "created_at": "2026-11-19T12:20:23Z",
+      "html_url": "https://github.com/abossard/sattle/issues/126#issuecomment-7008924166",
+      "id": 7008924166,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/126",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABocOyBg",
+      "performed_via_github_app": {
+        "client_id": "Iv23liVemv8A9if9v0F2",
+        "created_at": "2025-02-14T01:37:05Z",
+        "description": "Bring ChatGPT and Codex to your GitHub repositories.",
+        "events": [
+          "check_run",
+          "check_suite",
+          "commit_comment",
+          "issues",
+          "issue_comment",
+          "pull_request",
+          "pull_request_review",
+          "pull_request_review_comment",
+          "pull_request_review_thread",
+          "repository",
+          "status",
+          "sub_issues"
+        ],
+        "external_url": "https://www.chatgpt.com",
+        "html_url": "https://github.com/apps/chatgpt-codex-connector",
+        "id": 1144995,
+        "name": "ChatGPT Codex Connector",
+        "node_id": "A_kwHOAOQ6Gs4AEXij",
+        "owner": {
+          "html_url": "https://github.com/openai",
+          "id": 14957082,
+          "login": "openai",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjE0OTU3MDgy",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "checks": "read",
+          "contents": "write",
+          "emails": "read",
+          "issues": "write",
+          "metadata": "read",
+          "pull_requests": "write",
+          "statuses": "read",
+          "workflows": "write"
+        },
+        "slug": "chatgpt-codex-connector",
+        "updated_at": "2026-09-23T18:52:59Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7008924166/reactions"
+      },
+      "updated_at": "2026-11-19T12:20:23Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7008924166",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "Merged into #127: the shared-edge retraction witness becomes the first loader regression test.\n",
+      "created_at": "2026-11-24T10:47:45Z",
+      "html_url": "https://github.com/abossard/sattle/issues/126#issuecomment-7129255168",
+      "id": 7129255168,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/126",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqO_NAA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129255168/reactions"
+      },
+      "updated_at": "2026-11-24T10:47:45Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129255168",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Parent #7. Use this issue and its latest handover as the work queue. When handing over, record the baseline, branch/commit, changed files, exact verification and results, remaining criteria and next action here.\n\nBaseline measured against abossard/sattle@a42e7ad90dc825355d6928101066a67003d35a8c. The reviewed test commit is on `codex/gkql-126`, one commit ahead of `main`. Establish a small black-box compatibility witness before changing either frontend. #29 and #79 cover final-state parity. This issue exercises changes between final states.\n\n- [x] Use one existing synthetic host/fixture at the public graph and lineage boundary. Two independent contributions support the same target edge with a stable identity and endpoints. Check each stage: initial absence, first support, second support, first withdrawal, last withdrawal. The edge counts are 0, 1, 1, 1, 0. Verify the surviving evidence after the first withdrawal and an unrelated edge throughout. If the current public API exposes only part of the provenance, capture exactly what it returns and record the discrepancy.\n- [x] Check the relevant public patches/revisions (absence of spurious delete/recreate), run the focused test under .NET 11, report the exact command and observed outcome. Inspect `engine/tests/Sattle.Tests/ProjectionEdgesTests.cs`, `LineageTests.cs`, the scenario pins and #109 before adding a test. Prefer strengthening an existing witness.\n- [x] Record how this witness will run against the future native frontend with the same inputs and assertions. Distinguish current baseline measurements from future native parity. Preserve existing scenario pins.\n\nThe broader language capability inventory and wire decisions belong to #67. New compiler, editor and storage changes have separate issues.\n\n## Review and integration handover · 19 November 2026\n\nCommit `850fe7f` changes only `LineageTests.cs`. The target edge appeared once with either or both supporting dependencies and disappeared on the last withdrawal. Only its first create and last delete appeared in the served patches. All 44 focused tests passed. Disabling negative support in a disposable copy made the test fail on the first withdrawal. The two contributions here share one creating rule. #129 and #130 cover attribution to distinct native rules. [Measurements and native reuse](https://github.com/abossard/sattle/issues/126#issuecomment-7007878306) · [Independent run, negative control and Copilot CLI review](https://github.com/abossard/sattle/issues/126#issuecomment-7008924166)\n\n- [ ] Restore a compact replay-time assertion that both dependency IDs appear in paged lineage when the recorded input supplies both mappings.\n- [ ] Run the four synthetic additions/withdrawals on an open host, then call `Finish()` after the fourth input. The reviewed helper sent them after the end event.\n- [ ] Rerun the lineage/edge suites from the corrected commit using the command in the review, check the four scenario pins, and link the integration commit or PR here.\n",
+    "closed_at": "2026-11-24T10:47:46Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 5,
+    "created_at": "2026-11-19T11:17:42Z",
+    "html_url": "https://github.com/abossard/sattle/issues/126",
+    "id": 6488377073,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 1
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "1d76db",
+        "default": false,
+        "description": "Engine, runtime, stores",
+        "id": 13094835961,
+        "name": "area:engine",
+        "node_id": "LA_kwDOVop0w88AAAADDINW-Q",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:engine"
+      }
+    ],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABgrzG8Q",
+    "number": 126,
+    "parent_issue_url": "https://api.github.com/repos/abossard/sattle/issues/7",
+    "performed_via_github_app": {
+      "client_id": "Iv23liVemv8A9if9v0F2",
+      "created_at": "2025-02-14T01:37:05Z",
+      "description": "Bring ChatGPT and Codex to your GitHub repositories.",
+      "events": [
+        "check_run",
+        "check_suite",
+        "commit_comment",
+        "issues",
+        "issue_comment",
+        "pull_request",
+        "pull_request_review",
+        "pull_request_review_comment",
+        "pull_request_review_thread",
+        "repository",
+        "status",
+        "sub_issues"
+      ],
+      "external_url": "https://www.chatgpt.com",
+      "html_url": "https://github.com/apps/chatgpt-codex-connector",
+      "id": 1144995,
+      "name": "ChatGPT Codex Connector",
+      "node_id": "A_kwHOAOQ6Gs4AEXij",
+      "owner": {
+        "html_url": "https://github.com/openai",
+        "id": 14957082,
+        "login": "openai",
+        "node_id": "MDEyOk9yZ2FuaXphdGlvbjE0OTU3MDgy",
+        "type": "Organization"
+      },
+      "permissions": {
+        "actions": "write",
+        "checks": "read",
+        "contents": "write",
+        "emails": "read",
+        "issues": "write",
+        "metadata": "read",
+        "pull_requests": "write",
+        "statuses": "read",
+        "workflows": "write"
+      },
+      "slug": "chatgpt-codex-connector",
+      "updated_at": "2026-09-23T18:52:59Z"
+    },
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/126/reactions"
+    },
+    "state": "closed",
+    "state_reason": "not_planned",
+    "status": {
+      "category": "not_planned",
+      "id": 6,
+      "name": "Not planned"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Pin the migration baseline and verify shared graph edges retract on their last support",
+    "type": null,
+    "updated_at": "2026-11-24T10:47:46Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/126",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [
+      {
+        "id": "I_kwDOVop0w88AAAABgrzU8Q",
+        "number": 127,
+        "url": "https://github.com/abossard/sattle/issues/127"
+      }
+    ],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": {
+      "id": "I_kwDOVop0w88AAAABfhKnPA",
+      "number": 7,
+      "url": "https://github.com/abossard/sattle/issues/7"
+    },
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-19T11:17:44Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 36641984747,
+      "intent": null,
+      "label": {
+        "color": "1d76db",
+        "name": "area:engine"
+      },
+      "node_id": "LE_lADOVop0w88AAAABgrzG8c8AAAAIiAhQ6w",
+      "performed_via_github_app": {
+        "client_id": "Iv23liVemv8A9if9v0F2",
+        "created_at": "2025-02-14T01:37:05Z",
+        "description": "Bring ChatGPT and Codex to your GitHub repositories.",
+        "events": [
+          "check_run",
+          "check_suite",
+          "commit_comment",
+          "issues",
+          "issue_comment",
+          "pull_request",
+          "pull_request_review",
+          "pull_request_review_comment",
+          "pull_request_review_thread",
+          "repository",
+          "status",
+          "sub_issues"
+        ],
+        "external_url": "https://www.chatgpt.com",
+        "html_url": "https://github.com/apps/chatgpt-codex-connector",
+        "id": 1144995,
+        "name": "ChatGPT Codex Connector",
+        "node_id": "A_kwHOAOQ6Gs4AEXij",
+        "owner": {
+          "html_url": "https://github.com/openai",
+          "id": 14957082,
+          "login": "openai",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjE0OTU3MDgy",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "checks": "read",
+          "contents": "write",
+          "emails": "read",
+          "issues": "write",
+          "metadata": "read",
+          "pull_requests": "write",
+          "statuses": "read",
+          "workflows": "write"
+        },
+        "slug": "chatgpt-codex-connector",
+        "updated_at": "2026-09-23T18:52:59Z"
+      },
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36641984747"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-19T11:17:56Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFci0hmw",
+      "referenced_at": "2026-11-19T11:17:55Z",
+      "source": {
+        "number": 127,
+        "url": "https://github.com/abossard/sattle/issues/127"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-19T11:17:56Z",
+      "url": "https://github.com/abossard/sattle/issues/126#ref-issue-6488380657",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-19T11:17:59Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFci1OsA",
+      "referenced_at": "2026-11-19T11:17:58Z",
+      "source": {
+        "number": 128,
+        "url": "https://github.com/abossard/sattle/issues/128"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-19T11:17:59Z",
+      "url": "https://github.com/abossard/sattle/issues/126#ref-issue-6488381738",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-19T11:18:15Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFci4VRw",
+      "referenced_at": "2026-11-19T11:18:14Z",
+      "source": {
+        "number": 67,
+        "url": "https://github.com/abossard/sattle/issues/67"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-19T11:18:15Z",
+      "url": "https://github.com/abossard/sattle/issues/126#ref-issue-6410169441",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-19T11:18:51Z",
+      "event": "parent_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36642086373,
+      "node_id": "PIAE_lADOVop0w88AAAABgrzG8c8AAAAIiAnd5Q",
+      "parent_issue": {
+        "issue_type": {
+          "color": "blue",
+          "id": 36504923,
+          "name": "Feature",
+          "node_id": "IT_kwDOAAFSU84CLQVb"
+        },
+        "number": 7,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Neutral engine core with gkql as the only language"
+      },
+      "performed_via_github_app": null,
+      "typename": "ParentIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36642086373"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-19T11:18:52Z",
+      "event": "added_to_project_v2",
+      "graphql_actor": "github-project-automation",
+      "id": 36642087768,
+      "node_id": "ATPVTE_lADOVop0w88AAAABgrzG8c8AAAAIiAnjWA",
+      "performed_via_github_app": null,
+      "typename": "AddedToProjectV2Event",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36642087768",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-19T11:18:54Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36642092041,
+      "node_id": "PVTISC_lADOVop0w88AAAABgrzG8c8AAAAIiAn0CQ",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36642092041",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-19T11:19:16Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFcjEDtQ",
+      "referenced_at": "2026-11-19T11:19:15Z",
+      "source": {
+        "number": 7,
+        "url": "https://github.com/abossard/sattle/issues/7"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-19T11:19:16Z",
+      "url": "https://github.com/abossard/sattle/issues/126#ref-issue-6410118972",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-19T11:19:55Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/126#issuecomment-7007609267",
+      "id": 7007609267,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/126",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABoa-hsw",
+      "performed_via_github_app": {
+        "client_id": "Iv23liVemv8A9if9v0F2",
+        "created_at": "2025-02-14T01:37:05Z",
+        "description": "Bring ChatGPT and Codex to your GitHub repositories.",
+        "events": [
+          "check_run",
+          "check_suite",
+          "commit_comment",
+          "issues",
+          "issue_comment",
+          "pull_request",
+          "pull_request_review",
+          "pull_request_review_comment",
+          "pull_request_review_thread",
+          "repository",
+          "status",
+          "sub_issues"
+        ],
+        "external_url": "https://www.chatgpt.com",
+        "html_url": "https://github.com/apps/chatgpt-codex-connector",
+        "id": 1144995,
+        "name": "ChatGPT Codex Connector",
+        "node_id": "A_kwHOAOQ6Gs4AEXij",
+        "owner": {
+          "html_url": "https://github.com/openai",
+          "id": 14957082,
+          "login": "openai",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjE0OTU3MDgy",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "checks": "read",
+          "contents": "write",
+          "emails": "read",
+          "issues": "write",
+          "metadata": "read",
+          "pull_requests": "write",
+          "statuses": "read",
+          "workflows": "write"
+        },
+        "slug": "chatgpt-codex-connector",
+        "updated_at": "2026-09-23T18:52:59Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7007609267/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-19T11:19:55Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7007609267",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-19T11:20:59Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFcjXWPQ",
+      "referenced_at": "2026-11-19T11:20:58Z",
+      "source": {
+        "number": 99,
+        "url": "https://github.com/abossard/sattle/issues/99"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-19T11:20:59Z",
+      "url": "https://github.com/abossard/sattle/issues/126#ref-issue-6429804705",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-19T11:21:04Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFcjYPIQ",
+      "referenced_at": "2026-11-19T11:21:03Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-19T11:21:04Z",
+      "url": "https://github.com/abossard/sattle/issues/126#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "blocking": {
+        "issue_type": null,
+        "number": 127,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Load versioned gkql modules and spaces into the checked catalog"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-19T11:21:19Z",
+      "event": "blocking_added",
+      "graphql_actor": "abossard",
+      "id": 36642309018,
+      "node_id": "BAE_lADOVop0w88AAAABgrzG8c8AAAAIiA1Dmg",
+      "performed_via_github_app": null,
+      "typename": "BlockingAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36642309018"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-19T11:22:53Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/126#issuecomment-7007672264",
+      "id": 7007672264,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/126",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABobCXyA",
+      "performed_via_github_app": {
+        "client_id": "Iv23liVemv8A9if9v0F2",
+        "created_at": "2025-02-14T01:37:05Z",
+        "description": "Bring ChatGPT and Codex to your GitHub repositories.",
+        "events": [
+          "check_run",
+          "check_suite",
+          "commit_comment",
+          "issues",
+          "issue_comment",
+          "pull_request",
+          "pull_request_review",
+          "pull_request_review_comment",
+          "pull_request_review_thread",
+          "repository",
+          "status",
+          "sub_issues"
+        ],
+        "external_url": "https://www.chatgpt.com",
+        "html_url": "https://github.com/apps/chatgpt-codex-connector",
+        "id": 1144995,
+        "name": "ChatGPT Codex Connector",
+        "node_id": "A_kwHOAOQ6Gs4AEXij",
+        "owner": {
+          "html_url": "https://github.com/openai",
+          "id": 14957082,
+          "login": "openai",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjE0OTU3MDgy",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "checks": "read",
+          "contents": "write",
+          "emails": "read",
+          "issues": "write",
+          "metadata": "read",
+          "pull_requests": "write",
+          "statuses": "read",
+          "workflows": "write"
+        },
+        "slug": "chatgpt-codex-connector",
+        "updated_at": "2026-09-23T18:52:59Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7007672264/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-19T11:22:53Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7007672264",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-19T11:32:39Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/126#issuecomment-7007878306",
+      "id": 7007878306,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/126",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABobO8og",
+      "performed_via_github_app": {
+        "client_id": "Iv23liVemv8A9if9v0F2",
+        "created_at": "2025-02-14T01:37:05Z",
+        "description": "Bring ChatGPT and Codex to your GitHub repositories.",
+        "events": [
+          "check_run",
+          "check_suite",
+          "commit_comment",
+          "issues",
+          "issue_comment",
+          "pull_request",
+          "pull_request_review",
+          "pull_request_review_comment",
+          "pull_request_review_thread",
+          "repository",
+          "status",
+          "sub_issues"
+        ],
+        "external_url": "https://www.chatgpt.com",
+        "html_url": "https://github.com/apps/chatgpt-codex-connector",
+        "id": 1144995,
+        "name": "ChatGPT Codex Connector",
+        "node_id": "A_kwHOAOQ6Gs4AEXij",
+        "owner": {
+          "html_url": "https://github.com/openai",
+          "id": 14957082,
+          "login": "openai",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjE0OTU3MDgy",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "checks": "read",
+          "contents": "write",
+          "emails": "read",
+          "issues": "write",
+          "metadata": "read",
+          "pull_requests": "write",
+          "statuses": "read",
+          "workflows": "write"
+        },
+        "slug": "chatgpt-codex-connector",
+        "updated_at": "2026-09-23T18:52:59Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7007878306/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-19T11:32:39Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7007878306",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-19T12:17:37Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFctVjmw",
+      "referenced_at": "2026-11-19T12:17:36Z",
+      "source": {
+        "number": 129,
+        "url": "https://github.com/abossard/sattle/issues/129"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-19T12:17:37Z",
+      "url": "https://github.com/abossard/sattle/issues/126#ref-issue-6488382659",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-19T12:20:23Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/126#issuecomment-7008924166",
+      "id": 7008924166,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/126",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABocOyBg",
+      "performed_via_github_app": {
+        "client_id": "Iv23liVemv8A9if9v0F2",
+        "created_at": "2025-02-14T01:37:05Z",
+        "description": "Bring ChatGPT and Codex to your GitHub repositories.",
+        "events": [
+          "check_run",
+          "check_suite",
+          "commit_comment",
+          "issues",
+          "issue_comment",
+          "pull_request",
+          "pull_request_review",
+          "pull_request_review_comment",
+          "pull_request_review_thread",
+          "repository",
+          "status",
+          "sub_issues"
+        ],
+        "external_url": "https://www.chatgpt.com",
+        "html_url": "https://github.com/apps/chatgpt-codex-connector",
+        "id": 1144995,
+        "name": "ChatGPT Codex Connector",
+        "node_id": "A_kwHOAOQ6Gs4AEXij",
+        "owner": {
+          "html_url": "https://github.com/openai",
+          "id": 14957082,
+          "login": "openai",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjE0OTU3MDgy",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "checks": "read",
+          "contents": "write",
+          "emails": "read",
+          "issues": "write",
+          "metadata": "read",
+          "pull_requests": "write",
+          "statuses": "read",
+          "workflows": "write"
+        },
+        "slug": "chatgpt-codex-connector",
+        "updated_at": "2026-09-23T18:52:59Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7008924166/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-19T12:20:23Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7008924166",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-24T10:47:45Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/126#issuecomment-7129255168",
+      "id": 7129255168,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/126",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqO_NAA",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129255168/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-24T10:47:45Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129255168",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:47:47Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37118775005,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABgrzG8c8AAAAIpHOO3Q",
+      "performed_via_github_app": null,
+      "state_reason": "not_planned",
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118775005"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:47:48Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 37118778200,
+      "node_id": "PVTISC_lADOVop0w88AAAABgrzG8c8AAAAIpHObWA",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118778200",
+      "was_automated": false
+    }
+  ]
+}

@@ -1,0 +1,246 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Merged into #155: the paper must separate implemented single-writer execution from partitioning by key.\n",
+      "created_at": "2026-11-24T10:47:19Z",
+      "html_url": "https://github.com/abossard/sattle/issues/156#issuecomment-7129245922",
+      "id": 7129245922,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/156",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqO-o4g",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129245922/reactions"
+      },
+      "updated_at": "2026-11-24T10:47:19Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129245922",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Architecture question surfaced by the review dashboard (#154). This is a proposal for discussion, not an accepted decision.\n\nThe engine remains a single-writer topological loop. Parallel work exists only inside Match preparation. The project cannot yet claim key-partitioned incremental execution.\n\nConstraint: The core computes on reached keys and windows; a future partition boundary must preserve ordered epochs and atomic publication.\n\n## Question\nIs the intended partition unit a state key inside one engine, or a whole graph space owned by a grain/process?\n\n## Options\n- **Partition graph spaces first:** Keep one ordered writer per space and scale independent spaces before splitting one projection network.\n- **Partition state by declared key:** Split stateful operators now and preserve a merged commit frontier per graph.\n\nSuggested starting point: Partition independent spaces first. It matches the current ownership model and avoids exposing key ownership through every operator.\n\n## Evidence\n- [engine/src/Sattle.Runtime/Engine.cs:526](https://github.com/abossard/sattle/blob/54bbb6213d28801f41338061319f47a6b7d4b909/engine/src/Sattle.Runtime/Engine.cs#L526): RunEpoch owns ordered evaluation of graphs. This is not a distributed key-partitioned executor.\n- [engine/src/Sattle.Runtime/Host.cs:139](https://github.com/abossard/sattle/blob/54bbb6213d28801f41338061319f47a6b7d4b909/engine/src/Sattle.Runtime/Host.cs#L139): The host exposes one synchronization gate around its lifecycle.\n- [engine/src/Sattle.Runtime/Engine.cs:552](https://github.com/abossard/sattle/blob/54bbb6213d28801f41338061319f47a6b7d4b909/engine/src/Sattle.Runtime/Engine.cs#L552): Untouched graphs are skipped when no upstream patch, telemetry or time-dependent work reaches them.\n\n## Settlement checks\n- [ ] Public docs distinguish current single-writer behavior from future partitioning.\n- [ ] One benchmark names per-space and per-key throughput separately.\n- [ ] Ordered publication and idempotent recovery are proved before key splitting.\n\nRelated work: #119, #123, #125\n\nRecord reviewer answers and the eventual decision here. Code churn is a prioritization signal, not proof this boundary is wrong.",
+    "closed_at": "2026-11-24T10:47:21Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 1,
+    "created_at": "2026-11-23T21:40:37Z",
+    "html_url": "https://github.com/abossard/sattle/issues/156",
+    "id": 6569387470,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABh5Dlzg",
+    "number": 156,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/156/reactions"
+    },
+    "state": "closed",
+    "state_reason": "not_planned",
+    "status": {
+      "category": "not_planned",
+      "id": 6,
+      "name": "Not planned"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Architecture review: Partitionable-by-key is a design goal, not an implemented engine property",
+    "type": null,
+    "updated_at": "2026-11-24T10:47:21Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/156",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-23T21:45:16Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFscAQSw",
+      "referenced_at": "2026-11-23T21:45:15Z",
+      "source": {
+        "number": 154,
+        "url": "https://github.com/abossard/sattle/issues/154"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-23T21:45:16Z",
+      "url": "https://github.com/abossard/sattle/issues/156#ref-issue-6568912318",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-23T21:47:16Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFscadbQ",
+      "referenced_at": "2026-11-23T21:47:15Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-23T21:47:16Z",
+      "url": "https://github.com/abossard/sattle/issues/156#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-24T10:46:32Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFukmlaQ",
+      "referenced_at": "2026-11-24T10:46:31Z",
+      "source": {
+        "number": 155,
+        "url": "https://github.com/abossard/sattle/issues/155"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-24T10:46:32Z",
+      "url": "https://github.com/abossard/sattle/issues/156#ref-issue-6569386864",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-24T10:47:19Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/156#issuecomment-7129245922",
+      "id": 7129245922,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/156",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqO-o4g",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129245922/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-24T10:47:19Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129245922",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:47:21Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37118737352,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABh5Dlzs8AAAAIpHL7yA",
+      "performed_via_github_app": null,
+      "state_reason": "not_planned",
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118737352"
+    }
+  ]
+}

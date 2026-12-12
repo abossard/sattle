@@ -1,0 +1,982 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "<!-- sattle-architecture-feedback:16d45fc4-97a9-44e1-9235-cf8eb1e238cb -->\n## Architecture dashboard response\n\n- Finding: `dashboard-delivery-checkpoint`\n- Choice: `local-implementation-verified`\n- Dashboard revision: `54bbb6213d28801f41338061319f47a6b7d4b909`\n\n### Rationale\nLocal implementation is in architecture-review/ on branch architecture/review-dashboard. Existing unrelated changes were preserved.\n\n11 evidence-backed concerns are ranked by impact, ambiguity, conflict, churn and evidence gaps. Source anchors resolve against committed HEAD; uncommitted engine work is explicitly excluded.\n\nDedicated open questions: #155 change-representation naming; #156 partition ownership; #157 definition-reactivation cost; #158 host lifecycle boundaries. Existing #144, #132, #120, #119 and #153 own their corresponding concerns.\n\nValidation: npm run check passed 45 tests, typecheck and production build. Real Chrome checks passed source links, live GitHub reads, keyboard map selection, retained drafts, filtering/search, desktop/390px/320px layout, dark/light accessibility and accent contrast, and actual DOM limits of 25/1,000 concerns and 160/200 modules. Pages Functions compiled successfully.\n\nFeedback uses a server-held GitHub token and a tab-memory review key. Live issue briefs and the latest 20 comments refresh every 30 seconds. Sequential retries retain a UUID and are deduplicated against paginated GitHub comments. This checkpoint is submitted through the real local Pages feedback endpoint and retried with the same identity; it is the durable work record, not a synthetic review.\n\nA session-level monitor checks for new dashboard review comments every two minutes. It reports review inputs without treating them as automatically accepted decisions.\n\nRemaining: authenticate Cloudflare, configure Pages secrets, publish and verify the public URL. The required modern-web-guidance skill was unavailable in this runtime.\n\n### Review question\nImplementation checkpoint, not an owner architecture decision. The repository-contained architecture review dashboard is running locally with GitHub-backed feedback.\n\nCloudflare Pages publishing remains blocked by absent Cloudflare authentication and project secrets. No changes were staged or committed.\n\n> Submitted by the Sattle architecture review dashboard. GitHub remains the durable decision source.",
+      "created_at": "2026-11-23T21:45:15Z",
+      "html_url": "https://github.com/abossard/sattle/issues/154#issuecomment-7114873943",
+      "id": 7114873943,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/154",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqBRcVw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7114873943/reactions"
+      },
+      "updated_at": "2026-11-23T21:45:15Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7114873943",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "The local dashboard and real GitHub feedback round-trip are verified. I also initiated Cloudflare login with only account-read and Pages-write permissions, but account-holder authorization is required and the user is unavailable; the temporary login callback has been stopped. Public deployment remains blocked, while the HTTP LAN server and requested review monitor remain active.",
+      "created_at": "2026-11-23T21:49:28Z",
+      "html_url": "https://github.com/abossard/sattle/issues/154#issuecomment-7114965678",
+      "id": 7114965678,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/154",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqBXCrg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7114965678/reactions"
+      },
+      "updated_at": "2026-11-23T21:49:28Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7114965678",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "The anti-slop redesign is running locally: compact queue, larger response workspace, context/evidence disclosures, and no decorative gradients or duplicate view controls. All 45 tests, typecheck/build, and Chrome keyboard, feedback-state/retry, both-theme accessibility, 320/390px layout and bounded-DOM checks pass; browser writes were mocked. Changes remain uncommitted on `architecture/review-dashboard-design`; public Pages deployment is still blocked on Cloudflare authorization.",
+      "created_at": "2026-11-24T09:04:41Z",
+      "html_url": "https://github.com/abossard/sattle/issues/154#issuecomment-7126928277",
+      "id": 7126928277,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/154",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqMxLlQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7126928277/reactions"
+      },
+      "updated_at": "2026-11-24T09:04:41Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7126928277",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "The BossyCode review found that the repository's current `architecture-review` is a static weekly report, not the GitHub-backed feedback product described by this issue.\n\n- C8 passes narrowly: 153 checks, deterministic generation, typecheck and production build with full Git history.\n- C2 and C4-C7 do not match the current implementation: there is no scoring pipeline, live issue read, feedback form, Pages Function, 1,000-item queue, or paging.\n- The root README still promises credentials, review submission, issue refresh, and a feedback monitor.\n- The next-week flow is coupled to hard-coded explainer theme IDs and can fail in the browser after `npm run check` passes.\n\nRecommendation: restate #154 around the chosen historical-report product, or close it and open a separate issue for any future live GitHub feedback product. See #200 for README/status alignment and #203 for the full review follow-up.",
+      "created_at": "2026-11-29T18:06:46Z",
+      "html_url": "https://github.com/abossard/sattle/issues/154#issuecomment-7260221034",
+      "id": 7260221034,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/154",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABsL4uag",
+      "performed_via_github_app": {
+        "client_id": "Iv23ctzlsVrAf9UtZ48B",
+        "created_at": "2025-02-12T20:26:08Z",
+        "description": "",
+        "events": [],
+        "external_url": "https://github.com/features/copilot",
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 1143301,
+        "name": "Copilot SWE Agent",
+        "node_id": "A_kwHNJr_OABFyBQ",
+        "owner": {
+          "html_url": "https://github.com/github",
+          "id": 9919,
+          "login": "github",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "actions_variables": "read",
+          "administration": "read",
+          "agent_secrets": "read",
+          "agent_tasks": "write",
+          "agent_variables": "read",
+          "checks": "read",
+          "code_quality": "read",
+          "contents": "write",
+          "copilot_requests": "write",
+          "discussions": "write",
+          "environments": "write",
+          "gists": "write",
+          "issues": "write",
+          "metadata": "read",
+          "organization_agent_secrets": "read",
+          "organization_agent_variables": "read",
+          "organization_noodles": "write",
+          "packages": "read",
+          "plugin_gateway_connections": "write",
+          "pull_requests": "write",
+          "repo_secret_scanning_dismissal_requests": "write",
+          "secret_scanning_alerts": "write",
+          "secrets": "read",
+          "security_events": "write",
+          "statuses": "read",
+          "user_noodles": "write",
+          "vulnerability_alerts": "write",
+          "workflows": "write"
+        },
+        "slug": "copilot-swe-agent",
+        "updated_at": "2026-12-01T17:36:16Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7260221034/reactions"
+      },
+      "updated_at": "2026-11-29T18:06:46Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7260221034",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "author_association": "OWNER",
+      "body": "## Quick visual summary\n\n```mermaid\nflowchart LR\n  Current[Current product<br/>Static weekly report] --> Test[Build and browser checks pass]\n  Current -. README claims .-> Removed[Live GitHub feedback product]\n  Removed --> Gap[Credentials, issue refresh, Pages Functions, and feedback form are absent]\n  Current -. choose .-> Decide{One product}\n  Decide --> Report[Restate #154 as a static report]\n  Decide --> Live[Create a separate live-feedback issue]\n```\n\n**What changed:** the implementation is now a static report. This issue still describes a live feedback dashboard.\n\n**Done when:** this issue names one product, the README matches it, and every criterion is either met, moved, or deliberately dropped.\n\n**Related:** #200 fixes the public text. #203 tracks the review. Visual record: PR #204.",
+      "created_at": "2026-11-29T19:10:36Z",
+      "html_url": "https://github.com/abossard/sattle/issues/154#issuecomment-7261069544",
+      "id": 7261069544,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/154",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABsMsg6A",
+      "performed_via_github_app": {
+        "client_id": "Iv23ctzlsVrAf9UtZ48B",
+        "created_at": "2025-02-12T20:26:08Z",
+        "description": "",
+        "events": [],
+        "external_url": "https://github.com/features/copilot",
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 1143301,
+        "name": "Copilot SWE Agent",
+        "node_id": "A_kwHNJr_OABFyBQ",
+        "owner": {
+          "html_url": "https://github.com/github",
+          "id": 9919,
+          "login": "github",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "actions_variables": "read",
+          "administration": "read",
+          "agent_secrets": "read",
+          "agent_tasks": "write",
+          "agent_variables": "read",
+          "checks": "read",
+          "code_quality": "read",
+          "contents": "write",
+          "copilot_requests": "write",
+          "discussions": "write",
+          "environments": "write",
+          "gists": "write",
+          "issues": "write",
+          "metadata": "read",
+          "organization_agent_secrets": "read",
+          "organization_agent_variables": "read",
+          "organization_noodles": "write",
+          "packages": "read",
+          "plugin_gateway_connections": "write",
+          "pull_requests": "write",
+          "repo_secret_scanning_dismissal_requests": "write",
+          "secret_scanning_alerts": "write",
+          "secrets": "read",
+          "security_events": "write",
+          "statuses": "read",
+          "user_noodles": "write",
+          "vulnerability_alerts": "write",
+          "workflows": "write"
+        },
+        "slug": "copilot-swe-agent",
+        "updated_at": "2026-12-01T17:36:16Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7261069544/reactions"
+      },
+      "updated_at": "2026-11-29T19:10:36Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7261069544",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "# Blueprint: architecture-feedback-dashboard\n\nRepo: abossard/sattle | Created: 2026-11-23\n\n## Inputs\n\n- **I1** (2026-11-23 21:52):\n  > create a self hosted, visual, colorful and adaptaible genearted review and architecture feedback dashboard that works like this:\n  > - analyze the architecture and deicions that have been made in sattle\n  > - prioritize them by what's unclear, ambuiguity, what is conflicting or things that have changed multiple times\n  > - find gaps and misnomers, conflicts and leaky abstractions\n  > - at it's core the graph engine needs to focus on efficiency, powerful projections, and iterative map/reduce style application of new data into the graph and quick updates of all projections. This is the very core\n  > - the projection language should be gkql, long term\n  > - all usecases or practicaly application of then this graph language, should be purely in the projections and not anywhere else in the engine.\n  > so build now a large reusable iterative canvas, that you can share overcloudflare pages and I can give input on, and that becomes part of this repository also for fugtre questions. the answers I give should feed back into github issues and they should be the sole source of work and decisions.\n\n## Criteria\n\n- **C1** (I1 \"generated review and architecture feedback\"): When `npm run generate` runs, the dashboard rejects missing code evidence, invalid line numbers, broken module edges and findings without GitHub issue ownership. It writes one deterministic `public/review.json`. [user: I1] [ran: cd architecture-review && npm run check -> 23/23 tests, production build passed]\n- **C2** (I1 \"prioritize them by what's unclear\"): When the board loads, it sorts findings by impact, ambiguity, conflict, churn and evidence gaps. It shows every signal and source line that it uses for the score. [user: I1] [data: architecture-review/shared/scoring.mjs:1]\n- **C3** (I1 \"graph engine needs to focus on efficiency\"): When the generated review or map changes, it keeps incremental signed-change flow, GKQL definitions, model-neutral runtime and use-case projections as explicit architecture principles. It links measured deviations to their issues. [user: I1] [data: architecture-review/data/review-source.json:1]\n- **C4** (I1 \"answers I give should feed back into github issues\"): When an authorized reviewer submits a finding response, the Pages Function adds one idempotent comment to the linked issue or creates one architecture issue. Duplicate submission IDs return the existing GitHub object. [user: I1] [data: architecture-review/functions/api/feedback.js:1]\n- **C5** (I1 \"sole source of work and decisions\"): The browser holds no durable accepted decision. The next load reads the current issue state from GitHub. Local state is limited to filters, theme and an in-memory review key. [user: I1]\n- **C6** (I1 \"share over cloudflare pages\"): When the app is built from `architecture-review`, Cloudflare Pages serves static content and `/api/config`, `/api/issues` and `/api/feedback`. GitHub credentials and the review key are held only in Pages secrets. [user: I1] [data: architecture-review/wrangler.jsonc:1]\n- **C7** (I1 \"large reusable iterative canvas\"): When 1,000 review findings are supplied, the queue renders at most 25 finding cards for each page and the architecture map renders at most 160 modules. Out-of-range pages clamp, and the selected finding is not lost. [user: I1] [ran: cd architecture-review && npm test -> parameterized 1,000-item paging cases]\n- **C8** (I1 \"becomes part of this repository\"): When repository automation runs, `npm run check` regenerates evidence, runs the typecheck, runs the Pages Function tests and builds the deployable site. It does not stage or require Cloudflare credentials. [user: I1] [ran: cd architecture-review && npm run check -> 23/23 tests, production build passed]\n\n## Boundaries\n\n| ID | Owner | Contract | Change | Criteria |\n|----|-------|----------|--------|----------|\n| B1 | `architecture-review/scripts/generate-review.mjs` | checked review source + repository history -> validated scoreable evidence graph; stale output gives errors | new | C1, C2, C3, C8 |\n| B2 | `architecture-review/src` | generated data + live issue status -> responsive review board, map, filters and feedback form | new | C2, C3, C5, C7, C8 |\n| B3 | `architecture-review/functions/api/feedback.js` | authorized review payload -> idempotent GitHub comment or issue; invalid input and auth give 4xx | new | C4, C5, C6 |\n| B4 | `architecture-review/functions/api/issues.js` and `config.js` | public repository + Pages secrets -> safe live issue metadata and capability state | new | C4, C5, C6 |\n| B5 | Cloudflare Pages project | source checkout + secrets -> static app and Functions deployment; secrets never reach the browser | new | C6 |\n| B6 | `architecture-review/tests` | generated evidence and mocked GitHub requests -> schema, priority, idempotency and endpoint checks | new | C1, C2, C4, C7, C8 |\n| B7 | GitHub issues (#7, #119, #120, #123, #129, #132, #144, #153 and linked work) | accepted review response -> durable work or decision | unchanged | C2, C3, C4, C5 |\n\n## Current delivery checkpoint\n\n- Published source: commit `4a9a57dbcffa8e8aadaccee61b103c74b87072c0` on `main`. The root README documents the HTTP/LAN restart and the feedback setup. Unrelated working-tree changes are still not committed.\n- Verified: 45 tests, typecheck, production build, Pages Functions bundle, real Chrome desktop/mobile/accessibility/large-queue checks, and a real GitHub feedback round-trip with a deduplicated retry.\n- Evidence: https://github.com/abossard/sattle/issues/154#issuecomment-7114873943\n- Ordered follow-up: authenticate Cloudflare; configure Pages secrets; publish; verify the public dashboard and feedback. Do not close this issue before the public deployment is proved.\n- New question owners: #155 change representation, #156 partition ownership, #157 reactivation budget, #158 host lifecycle boundaries. Nobody has accepted a recommendation on behalf of the owner.\n- Review notifications: the selected discussion polls every 30 seconds. The assistant monitor of the session polls every two minutes. Future sessions must arm the monitor again.\n- Worker: session `[session id withheld]`, GPT-6.1 Sol. No delegated workers.\n- Blocker: there is no authenticated Cloudflare account and there are no deployment secrets. Local HTTP feedback is configured and verified. Credentials and the access link stay private.\n\n\n## Landing verification\n\nThe user authorized a scoped commit and a fast-forward merge. Both are pushed to main. A clean checkout passed 45 tests, typecheck and production build. [GitHub Actions](https://github.com/abossard/sattle/actions/runs/45274500732) also passed. The public Cloudflare deployment was explicitly skipped, because the account secrets are not there. Tests and builds recreate the generated review JSON. It is not committed with stale revision metadata.\n\n",
+    "closed_at": null,
+    "closed_by": null,
+    "comments": 5,
+    "created_at": "2026-11-23T21:10:59Z",
+    "html_url": "https://github.com/abossard/sattle/issues/154",
+    "id": 6568912318,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "fbca04",
+        "default": false,
+        "description": "Canvas viewer and editors",
+        "id": 13094836077,
+        "name": "area:canvas",
+        "node_id": "LA_kwDOVop0w88AAAADDINXbQ",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/area:canvas"
+      },
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "d4c5f9",
+        "default": false,
+        "description": "Decided to wait",
+        "id": 13094836411,
+        "name": "parked",
+        "node_id": "LA_kwDOVop0w88AAAADDINYuw",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/parked"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 7,
+      "created_at": "2026-11-16T20:07:12Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Game, exploration, storage experiments, canvas polish.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/3",
+      "id": 19597756,
+      "node_id": "MI_kwDOVop0w84BKwm8",
+      "number": 3,
+      "open_issues": 25,
+      "state": "open",
+      "title": "Later",
+      "updated_at": "2026-11-24T10:49:14Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/3"
+    },
+    "node_id": "I_kwDOVop0w88AAAABh4mlvg",
+    "number": 154,
+    "original_body_sha256": "770f9439ae9e5fbf18e4e40b36573a26845bbe5ba35b388287d039a3ef85544c",
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/154/reactions"
+    },
+    "state": "open",
+    "state_reason": null,
+    "status": {
+      "category": "backlog",
+      "id": 2,
+      "name": "Backlog"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Build the GitHub-backed Sattle architecture review dashboard",
+    "type": null,
+    "updated_at": "2026-12-02T13:15:48Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/154",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-23T21:11:00Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37058772468,
+      "intent": null,
+      "label": {
+        "color": "fbca04",
+        "name": "area:canvas"
+      },
+      "node_id": "LE_lADOVop0w88AAAABh4mlvs8AAAAIoN_99A",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37058772468"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-23T21:40:35Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFsbCndQ",
+      "referenced_at": "2026-11-23T21:40:34Z",
+      "source": {
+        "number": 155,
+        "url": "https://github.com/abossard/sattle/issues/155"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-23T21:40:35Z",
+      "url": "https://github.com/abossard/sattle/issues/154#ref-issue-6569386864",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-23T21:40:38Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFsbDK-w",
+      "referenced_at": "2026-11-23T21:40:37Z",
+      "source": {
+        "number": 156,
+        "url": "https://github.com/abossard/sattle/issues/156"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-23T21:40:38Z",
+      "url": "https://github.com/abossard/sattle/issues/154#ref-issue-6569387470",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-23T21:40:40Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFsbDxwA",
+      "referenced_at": "2026-11-23T21:40:39Z",
+      "source": {
+        "number": 157,
+        "url": "https://github.com/abossard/sattle/issues/157"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-23T21:40:40Z",
+      "url": "https://github.com/abossard/sattle/issues/154#ref-issue-6569388071",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-23T21:40:43Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFsbEWwg",
+      "referenced_at": "2026-11-23T21:40:42Z",
+      "source": {
+        "number": 158,
+        "url": "https://github.com/abossard/sattle/issues/158"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-23T21:40:43Z",
+      "url": "https://github.com/abossard/sattle/issues/154#ref-issue-6569388722",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-23T21:45:15Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/154#issuecomment-7114873943",
+      "id": 7114873943,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/154",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqBRcVw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7114873943/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-23T21:45:15Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7114873943",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-23T21:47:16Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFscadaw",
+      "referenced_at": "2026-11-23T21:47:15Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-23T21:47:16Z",
+      "url": "https://github.com/abossard/sattle/issues/154#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-23T21:49:28Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/154#issuecomment-7114965678",
+      "id": 7114965678,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/154",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqBXCrg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7114965678/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-23T21:49:28Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7114965678",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "4a9a57dbcffa8e8aadaccee61b103c74b87072c0",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/4a9a57dbcffa8e8aadaccee61b103c74b87072c0",
+      "created_at": "2026-11-23T21:55:12Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 37062680436,
+      "node_id": "REFE_lADOVop0w88AAAABh4mlvs8AAAAIoRufdA",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37062680436"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-24T09:04:41Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/154#issuecomment-7126928277",
+      "id": 7126928277,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/154",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqMxLlQ",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7126928277/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-24T09:04:41Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7126928277",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:43:38Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37118395040,
+      "intent": null,
+      "label": {
+        "color": "d4c5f9",
+        "name": "parked"
+      },
+      "node_id": "LE_lADOVop0w88AAAABh4mlvs8AAAAIpG3CoA",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118395040"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:43:39Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 37118396481,
+      "milestone": {
+        "title": "Later"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABh4mlvs8AAAAIpG3IQQ",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118396481"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-26T09:13:14Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF2wXd6A",
+      "referenced_at": "2026-11-26T09:13:13Z",
+      "source": {
+        "number": 188,
+        "url": "https://github.com/abossard/sattle/issues/188"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-26T09:13:14Z",
+      "url": "https://github.com/abossard/sattle/issues/154#ref-issue-6623212731",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-29T18:06:14Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGB21Q2g",
+      "referenced_at": "2026-11-29T18:06:13Z",
+      "source": {
+        "number": 200,
+        "url": "https://github.com/abossard/sattle/issues/200"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-29T18:06:14Z",
+      "url": "https://github.com/abossard/sattle/issues/154#ref-issue-6682235552",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-29T18:06:46Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/154#issuecomment-7260221034",
+      "id": 7260221034,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/154",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABsL4uag",
+      "performed_via_github_app": {
+        "client_id": "Iv23ctzlsVrAf9UtZ48B",
+        "created_at": "2025-02-12T20:26:08Z",
+        "description": "",
+        "events": [],
+        "external_url": "https://github.com/features/copilot",
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 1143301,
+        "name": "Copilot SWE Agent",
+        "node_id": "A_kwHNJr_OABFyBQ",
+        "owner": {
+          "html_url": "https://github.com/github",
+          "id": 9919,
+          "login": "github",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "actions_variables": "read",
+          "administration": "read",
+          "agent_secrets": "read",
+          "agent_tasks": "write",
+          "agent_variables": "read",
+          "checks": "read",
+          "code_quality": "read",
+          "contents": "write",
+          "copilot_requests": "write",
+          "discussions": "write",
+          "environments": "write",
+          "gists": "write",
+          "issues": "write",
+          "metadata": "read",
+          "organization_agent_secrets": "read",
+          "organization_agent_variables": "read",
+          "organization_noodles": "write",
+          "packages": "read",
+          "plugin_gateway_connections": "write",
+          "pull_requests": "write",
+          "repo_secret_scanning_dismissal_requests": "write",
+          "secret_scanning_alerts": "write",
+          "secrets": "read",
+          "security_events": "write",
+          "statuses": "read",
+          "user_noodles": "write",
+          "vulnerability_alerts": "write",
+          "workflows": "write"
+        },
+        "slug": "copilot-swe-agent",
+        "updated_at": "2026-12-01T17:36:16Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7260221034/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-29T18:06:46Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7260221034",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-29T18:06:46Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGB26ZXQ",
+      "referenced_at": "2026-11-29T18:06:45Z",
+      "source": {
+        "number": 203,
+        "url": "https://github.com/abossard/sattle/issues/203"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-29T18:06:46Z",
+      "url": "https://github.com/abossard/sattle/issues/154#ref-issue-6682241404",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-29T18:19:01Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAGB4oPiA",
+      "referenced_at": "2026-11-29T18:19:00Z",
+      "source": {
+        "number": 204,
+        "url": "https://github.com/abossard/sattle/pull/204"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-29T18:19:01Z",
+      "url": "https://github.com/abossard/sattle/issues/154#ref-pullrequest-6682371248",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-29T19:10:36Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/154#issuecomment-7261069544",
+      "id": 7261069544,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/154",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABsMsg6A",
+      "performed_via_github_app": {
+        "client_id": "Iv23ctzlsVrAf9UtZ48B",
+        "created_at": "2025-02-12T20:26:08Z",
+        "description": "",
+        "events": [],
+        "external_url": "https://github.com/features/copilot",
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 1143301,
+        "name": "Copilot SWE Agent",
+        "node_id": "A_kwHNJr_OABFyBQ",
+        "owner": {
+          "html_url": "https://github.com/github",
+          "id": 9919,
+          "login": "github",
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5MTk=",
+          "type": "Organization"
+        },
+        "permissions": {
+          "actions": "write",
+          "actions_variables": "read",
+          "administration": "read",
+          "agent_secrets": "read",
+          "agent_tasks": "write",
+          "agent_variables": "read",
+          "checks": "read",
+          "code_quality": "read",
+          "contents": "write",
+          "copilot_requests": "write",
+          "discussions": "write",
+          "environments": "write",
+          "gists": "write",
+          "issues": "write",
+          "metadata": "read",
+          "organization_agent_secrets": "read",
+          "organization_agent_variables": "read",
+          "organization_noodles": "write",
+          "packages": "read",
+          "plugin_gateway_connections": "write",
+          "pull_requests": "write",
+          "repo_secret_scanning_dismissal_requests": "write",
+          "secret_scanning_alerts": "write",
+          "secrets": "read",
+          "security_events": "write",
+          "statuses": "read",
+          "user_noodles": "write",
+          "vulnerability_alerts": "write",
+          "workflows": "write"
+        },
+        "slug": "copilot-swe-agent",
+        "updated_at": "2026-12-01T17:36:16Z"
+      },
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7261069544/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-29T19:10:36Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7261069544",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ]
+}

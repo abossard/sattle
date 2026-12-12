@@ -1,0 +1,331 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Removed in `tmp/phase-b5/81/issue-81-removals.patch`, together with the other parts of #81. Proof is on #81.\n",
+      "created_at": "2026-11-16T12:22:28Z",
+      "html_url": "https://github.com/abossard/sattle/issues/87#issuecomment-6916291606",
+      "id": 6916291606,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/87",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnD48Fg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6916291606/reactions"
+      },
+      "updated_at": "2026-11-16T12:22:28Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6916291606",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Part of #81 (decision: KQL decides). A roll-up from KQL is written without `nodata`; only a Threshold gets `nodata` (fourth argument of `hysteresis`). The roll-up's \"no data when one member has none\" (`Rollup.nodata = any`) has no KQL form.\n\nRemove: `nodata` on the kernel's Rollup, the `NoDataAny` flag in typing, the checker, the roll-up operator and the reference evaluator, the PROTOCOL lines. The default (no data when every member has none) stays: `telemetry_filled` with a summarize by window reaches it.\n\nDone when: as in #81's proof list.\n",
+    "closed_at": "2026-11-16T13:56:56Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 1,
+    "created_at": "2026-11-16T11:17:20Z",
+    "html_url": "https://github.com/abossard/sattle/issues/87",
+    "id": 6420029066,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABfqneig",
+    "number": 87,
+    "parent_issue_url": "https://api.github.com/repos/abossard/sattle/issues/81",
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/87/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Remove the roll-up mode no data when one member has none (#81)",
+    "type": null,
+    "updated_at": "2026-11-16T13:56:56Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/87",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": {
+      "id": "I_kwDOVop0w88AAAABfi2zRQ",
+      "number": 81,
+      "url": "https://github.com/abossard/sattle/issues/81"
+    },
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T11:17:25Z",
+      "event": "parent_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36268979853,
+      "node_id": "PIAE_lADOVop0w88AAAABfqneis8AAAAIccy2jQ",
+      "parent_issue": {
+        "issue_type": null,
+        "number": 81,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Engine parts no KQL text reaches: give a spelling or remove"
+      },
+      "performed_via_github_app": null,
+      "typename": "ParentIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36268979853"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T11:17:26Z",
+      "event": "added_to_project_v2",
+      "graphql_actor": "github-project-automation",
+      "id": 36268982499,
+      "node_id": "ATPVTE_lADOVop0w88AAAABfqneis8AAAAIcczA4w",
+      "performed_via_github_app": null,
+      "typename": "AddedToProjectV2Event",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36268982499",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T11:17:27Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36268985737,
+      "node_id": "PVTISC_lADOVop0w88AAAABfqneis8AAAAIcczNiQ",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36268985737",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T11:17:53Z",
+      "event": "renamed",
+      "graphql_actor": "abossard",
+      "id": 36269020862,
+      "node_id": "RTE_lADOVop0w88AAAABfqneis8AAAAIcc1Wvg",
+      "performed_via_github_app": null,
+      "rename": {
+        "from": "Remove the unmarked last aggregate (#81)",
+        "to": "Remove the roll-up mode no data when one member has none (#81)"
+      },
+      "typename": "RenamedTitleEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36269020862"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T12:22:22Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFPxIynQ",
+      "referenced_at": "2026-11-16T12:22:21Z",
+      "source": {
+        "number": 81,
+        "url": "https://github.com/abossard/sattle/issues/81"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T12:22:22Z",
+      "url": "https://github.com/abossard/sattle/issues/87#ref-issue-6411891525",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T12:22:28Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/87#issuecomment-6916291606",
+      "id": 6916291606,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/87",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnD48Fg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6916291606/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T12:22:28Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6916291606",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T13:56:56Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 36283814151,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABfqneis8AAAAIcq8RBw",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36283814151"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T13:56:58Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36283819951,
+      "node_id": "PVTISC_lADOVop0w88AAAABfqneis8AAAAIcq8nrw",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36283819951",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "79a147a8c71050bc8d66b8e32f0c0103c9439c15",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/79a147a8c71050bc8d66b8e32f0c0103c9439c15",
+      "created_at": "2026-11-16T15:11:27Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36291779943,
+      "node_id": "REFE_lADOVop0w88AAAABfqneis8AAAAIcyidZw",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36291779943"
+    }
+  ]
+}

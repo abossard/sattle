@@ -1,0 +1,246 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Merged into #158: the choice between full replay with a budget and checkpointed reactivation.\n",
+      "created_at": "2026-11-24T10:47:16Z",
+      "html_url": "https://github.com/abossard/sattle/issues/157#issuecomment-7129244730",
+      "id": 7129244730,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/157",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqO-kOg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129244730/reactions"
+      },
+      "updated_at": "2026-11-24T10:47:16Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129244730",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Architecture question surfaced by the review dashboard (#154). This is a proposal for discussion, not an accepted decision.\n\nDrafts and committed definition changes build a new engine and replay retained inputs. This is correct and simple, but it makes authoring cost proportional to history and ties preview to retention and the shared interner.\n\nConstraint: A deep module may hide expensive recomputation, but the interface must state retention, time, and preview consequences.\n\n## Question\nShould preview remain full replay with a documented budget, or should changed projections update incrementally from a retained checkpoint?\n\n## Options\n- **Keep full replay with a strict budget:** Simplest correctness path; expose row limits, elapsed time, and interruption state.\n- **Introduce checkpointed activation deltas:** More complex, but makes authoring cost follow changed definition reach instead of all history.\n\nSuggested starting point: Keep full replay through the GKQL cutover. Revisit incrementality only after the preview budget is measured.\n\n## Evidence\n- [engine/src/Sattle.Runtime/Host.cs:307](https://github.com/abossard/sattle/blob/54bbb6213d28801f41338061319f47a6b7d4b909/engine/src/Sattle.Runtime/Host.cs#L307): Reactivate constructs a fresh engine and replays inputs, subject to a row limit.\n- [engine/src/Sattle.Runtime/Host.cs:298](https://github.com/abossard/sattle/blob/54bbb6213d28801f41338061319f47a6b7d4b909/engine/src/Sattle.Runtime/Host.cs#L298): Reactivation reads retained inputs, falling back to the journal.\n- [engine/src/Sattle.Runtime/Host.cs:246](https://github.com/abossard/sattle/blob/54bbb6213d28801f41338061319f47a6b7d4b909/engine/src/Sattle.Runtime/Host.cs#L246): Engine construction receives the host's shared interner. Candidate/live isolation needs an explicit contract.\n\n## Settlement checks\n- [ ] Preview and commit share a public reactivation budget contract.\n- [ ] Shared interner behavior is tested under different batch cuts.\n- [ ] A journalless row-cap failure is actionable and non-destructive.\n\nRelated work: #120, #129, #131\n\nRecord reviewer answers and the eventual decision here. Code churn is a prioritization signal, not proof this boundary is wrong.",
+    "closed_at": "2026-11-24T10:47:17Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 1,
+    "created_at": "2026-11-23T21:40:39Z",
+    "html_url": "https://github.com/abossard/sattle/issues/157",
+    "id": 6569388071,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABh5DoJw",
+    "number": 157,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/157/reactions"
+    },
+    "state": "closed",
+    "state_reason": "not_planned",
+    "status": {
+      "category": "not_planned",
+      "id": 6,
+      "name": "Not planned"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Architecture review: Definition reactivation replays history through a fresh engine",
+    "type": null,
+    "updated_at": "2026-11-24T10:47:17Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/157",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-23T21:45:16Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFscAQTA",
+      "referenced_at": "2026-11-23T21:45:15Z",
+      "source": {
+        "number": 154,
+        "url": "https://github.com/abossard/sattle/issues/154"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-23T21:45:16Z",
+      "url": "https://github.com/abossard/sattle/issues/157#ref-issue-6568912318",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-23T21:47:16Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFscadbg",
+      "referenced_at": "2026-11-23T21:47:15Z",
+      "source": {
+        "number": 122,
+        "url": "https://github.com/abossard/sattle/issues/122"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-23T21:47:16Z",
+      "url": "https://github.com/abossard/sattle/issues/157#ref-issue-6462242223",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-24T10:46:52Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFukqYuA",
+      "referenced_at": "2026-11-24T10:46:51Z",
+      "source": {
+        "number": 158,
+        "url": "https://github.com/abossard/sattle/issues/158"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-24T10:46:52Z",
+      "url": "https://github.com/abossard/sattle/issues/157#ref-issue-6569388722",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-24T10:47:16Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/157#issuecomment-7129244730",
+      "id": 7129244730,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/157",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqO-kOg",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129244730/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-24T10:47:16Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129244730",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:47:18Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37118731926,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABh5DoJ88AAAAIpHLmlg",
+      "performed_via_github_app": null,
+      "state_reason": "not_planned",
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118731926"
+    }
+  ]
+}

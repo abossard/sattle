@@ -1,0 +1,202 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Merged into #147: tracing Azure Monitor metrics and Log Analytics results back to their source records.\n",
+      "created_at": "2026-11-24T10:47:23Z",
+      "html_url": "https://github.com/abossard/sattle/issues/146#issuecomment-7129247243",
+      "id": 7129247243,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/146",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqO-uCw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129247243/reactions"
+      },
+      "updated_at": "2026-11-24T10:47:23Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129247243",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Show what Azure measured for an app and for a step in a project flow.\n\n- [x] The same replay exposes a platform metric's resource, unit, value, aggregation and UTC window and a Kusto result's operation, window, call count and failures.\n- [x] The independent replay reads these sources without the Azure health-model declarations or evaluation results.\n- [x] A developer can inspect a real reading, see the actual scoped KQL, and rerun it from the Canvas lesson.\n- [x] Every captured metric value can be traced back from the projected graph to its source record. Missing values remain missing.\n\nVerified in fresh Chrome against the standalone project. Real diagnostic metric readings show their native UTC window. Fourteen Kusto result rows match their saved source results. The scoped KQL copies directly from Canvas and the missing-window fallback is covered by a regression test.\n",
+    "closed_at": "2026-11-24T10:47:24Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 1,
+    "created_at": "2026-11-21T20:57:01Z",
+    "html_url": "https://github.com/abossard/sattle/issues/146",
+    "id": 6534296756,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABhXl0tA",
+    "number": 146,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/146/reactions"
+    },
+    "state": "closed",
+    "state_reason": "not_planned",
+    "status": {
+      "category": "not_planned",
+      "id": 6,
+      "name": "Not planned"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Show scoped Azure Monitor metrics and Kusto query results in the flow tutorial",
+    "type": null,
+    "updated_at": "2026-11-24T10:47:24Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/146",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-24T10:47:00Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFukr79g",
+      "referenced_at": "2026-11-24T10:46:59Z",
+      "source": {
+        "number": 147,
+        "url": "https://github.com/abossard/sattle/issues/147"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-24T10:47:00Z",
+      "url": "https://github.com/abossard/sattle/issues/146#ref-issue-6534446643",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-24T10:47:23Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/146#issuecomment-7129247243",
+      "id": 7129247243,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/146",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABqO-uCw",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129247243/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-24T10:47:23Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/7129247243",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:47:25Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37118742627,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABhXl0tM8AAAAIpHMQYw",
+      "performed_via_github_app": null,
+      "state_reason": "not_planned",
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118742627"
+    }
+  ]
+}

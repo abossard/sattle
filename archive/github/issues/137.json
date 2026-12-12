@@ -1,0 +1,307 @@
+{
+  "comments": [],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Build one Canvas walkthrough around a real, locally scrubbed Azure workload. The learner starts the engine and follows a source row into master. The learner writes projections and ontology in GKQL, explores a tree and workload health, and generates a document. Use short labels, live graphics, runnable examples and one copyable AI prompt for each lesson.\n\nBuild on the graph-native direction in #7, with #127, #128, #129 and #130 as related work. Keep the scope of the tutorial to the graph-native features that its examples use.\n\n## Pass when\n\n- [ ] The guide is reachable from the existing Canvas. It gives the start commands even when the engine is offline.\n- [ ] The lesson path demonstrates master ingestion and exploration, a first projection, a projection from a projection, and fan-out with a downstream projection that uses master and derived graphs.\n- [ ] The learner can inspect typed nodes, turn a graph into a tree, roll up health and propagate parent policy down.\n- [ ] The learner edits GKQL in Canvas, checks a proposed change and sees the actual engine output. The learner can recover the supplied example.\n- [ ] A local run uses Azure Resource Graph plus Azure Monitor records from an actual capture, preserved through scrubbing. Evidence shows that leaf and ancestor health enter, hold and recover under custom hysteresis.\n- [ ] A report projected in GKQL appears in the Canvas Document view. Copyable AI prompts and runnable code work with the files of the lesson and a current checkout.\n- [ ] A repeatable integration run verifies the real-data checkpoints and the Canvas runtime path. Share the commands and the observed results in the delivery.\n\n## Implementation issues\n\n- #139 · Native GKQL execution and Canvas authoring\n- #141 · Local Azure capture, scrub, and metrics feed\n- #138 · Tutorial graph space, health model, and document\n- #140 · Visual lessons and AI prompts\n",
+    "closed_at": null,
+    "closed_by": null,
+    "comments": 0,
+    "created_at": "2026-11-20T20:03:52Z",
+    "html_url": "https://github.com/abossard/sattle/issues/137",
+    "id": 6518752812,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [
+      {
+        "archived_at": null,
+        "archived_by": null,
+        "color": "d4c5f9",
+        "default": false,
+        "description": "Decided to wait",
+        "id": 13094836411,
+        "name": "parked",
+        "node_id": "LA_kwDOVop0w88AAAADDINYuw",
+        "url": "https://api.github.com/repos/abossard/sattle/labels/parked"
+      }
+    ],
+    "locked": false,
+    "milestone": {
+      "closed_at": null,
+      "closed_issues": 7,
+      "created_at": "2026-11-16T20:07:12Z",
+      "creator": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "description": "Game, exploration, storage experiments, canvas polish.",
+      "due_on": null,
+      "html_url": "https://github.com/abossard/sattle/milestone/3",
+      "id": 19597756,
+      "node_id": "MI_kwDOVop0w84BKwm8",
+      "number": 3,
+      "open_issues": 25,
+      "state": "open",
+      "title": "Later",
+      "updated_at": "2026-11-24T10:49:14Z",
+      "url": "https://api.github.com/repos/abossard/sattle/milestones/3"
+    },
+    "node_id": "I_kwDOVop0w88AAAABhIxGLA",
+    "number": 137,
+    "performed_via_github_app": {
+      "client_id": "Iv23liVemv8A9if9v0F2",
+      "created_at": "2025-02-14T01:37:05Z",
+      "description": "Bring ChatGPT and Codex to your GitHub repositories.",
+      "events": [
+        "check_run",
+        "check_suite",
+        "commit_comment",
+        "issues",
+        "issue_comment",
+        "pull_request",
+        "pull_request_review",
+        "pull_request_review_comment",
+        "pull_request_review_thread",
+        "repository",
+        "status",
+        "sub_issues"
+      ],
+      "external_url": "https://www.chatgpt.com",
+      "html_url": "https://github.com/apps/chatgpt-codex-connector",
+      "id": 1144995,
+      "name": "ChatGPT Codex Connector",
+      "node_id": "A_kwHOAOQ6Gs4AEXij",
+      "owner": {
+        "html_url": "https://github.com/openai",
+        "id": 14957082,
+        "login": "openai",
+        "node_id": "MDEyOk9yZ2FuaXphdGlvbjE0OTU3MDgy",
+        "type": "Organization"
+      },
+      "permissions": {
+        "actions": "write",
+        "checks": "read",
+        "contents": "write",
+        "emails": "read",
+        "issues": "write",
+        "metadata": "read",
+        "pull_requests": "write",
+        "statuses": "read",
+        "workflows": "write"
+      },
+      "slug": "chatgpt-codex-connector",
+      "updated_at": "2026-09-23T18:52:59Z"
+    },
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/137/reactions"
+    },
+    "state": "open",
+    "state_reason": null,
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Build the developer getting-started tutorial in Sattle Canvas",
+    "type": null,
+    "updated_at": "2026-12-02T13:16:13Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/137",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-20T20:04:15Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFiOBgKQ",
+      "referenced_at": "2026-11-20T20:04:13Z",
+      "source": {
+        "number": 138,
+        "url": "https://github.com/abossard/sattle/issues/138"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-20T20:04:15Z",
+      "url": "https://github.com/abossard/sattle/issues/137#ref-issue-6518757823",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-20T20:04:18Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFiOCGfw",
+      "referenced_at": "2026-11-20T20:04:17Z",
+      "source": {
+        "number": 139,
+        "url": "https://github.com/abossard/sattle/issues/139"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-20T20:04:18Z",
+      "url": "https://github.com/abossard/sattle/issues/137#ref-issue-6518758613",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-20T20:04:21Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFiOCt9g",
+      "referenced_at": "2026-11-20T20:04:20Z",
+      "source": {
+        "number": 140,
+        "url": "https://github.com/abossard/sattle/issues/140"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-20T20:04:21Z",
+      "url": "https://github.com/abossard/sattle/issues/137#ref-issue-6518759397",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-20T20:04:25Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFiODZRw",
+      "referenced_at": "2026-11-20T20:04:24Z",
+      "source": {
+        "number": 141,
+        "url": "https://github.com/abossard/sattle/issues/141"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-20T20:04:25Z",
+      "url": "https://github.com/abossard/sattle/issues/137#ref-issue-6518760202",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-21T18:48:01Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFlH760A",
+      "referenced_at": "2026-11-21T18:48:00Z",
+      "source": {
+        "number": 142,
+        "url": "https://github.com/abossard/sattle/issues/142"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-21T18:48:01Z",
+      "url": "https://github.com/abossard/sattle/issues/137#ref-issue-6532944141",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:43:59Z",
+      "event": "labeled",
+      "graphql_actor": "abossard",
+      "id": 37118426008,
+      "intent": null,
+      "label": {
+        "color": "d4c5f9",
+        "name": "parked"
+      },
+      "node_id": "LE_lADOVop0w88AAAABhIxGLM8AAAAIpG47mA",
+      "performed_via_github_app": null,
+      "typename": "LabeledEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118426008"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-24T10:43:59Z",
+      "event": "milestoned",
+      "graphql_actor": "abossard",
+      "id": 37118426453,
+      "milestone": {
+        "title": "Later"
+      },
+      "node_id": "MIE_lADOVop0w88AAAABhIxGLM8AAAAIpG49VQ",
+      "performed_via_github_app": null,
+      "typename": "MilestonedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37118426453"
+    }
+  ]
+}

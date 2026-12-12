@@ -1,0 +1,274 @@
+{
+  "comments": [],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": {
+      "html_url": "https://github.com/apps/copilot-swe-agent",
+      "id": 198982749,
+      "login": "Copilot",
+      "node_id": "BOT_kgDOC9w8XQ",
+      "type": "Bot"
+    },
+    "assignees": [
+      {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      {
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 198982749,
+        "login": "Copilot",
+        "node_id": "BOT_kgDOC9w8XQ",
+        "type": "Bot"
+      }
+    ],
+    "author_association": "OWNER",
+    "body": "I want a examplanatory Sattle Graph Projection implementation that utiliztes GQL for Projection.\n\nThis task should explore if GQL can transformed an unbiasedaster graph plus ontologies into a health graph.\n\n- [ ] Identify a open source graph database that can run in codespace\n- [ ] Build or reused parts of the engine to turn real Azure traces into a master graph\n- [ ] Build an Azure ontology and a Health Graph ontology, deploy them to the graph db with GQL\n- [ ] Feed Azure metrics as timeseries into the master graph\n- [ ] Build a minimal UI that executes GQL, with timetravel, on top of the master graph to output the health graph as visualization.",
+    "closed_at": "2026-11-28T10:34:22Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 0,
+    "created_at": "2026-11-27T06:45:23Z",
+    "html_url": "https://github.com/abossard/sattle/issues/191",
+    "id": 6641490180,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABi90ZBA",
+    "number": 191,
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 1,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 1,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/191/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": {
+      "category": "completed",
+      "id": 5,
+      "name": "Done"
+    },
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Open GQL Sattle Implementation",
+    "type": null,
+    "updated_at": "2026-11-28T10:34:22Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/191",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "issue_reactions": [
+    {
+      "content": "eyes",
+      "created_at": "2026-11-27T06:48:47Z",
+      "id": 693278029,
+      "node_id": "REA_lAHOVop0w88AAAABi90ZBM4pUpVN",
+      "user": {
+        "html_url": "https://github.com/Copilot",
+        "id": 198982749,
+        "login": "Copilot",
+        "node_id": "BOT_kgDOC9w8XQ",
+        "type": "User"
+      }
+    }
+  ],
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [
+      {
+        "number": 192,
+        "state": "MERGED",
+        "url": "https://github.com/abossard/sattle/pull/192"
+      }
+    ],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": null,
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-27T06:48:25Z",
+      "event": "renamed",
+      "graphql_actor": "abossard",
+      "id": 37442960817,
+      "node_id": "RTE_lADOVop0w88AAAABi90ZBM8AAAAIt8Y9sQ",
+      "performed_via_github_app": null,
+      "rename": {
+        "from": "Open Tool Sattle Implementation",
+        "to": "Open GQL Sattle Implementation"
+      },
+      "typename": "RenamedTitleEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37442960817"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "assignee": {
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 198982749,
+        "login": "Copilot",
+        "node_id": "BOT_kgDOC9w8XQ",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-27T06:48:45Z",
+      "event": "assigned",
+      "graphql_actor": "abossard",
+      "id": 37442980949,
+      "intent": null,
+      "node_id": "AE_lADOVop0w88AAAABi90ZBM8AAAAIt8aMVQ",
+      "performed_via_github_app": null,
+      "typename": "AssignedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37442980949"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "assignee": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-27T06:48:46Z",
+      "event": "assigned",
+      "graphql_actor": "abossard",
+      "id": 37442981582,
+      "intent": null,
+      "node_id": "AE_lADOVop0w88AAAABi90ZBM8AAAAIt8aOzg",
+      "performed_via_github_app": null,
+      "typename": "AssignedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37442981582"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-27T06:48:57Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAF6LRNQg",
+      "referenced_at": "2026-11-27T06:48:56Z",
+      "source": {
+        "number": 192,
+        "url": "https://github.com/abossard/sattle/pull/192"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-27T06:48:57Z",
+      "url": "https://github.com/abossard/sattle/issues/191#ref-pullrequest-6641531073",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/copilot-swe-agent",
+        "id": 198982749,
+        "login": "Copilot",
+        "node_id": "BOT_kgDOC9w8XQ",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-27T06:51:01Z",
+      "event": "connected",
+      "graphql_actor": "copilot-swe-agent",
+      "id": 37443116694,
+      "node_id": "COE_lADOVop0w88AAAABi90ZBM8AAAAIt8ielg",
+      "performed_via_github_app": null,
+      "subject": {
+        "draft": false,
+        "merged_at": "2026-11-28T10:34:21Z",
+        "number": 192,
+        "state": "merged",
+        "title": "Explore Azure health projection with GQL",
+        "type": "pull_request",
+        "url": "https://api.github.com/repos/abossard/sattle/pulls/192"
+      },
+      "typename": "ConnectedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37443116694"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-28T10:34:23Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 37544790863,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABi90ZBM8AAAAIvdgLTw",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/37544790863"
+    }
+  ]
+}

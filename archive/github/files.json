@@ -1,0 +1,1326 @@
+{
+  "https://github.com/abossard/sattle/blob/54bbb6213d28801f41338061319f47a6b7d4b909/engine/src/Sattle.Runtime/Drafts.cs#L350": {
+    "blob": "3c73d875b5a66f9b61e1f34cef1179d403a8fc7e",
+    "commit": "54bbb6213d28801f41338061319f47a6b7d4b909",
+    "sources": [
+      [
+        158,
+        6569388722
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/54bbb6213d28801f41338061319f47a6b7d4b909/engine/src/Sattle.Runtime/Engine.cs#L526": {
+    "blob": "bd4b3476dc4f123141ef2f837a475aa904ded6d3",
+    "commit": "54bbb6213d28801f41338061319f47a6b7d4b909",
+    "sources": [
+      [
+        156,
+        6569387470
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/54bbb6213d28801f41338061319f47a6b7d4b909/engine/src/Sattle.Runtime/Engine.cs#L552": {
+    "blob": "bd4b3476dc4f123141ef2f837a475aa904ded6d3",
+    "commit": "54bbb6213d28801f41338061319f47a6b7d4b909",
+    "sources": [
+      [
+        156,
+        6569387470
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/54bbb6213d28801f41338061319f47a6b7d4b909/engine/src/Sattle.Runtime/Host.cs#L139": {
+    "blob": "5191ae019ff915684386671fd78ca0490ff55d2d",
+    "commit": "54bbb6213d28801f41338061319f47a6b7d4b909",
+    "sources": [
+      [
+        158,
+        6569388722
+      ],
+      [
+        156,
+        6569387470
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/54bbb6213d28801f41338061319f47a6b7d4b909/engine/src/Sattle.Runtime/Host.cs#L246": {
+    "blob": "5191ae019ff915684386671fd78ca0490ff55d2d",
+    "commit": "54bbb6213d28801f41338061319f47a6b7d4b909",
+    "sources": [
+      [
+        157,
+        6569388071
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/54bbb6213d28801f41338061319f47a6b7d4b909/engine/src/Sattle.Runtime/Host.cs#L252": {
+    "blob": "5191ae019ff915684386671fd78ca0490ff55d2d",
+    "commit": "54bbb6213d28801f41338061319f47a6b7d4b909",
+    "sources": [
+      [
+        158,
+        6569388722
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/54bbb6213d28801f41338061319f47a6b7d4b909/engine/src/Sattle.Runtime/Host.cs#L298": {
+    "blob": "5191ae019ff915684386671fd78ca0490ff55d2d",
+    "commit": "54bbb6213d28801f41338061319f47a6b7d4b909",
+    "sources": [
+      [
+        157,
+        6569388071
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/54bbb6213d28801f41338061319f47a6b7d4b909/engine/src/Sattle.Runtime/Host.cs#L307": {
+    "blob": "5191ae019ff915684386671fd78ca0490ff55d2d",
+    "commit": "54bbb6213d28801f41338061319f47a6b7d4b909",
+    "sources": [
+      [
+        157,
+        6569388071
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/6c6f451/docs/evidence/164/1-workloads-starter.png": {
+    "blob": "867cce76b7798b34ea4868de8ae9ada857b78f96",
+    "commit": "6c6f451a64007ef1ed83f90d503c3368c5bd833a",
+    "sources": [
+      [
+        164,
+        7168068503
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/6c6f451/docs/evidence/164/2-workloads-remove-service-calls.png": {
+    "blob": "7596e9df7c06562cda009e1a6b0f3c0c43272efc",
+    "commit": "6c6f451a64007ef1ed83f90d503c3368c5bd833a",
+    "sources": [
+      [
+        164,
+        7168068503
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/6c6f451/docs/evidence/164/3-placement-pasted.png": {
+    "blob": "0ccc399fbdcbdcc7de03399d1182582eaeb0bc9e",
+    "commit": "6c6f451a64007ef1ed83f90d503c3368c5bd833a",
+    "sources": [
+      [
+        164,
+        7168068503
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/6c6f451/docs/evidence/164/4-placement-upstream-change.png": {
+    "blob": "90f03ae2194173ab478975916139019669492158",
+    "commit": "6c6f451a64007ef1ed83f90d503c3368c5bd833a",
+    "sources": [
+      [
+        164,
+        7168068503
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/6c6f451/docs/evidence/164/5-colocation-starter.png": {
+    "blob": "c44d5b318a58623c664e553de66037f81be1852c",
+    "commit": "6c6f451a64007ef1ed83f90d503c3368c5bd833a",
+    "sources": [
+      [
+        164,
+        7168068503
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/6c6f451/docs/evidence/164/6-colocation-refused-edit.png": {
+    "blob": "91dcd5b51b3702d7de8838a690a7e2ac382d3e54",
+    "commit": "6c6f451a64007ef1ed83f90d503c3368c5bd833a",
+    "sources": [
+      [
+        164,
+        7168068503
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/850fe7f0bd36e8acc95f6025a81cbafc5a650f74/engine/tests/Sattle.Tests/LineageTests.cs#L13-L18": {
+    "blob": "b394b0dbae15e42ed0d5d27b1fa5558c9e2261fd",
+    "commit": "850fe7f0bd36e8acc95f6025a81cbafc5a650f74",
+    "sources": [
+      [
+        126,
+        7008924166
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/850fe7f0bd36e8acc95f6025a81cbafc5a650f74/engine/tests/Sattle.Tests/ProjectionEdgesTests.cs#L156-L170": {
+    "blob": "195192e85a78b38b1e25c898351d88c1c2002c64",
+    "commit": "850fe7f0bd36e8acc95f6025a81cbafc5a650f74",
+    "sources": [
+      [
+        126,
+        7008924166
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad/docs/learn/README.md": {
+    "blob": "3669bcf3856a61fbd6c6c6a739e2361d62c93f39",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        130,
+        6488383446
+      ],
+      [
+        129,
+        6488382659
+      ],
+      [
+        96,
+        7011178971
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad/docs/learn/build_graph_cases.py": {
+    "blob": "a8b2cdc429998317932247b70f3641015fae5113",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        129,
+        6488382659
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad/docs/learn/replay_change.py": {
+    "blob": "1fb2884618190545de57e7bd0ae48d4a127d6ee5",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        129,
+        6488382659
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad/engine/src/Sattle.Runtime/Journal.cs": {
+    "blob": "b64daa03c49905c0a5d552884cb3203d904df6a2",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        135,
+        6491108035
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.biz.capabilityView.kql#L27-L44": {
+    "blob": "1ec8ef48551b2a59206635c48e7b7afe70a64b3a",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.deployhealth.deploymentHealth.kql#L7-L19": {
+    "blob": "1997deb0b5ba661da96be8403c978b71b2da3fba",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.deployhealth.deploymentHealth.kql#L7-L28": {
+    "blob": "1997deb0b5ba661da96be8403c978b71b2da3fba",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.ops.authored.kql#L10-L17": {
+    "blob": "7a16262beb74cae64c513c956e55330861e32f0e",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.ops.authored.kql#L5-L17": {
+    "blob": "7a16262beb74cae64c513c956e55330861e32f0e",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.ops.ingest.kql#L42-L80": {
+    "blob": "4b828e4b35c6724d17d914476d0947d41a56d098",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.ops.ingest.kql#L5-L30": {
+    "blob": "4b828e4b35c6724d17d914476d0947d41a56d098",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.ops.sattle#L4-L32": {
+    "blob": "91e1e76ceff3f92d3c6bc696dc6d9a3ec768cff2",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.report.deploymentReport.kql#L10-L19": {
+    "blob": "f49d42f0f7ee8799afaa3dac1f9b5a6c9a731465",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.space.sattle#L4-L57": {
+    "blob": "44601a1c8cc36e3498ff6e5f968cfa94ecd68205",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.svc.sattle#L18-L25": {
+    "blob": "f1f2101bc952452ae540ab83ccf2422ed4a8430e",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.svc.serviceDeps.kql#L21-L42": {
+    "blob": "e750226d480c8439473afe7dee94ee8c3c540221",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.tree.treeSignals.kql#L13-L25": {
+    "blob": "3770d3d43fb63e4cbb0f58915cdf20e7b8f1338f",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.tree.treeStructure.kql#L18-L33": {
+    "blob": "33bd2f76b8d3af40733968c710800c1626fd880f",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.treehealth.healthTree.kql#L23-L51": {
+    "blob": "2749f22142cfa1e4369395dbf83bd856151f2a8f",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.treehealth.treeRollup.kql#L9-L23": {
+    "blob": "26eccbade983fe48174f52ae22e7a6e2889e774d",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.treereport.healthReport.kql#L12-L23": {
+    "blob": "23e1654fa50e8e79eb7df914ed1ddb77524f81e3",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.workload.sattle#L11-L62": {
+    "blob": "ed682a21b03cc34f1e8c42c16c5eeeb63a27f7d8",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.workload.workloadHealth.kql#L20-L35": {
+    "blob": "1ebb865d7c833af32a974461b244a8e69f69d43f",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.workload.workloadHealth.kql#L74-L85": {
+    "blob": "1ebb865d7c833af32a974461b244a8e69f69d43f",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.workload.workloadStructure.kql#L225-L234": {
+    "blob": "636f31c46c84935ad164b39011fb935acca7ccfa",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.workload.workloadStructure.kql#L5-L17": {
+    "blob": "636f31c46c84935ad164b39011fb935acca7ccfa",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/acme.workload.workloadStructure.kql#L62-L85": {
+    "blob": "636f31c46c84935ad164b39011fb935acca7ccfa",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/sattle.doc.sattle#L1-L7": {
+    "blob": "c054a0a476071928bd993e0d01b3533311b134e0",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/definitions/sattle.infra.sattle#L45-L56": {
+    "blob": "33ea8ae594086c7c125b52f3e503bbafd54d7f4e",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/experiments/X12-picture-c/HealthModelTests.cs#L21-L37": {
+    "blob": "779648b89cf4fae558cb35013193eea5eb42e547",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/experiments/X12-picture-c/PictureC.cs#L108-L134": {
+    "blob": "e80eb3378e4cf3adb997a6776de7e3066bd56dea",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ],
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/experiments/X12-picture-c/PictureC.cs#L13-L41": {
+    "blob": "e80eb3378e4cf3adb997a6776de7e3066bd56dea",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/experiments/X12-picture-c/PictureC.cs#L224-L301": {
+    "blob": "e80eb3378e4cf3adb997a6776de7e3066bd56dea",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/experiments/X12-picture-c/PictureC.cs#L251-L269": {
+    "blob": "e80eb3378e4cf3adb997a6776de7e3066bd56dea",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ],
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/experiments/X12-picture-c/PictureC.cs#L342-L371": {
+    "blob": "e80eb3378e4cf3adb997a6776de7e3066bd56dea",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/experiments/X12-picture-c/PictureC.cs#L405-L428": {
+    "blob": "e80eb3378e4cf3adb997a6776de7e3066bd56dea",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/experiments/X12-picture-c/PictureCTests.cs#L20-L40": {
+    "blob": "32149f5f85f3565141821f3aa05f485231aebb30",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007883134
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/experiments/X12-picture-c/PictureCTests.cs#L20-L52": {
+    "blob": "32149f5f85f3565141821f3aa05f485231aebb30",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Cli/Program.cs#L103-L151": {
+    "blob": "b344f3d6e4b43790d4248a9af485f1dd56af7a3f",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Core/Kernel.cs#L215-L225": {
+    "blob": "407b365a852afe063db75a054c6daeeac1696e45",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Core/Kernel.cs#L74-L99": {
+    "blob": "407b365a852afe063db75a054c6daeeac1696e45",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Kql/library.kql#L4-L42": {
+    "blob": "aa17f9b890e59aaee4f8fdb8aad1e8a417a0958b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Language/Checker.cs#L778-L785": {
+    "blob": "34620f5ab5aab3a528270be8953a8fa2410488ab",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7009160650
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/ElementLayer.cs#L386-L432": {
+    "blob": "946d2458f2e7396e3eac2c6ae43c83c088412473",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ],
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/Engine.cs#L15-L18": {
+    "blob": "276ad75392cfcba5695fe74a20953d7ad842307a",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/Engine.cs#L373-L383": {
+    "blob": "276ad75392cfcba5695fe74a20953d7ad842307a",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/Engine.cs#L375-L383": {
+    "blob": "276ad75392cfcba5695fe74a20953d7ad842307a",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7009160650
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/Engine.cs#L376-L383": {
+    "blob": "276ad75392cfcba5695fe74a20953d7ad842307a",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/Identity.cs#L144-L160": {
+    "blob": "a9b202296e6046ddaa91afc7e08b8cf09239cadf",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/Identity.cs#L144-L205": {
+    "blob": "a9b202296e6046ddaa91afc7e08b8cf09239cadf",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/Identity.cs#L191-L205": {
+    "blob": "a9b202296e6046ddaa91afc7e08b8cf09239cadf",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/LineageLayer.cs#L116-L144": {
+    "blob": "c199743172c22f8c581f0598bca8219cbf9ead1f",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ],
+      [
+        67,
+        7008604914
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/LineageReader.cs#L34-L74": {
+    "blob": "06cc12b03d1510df7ed87d4fbfe2ecfdf407c481",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ],
+      [
+        67,
+        7007883134
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/LineageReader.cs#L58-L70": {
+    "blob": "06cc12b03d1510df7ed87d4fbfe2ecfdf407c481",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7009160650
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/LineageReader.cs#L88-L114": {
+    "blob": "06cc12b03d1510df7ed87d4fbfe2ecfdf407c481",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/Operators.cs#L713-L722": {
+    "blob": "ac167904b4c2f3aec23ad17e2f2e83e6cd2d7e89",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/Operators.cs#L765-L809": {
+    "blob": "ac167904b4c2f3aec23ad17e2f2e83e6cd2d7e89",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/src/Sattle.Runtime/Support.cs#L9-L44": {
+    "blob": "5d864d5b8a7c917596341711de57b970ec57109f",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/tests/Sattle.Differential/Worlds.cs#L74-L85": {
+    "blob": "8483e6061b44d9e11bf7a9c2b180ed0583523d75",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007818840
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/tests/Sattle.Tests/BatchInvarianceTests.cs#L139-L154": {
+    "blob": "548b8837d9457619238a79a69c8e95baffcedb92",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/tests/Sattle.Tests/BatchInvarianceTests.cs#L198-L210": {
+    "blob": "548b8837d9457619238a79a69c8e95baffcedb92",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/tests/Sattle.Tests/DeployHealthTests.cs#L43-L55": {
+    "blob": "bd8888fb3e12a05ca4c90206de27f57d8667a50a",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/tests/Sattle.Tests/DraftTests.cs#L188-L208": {
+    "blob": "6a74f455c216c421f0c0332d1f5196e1fa8ad09f",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ],
+      [
+        67,
+        7007883134
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/tests/Sattle.Tests/LineageTests.cs#L128-L134": {
+    "blob": "2a1e4fc90be42126ca8db7b794348a9da7b1272e",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/tests/Sattle.Tests/LineageTests.cs#L286-L310": {
+    "blob": "2a1e4fc90be42126ca8db7b794348a9da7b1272e",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/tests/Sattle.Tests/LineageTests.cs#L289-L310": {
+    "blob": "2a1e4fc90be42126ca8db7b794348a9da7b1272e",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/tests/Sattle.Tests/LineageTests.cs#L61-L83": {
+    "blob": "2a1e4fc90be42126ca8db7b794348a9da7b1272e",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/engine/tests/Sattle.Tests/RetentionOfHistoryTests.cs#L32-L49": {
+    "blob": "4511c7e08d31e387fcc9e44197d2d53a72efb934",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/08-definitions-as-projections.md#L300-L324": {
+    "blob": "58fb3ad8b9b6aa6bc84c3b43ece27880869c9a93",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L402-L430": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L419-L430": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L432-L451": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ],
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L473-L504": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L496-L523": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L507-L543": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007883134
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L513-L522": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L513-L537": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L520-L523": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L523-L535": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L523-L536": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L525-L529": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007817486
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L525-L535": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L525-L538": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L540-L543": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L773-L782": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/a42e7ad90dc825355d6928101066a67003d35a8c/paper/research/14-graph-native-projection-language.md#L792-L799": {
+    "blob": "81900e00aa291bb87d365d428dc7521f0aac586b",
+    "commit": "a42e7ad90dc825355d6928101066a67003d35a8c",
+    "sources": [
+      [
+        67,
+        7007815988
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/architecture-review/data/week-source.json": {
+    "blob": "e92fda472879ebed073479b1674b99df4ed7cae4",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        188,
+        7188719355
+      ],
+      [
+        188,
+        7188719355
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/architecture-review/evidence/desktop-dark.png?raw=true": {
+    "blob": "f1b12c669fdd7bef44089ff485f7040ce3e8a952",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        188,
+        7188719355
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/architecture-review/evidence/desktop-light.png?raw=true": {
+    "blob": "47b7fda200b10a59d7c3a8dad3fdb67d13abdb2e",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        188,
+        7188719355
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/architecture-review/evidence/explainer-changes.png?raw=true": {
+    "blob": "fe30597bd8c740ddb3839aab6ef480064f06ed88",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        188,
+        7188360444
+      ],
+      [
+        188,
+        7188719355
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/architecture-review/evidence/explainer-drain.png?raw=true": {
+    "blob": "f7043ecabd9fd26149d24445109aaff6e98d8866",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        188,
+        7188719355
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/architecture-review/evidence/explainer-fold.png?raw=true": {
+    "blob": "bb879fa5abb18fed29e0912ee103e318ce09470c",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        188,
+        7188719355
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/architecture-review/evidence/explainer-guard.png?raw=true": {
+    "blob": "dd5d994fb336dbc04a019798a243a9df1af431a1",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        188,
+        7188719355
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/architecture-review/evidence/explainer-late.png?raw=true": {
+    "blob": "752a5efa638b46d87a84fede5596cd263cf03068",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        188,
+        7188719355
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/architecture-review/evidence/explainer-loop.png?raw=true": {
+    "blob": "32c8c9caedf78d9befe90e5323b09068204d07a1",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        188,
+        7188719355
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/architecture-review/evidence/phone-dark.png?raw=true": {
+    "blob": "aa0d7e5b7a57d8664c166908386a7ce05b077623",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        188,
+        7188719355
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/architecture-review/evidence/phone-light.png?raw=true": {
+    "blob": "5481457f7e0deefb9ce8acf484d9f5a7b7f5601f",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        188,
+        7188719355
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/docs/evidence/167/master-windows.png?raw=true": {
+    "blob": "7649a58df2145cd99ee60c65f29b44b244560072",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        167,
+        7166158234
+      ],
+      [
+        167,
+        7166161177
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/docs/evidence/70/1-before-intruder-healthy.png?raw=true": {
+    "blob": "abc0fbc98082ca9e83d7244b54a60bab8f45d799",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        70,
+        6928551071
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/docs/evidence/70/2-after-scale-0-intruder-unhealthy.png?raw=true": {
+    "blob": "1ecc7da82930e65b1274baa9897404fb470ede50",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        70,
+        6928551071
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/docs/evidence/70/3-after-scale-1-intruder-healthy.png?raw=true": {
+    "blob": "6fded57c99e93be8082813fe3d116bb0624eaadc",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        70,
+        6928551071
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/docs/evidence/95/2-tree-db-pod-bad-image-unhealthy.png?raw=true": {
+    "blob": "a3ddccb2b870d74e91e55237d24c5f9989650a3a",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        95,
+        6929557059
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/docs/evidence/95/3-tree-intruder-dropped-calls-unhealthy.png?raw=true": {
+    "blob": "bf29b9ed7d38996661bbbaae17fbfc41a684c83d",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        95,
+        6929557059
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/docs/evidence/96/live-1-tree-intruder.png?raw=true": {
+    "blob": "7588f7ba926e1f74c7d6f802b264de857ff175f6",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        96,
+        6930056895
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/docs/evidence/97/1-db-depends-on-storage-account.png?raw=true": {
+    "blob": "2642a9f917ade223f6389e7ec33f16f79d8d3e48",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        97,
+        6947407256
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/docs/evidence/97/2-master-graph-all-sources.png?raw=true": {
+    "blob": "9553eb24f48b3eb8f7d439c26690d2866f0bdb44",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        97,
+        6947407256
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/engine/PROTOCOL.md": {
+    "blob": "d0572fa147f702911a3c09b65d9806edf596dfb4",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        125,
+        6488127510
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/engine/src/Sattle.Runtime/Host.cs#L336": {
+    "blob": "850e32d4e2feec69136d2a6130dd572951531715",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        125,
+        6488127510
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/engine/src/Sattle.Runtime/Host.cs#L415": {
+    "blob": "850e32d4e2feec69136d2a6130dd572951531715",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        125,
+        6488127510
+      ]
+    ]
+  },
+  "https://github.com/abossard/sattle/blob/main/paper/research/16-fold-state-per-key.md": {
+    "blob": "1c72d46ea8d6355dc992def4f78bc50984375f1b",
+    "commit": "5ea2db8080f0f53e5f85aee5daae21f3b5a683ac",
+    "sources": [
+      [
+        182,
+        7175131724
+      ],
+      [
+        182,
+        7175294611
+      ],
+      [
+        182,
+        7175467724
+      ],
+      [
+        182,
+        7185315318
+      ]
+    ]
+  }
+}

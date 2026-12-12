@@ -1,0 +1,331 @@
+{
+  "comments": [
+    {
+      "author_association": "OWNER",
+      "body": "Settled: Kusto refuses `where name < \"m\"` with \"The operator '<' is not defined for the operand types string and string.\" The new test KqlProjectionTests.A_text_ordered_with_less_than_is_refused pins this, and the text branch of the comparison is removed in `tmp/phase-b5/81/issue-81-removals.patch`. Proof is on #81.\n",
+      "created_at": "2026-11-16T12:22:36Z",
+      "html_url": "https://github.com/abossard/sattle/issues/90#issuecomment-6916294394",
+      "id": 6916294394,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/90",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnD5G-g",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6916294394/reactions"
+      },
+      "updated_at": "2026-11-16T12:22:36Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6916294394",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    }
+  ],
+  "issue": {
+    "active_lock_reason": null,
+    "assignee": null,
+    "assignees": [],
+    "author_association": "OWNER",
+    "body": "Part of #81 (decision: KQL decides). `<`, `<=`, `>`, `>=` between two texts in an expression. The front end maps the four operators without a type check, so whether KQL reaches it depends on whether the Kusto binder accepts a string ordering (for example `where name < \"m\"`). To settle first with a test.\n\nIf Kusto refuses it: remove the text branch of the comparison (expression compiler and checker), with a test that pins the refusal. If Kusto accepts it: keep it and say so here.\n\nDone when: as in #81's proof list.\n",
+    "closed_at": "2026-11-16T13:57:26Z",
+    "closed_by": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    },
+    "comments": 1,
+    "created_at": "2026-11-16T11:17:33Z",
+    "html_url": "https://github.com/abossard/sattle/issues/90",
+    "id": 6420032630,
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "blocking": 0,
+      "total_blocked_by": 0,
+      "total_blocking": 0
+    },
+    "issue_field_values": [],
+    "labels": [],
+    "locked": false,
+    "milestone": null,
+    "node_id": "I_kwDOVop0w88AAAABfqnsdg",
+    "number": 90,
+    "parent_issue_url": "https://api.github.com/repos/abossard/sattle/issues/81",
+    "performed_via_github_app": null,
+    "pinned_comment": null,
+    "reactions": {
+      "+1": 0,
+      "-1": 0,
+      "confused": 0,
+      "eyes": 0,
+      "heart": 0,
+      "hooray": 0,
+      "laugh": 0,
+      "rocket": 0,
+      "total_count": 0,
+      "url": "https://api.github.com/repos/abossard/sattle/issues/90/reactions"
+    },
+    "state": "closed",
+    "state_reason": "completed",
+    "status": null,
+    "sub_issues_summary": {
+      "completed": 0,
+      "percent_completed": 0,
+      "total": 0
+    },
+    "title": "Text ordering in expressions: settle with Kusto, then remove or keep (#81)",
+    "type": null,
+    "updated_at": "2026-11-16T13:57:26Z",
+    "url": "https://api.github.com/repos/abossard/sattle/issues/90",
+    "user": {
+      "html_url": "https://github.com/abossard",
+      "id": 86611,
+      "login": "abossard",
+      "node_id": "MDQ6VXNlcjg2NjEx",
+      "type": "User"
+    }
+  },
+  "relationships": {
+    "blockedBy": [],
+    "blocking": [],
+    "closedByPullRequestsReferences": [],
+    "duplicateOf": null,
+    "linkedBranches": [],
+    "parent": {
+      "id": "I_kwDOVop0w88AAAABfi2zRQ",
+      "number": 81,
+      "url": "https://github.com/abossard/sattle/issues/81"
+    },
+    "subIssues": [],
+    "trackedInIssues": [],
+    "trackedIssues": []
+  },
+  "timeline": [
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T11:17:38Z",
+      "event": "parent_issue_added",
+      "graphql_actor": "abossard",
+      "id": 36268999523,
+      "node_id": "PIAE_lADOVop0w88AAAABfqnsds8AAAAIcc0DYw",
+      "parent_issue": {
+        "issue_type": null,
+        "number": 81,
+        "state": "closed",
+        "state_reason": null,
+        "title": "Engine parts no KQL text reaches: give a spelling or remove"
+      },
+      "performed_via_github_app": null,
+      "typename": "ParentIssueAddedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36268999523"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T11:17:39Z",
+      "event": "added_to_project_v2",
+      "graphql_actor": "github-project-automation",
+      "id": 36269001588,
+      "node_id": "ATPVTE_lADOVop0w88AAAABfqnsds8AAAAIcc0LdA",
+      "performed_via_github_app": null,
+      "typename": "AddedToProjectV2Event",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36269001588",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T11:17:42Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36269006095,
+      "node_id": "PVTISC_lADOVop0w88AAAABfqnsds8AAAAIcc0dDw",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36269006095",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T11:18:04Z",
+      "event": "renamed",
+      "graphql_actor": "abossard",
+      "id": 36269037133,
+      "node_id": "RTE_lADOVop0w88AAAABfqnsds8AAAAIcc2WTQ",
+      "performed_via_github_app": null,
+      "rename": {
+        "from": "Remove the residual condition of a join (#81)",
+        "to": "Text ordering in expressions: settle with Kusto, then remove or keep (#81)"
+      },
+      "typename": "RenamedTitleEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36269037133"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "created_at": "2026-11-16T12:22:22Z",
+      "event": "cross-referenced",
+      "graphql_actor": "abossard",
+      "node_id": "CRE_kwDOVop0w88AAAAFPxIyoA",
+      "referenced_at": "2026-11-16T12:22:21Z",
+      "source": {
+        "number": 81,
+        "url": "https://github.com/abossard/sattle/issues/81"
+      },
+      "typename": "CrossReferencedEvent",
+      "updated_at": "2026-11-16T12:22:22Z",
+      "url": "https://github.com/abossard/sattle/issues/90#ref-issue-6411891525",
+      "will_close_target": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "author_association": "OWNER",
+      "created_at": "2026-11-16T12:22:36Z",
+      "event": "commented",
+      "html_url": "https://github.com/abossard/sattle/issues/90#issuecomment-6916294394",
+      "id": 6916294394,
+      "issue_url": "https://api.github.com/repos/abossard/sattle/issues/90",
+      "minimized": null,
+      "node_id": "IC_kwDOVop0w88AAAABnD5G-g",
+      "performed_via_github_app": null,
+      "pin": null,
+      "reactions": {
+        "+1": 0,
+        "-1": 0,
+        "confused": 0,
+        "eyes": 0,
+        "heart": 0,
+        "hooray": 0,
+        "laugh": 0,
+        "rocket": 0,
+        "total_count": 0,
+        "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6916294394/reactions"
+      },
+      "typename": "IssueComment",
+      "updated_at": "2026-11-16T12:22:36Z",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/comments/6916294394",
+      "user": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      }
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T13:57:26Z",
+      "event": "closed",
+      "graphql_actor": "abossard",
+      "id": 36283865099,
+      "intent": null,
+      "node_id": "CE_lADOVop0w88AAAABfqnsds8AAAAIcq_YCw",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "typename": "ClosedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36283865099"
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/apps/github-project-automation",
+        "id": 113052574,
+        "login": "github-project-automation[bot]",
+        "node_id": "BOT_kgDOBr0Lng",
+        "type": "Bot"
+      },
+      "commit_id": null,
+      "commit_url": null,
+      "created_at": "2026-11-16T13:57:28Z",
+      "event": "project_v2_item_status_changed",
+      "graphql_actor": "github-project-automation",
+      "id": 36283869213,
+      "node_id": "PVTISC_lADOVop0w88AAAABfqnsds8AAAAIcq_oHQ",
+      "performed_via_github_app": null,
+      "typename": "ProjectV2ItemStatusChangedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36283869213",
+      "was_automated": false
+    },
+    {
+      "actor": {
+        "html_url": "https://github.com/abossard",
+        "id": 86611,
+        "login": "abossard",
+        "node_id": "MDQ6VXNlcjg2NjEx",
+        "type": "User"
+      },
+      "commit_id": "79a147a8c71050bc8d66b8e32f0c0103c9439c15",
+      "commit_url": "https://api.github.com/repos/abossard/sattle/commits/79a147a8c71050bc8d66b8e32f0c0103c9439c15",
+      "created_at": "2026-11-16T15:11:28Z",
+      "event": "referenced",
+      "graphql_actor": "abossard",
+      "id": 36291781799,
+      "node_id": "REFE_lADOVop0w88AAAABfqnsds8AAAAIcyikpw",
+      "performed_via_github_app": null,
+      "typename": "ReferencedEvent",
+      "url": "https://api.github.com/repos/abossard/sattle/issues/events/36291781799"
+    }
+  ]
+}
