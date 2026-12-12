@@ -32,7 +32,7 @@ for variant in current earlier; do
       grep -q 'reference only:' group.log
       grep -q 'engine only:' group.log
     else
-      for test in algebra joined trace; do
+      for test in algebra joined policy trace; do
         cp "$p/$test.fsx" .
         dotnet fsi --quiet "$test.fsx"
       done

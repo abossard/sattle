@@ -29,6 +29,20 @@ def classify(live):
     return "unknown", None
 
 
+def possible(live):
+    # Independent Boolean worlds. Missing facts are absent in the reported snapshot.
+    # A gap permits one additional unseen witness. Disputed f has two possible repairs.
+    choices = [live.get(k, (0, {None}))[1] for k in ("f", "g")]
+    exhaustive = live.get("coverage", (0, set()))[1] == {"complete"}
+    outcomes = {any((f, g, hidden)) for f, g, hidden in
+                product(*choices, [False] if exhaustive else [False, True])}
+    if outcomes == {True}:
+        return "yes"
+    if outcomes == {False}:
+        return "no"
+    return "conflict" if any(len(values) > 1 for values in choices) else "unknown"
+
+
 def histories():
     # Classify observed existence, not an application outcome. Census concerns current facts.
     changes = (("f", 1, True), ("f", 1, None), ("f", 2, None), ("g", 1, True),
@@ -42,12 +56,13 @@ def histories():
             maintain(live, *row)  # duplicate delivery is a no-op
             assert live == reduce_prefix(history[:n])
             answer = classify(live)
+            assert answer[0] == possible(live)
             cuts += 1
             classes.add(answer[0])
             revisions += last[0] == "yes" == answer[0] and last[1] != answer[1]
             last = answer
         assert last == ("unknown", None)
-    assert classes == {"yes", "no", "unknown", "conflict"} and revisions > 0
+    assert classes == {"yes", "no", "unknown", "conflict"} and (cuts, revisions) == (35280, 1008)
     print(cuts, "prefixes,", revisions, "positive support-only changes")
 
 
@@ -59,8 +74,12 @@ def policies():
         out = []
         for i in range(start, len(readings)):
             close = (i + 1) * 10
-            _, threshold = max(r for r in rules if r[0] < close)
-            prior = min(2, prior+1) if readings[i] >= threshold else 0
+            latest = max(since for since, _ in rules if since < close)
+            thresholds = {level for since, level in rules if since == latest}
+            if len(thresholds) == 1:
+                threshold, = thresholds
+                prior = min(2, prior+1) if readings[i] >= threshold else 0
+            # A conflict at the greatest eligible since holds the preceding state.
             out.append(prior)
         return out
 
@@ -77,7 +96,11 @@ def policies():
     assert replay((2, 1, 0), initial) == [1, 0, 0]
     assert replay((2, 1, 0), changed) == [1, 2, 0]
     assert replay((0, 1, 0), changed) == [0, 1, 0]
-    print("729 policy corrections, stale seed counterexample and strict start boundary")
+    for tied in permutations([(0, 2), (10, 1), (10, 3)]):
+        assert replay((2, 1, 3), tied) == [1, 1, 1]
+    assert replay((2, 1, 3), changed+[(10, 1)]) == [1, 2, 2]
+    assert replay((2, 1, 3), changed+[(10, 3), (20, 1)]) == [1, 1, 2]
+    print("729 policy corrections, tied starts, duplicate and superseding policy passed")
 
 
 if __name__ == "__main__":

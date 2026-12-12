@@ -2,7 +2,7 @@
 
 **Phase 2 in progress, 2026-12-12.** [Checklist](PLAN.md#phase-2-checklist) · [Research](research/phase-2/README.md)
 
-Verified through [2.5](research/phase-2/README.md). [Ranked decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions) are proposals. Next, independently audit the committed candidate and clean replay before stopping for user review (2.6). On interruption check GitHub main, local HEAD and the unrelated diff against the receipt. Inspect the last commit touching STATUS.md before retrying publication. Research only, stop after audit for user review.
+Verified through [2.5](research/phase-2/README.md). [Ranked decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions) are proposals. Audit 2.6 is underway at 2e2fbe6. Fresh checks exposed policy freezing and a second pagination failure even at a fixed cut. Next, finish the external challenges, verify corrected evidence in a clean checkout and record dispositions before review. On interruption check GitHub main, local HEAD and the unrelated diff against the receipt. Inspect the last commit touching STATUS.md before retrying publication. Research only, stop after audit for user review.
 
 ## Phase 1 and authorized offline follow-up · [Results](research/phase-1/README.md) · [Audit](research/phase-1/audit.md) · [Checklist](PLAN.md#phase-1-checklist) · [Evidence](EVIDENCE.md)
 

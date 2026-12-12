@@ -47,3 +47,24 @@ if (lines actual).Length <> 0 || (lines expected).Length <> 3 ||
    not(lines expected |> Array.exists(fun l -> l.EndsWith("prop:pairs 1800000000000000000 = 1"))) ||
    not(lines expected |> Array.exists(fun l -> l.EndsWith("prop:total 1800000000000000000 = 2"))) then failwith "shared-source behavior changed"
 printfn "Shared source bound to two row ports. Engine empty, reference 1 pair, total 2."
+
+// Distinguish rejection at the summary from rejection at the source.
+// Only one ordinary ASCII tuple at each wire, avoiding the framing case in trace.fsx.
+open Sattle.Runtime
+let opts = EngineOptions(TraceGraphs=System.Collections.Generic.HashSet<string>([|"master"|]))
+let withdrawal d =
+    use e = new Engine(catalog, Seq.head catalog.Spaces.Keys, opts)
+    let send (r:Input) seq = EngineRun.Ingest(e, ImmutableArray.Create(r :?> RowInput), seq)
+    e.Advance(time 0L, 1L)
+    send a 2L
+    e.Advance(time 120L, 3L)
+    send (b 1L) 4L
+    e.Advance(time d, 5L)
+    if e.Counters().LateRows <> 0L then failwith "unexpected early rejection"
+    send (b -1L) 6L
+    let counts = ["x_2_1"; "x_3_1"; "meter_1_1"; "meter_2_1"] |> List.map (fun op -> e.Traced.["master"].[op].Count)
+    let expected = if d < 300L then [0;0;0;0] elif d <= 360L then [0;0;0;1] else [1;1;1;1]
+    let late = e.Counters().LateRows
+    if counts <> expected || late <> (if d < 300L then 0L else 1L) then failwithf "trace %A late %d" counts late
+    printfn "withdrawal at %d: B, join, window, aggregate rows %A. Late counter %d" d counts late
+for d in [299L;300L;360L;361L] do withdrawal d

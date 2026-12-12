@@ -25,6 +25,12 @@ Order four IDs by their actual cursor order and call their ranks 0–3. At one c
 
 Each [host read](../../engine/src/Sattle.Runtime/Host.cs#L1043) is protected individually. The [cursor](../../engine/src/Sattle.Runtime/LineageReader.cs#L58) contains role and element. The [route](../../engine/src/Sattle.Cli/Server.cs#L171) takes no snapshot token. With these host pages, real [EngineSource.lineage](../../canvas/src/source/engine.ts#L364) over simulated fetch returned **501 distinct of 501, complete true, next null**. This happened on page two, well below the 20-page cap. Require a consistent support cut or reject a stale cursor and restart. Key explanation caches by that cut and keep truncation visible. Include versioned receipt roles and updates even when the value is constant.
 
+### A second failure without concurrent change
+
+Pinning the cut is necessary here and still insufficient. A fresh reviewer added [two ingest graphs](evidence/publication/Program.cs#L228). One Item in master and one in mirror share the same ID and role i, and each supports the Summary. There are two sources when read together. Limit 1 returns one, then zero. The [reader](../../engine/src/Sattle.Runtime/LineageReader.cs#L26) distinguishes sources by graph as well, while [the cursor and comparison](../../engine/src/Sattle.Runtime/LineageReader.cs#L59) use only role and element. The second source ties the cursor and fails the strict greater-than test.
+
+At limit 500 put that tie on the last master Item. No updates occur between requests. One unpaged response has 501 sources. The [Canvas client](evidence/publication/publication.test.ts#L63) with both host pages returns 500, sourceCount 501, complete true and next null. Use a cursor ordering that separates all distinct source tuples, including graph and kind, and verify counts. Counting alone still misses the mixed-cut example above.
+
 ## Restart, retention and reconnect
 
 * **Normal restart passed.** On an in-memory durable store and a closed and reopened SQLite file, seal the left prefix before −A1. Restart after −A1. Both the normal seal plus one journal entry and full verification replaying three entries matched the uninterrupted public observations. The additional −B1 distinguished retained support from a snapshot-only reconstruction. [Host open](../../engine/src/Sattle.Runtime/Host.cs#L399) separates those paths.
@@ -36,7 +42,7 @@ These probes exercise the real host and source classes. No real socket, browser,
 
 ## Reproduction
 
-From a full Git checkout with SDK 11.0.101, Node 26.15.0 and cached locked dependencies, run in Bash. Remove `--offline` for npm if public registry access is needed. Only the scratch export is built. The host checks above passed, then 121 Canvas tests passed including both counterexamples and existing source and stream controls.
+From a full Git checkout with SDK 11.0.101, Node 26.15.0 and cached locked dependencies, run in Bash. Remove `--offline` for npm if public registry access is needed. Only the scratch export is built. The host checks above passed, then 122 Canvas tests passed including three counterexamples and existing source and stream controls.
 
 ```sh
 set -euo pipefail

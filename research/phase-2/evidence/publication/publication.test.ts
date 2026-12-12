@@ -59,3 +59,16 @@ it("resumes against a different run with the same /space and receives no correct
     expect(ids).not.toEqual([data.replacement.extent.entities[0].id.value]);
   } finally { src.dispose(); }
 });
+
+it("loses one graph's source at a fixed cut when the cursor keys tie", async () => {
+  let page = 0;
+  const src = new EngineSource(BASE, {
+    fetch: async () => Response.json(++page === 1 ? data.fixedFirst : data.fixedLast),
+  });
+  try {
+    const result = await src.lineage("rolled", data.fixedFirst.element);
+    expect(page).toBe(2);
+    expect(result).toMatchObject({ complete: true, sourceCount: "501", next: null });
+    expect(result!.sources).toHaveLength(500);
+  } finally { src.dispose(); }
+});

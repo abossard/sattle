@@ -224,3 +224,62 @@ using (var yStore = new InMemoryGraphStore()) {
     Check(Items(oracle).Select(Key).Order().SequenceEqual(["1","2"]) && Items(restart).Select(Key).SequenceEqual(["2"]), "different continuation");
     Console.WriteLine("injected wrong-prefix seal: identical metadata, verified journal and accepted seal, then -A1 gives {2} vs uninterrupted {1,2}");
 }
+
+
+// One fixed cut. Two sources differ only in graph. A position on (role, element) cannot separate them.
+{
+    var defs = files.ToList();
+    var input = JsonNode.Parse(files[0].Text)!;
+    var types = input["rows"]!.AsArray();
+    var other = types[0]!.DeepClone();
+    other["name"] = "OtherRow";
+    types.Add(other);
+    defs[0] = files[0] with { Text = input.ToJsonString() };
+    defs.Add(new("t.base.other.gkql.json", files[1].Text.Replace("ingest", "other").Replace("ItemRow", "OtherRow")));
+    var roll = JsonNode.Parse(files[3].Text)!;
+    roll["inputs"]!.AsArray().Add(new JsonObject { ["name"]="mirror", ["ontology"]="t.base" });
+    var verbs = roll["verbs"]!.AsArray();
+    var match = verbs[0]!.DeepClone();
+    match["id"] = "otherItems";
+    match["graph"] = "mirror";
+    var emit = verbs[1]!.DeepClone();
+    emit["id"] = "otherRoll";
+    verbs.Add(match);
+    verbs.Add(emit);
+    roll["wires"]!.AsArray().Add(new JsonObject { ["from"]="otherItems", ["to"]="otherRoll" });
+    defs[3] = files[3] with { Text = roll.ToJsonString() };
+    var root = JsonNode.Parse(files[4].Text)!;
+    var space = root["space"]!;
+    space["sources"]!.AsArray().Add(new JsonObject { ["name"]="other", ["adapter"]="record", ["rows"]="base.OtherRow" });
+    var graphs = space["graphs"]!.AsArray();
+    graphs[1]!["inputs"]!["mirror"] = "mirror";
+    graphs.Insert(1, new JsonObject { ["name"]="mirror", ["projection"]="base.other", ["inputs"]=new JsonObject { ["items"]="other" } });
+    defs[4] = files[4] with { Text = root.ToJsonString() };
+    foreach (var limit in new[] { 1, 500 }) {
+        using var h = new SpaceHost(defs, options);
+        Feed(h, 1, Enumerable.Range(0, limit).Select(k => (k.ToString(), "A", 1L)).ToArray());
+        var last = Items(h).OrderBy(Id, StringComparer.Ordinal).Last();
+        var writer = new RowWriter(h.RowLayout("other"), h.Interner);
+        writer.Begin(1);
+        writer.Text("key",Key(last));
+        writer.Text("receipt","B");
+        h.Ingest("other", writer.Build()!, 2);
+        var target = Target(h);
+        var all = h.Lineage("rolled", target, limit + 1);
+        var one = h.Lineage("rolled", target, limit);
+        var two = h.Lineage("rolled", target, limit, one["next"]!.ToString());
+        var tied = all["sources"]!.AsArray().Where(s => s!["element"]!.ToString() == Id(last)).ToArray();
+        Check(Sources(all).Length == limit + 1 && Sources(all).Distinct().Count() == limit
+            && tied.Select(s => s!["graph"]!.ToString()).Order().SequenceEqual(["master","mirror"])
+            && tied.All(s => s!["role"]!.ToString() == "i"), "two graph sources");
+        Check(Sources(one).Length == limit && Sources(two).Length == 0 && two["next"] is null
+            && two["sourceCount"]!.ToString() == (limit + 1).ToString() && two["complete"]!.GetValue<bool>(), "cursor skips equal key");
+        if (limit == 500 && args.Length > 0) {
+            var data = JsonNode.Parse(File.ReadAllText(args[0]))!;
+            data["fixedFirst"] = one;
+            data["fixedLast"] = two;
+            File.WriteAllText(args[0], data.ToJsonString());
+        }
+        Console.WriteLine($"same cut, two graphs with identical role and ID: unpaged {limit + 1} sources, paged {limit} + 0, complete, no next");
+    }
+}
