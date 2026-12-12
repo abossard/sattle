@@ -2,6 +2,10 @@
 
 Start with the [findings and coverage](research/phase-0/README.md) and [independent review](research/phase-0/audit.md). All product observations refer to [5ea2db8](research/phase-0/baseline.md) unless a different revision is given. The linked reports contain inputs, commands, counterevidence and limitations. Keep subsequent results versioned and distinguish statements in a proof from conformance of a running implementation.
 
+## Phase 2
+
+[Starting receipt and public reproduction](research/phase-2/README.md#starting-receipt) · 69ddfcd · 2026-12-12
+
 ## Offline follow-up on 2026-12-12
 
 [Independent challenge and fixes](research/phase-1/follow-up.md) · [Product revision](https://github.com/abossard/sattle/commit/54a3fe873c5bbce9ed7e902f3441c508215ebc67)

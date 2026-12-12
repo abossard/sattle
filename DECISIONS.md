@@ -41,3 +41,9 @@ For future decisions, record the date, choice, reason, affected work and link to
 | Use cluster and UID for tutorial Pod identity. Require a validated complete list for absence, or an authoritative superseding occupant or deletion for a specific UID. | [Replacement tests](lab/collector/test_replacement_replay.py) distinguished stale membership from conflicting properties. The identity and row changes require fresh conversion and replay. |
 | Refuse partial polls without emitting success progress. Keep incomplete evidence visible. | [Query controls](lab/collector/test_collect.py) and [mock transport](lab/tests/consumer.test.mjs). Collection can still fail before evidence reaches the observer. |
 | Separate sample utility from transfer and superiority. Replace the received-edge recall-only gain gate with conservative F1 gain. | [Adversarial checks](research/phase-1/evidence/scoring.py) show that recall alone can miss a precision improvement from 1/2 to 1. [Version 2](research/phase-1/protocol.md) supersedes the initial comparison before any field run. |
+
+## Phase 2 on 2026-12-12
+
+| Decision | Reason and evidence |
+| --- | --- |
+| Accept the user's authorization for Phase 2 research and publication on main. Freeze implementation claims at [69ddfcd](research/phase-2/README.md#starting-receipt) unless explicitly historical. | Supersedes the post-correction pause for this investigation only. Scope excludes product redesign, moves, live Azure and subsequent phases. |

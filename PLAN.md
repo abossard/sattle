@@ -81,7 +81,7 @@ See the [inventory and proposed changes](research/phase-0/README.md) and the [fr
 | [x] | [1.6](research/phase-1/protocol.md) What would count as success or refutation? | 1.5, charter faults and baseline comparisons | Pre-register denominators, thresholds and uncertainty for precision, recall, health errors, latency and quality error, coverage, abstention, detection and recovery lag, provenance, overhead and cost. Specify inventory-only, network-only, conventional health and leave-one-source-out comparisons. Require missing truth to be counted, all-abstain to fail coverage and the wrong-receiver shortcut to lose credit. Have a fresh reviewer attack the protocol. Record unresolved human choices before architecture reconciliation. |
 | [x] | [1.7](research/phase-1/audit.md) Does the evidence survive independent review? | Committed 1.1–1.6 candidate including protocol, fixtures and sources | Fresh-context reproduction and adversarial scoring review. Resolve or qualify challenges, verify clean replay, scope, links and remote publication, stop for user review. |
 
-**Review boundary.** No later phase is authorized. If approved, begin Phase 2 by reconciling the competing identity, coverage and revision contracts against the [replacement example](research/phase-1/pairs.md#when-a-replacement-loses-its-uid-in-the-graph). Keep later work at the level of the sequence until then.
+**Historical Phase 1 review boundary.** No later phase was authorized at that checkpoint. If approved, begin Phase 2 by reconciling the competing identity, coverage and revision contracts against the [replacement example](research/phase-1/pairs.md#when-a-replacement-loses-its-uid-in-the-graph). Keep later work at the level of the sequence until then.
 
 ## Follow-up before Phase 2
 
@@ -94,11 +94,25 @@ Completed [offline corrections and independent recheck](research/phase-1/follow-
 | [x] | Correct the research controls against the published protocol | Run the positive and adversarial tests. Preserve the original study and report changes separately. |
 | [x] | Verify the integrated changes and leave the next launch prompt | Check a clean export and independent review, record scope and limitations. No live Azure tests or Phase 2 execution. |
 
+## Phase 2 checklist
+
+**Authorized 2026-12-12. Research only.** Work from the [receipt](research/phase-2/README.md). Independent investigations may overlap. Accept in row order, each after the preceding row. Preserve the historical prompts. No changes to product code, layout or live services.
+
+| Done | Outcome | Inputs and acceptance test |
+| --- | --- | --- |
+| [x] | 2.0 Verify the starting point | User approval, Git and both prior investigations including audits and follow-up. Match 69ddfcd on GitHub, protect the unrelated diff and replay the five Phase 1 checks. |
+| [ ] | 2.1 Resolve the pod example | Compare b48a6af and 69ddfcd on identical receipts. Assert retained rows, identities, edits, explanations and missing intervals for explicit deletion, complete and interrupted relists, chunks 1 and 50. |
+| [ ] | 2.2 Define a single model | Use 2.1, core proofs, Phase 1 predicates and primary literature. State admissibility, equality, time, coverage, conflicts, provenance, policy and recovery. Prove conditional laws and identify countermodels. |
+| [ ] | 2.3 Challenge the engine and its reference | Compare generated histories with an independent recomputation at shared cuts. Vary orders, duplicates, batches, late changes, withdrawals and clocks. Preserve minimal discrepancies and the exact extent of agreement. |
+| [ ] | 2.4 Check delivery and explanation | Reconstruct published changes, challenge support loss, replay, restart and catch-up against independent expectations. Locate the first irrecoverable distinction and test repair boundaries. |
+| [ ] | 2.5 Reconcile and rank | Tie each disputed law to source locations, observations, a reproducible check, impact and recommended resolution. Separate mathematical, implementation and workload claims. Rank decisions for review. |
+| [ ] | 2.6 Audit and stop | Commission fresh independent, Rubber Duck and MAI Code 2 reviews of committed evidence. Resolve or bound objections, rerun from a clean GitHub checkout, check links, scope, remote and handoff. Stop for user review. |
+
 ## Session prompts
 
 ### Start Phase 2
 
-Copy only when ready to authorize the next phase.
+Historical launch prompt, superseded by the Phase 2 authorization.
 
 > I approve Phase 2 only. Work in /Users/abossard/Desktop/projects/sattle as principal investigator and coordinator. Read AGENTS.md, CHARTER.md, PLAN.md, STATUS.md, DECISIONS.md, EVIDENCE.md and the Phase 0 and Phase 1 reports, including subsequent corrections. Verify Git root, branch, remote, checkpoint and working tree. Preserve unrelated changes. Do not repeat archival or issue actions.
 >
