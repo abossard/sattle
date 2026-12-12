@@ -1,0 +1,27 @@
+{
+  "graph": "policy",
+  "ontology": "minute",
+  "description": "Compare the arithmetic mean with the test threshold in nanocores.",
+  "history": 30,
+  "inputs": [{"name": "master", "ontology": "minute"}],
+  "parameters": [],
+  "verbs": [
+    {"id": "cpu", "verb": "graph-match", "graph": "master",
+     "pattern": {"nodes": [{"var": "m", "label": "Reading", "props": {"name": {"lit": "UsageNanoCores"}}}]}},
+    {"id": "average", "verb": "extend", "columns": {
+      "mean": {"fn": "/", "args": [{"ref": "m.total"}, {"ref": "m.count"}]},
+      "threshold": {"lit": 1200000.0}
+    }},
+    {"id": "signal", "verb": "nodes", "rule": "compareMean", "target": {"nodes": [
+      {"var": "s", "label": "Signal", "id": {"identity": "signal", "args": [{"ref": "m.receiptKey"}]},
+       "props": {
+         "name": {"ref": "m.name"}, "mean": {"ref": "mean"}, "threshold": {"ref": "threshold"},
+         "state": {"fn": "iff", "args": [
+           {"fn": ">=", "args": [{"ref": "mean"}, {"ref": "threshold"}]},
+           {"lit": "Unhealthy"}, {"lit": "Healthy"}
+         ]}
+       }}
+    ]}}
+  ],
+  "wires": [{"from": "cpu", "to": "average"}, {"from": "average", "to": "signal"}]
+}

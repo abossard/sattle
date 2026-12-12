@@ -1,0 +1,894 @@
+{
+  "files": {
+    "lab/collector/recordings/app-metrics.ndjson": "e7599ac86e99de4e75ea2fd8633191700d5b9d1a0584b65b9cb0be853d702313",
+    "lab/collector/streams.json": "f78db98dfa4f39eca42423d9ee3e4b5a6928c57768615f446dd706022c195d99",
+    "research/phase-3/evidence/definitions/minute.ingest.gkql.json": "213637e705fdeeb591007e3bfe21c2aea03a38bf72e53c16fdfa860a14632b0a",
+    "research/phase-3/evidence/definitions/minute.module.gkql.json": "f9d5a674750764db0f3d9b68edb27d03c25975c57dc05e8533e9fe1e9057be9d",
+    "research/phase-3/evidence/definitions/minute.policy.gkql.json": "df48ea473406d6bc72a20c4afb1290e2faade2ca7074a47e34c67868ec1b81d6"
+  },
+  "ids": {
+    "Reading": "e:biyv5dh5q3ap2raqmpm5gmxb25",
+    "Resource": "e:c7e7mpvzh5udi456j2ksqphyuj",
+    "Reports": "r:73ypkash6qklf4qzulmi6l3jh6",
+    "Signal": "e:yt6c5jei7lzl34m4wcgf7hxdkm"
+  },
+  "cuts": {
+    "base": [
+      {
+        "time": "2026-11-25T09:59:00Z",
+        "rows": 1,
+        "late": 0,
+        "partialWindows": [],
+        "state": "Unhealthy",
+        "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1",
+        "revisions": {
+          "master": 1,
+          "health": 1
+        },
+        "causes": [
+          "metrics#2"
+        ]
+      }
+    ],
+    "equal": [
+      {
+        "time": "2026-11-25T09:59:00Z",
+        "rows": 1,
+        "late": 0,
+        "partialWindows": [],
+        "state": "Unhealthy",
+        "digest": "sha256:ede9870299447b4ac092adba80c63bb925d15cf5995ac4c2cc568c4c10736cca",
+        "revisions": {
+          "master": 1,
+          "health": 1
+        },
+        "causes": [
+          "metrics#2"
+        ]
+      }
+    ],
+    "above": [
+      {
+        "time": "2026-11-25T09:59:00Z",
+        "rows": 1,
+        "late": 0,
+        "partialWindows": [],
+        "state": "Healthy",
+        "digest": "sha256:15b7c4b9519f9eeaf4c6412683c408c5b9ae0ea073e99cd8ef568faac59d2354",
+        "revisions": {
+          "master": 1,
+          "health": 1
+        },
+        "causes": [
+          "metrics#2"
+        ]
+      }
+    ],
+    "limit": [
+      {
+        "time": "2026-11-25T10:04:00Z",
+        "rows": 1,
+        "late": 0,
+        "partialWindows": [],
+        "state": "Unhealthy",
+        "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1",
+        "revisions": {
+          "master": 1,
+          "health": 1
+        },
+        "causes": [
+          "metrics#2"
+        ]
+      }
+    ],
+    "late": [
+      {
+        "time": "2026-11-25T10:05:00Z",
+        "rows": 1,
+        "late": 1,
+        "partialWindows": [],
+        "state": "Unknown",
+        "digest": "sha256:52b1802941be441bf17be59a1edf1deef0526b67379a242ceb0d22a4e86afb5d",
+        "revisions": {
+          "master": 0,
+          "health": 0
+        },
+        "causes": []
+      }
+    ],
+    "withdraw": [
+      {
+        "time": "2026-11-25T09:59:00Z",
+        "rows": 1,
+        "late": 0,
+        "partialWindows": [],
+        "state": "Unhealthy",
+        "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1",
+        "revisions": {
+          "master": 1,
+          "health": 1
+        },
+        "causes": [
+          "metrics#2"
+        ]
+      },
+      {
+        "time": "2026-11-25T10:01:00Z",
+        "rows": 2,
+        "late": 0,
+        "partialWindows": [],
+        "state": "Unknown",
+        "digest": "sha256:52b1802941be441bf17be59a1edf1deef0526b67379a242ceb0d22a4e86afb5d",
+        "revisions": {
+          "master": 2,
+          "health": 2
+        },
+        "causes": [
+          "metrics#2",
+          "metrics#4"
+        ]
+      }
+    ],
+    "late_delete": [
+      {
+        "time": "2026-11-25T09:59:00Z",
+        "rows": 1,
+        "late": 0,
+        "partialWindows": [],
+        "state": "Unhealthy",
+        "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1",
+        "revisions": {
+          "master": 1,
+          "health": 1
+        },
+        "causes": [
+          "metrics#2"
+        ]
+      },
+      {
+        "time": "2026-11-25T10:05:00Z",
+        "rows": 2,
+        "late": 1,
+        "partialWindows": [],
+        "state": "Unhealthy",
+        "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1",
+        "revisions": {
+          "master": 1,
+          "health": 1
+        },
+        "causes": [
+          "metrics#2"
+        ]
+      },
+      {
+        "time": "2026-11-25T10:09:00Z",
+        "rows": 2,
+        "late": 1,
+        "partialWindows": [],
+        "state": "Unknown",
+        "digest": "sha256:52b1802941be441bf17be59a1edf1deef0526b67379a242ceb0d22a4e86afb5d",
+        "revisions": {
+          "master": 2,
+          "health": 2
+        },
+        "causes": [
+          "metrics#2",
+          "advance#5"
+        ]
+      }
+    ],
+    "expiry": [
+      {
+        "time": "2026-11-25T09:59:00Z",
+        "rows": 1,
+        "late": 0,
+        "partialWindows": [],
+        "state": "Unhealthy",
+        "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1",
+        "revisions": {
+          "master": 1,
+          "health": 1
+        },
+        "causes": [
+          "metrics#2"
+        ]
+      },
+      {
+        "time": "2026-11-25T10:08:00Z",
+        "rows": 1,
+        "late": 0,
+        "partialWindows": [],
+        "state": "Unhealthy",
+        "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1",
+        "revisions": {
+          "master": 1,
+          "health": 1
+        },
+        "causes": [
+          "metrics#2"
+        ]
+      },
+      {
+        "time": "2026-11-25T10:09:00Z",
+        "rows": 1,
+        "late": 0,
+        "partialWindows": [],
+        "state": "Unknown",
+        "digest": "sha256:52b1802941be441bf17be59a1edf1deef0526b67379a242ceb0d22a4e86afb5d",
+        "revisions": {
+          "master": 2,
+          "health": 2
+        },
+        "causes": [
+          "metrics#2",
+          "advance#4"
+        ]
+      }
+    ],
+    "lost": [
+      {
+        "time": "2026-11-25T09:59:00Z",
+        "rows": 0,
+        "late": 0,
+        "partialWindows": [
+          {
+            "windowStart": "2026-11-25T09:39:00Z",
+            "reason": "sourceLoss",
+            "count": "1"
+          }
+        ],
+        "state": "Unknown",
+        "digest": "sha256:52b1802941be441bf17be59a1edf1deef0526b67379a242ceb0d22a4e86afb5d",
+        "revisions": {
+          "master": 0,
+          "health": 0
+        },
+        "causes": []
+      }
+    ],
+    "marked": [
+      {
+        "time": "2026-11-25T09:59:00Z",
+        "rows": 1,
+        "late": 0,
+        "partialWindows": [],
+        "state": "Unhealthy",
+        "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1",
+        "revisions": {
+          "master": 1,
+          "health": 1
+        },
+        "causes": [
+          "metrics#2"
+        ]
+      },
+      {
+        "time": "2026-11-25T10:01:00Z",
+        "rows": 1,
+        "late": 0,
+        "partialWindows": [
+          {
+            "windowStart": "2026-11-25T09:39:00Z",
+            "reason": "sourceLoss",
+            "count": "1"
+          }
+        ],
+        "state": "Unhealthy",
+        "digest": "sha256:03d5e3bfe1846c0e833346819b015cfdce01dac94de39ce8935c9b37c23899b1",
+        "revisions": {
+          "master": 1,
+          "health": 1
+        },
+        "causes": [
+          "metrics#2"
+        ]
+      }
+    ]
+  },
+  "lineage": {
+    "Reading": {
+      "graph": "master",
+      "element": "e:biyv5dh5q3ap2raqmpm5gmxb25",
+      "kind": "entity",
+      "projection": "ingest",
+      "sink": "reading_1",
+      "rule": "recordReading",
+      "direction": "readonly",
+      "operators": [
+        "oneMinute_1",
+        "active_1",
+        "reading_1"
+      ],
+      "sources": [],
+      "sourceCount": "0",
+      "contributions": "0",
+      "complete": true,
+      "next": null,
+      "inputs": [
+        "MetricRow"
+      ],
+      "groupKey": null
+    },
+    "Resource": {
+      "graph": "master",
+      "element": "e:c7e7mpvzh5udi456j2ksqphyuj",
+      "kind": "entity",
+      "projection": "ingest",
+      "sink": "resource_1",
+      "rule": "resourceName",
+      "direction": "readonly",
+      "operators": [
+        "oneMinute_1",
+        "active_1",
+        "resource_1"
+      ],
+      "sources": [],
+      "sourceCount": "0",
+      "contributions": "0",
+      "complete": true,
+      "next": null,
+      "inputs": [
+        "MetricRow"
+      ],
+      "groupKey": null
+    },
+    "Reports": {
+      "graph": "master",
+      "element": "r:73ypkash6qklf4qzulmi6l3jh6",
+      "kind": "relationship",
+      "projection": "ingest",
+      "sink": "reports_1",
+      "rule": "connectReading",
+      "direction": "readonly",
+      "operators": [
+        "oneMinute_1",
+        "active_1",
+        "reports_1"
+      ],
+      "sources": [],
+      "sourceCount": "0",
+      "contributions": "0",
+      "complete": true,
+      "next": null,
+      "inputs": [
+        "MetricRow"
+      ],
+      "groupKey": null
+    },
+    "Signal": {
+      "graph": "health",
+      "element": "e:yt6c5jei7lzl34m4wcgf7hxdkm",
+      "kind": "entity",
+      "projection": "policy",
+      "sink": "signal_1",
+      "rule": "compareMean",
+      "direction": "readonly",
+      "operators": [
+        "cpu_1",
+        "cpu_2",
+        "average_1",
+        "signal_1"
+      ],
+      "sources": [
+        {
+          "graph": "master",
+          "element": "e:biyv5dh5q3ap2raqmpm5gmxb25",
+          "kind": "entity",
+          "role": "m"
+        }
+      ],
+      "sourceCount": "1",
+      "contributions": "1",
+      "complete": true,
+      "next": null,
+      "inputs": [],
+      "groupKey": null
+    },
+    "reverse": {
+      "graph": "master",
+      "element": "e:biyv5dh5q3ap2raqmpm5gmxb25",
+      "kind": "entity",
+      "partOf": [
+        {
+          "graph": "health",
+          "element": "e:yt6c5jei7lzl34m4wcgf7hxdkm",
+          "kind": "entity",
+          "role": "m",
+          "sink": "signal_1",
+          "rule": "compareMean"
+        }
+      ],
+      "count": "1",
+      "next": null,
+      "incompleteIn": []
+    }
+  },
+  "withdrawal": {
+    "master": [
+      {
+        "schemaVersion": "1.0",
+        "from": {
+          "tenant": {
+            "value": "lab"
+          },
+          "graph": {
+            "value": "master"
+          },
+          "revision": {
+            "value": "0"
+          }
+        },
+        "to": {
+          "tenant": {
+            "value": "lab"
+          },
+          "graph": {
+            "value": "master"
+          },
+          "revision": {
+            "value": "1"
+          }
+        },
+        "projection": {
+          "value": "ingest"
+        },
+        "profile": "extensionalFinite",
+        "edits": [
+          {
+            "kind": "entity",
+            "id": {
+              "value": "e:biyv5dh5q3ap2raqmpm5gmxb25"
+            },
+            "before": null,
+            "after": {
+              "id": {
+                "value": "e:biyv5dh5q3ap2raqmpm5gmxb25"
+              },
+              "type": {
+                "value": "Reading"
+              },
+              "properties": [
+                {
+                  "property": {
+                    "value": "at"
+                  },
+                  "value": {
+                    "kind": "instant",
+                    "value": "2026-11-25T09:39:00Z"
+                  }
+                },
+                {
+                  "property": {
+                    "value": "count"
+                  },
+                  "value": {
+                    "kind": "decimal",
+                    "value": "2"
+                  }
+                },
+                {
+                  "property": {
+                    "value": "minute.name"
+                  },
+                  "value": {
+                    "kind": "text",
+                    "value": "UsageNanoCores"
+                  }
+                },
+                {
+                  "property": {
+                    "value": "receiptKey"
+                  },
+                  "value": {
+                    "kind": "text",
+                    "value": "app-metrics/[\"/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac\",\"UsageNanoCores\",\"2026-11-25T09:39:00.000000Z\",60.0]"
+                  }
+                },
+                {
+                  "property": {
+                    "value": "total"
+                  },
+                  "value": {
+                    "kind": "decimal",
+                    "value": "2401268"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "entity",
+            "id": {
+              "value": "e:c7e7mpvzh5udi456j2ksqphyuj"
+            },
+            "before": null,
+            "after": {
+              "id": {
+                "value": "e:c7e7mpvzh5udi456j2ksqphyuj"
+              },
+              "type": {
+                "value": "Resource"
+              },
+              "properties": [
+                {
+                  "property": {
+                    "value": "minute.name"
+                  },
+                  "value": {
+                    "kind": "text",
+                    "value": "/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "kind": "relationship",
+            "id": {
+              "value": "r:73ypkash6qklf4qzulmi6l3jh6"
+            },
+            "before": null,
+            "after": {
+              "id": {
+                "value": "r:73ypkash6qklf4qzulmi6l3jh6"
+              },
+              "source": {
+                "value": "e:c7e7mpvzh5udi456j2ksqphyuj"
+              },
+              "target": {
+                "value": "e:biyv5dh5q3ap2raqmpm5gmxb25"
+              },
+              "type": {
+                "value": "Reports"
+              },
+              "properties": []
+            }
+          }
+        ],
+        "cause": {
+          "inputs": [
+            {
+              "value": "metrics#2"
+            }
+          ],
+          "configurationVersion": "2"
+        }
+      },
+      {
+        "schemaVersion": "1.0",
+        "from": {
+          "tenant": {
+            "value": "lab"
+          },
+          "graph": {
+            "value": "master"
+          },
+          "revision": {
+            "value": "1"
+          }
+        },
+        "to": {
+          "tenant": {
+            "value": "lab"
+          },
+          "graph": {
+            "value": "master"
+          },
+          "revision": {
+            "value": "2"
+          }
+        },
+        "projection": {
+          "value": "ingest"
+        },
+        "profile": "extensionalFinite",
+        "edits": [
+          {
+            "kind": "entity",
+            "id": {
+              "value": "e:biyv5dh5q3ap2raqmpm5gmxb25"
+            },
+            "before": {
+              "id": {
+                "value": "e:biyv5dh5q3ap2raqmpm5gmxb25"
+              },
+              "type": {
+                "value": "Reading"
+              },
+              "properties": [
+                {
+                  "property": {
+                    "value": "at"
+                  },
+                  "value": {
+                    "kind": "instant",
+                    "value": "2026-11-25T09:39:00Z"
+                  }
+                },
+                {
+                  "property": {
+                    "value": "count"
+                  },
+                  "value": {
+                    "kind": "decimal",
+                    "value": "2"
+                  }
+                },
+                {
+                  "property": {
+                    "value": "minute.name"
+                  },
+                  "value": {
+                    "kind": "text",
+                    "value": "UsageNanoCores"
+                  }
+                },
+                {
+                  "property": {
+                    "value": "receiptKey"
+                  },
+                  "value": {
+                    "kind": "text",
+                    "value": "app-metrics/[\"/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac\",\"UsageNanoCores\",\"2026-11-25T09:39:00.000000Z\",60.0]"
+                  }
+                },
+                {
+                  "property": {
+                    "value": "total"
+                  },
+                  "value": {
+                    "kind": "decimal",
+                    "value": "2401268"
+                  }
+                }
+              ]
+            },
+            "after": null
+          },
+          {
+            "kind": "entity",
+            "id": {
+              "value": "e:c7e7mpvzh5udi456j2ksqphyuj"
+            },
+            "before": {
+              "id": {
+                "value": "e:c7e7mpvzh5udi456j2ksqphyuj"
+              },
+              "type": {
+                "value": "Resource"
+              },
+              "properties": [
+                {
+                  "property": {
+                    "value": "minute.name"
+                  },
+                  "value": {
+                    "kind": "text",
+                    "value": "/subscriptions/c45b5aef-c9b7-4b20-aea4-c1ec72b45afb/resourcegroups/res-54da38bc/providers/microsoft.app/containerapps/res-a09270ac"
+                  }
+                }
+              ]
+            },
+            "after": null
+          },
+          {
+            "kind": "relationship",
+            "id": {
+              "value": "r:73ypkash6qklf4qzulmi6l3jh6"
+            },
+            "before": {
+              "id": {
+                "value": "r:73ypkash6qklf4qzulmi6l3jh6"
+              },
+              "source": {
+                "value": "e:c7e7mpvzh5udi456j2ksqphyuj"
+              },
+              "target": {
+                "value": "e:biyv5dh5q3ap2raqmpm5gmxb25"
+              },
+              "type": {
+                "value": "Reports"
+              },
+              "properties": []
+            },
+            "after": null
+          }
+        ],
+        "cause": {
+          "inputs": [
+            {
+              "value": "metrics#4"
+            }
+          ],
+          "configurationVersion": "2"
+        }
+      }
+    ],
+    "health": [
+      {
+        "schemaVersion": "1.0",
+        "from": {
+          "tenant": {
+            "value": "lab"
+          },
+          "graph": {
+            "value": "health"
+          },
+          "revision": {
+            "value": "0"
+          }
+        },
+        "to": {
+          "tenant": {
+            "value": "lab"
+          },
+          "graph": {
+            "value": "health"
+          },
+          "revision": {
+            "value": "1"
+          }
+        },
+        "projection": {
+          "value": "policy"
+        },
+        "profile": "extensionalFinite",
+        "edits": [
+          {
+            "kind": "entity",
+            "id": {
+              "value": "e:yt6c5jei7lzl34m4wcgf7hxdkm"
+            },
+            "before": null,
+            "after": {
+              "id": {
+                "value": "e:yt6c5jei7lzl34m4wcgf7hxdkm"
+              },
+              "type": {
+                "value": "Signal"
+              },
+              "properties": [
+                {
+                  "property": {
+                    "value": "mean"
+                  },
+                  "value": {
+                    "kind": "decimal",
+                    "value": "1200634"
+                  }
+                },
+                {
+                  "property": {
+                    "value": "minute.name"
+                  },
+                  "value": {
+                    "kind": "text",
+                    "value": "UsageNanoCores"
+                  }
+                },
+                {
+                  "property": {
+                    "value": "state"
+                  },
+                  "value": {
+                    "kind": "text",
+                    "value": "Unhealthy"
+                  }
+                },
+                {
+                  "property": {
+                    "value": "minute.threshold"
+                  },
+                  "value": {
+                    "kind": "decimal",
+                    "value": "1200000"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "cause": {
+          "inputs": [
+            {
+              "value": "metrics#2"
+            }
+          ],
+          "configurationVersion": "2"
+        }
+      },
+      {
+        "schemaVersion": "1.0",
+        "from": {
+          "tenant": {
+            "value": "lab"
+          },
+          "graph": {
+            "value": "health"
+          },
+          "revision": {
+            "value": "1"
+          }
+        },
+        "to": {
+          "tenant": {
+            "value": "lab"
+          },
+          "graph": {
+            "value": "health"
+          },
+          "revision": {
+            "value": "2"
+          }
+        },
+        "projection": {
+          "value": "policy"
+        },
+        "profile": "extensionalFinite",
+        "edits": [
+          {
+            "kind": "entity",
+            "id": {
+              "value": "e:yt6c5jei7lzl34m4wcgf7hxdkm"
+            },
+            "before": {
+              "id": {
+                "value": "e:yt6c5jei7lzl34m4wcgf7hxdkm"
+              },
+              "type": {
+                "value": "Signal"
+              },
+              "properties": [
+                {
+                  "property": {
+                    "value": "mean"
+                  },
+                  "value": {
+                    "kind": "decimal",
+                    "value": "1200634"
+                  }
+                },
+                {
+                  "property": {
+                    "value": "minute.name"
+                  },
+                  "value": {
+                    "kind": "text",
+                    "value": "UsageNanoCores"
+                  }
+                },
+                {
+                  "property": {
+                    "value": "state"
+                  },
+                  "value": {
+                    "kind": "text",
+                    "value": "Unhealthy"
+                  }
+                },
+                {
+                  "property": {
+                    "value": "minute.threshold"
+                  },
+                  "value": {
+                    "kind": "decimal",
+                    "value": "1200000"
+                  }
+                }
+              ]
+            },
+            "after": null
+          }
+        ],
+        "cause": {
+          "inputs": [
+            {
+              "value": "metrics#4"
+            }
+          ],
+          "configurationVersion": "2"
+        }
+      }
+    ]
+  }
+}

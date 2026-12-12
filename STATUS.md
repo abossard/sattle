@@ -6,7 +6,10 @@ The user gave approval for Phase 3 research, commits on main and Git pushes to a
 The local and GitHub branches agreed at 291761e. The previous changes have the [original digest](research/phase-0/baseline.md).
 Keep these changes separate. Do not start Phase 4.
 
-Use the [test conditions](research/phase-3/expected.md) and the first open task in the checklist.
+Commit fbe054a gives the [expected results](research/phase-3/expected.md) before the engine test.
+[The replay](research/phase-3/README.md) agreed at all 16 cuts for admitted rows.
+Two results differed for valid late evidence. Canvas did not show a loss marker or the lineage of a removed Signal at a previous revision.
+Continue with the independent review and the tests in a clean checkout.
 Check the published commits before you repeat a Git push. Do not change the product, archive or GitHub issues.
 
 ## Phase 2 review

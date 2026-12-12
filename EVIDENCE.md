@@ -2,6 +2,14 @@
 
 Start with the [findings and coverage](research/phase-0/README.md) and [independent review](research/phase-0/audit.md). All product observations refer to [5ea2db8](research/phase-0/baseline.md) unless a different revision is given. The linked reports contain inputs, commands, counterevidence and limitations. Keep subsequent results versioned and distinguish statements in a proof from conformance of a running implementation.
 
+## Phase 3
+
+The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.
+Commit fbe054a gives the expected results before the engine test.
+The [graphs and health states](research/phase-3/README.md#changes-at-each-cut) agree for admitted rows at 16 cuts.
+The [browser test](research/phase-3/README.md#canvas) shows limits on the inspection of loss and previous revisions.
+The health policy applies only to one measurement.
+
 ## Phase 2
 
 The [Gemini 4 Neon review](research/phase-2/neon.md) gives the six review items and the result of each check.

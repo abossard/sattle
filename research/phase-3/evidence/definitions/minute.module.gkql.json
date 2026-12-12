@@ -1,0 +1,44 @@
+{
+  "module": "minute",
+  "version": "1.0.0",
+  "imports": [],
+  "space": {
+    "name": "metricTest",
+    "sources": [{"name": "metrics", "adapter": "record", "rows": "MetricRow"}],
+    "graphs": [
+      {"name": "master", "master": true, "projection": "ingest", "inputs": {"metrics": "metrics"}},
+      {"name": "health", "projection": "policy", "inputs": {"master": "master"}}
+    ]
+  },
+  "identities": [
+    {"name": "resource", "type": "Resource", "components": [{"name": "resourceId", "type": "Text"}]},
+    {"name": "reading", "type": "Reading", "components": [{"name": "receiptKey", "type": "Text"}]},
+    {"name": "signal", "type": "Signal", "components": [{"name": "receiptKey", "type": "Text"}]}
+  ],
+  "entities": [
+    {"name": "Resource", "properties": [{"name": "name", "type": "Text", "label": true}]},
+    {"name": "Reading", "properties": [
+      {"name": "name", "type": "Text", "label": true},
+      {"name": "at", "type": "Instant"},
+      {"name": "receiptKey", "type": "Text"},
+      {"name": "total", "type": "Decimal"},
+      {"name": "count", "type": "Decimal"}
+    ]},
+    {"name": "Signal", "properties": [
+      {"name": "name", "type": "Text", "label": true},
+      {"name": "mean", "type": "Decimal"},
+      {"name": "threshold", "type": "Decimal"},
+      {"name": "state", "type": "Text"}
+    ]}
+  ],
+  "relationships": [{"name": "Reports", "from": "Resource", "to": "Reading"}],
+  "rows": [{"name": "MetricRow", "fields": [
+    {"name": "resourceId", "type": "Text"},
+    {"name": "metric", "type": "Text"},
+    {"name": "at", "type": "Instant"},
+    {"name": "grain", "type": "Decimal"},
+    {"name": "total", "type": "Decimal"},
+    {"name": "count", "type": "Decimal"},
+    {"name": "$recordKey", "type": "Text"}
+  ]}]
+}
