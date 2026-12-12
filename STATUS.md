@@ -1,8 +1,25 @@
 # Sattle handoff
 
-**Phase 1 authorized and in progress, 2026-12-12.** [Active checklist](PLAN.md#phase-1-checklist) · [Findings and proposed reorganization](research/phase-0/README.md) · [Independent audit and corrections](research/phase-0/audit.md) · [Evidence index](EVIDENCE.md)
+**Phase 1 complete for user review, 2026-12-12.** [Results](research/phase-1/README.md) · [Audit](research/phase-1/audit.md) · [Checklist](PLAN.md#phase-1-checklist) · [Evidence](EVIDENCE.md)
 
-## Verified record
+Static rules can recover bounded facts. Even complete Azure-side observations can leave a user's outcome unknown. Ten pairs refute exact answers at their stated boundaries. Eight further distinctions disappear in conversion. How useful a generic deployment is remains an empirical question.
+
+## Phase 1 checkpoint
+
+| Revision | Verified result |
+| --- | --- |
+| d6d5b40 → 5c3e65a | [Starting receipt](research/phase-1/README.md#starting-checkpoint) and [eleven claim contracts](research/phase-1/claims.md). The unrelated 473 deletions and 23 modifications still have the same diff hash. |
+| 43d5d6e, 754899a | [Source matrix](research/phase-1/sources.md), [paired worlds](research/phase-1/pairs.md) and [18 temporal cuts](research/phase-1/time.md). Two prior runtime limitations reproduced in scratch. |
+| 136b91c, 5179a90 → 5e81b7a | [Two workload pins](research/phase-1/sample.md), [independent truth plan](research/phase-1/experiment.md), [revised preregistration](research/phase-1/protocol.md). Two fresh reviewers found scoring shortcuts and evidence gaps. The corrected protocol supersedes the draft. |
+| [abf8fbc](https://github.com/abossard/sattle/commit/abf8fbc8e632a8e989e5687909aa9cf9b3920ac2) | Published [synthesis](research/phase-1/README.md) and [independent audit](research/phase-1/audit.md). Fresh GitHub clone matched this SHA. Five research scripts and 22 public collector tests passed. One optional private tutorial test skipped. Both replacement digests, 219 archive files, 227 local references and 37 pinned upstream source references checked. |
+
+Only research and project records changed. No deployment, product or layout changes, new issue actions or empirical claims about discovery performance. Trial thresholds and operating profile are investigator choices for prospective review.
+
+## Next action
+
+Stop for the user's review before Phase 2. On resumption check branch, remote, revision and unrelated diff against the receipt. Resolve this handoff with `git log -1 --format=%H -- STATUS.md`. If publication was interrupted, compare remote main to the local handoff before any retry. Re-run the [public checks](research/phase-1/README.md#public-reproduction). If authorized, reconcile the [UID conflict and batching result](research/phase-1/pairs.md#when-a-replacement-loses-its-uid-in-the-graph) against the paper and implementation first. No live work follows from this record.
+
+## Phase 0 history
 
 | Revision on main | What it preserves |
 | --- | --- |
@@ -12,11 +29,3 @@
 | [2618fbd](https://github.com/abossard/sattle/commit/2618fbd2cc07ffe236414e7160c67159bcf51fb0) | Five investigations and executable evidence. The subsequent audit commit containing this handoff records the corrections. Resolve it with `git log -1 --format=%H -- research/phase-0/audit.md`. |
 
 The clean default engine tests passed 1,511 and skipped two Cosmos cases. Canvas passed 1,107. All 103 public checkpoint cuts replayed. Independent probes exposed a reference error, a conflict that loses a required property and history-sensitive fill. A successful policy calculation still cannot establish application success. Private sources, unmerged tests, graph release drift, source-level lineage and scale claims require care. There was no new million-scale, live deployment or human usability study.
-
-## Phase 1
-
-Verified [1.1–1.6](PLAN.md#phase-1-checklist). Two fresh auditors reviewed 5179a90. The [replacement replay](research/phase-1/pairs.md#when-a-replacement-loses-its-uid-in-the-graph) and [revised scoring](research/phase-1/protocol.md) preserve the challenges. Generic deployment accuracy and independent truth acquisition remain unmeasured.
-
-## Next action
-
-The [audit](research/phase-1/audit.md) is recorded. Verify publication and replay from a fresh remote fetch, then close 1.7. Preserve unrelated edits. No live or product work.
