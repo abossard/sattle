@@ -21,3 +21,9 @@ For future decisions, record the date, choice, reason, affected work and link to
 | Keep the public issue snapshot immutable and retirement separate. Supersede issue 122, worker briefs and issue-driven decisions for this project. | [Verification](archive/github/verification.md) documents narrow privacy exclusions. [Receipts](archive/github/closure.md) record administrative retirement without claiming delivery. Use [replacement paths](research/phase-0/baseline.md#replacement-paths). No PR merge, external settings change or migration of historical files follows from this decision. |
 | Report formal statements, executable witnesses and empirical limits independently. | The [reference mismatch](research/phase-0/science.md#three-executable-challenges), [overlapping network verdicts](research/phase-0/observations.md) and [receiver control](research/phase-0/observations.md#why-four-out-of-five-is-misleading) show how apparently successful checks can miss the question under study. |
 | Defer adoption of the proposed layout, sample and scoring rules. | [The recovery proposal](research/phase-0/README.md#proposed-reorganization) is for user review. No implementation or Phase 1 investigation is authorized by recording it. |
+
+## Phase 1 on 2026-12-12
+
+| Decision | Reason and evidence |
+| --- | --- |
+| Accept the user's authorization for all of [Phase 1](PLAN.md#phase-1-checklist), including research commits and push. | Supersedes the Phase 0 pause for this investigation only. The proposed layout, live resources, product work and later phases stay outside scope. [Checkpoint](research/phase-1/README.md). |

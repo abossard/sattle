@@ -1,6 +1,6 @@
 # Sattle handoff
 
-**Phase 0 complete for user review on 2026-12-12. Stop here.** [Findings and proposed reorganization](research/phase-0/README.md) · [Independent audit and corrections](research/phase-0/audit.md) · [Evidence index](EVIDENCE.md)
+**Phase 1 authorized and in progress, 2026-12-12.** [Active checklist](PLAN.md#phase-1-checklist) · [Findings and proposed reorganization](research/phase-0/README.md) · [Independent audit and corrections](research/phase-0/audit.md) · [Evidence index](EVIDENCE.md)
 
 ## Verified record
 
@@ -13,6 +13,10 @@
 
 The clean default engine tests passed 1,511 and skipped two Cosmos cases. Canvas passed 1,107. All 103 public checkpoint cuts replayed. Independent probes exposed a reference error, a conflict that loses a required property and history-sensitive fill. A successful policy calculation still cannot establish application success. Private sources, unmerged tests, graph release drift, source-level lineage and scale claims require care. There was no new million-scale, live deployment or human usability study.
 
+## Phase 1
+
+Verified the [starting checkpoint](research/phase-1/README.md) at d6d5b40. Independent investigations are checking platform fields, the candidate workload and inference limits. No change to the product or live environment.
+
 ## Next action
 
-Wait for the user's review of the [proposal](research/phase-0/README.md#proposed-reorganization) and [Phase 1 checklist](PLAN.md#phase-1-proposed-checklist). Phase 1 has not started. On explicit approval, verify remote, branch, revision and local changes, run `python3 archive/github/verify.py`, inspect the [receipts](archive/github/closure.json) and record the review decision. Begin with 1.1 only as authorized. The old issue instructions and private feedback are historical evidence.
+Resume [1.1](PLAN.md#phase-1-checklist) with the claim contract. Check HEAD, remote and unrelated diff against the receipt before continuing. Use Git for decisions. No repeat of archival or closure.
