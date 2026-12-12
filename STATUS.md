@@ -19,4 +19,4 @@ Verified [1.1–1.6](PLAN.md#phase-1-checklist). Two fresh auditors reviewed 517
 
 ## Next action
 
-Record the audit and dispositions, verify an isolated replay, links, scope and publication, then close 1.7. Preserve unrelated edits. No live or product work.
+The [audit](research/phase-1/audit.md) is recorded. Verify publication and replay from a fresh remote fetch, then close 1.7. Preserve unrelated edits. No live or product work.

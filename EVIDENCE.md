@@ -13,10 +13,11 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 | Refutation and controls | Ten equal-input pairs with unequal answers, eight distinctions erased by conversion, two controls retained. An external display stall can leave the full Azure execution unchanged. | [1.3 comparisons](research/phase-1/pairs.md). Restricted pairs apply only at their stated boundary. |
 | Executable specification | 18 cut answers, duplication and reordering controls. Dropping late events first changes cut 7. | [1.4 hand trace](research/phase-1/time.md). Strong coverage is synthetic. Runtime probes repeated separately. |
 | Source, experiment and proposal | The full sample consumes via makeline, has conflicting status semantics and can reuse order IDs. | [Pins and Go test](research/phase-1/sample.md), [isolation and truth plan](research/phase-1/experiment.md). No live observations. |
-
-<a id="research-results"></a>
 | Measured at baseline | Without a withdrawal the replacement lost uid and kept ready=true. An explicit deletion restored uid. Batching hid intermediate edits. | [Tutorial replay](research/phase-1/pairs.md#when-a-replacement-loses-its-uid-in-the-graph). Synthetic records only. |
 | Preregistration and refutations | A constant receiver can meet pooled targets while missing a whole role. Subtracting two recall floors overstates a possible gain. | [1.6 prospective gates](research/phase-1/protocol.md) and [adversarial controls](research/phase-1/evidence/scoring.py). No field score. |
+| Independent review | Two fresh reviewers challenged the evidence and protocol. Both scoring attacks reproduced and are covered in the revised design. | [Audit and dispositions](research/phase-1/audit.md). Feasibility, costs and accuracy await an authorized trial. |
+
+<a id="research-results"></a>
 
 ## Phase 0 research results
 
