@@ -83,7 +83,30 @@ See the [inventory and proposed changes](research/phase-0/README.md) and the [fr
 
 **Review boundary.** No later phase is authorized. If approved, begin Phase 2 by reconciling the competing identity, coverage and revision contracts against the [replacement example](research/phase-1/pairs.md#when-a-replacement-loses-its-uid-in-the-graph). Keep later work at the level of the sequence until then.
 
+## Follow-up before Phase 2
+
+Completed [offline corrections and independent recheck](research/phase-1/follow-up.md) on 2026-12-12. The Phase 1 results above describe the original observations at their pinned revisions.
+
+| Done | Work and prerequisite | Acceptance |
+| --- | --- | --- |
+| [x] | Review the b48a6af handoff with Rubber Duck and MAI Code 2 | Reproduce material objections independently and record dispositions. |
+| [x] | Correct the observed collector failures using the Phase 1 witnesses | Verify scoped replacement, interrupted lists, source loss and partial queries with offline fixtures. Compare the tutorial master with explicit deletion for small and large batches. |
+| [x] | Correct the research controls against the published protocol | Run the positive and adversarial tests. Preserve the original study and report changes separately. |
+| [x] | Verify the integrated changes and leave the next launch prompt | Check a clean export and independent review, record scope and limitations. No live Azure tests or Phase 2 execution. |
+
 ## Session prompts
+
+### Start Phase 2
+
+Copy only when ready to authorize the next phase.
+
+> I approve Phase 2 only. Work in /Users/abossard/Desktop/projects/sattle as principal investigator and coordinator. Read AGENTS.md, CHARTER.md, PLAN.md, STATUS.md, DECISIONS.md, EVIDENCE.md and the Phase 0 and Phase 1 reports, including subsequent corrections. Verify Git root, branch, remote, checkpoint and working tree. Preserve unrelated changes. Do not repeat archival or issue actions.
+>
+> Reconcile the paper, implementation and observed behavior into one explicit computational model. Begin by independently reproducing the original same-name pod replacement and the corrected path. Compare explicit deletion, complete and interrupted relists, and small and large batches. Trace native receipt → evidence retained → graph identity and revisions → published changes → operator explanation. Distinguish identity of a name slot from identity of an incarnation. Explain what can be concluded about missing intervals.
+>
+> Maintain one dependency-ordered checklist in PLAN.md. Use independent investigators for the formal model, runtime and reference evaluator, collection and identity, and publication and lineage. For each disputed contract state the intended law and premises, exact implementation and counterevidence, minimal offline test, consequences and recommended resolution. Cover conflicts, event time, coverage, late changes, withdrawal, equivalence to recomputation at common cuts, replay, recovery, provenance and policy. Separate mathematical results from observed implementation behavior and workload truth.
+>
+> Deliver a unified model, a discrepancy table linked to primary sources, reproducible tests and a ranked set of decisions for review. Commit and push Phase 2 research records and offline evidence to abossard/sattle on main. Verify a clean checkout and commission a fresh independent audit. Update the handoff and stop for my review. No live Azure activity, product redesign, source moves or later phases.
 
 ### Start Phase 0
 

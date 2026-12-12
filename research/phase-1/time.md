@@ -1,5 +1,7 @@
 # What changes at each logical cut?
 
+**Follow-up.** [Offline fixes and current checks](follow-up.md) supersede the original converter, tutorial and scoring observations below. Use b48a6af to reproduce the historical result.
+
 1.4 · 2026-12-12 · [Input distinctions](pairs.md) · [Independent specification](evidence/cuts.py)
 
 **Contract for a finite experiment.** Does at least one witnessed initiating attempt from A map to B in W? Separately, did the client of trial k receive a 2xx response in W? The trial is specified independently of A → B. A transport witness cannot answer the client question. These are research expectations, with one extra withheld client instrument introduced as a positive control.

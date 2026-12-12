@@ -1,16 +1,18 @@
 # What can a static rule discover?
 
+**Follow-up.** [Offline fixes and current checks](follow-up.md) supersede the original converter, tutorial and scoring observations below. Use b48a6af to reproduce the historical result.
+
 Phase 1 · 2026-12-12 · [Acceptance tests](../../PLAN.md#phase-1-checklist)
 
 **Static rules can establish useful, bounded facts. They cannot always recover how an unfamiliar workload works and how well it serves users from Azure observations alone.** Keep the complete Azure execution fixed. After the last response a browser can render immediately or stall for five seconds without sending another signal. The same platform observations admit different user latencies and opposite deadline outcomes. No graph transformation can recover the missing distinction.
 
-There are three different reasons to withhold an answer. Each calls for a different response.
+In the original study there were three different reasons to withhold an answer. Each calls for a different response.
 
 | Reason | Example | What would help |
 | --- | --- | --- |
 | The observer never saw it | A broker reports two deliveries. Swapping which consumer committed which order need not change the counts. | A per-message effect bound to the actual consumer, or a justified guarantee with equivalent information. |
-| Collection lost it | The same log rows with and without a partial-query warning emit identical records. | Preserve query status, coverage and source receipts through conversion. A successful query still cannot certify upstream completeness. |
-| Interpretation changed its meaning | Two same-name pods with different UIDs survive conversion. With a missed deletion the tutorial master loses UID but retains ready=true. | Inspect identity, conflict and withdrawal at each logical cut. A name alone cannot establish continuity. |
+| Collection lost it | The same log rows with and without a partial-query warning emitted identical records. | Preserve query status, coverage and source receipts through conversion. A successful query still cannot certify upstream completeness. |
+| Interpretation changed its meaning | Two same-name pods with different UIDs survive conversion. With a missed deletion the original tutorial master lost UID but retained ready=true. | Inspect identity, conflict and withdrawal at each logical cut. A name alone cannot establish continuity. |
 
 ## Reading the results
 
@@ -24,7 +26,7 @@ There are three different reasons to withhold an answer. Each calls for a differ
 
 ## Public reproduction
 
-From the repository root run the following with Python 3.15.3. These checks use only tracked files and the standard library. Detailed collector, .NET and Go commands are in the linked reports. The sample checks require public source and registry access unless the exact inputs are cached.
+These scripts now verify the [corrected behavior](follow-up.md#verify-the-correction). From the repository root run the following with Python 3.15.3. These checks use only tracked files and the standard library. Detailed collector, .NET and Go commands are in the linked reports. The sample checks require public source and registry access unless the exact inputs are cached.
 
 ```sh
 set -e

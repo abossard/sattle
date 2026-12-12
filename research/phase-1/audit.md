@@ -1,5 +1,7 @@
 # Independent Phase 1 review
 
+**Follow-up.** [Offline fixes and current checks](follow-up.md) supersede the original converter, tutorial and scoring observations below. Use b48a6af to reproduce the historical result.
+
 1.7 · 2026-12-12 · [Candidate 5179a90](https://github.com/abossard/sattle/commit/5179a90509b1c537802b3aeb0affd6ada4fdb0de) · [Revisions 5e81b7a](https://github.com/abossard/sattle/commit/5e81b7af959a1b7e2e7e0d50fd796b46b4c13c05)
 
 Two fresh-context reviewers worked independently from the committed record, without the investigation conversations. One checked identifiability, conversion and time. The other tried to defeat the evaluation and checked its feasibility against the sample. Both used isolated copies and reported findings to the coordinator. The initial scoring protocol failed two adversarial tests. The coordinator reproduced them and revised the prospective design before any field data were collected. The protocol reviewer rechecked the attacks. The evidence reviewer also reproduced the additional engine comparison.

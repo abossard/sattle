@@ -32,3 +32,12 @@ For future decisions, record the date, choice, reason, affected work and link to
 | Use explicit onset, versioned support and revisable coverage in the observation experiment. | [Cut checks](research/phase-1/time.md) separate a progress report from a completeness guarantee. No new engine behavior implied. |
 | Evaluate the unchanged full RabbitMQ and local DocumentDB variant first. Separate status, insertion, settlement, receipt and UI. | [Source and image checks](research/phase-1/sample.md) contradict a single completion label. A Service Bus variant needs its own study. This narrows a test configuration only. |
 | Register empirical gates separately for each endpoint and receiver. Charge uncertainty against the claimed gain. | The [two scoring attacks](research/phase-1/protocol.md#shortcut-tests-and-open-choices) defeated pooled accuracy and a difference of lower bounds. These thresholds are prospective research choices pending owner review. |
+
+## Approved offline follow-up on 2026-12-12
+
+| Decision | Reason and evidence |
+| --- | --- |
+| Apply and publish the reviewed fixes on main under the user's subsequent authorization. No live Azure tests. Phase 2 still awaits launch. | [Review](research/phase-1/follow-up.md) supersedes the research-only scope solely for these fixes. |
+| Use cluster and UID for tutorial Pod identity. Require a validated complete list for absence, or an authoritative superseding occupant or deletion for a specific UID. | [Replacement tests](lab/collector/test_replacement_replay.py) distinguished stale membership from conflicting properties. The identity and row changes require fresh conversion and replay. |
+| Refuse partial polls without emitting success progress. Keep incomplete evidence visible. | [Query controls](lab/collector/test_collect.py) and [mock transport](lab/tests/consumer.test.mjs). Collection can still fail before evidence reaches the observer. |
+| Separate sample utility from transfer and superiority. Replace the received-edge recall-only gain gate with conservative F1 gain. | [Adversarial checks](research/phase-1/evidence/scoring.py) show that recall alone can miss a precision improvement from 1/2 to 1. [Version 2](research/phase-1/protocol.md) supersedes the initial comparison before any field run. |

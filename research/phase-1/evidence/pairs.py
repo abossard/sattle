@@ -27,7 +27,12 @@ def convert(items):
 
 
 def poll(response):
-    rows, state = collect.poll(Q, collect.Cursor(None, {}), LOG["capturedAt"], response)
+    try:
+        rows, state = collect.poll(Q, collect.Cursor(None, {}), LOG["capturedAt"], response)
+    except collect.ReadError as error:
+        if str(error) != 'PartialError':
+            raise
+        return dict(error=str(error), rows=[])
     return dict(rows=rows, state=repr(state))
 
 
@@ -50,7 +55,9 @@ def flow(port=80, direction='EGRESS', verdict='FORWARDED', seq=0, reply=False):
 
 
 def marker(event, seq, **extra):
-    return env('sattle-forwarder', dict(event=event, **extra), f'marker-{seq}', seq)
+    if event != 'dropped':
+        extra.update(path='/api/v1/pods', reason='expired')
+    return env('sattle-forwarder', dict(event=event, **extra), f'marker-{seq}', seq, cluster='c')
 
 
 def assignment(role):
@@ -124,33 +131,35 @@ pair('fallback', [dict(cache=False), dict(cache=True)],
      same(dict(call=True, response=200, user=200)), lambda w: not w['cache'],
      lambda w: ('B down', 200 if w['cache'] else 503), retain=lambda o: o)
 
-# Fields lost only in conversion. Identity tokens are equal across alternative worlds.
-def loss(label, worlds, observe, target, retain=convert):
-    pair(label, worlds, observe, target, observe, 'lost', retain)
+# Historical conversion collisions at b48a6af. The repaired boundary must preserve each distinction.
+def repaired(label, worlds, observe, target, retain=convert):
+    pair(label, worlds, observe, target, observe, 'retained', retain)
 
 
-loss('port', [80, 81], lambda w: [flow(port=w)], int)
-loss('point', ['EGRESS', 'INGRESS'], lambda w: [flow(direction=w)], str)
-loss('reply-known', [False, None], lambda w: [flow(reply=w)], lambda w: w is not None)
-loss('role', ['R', 'S'], lambda w: [assignment(w)], str)
-loss('overflow', [0, 1], lambda w: [marker('dropped', 1, reason='queue-full', count=1)] * w, int)
-loss('empty-log', [empty(), partial(empty())], lambda w: w, lambda w: 'error' in w, poll)
+repaired('port', [80, 81], lambda w: [flow(port=w)], int)
+repaired('point', ['EGRESS', 'INGRESS'], lambda w: [flow(direction=w)], str)
+repaired('reply-known', [False, None], lambda w: [flow(reply=w)], lambda w: w is not None)
+repaired('role', ['R', 'S'], lambda w: [assignment(w)], str)
+repaired('overflow', [0, 1], lambda w: [marker('dropped', 1, reason='queue-full', count=1)] * w, int)
+repaired('empty-log', [empty(), partial(empty())], lambda w: w, lambda w: 'error' in w, poll)
 record = LOG['response']
-loss('nonempty-log', [record, partial(record)], lambda w: w, lambda w: 'error' in w, poll)
+repaired('nonempty-log', [record, partial(record)], lambda w: w, lambda w: 'error' in w, poll)
 prefix = [pod(), marker('watch-expired', 1), marker('relist-start', 2)]
-loss('relist', ['end', 'failed'], lambda w: prefix + [
-    marker('relist-end', 3, count=0) if w == 'end' else marker('relist-failed', 3)], str)
+repaired('relist', ['end', 'failed'], lambda w: prefix + [
+    marker('relist-end', 3, count=0, resourceVersion='4') if w == 'end' else marker('relist-failed', 3)], str)
 pair('observed-uid', ['u', 'v'], lambda w: [pod(w)], str, lambda w: w, 'retained')
 pair('loss-report', [1, 2], lambda w: [env('hubble', dict(time=T, lost_events=dict(num_events_lost=w)),
                                          'lost')], int, int, 'retained')
-replacement = convert(prefix + [pod('v', seq=3), marker('relist-end', 4, count=1)])
-if [r['payload'].get('values', {}).get('uid') for r in replacement] != ['u', 'v']:
-    raise AssertionError('expected both UID upserts and no delete')
+new_item = pod('v', seq=3)
+new_item['meta'].update(path='/api/v1/pods', relist='expired')
+replacement = convert(prefix + [new_item, marker('relist-end', 4, count=1, resourceVersion='4')])
 deleted = env('kubernetes-watch', dict(type='DELETED', object=dict(pod(seq=1)['payload'], kind='Pod')),
               'DELETED/Pod/u/2', 2, cluster='c')
 with_delete = convert([pod(), deleted, pod('v', seq=3)])
 if not (len(with_delete) == 3 and with_delete[1]['payload'].get('deleted')):
     raise AssertionError('explicit watch deletion must yield a tombstone')
+if [r['payload'] for r in replacement if 'key' in r['payload']] != [r['payload'] for r in with_delete]:
+    raise AssertionError('complete relist must match the explicit deletion payload sequence')
 # Verify the written boundary and the empty stream, without retaining raw input.
 writer_cases = 0
 for result in results:
@@ -179,4 +188,4 @@ else:
     for r in results:
         print(r['case'], r['native_equal'], r['retained_equal'], r['truth'])
     print(Counter((r['native_equal'], r['retained_equal']) for r in results))
-    print('replacement: two upserts, no deletion')
+    print('replacement: old upsert, withdrawal, new upsert')

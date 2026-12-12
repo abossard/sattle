@@ -1,10 +1,16 @@
 # Sattle handoff
 
-**Phase 1 complete for user review, 2026-12-12.** [Results](research/phase-1/README.md) · [Audit](research/phase-1/audit.md) · [Checklist](PLAN.md#phase-1-checklist) · [Evidence](EVIDENCE.md)
+**Phase 1 and authorized offline follow-up complete, 2026-12-12.** [Start Phase 2](PLAN.md#start-phase-2) · [Results](research/phase-1/README.md) · [Audit](research/phase-1/audit.md) · [Checklist](PLAN.md#phase-1-checklist) · [Evidence](EVIDENCE.md)
 
 Static rules can recover bounded facts. Even complete Azure-side observations can leave a user's outcome unknown. Ten pairs refute exact answers at their stated boundaries. Eight further distinctions disappear in conversion. How useful a generic deployment is remains an empirical question.
 
-## Phase 1 checkpoint
+## Current checkpoint
+
+[The independent challenge](research/phase-1/follow-up.md) led to [product fixes](https://github.com/abossard/sattle/commit/54a3fe873c5bbce9ed7e902f3441c508215ebc67) and stronger controls. Pod generations now have distinct IDs. Stale evidence no longer migrates to a replacement in the covered cases. The eight record-level differences lost in the original experiment now survive or result in a rejected poll. The ten underlying ambiguities remain. No live Azure activity.
+
+Release engine tests passed 1,511 with two emulator skips. Node passed 209 offline tests. The collector suites include 16 CLI replays. One optional fixture is absent in a clean export. The GQL adapter was checked before database insertion. A local full GQL run was unavailable because the two pinned Python packages could not be fetched.
+
+## Original Phase 1 checkpoint
 
 | Revision | Verified result |
 | --- | --- |
@@ -13,11 +19,11 @@ Static rules can recover bounded facts. Even complete Azure-side observations ca
 | 136b91c, 5179a90 → 5e81b7a | [Two workload pins](research/phase-1/sample.md), [independent truth plan](research/phase-1/experiment.md), [revised preregistration](research/phase-1/protocol.md). Two fresh reviewers found scoring shortcuts and evidence gaps. The corrected protocol supersedes the draft. |
 | [abf8fbc](https://github.com/abossard/sattle/commit/abf8fbc8e632a8e989e5687909aa9cf9b3920ac2) | Published [synthesis](research/phase-1/README.md) and [independent audit](research/phase-1/audit.md). Fresh GitHub clone matched this SHA. Five research scripts and 22 public collector tests passed. One optional private tutorial test skipped. Both replacement digests, 219 archive files, 227 local references and 37 pinned upstream source references checked. |
 
-Only research and project records changed. No deployment, product or layout changes, new issue actions or empirical claims about discovery performance. Trial thresholds and operating profile are investigator choices for prospective review.
+At the original checkpoint only research and project records changed. No deployment, product or layout changes, new issue actions or empirical claims about discovery performance. Trial thresholds and operating profile are investigator choices for prospective review.
 
 ## Next action
 
-Stop for the user's review before Phase 2. On resumption check branch, remote, revision and unrelated diff against the receipt. Resolve this handoff with `git log -1 --format=%H -- STATUS.md`. If publication was interrupted, compare remote main to the local handoff before any retry. Re-run the [public checks](research/phase-1/README.md#public-reproduction). If authorized, reconcile the [UID conflict and batching result](research/phase-1/pairs.md#when-a-replacement-loses-its-uid-in-the-graph) against the paper and implementation first. No live work follows from this record.
+Phase 2 has not started. Use the [launch prompt](PLAN.md#start-phase-2) only when authorized. On resumption check branch, remote, revision and unrelated diff against the receipt. Resolve this handoff with `git log -1 --format=%H -- STATUS.md`. If publication was interrupted, compare remote main to the local handoff before any retry. Re-run the [public checks](research/phase-1/README.md#public-reproduction). If authorized, reconcile the [UID conflict and batching result](research/phase-1/pairs.md#when-a-replacement-loses-its-uid-in-the-graph) and the [corrected behavior](research/phase-1/follow-up.md) against the paper and implementation first. No live work follows from this record.
 
 ## Phase 0 history
 
