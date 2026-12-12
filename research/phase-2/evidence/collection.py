@@ -40,14 +40,14 @@ def graph(folder, case, chunk):
     return ready, edges
 
 
-def test(case, events, extra=None):
+def test(case, events, extra=None, packet=None):
     with TemporaryDirectory() as tmp:
         folder = Path(tmp).resolve()
         src, dst = folder/"input", folder/"converted"
         write(src, events)
         if extra:
             (src/"fixed.ndjson").rename(src/"k.ndjson")
-            (src/extra).write_text(json.dumps(dict(flow(2), capturedAt=time(2)))+"\n")
+            (src/extra).write_text(json.dumps(packet or dict(flow(2), capturedAt=time(2)))+"\n")
         capture.main([str(src), str(dst)])
         retained = [r for path in sorted(dst.glob("*.ndjson")) for r in lines(path)]
         answer = graph(folder, case, 1)
@@ -93,3 +93,28 @@ for filename, target in (("a.ndjson", "pod-1"), ("z.ndjson", "new")):
     rs, (_, links) = test(filename, ordered(*base, watch(NEW)), filename)
     assert binding(rs) == ("client", target)
     assert ("PodCalls" in links) == (target == "new")
+
+
+for scoped in (False, True):
+    expiry = marker("watch-expired") if scoped else native("sattle-forwarder", {"event": "watch-expired"})
+    rs, (_, links) = test(f"scoped={scoped}", ordered(*base, expiry, flow(3)))
+    [loss] = [r for r in rs if "lost" in r["payload"]]
+    assert loss["source"] == ("records:PodRow" if scoped else "records:KubernetesLinkRow")
+    assert binding(rs) == (unknown if scoped else yes)
+    assert ("PodCalls" in links) == (not scoped)
+
+
+def offset(i, step):
+    return time(2).replace("Z", f".{i*step:09d}Z")
+
+
+for step in (1, 1000):
+    events = ordered(*base, watch(NEW))
+    events[-1]["capturedAt"] = offset(1, step)
+    packet = dict(flow(2), capturedAt=offset(3, step))
+    packet["payload"]["flow"]["time"] = offset(2, step)
+    for filename in ("a.ndjson", "z.ndjson"):
+        rs, (_, links) = test(f"{filename} {step}ns", events, filename, packet)
+        old = step == 1 and filename == "a.ndjson"
+        assert binding(rs) == ("client", "pod-1" if old else "new")
+        assert ("PodCalls" in links) == (not old)

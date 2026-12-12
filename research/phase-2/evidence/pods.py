@@ -113,6 +113,7 @@ def check_chain(out):
         assert ref["state"] == "absent" and ref["id"] == rel["source"]
         [entry] = [e for e in lines(out/"master.lineage.ndjson") if e["kind"] == "entity"]
         assert entry["element"] == ids[trace[-1]] and entry["complete"] and entry["inputs"] == ["PodRow"]
+        assert (entry["projection"], entry["sink"], entry["rule"]) == ("ingest", "podNodes_1", "kubernetes")
         assert not entry["sources"] and entry["contributions"] == "0"
     return "".join(trace), ids, state
 
@@ -168,6 +169,10 @@ def matrix(folder, current):
         for i, chunk in enumerate((1, 50), 1):
             trace, ids, state, conflicts, partial, digest = replay(folder, dst, folder/f"out-{name}-{chunk}", chunk)
             print(folder.name, name, chunk, row_trace, trace or "initial", conflicts, partial, digest, flush=True)
+            if current and name == "full" and chunk == 1:
+                patches = lines(folder/"out-full-1/master.patches.ndjson")
+                assert [e["cause"] for e in patches] == [
+                    dict(inputs=[dict(value=f"pods#{n}")], configurationVersion="3") for n in (2, 3, 4)]
             assert trace == expected[name][i] and conflicts == int("?" in trace)
             assert partial == int("!" in row_trace)
             assert heads.setdefault(name, (state, digest)) == (state, digest)
@@ -176,7 +181,8 @@ def matrix(folder, current):
     print(identities)
     if current:
         assert identities["u"] != identities["v"]
-        assert heads["full"][0] == heads["delete"][0] == heads["original"][0]
+        assert heads["full"] == heads["delete"] == heads["original"]
+        assert heads["full"][1] == "aee73a9db2f68495ac802c9d62839b45fe5eb8542ce1fe3a7db88b03fe259dfb"
     else:
         assert len(set(identities.values())) == 1
         assert heads["original"][1] == "e3fce07b6e0fdd2d0a6bc00ccfb4bd284d1113ae97282f2c4d92ddc016963930"

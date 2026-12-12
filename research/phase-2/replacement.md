@@ -20,7 +20,7 @@ Read each cell as **written rows → master states after each patch at chunk 1 /
 | Interrupted scoped relist | uv → u? / ? | u! → u / u |
 | Empty scoped relist | u → u / u | u!− → u− / ∅ |
 
-All 20 replays had zero rejected records. Each ? case had one property conflict. The other runs had zero. A separate dictionary reader checked all master edit before-images, versions, IDs, Pod properties, containment target, endpoint reference status and final structural snapshots. No Namespace was supplied. Its reference stays absent whenever containment exists. The two old [published digests](../phase-1/pairs.md#when-a-replacement-loses-its-uid-in-the-graph) matched exactly. On the corrected original, full and delete runs the digest was `aee73a9db2f68495ac802c9d62839b45fe5eb8542ce1fe3a7db88b03fe259dfb`. Both ! paths ending in v report one partial master window, deletion zero. [StateDigests](../../engine/src/Sattle.Runtime/Engine.cs#L671) hashes written pairs and window values with selected auxiliary data. Partial markers, revisions and supporting receipts are outside this comparison.
+All 20 replays had zero rejected records. Each ? case had one property conflict. The other runs had zero. A separate dictionary reader checked master edit before-images and versions, IDs, selected Pod properties, containment targets and final structural snapshots. It checked references and lineage only at nonempty final heads. The corrected chunk 1 full path also asserts each structural patch cause. No Namespace was supplied. Its reference stays absent whenever containment exists. The two old [published digests](../phase-1/pairs.md#when-a-replacement-loses-its-uid-in-the-graph) matched exactly. On the corrected original, full and delete runs the digest was `aee73a9db2f68495ac802c9d62839b45fe5eb8542ce1fe3a7db88b03fe259dfb`. Both ! paths ending in v report one partial master window, deletion zero. [StateDigests](../../engine/src/Sattle.Runtime/Engine.cs#L671) hashes written pairs and window values with selected auxiliary data. Partial markers, revisions and supporting receipts are outside this comparison.
 
 ## The trace and its meaning
 
@@ -32,7 +32,7 @@ All 20 replays had zero rejected records. Each ? case had one property conflict.
 
 ## Counterexamples beyond replacement
 
-[Collector checks](evidence/collection.py) use the public fixtures. The six graph inputs ran at both chunks with no rejections or conflicts. The first two comparisons below stop at conversion.
+[Collector checks](evidence/collection.py) use the public fixtures. The twelve graph inputs ran at both chunks with no rejections or conflicts. The first two comparisons below stop at conversion.
 
 | Variation | First distinction and implication |
 | --- | --- |
@@ -41,6 +41,11 @@ All 20 replays had zero rejected records. Each ? case had one property conflict.
 | Same UID, MODIFIED version 43, opposite Ready fields | Reverse content order. [Deduplication](../../lab/collector/capture.py#L723) keeps the first, so both true and false can win without a conflict. An adversarial inconsistent feed, outside faithful Kubernetes. Require content equality for redelivery and dispute unequal copies. |
 | ReplicaSet rs-1 replaced by same-name rs-2, vary the Pod owner UID | Identical written records and PodOwnedBy in both. [Owner conversion](../../lab/collector/capture.py#L126) retains name only and [the target](../../engine/tutorial/tutorial.ingest.gkql.json#L766) is a name slot. Carry generation through every join or weaken the edge to a name reference. |
 | Tie a flow and replacement at second 2, rename only the flow file from a.ndjson to z.ndjson around k.ndjson | [Path tie break](../../lab/collector/capture.py#L803) and [inclusive binding](../../lab/collector/capture.py#L567) change dstUid from pod-1 to new. [Live UID joins](../../engine/tutorial/tutorial.ingest.gkql.json#L958) give zero vs one PodCalls at the head. This is deterministic per file layout. Use a justified ordering or withhold attribution if feasible orders disagree. The graph tests forwarding and explicit non-reply, without requiring initiation flags or a particular observation point. |
+
+Two additional controls sharpen the boundary. Both use synthetic envelopes, without measuring source clock precision.
+
+* Put watch-expired between two known Pods and a flow, with no relist. With scope, both UID bindings are suppressed and PodCalls is absent. Without path and cluster, [the marker](../../lab/collector/capture.py#L491) still produces a loss on KubernetesLinkRow, but the previously observed pair binds and PodCalls remains. An unscoped historical or malformed marker cannot be assumed to invalidate the right inventory.
+* Offset the replacement capture, flow event and flow capture by 1, 2 and 3 ns respectively after second 2. Filename alone still changes attribution and the final edge as in the tied case. With 1, 2 and 3 **microseconds** both filenames select the new pod and the edge. [Capture sorting](../../lab/collector/capture.py#L803) uses an [instant truncated to microseconds](../../lab/collector/sources.py#L54), although [the interval check](../../lab/collector/capture.py#L67) retains nanoseconds. Require consistent resolution throughout. A more precise timestamp still needs a clock error bound.
 
 ## Reproduction
 

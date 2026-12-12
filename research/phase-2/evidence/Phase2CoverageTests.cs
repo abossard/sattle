@@ -36,7 +36,8 @@ public class Phase2CoverageTests
         var catalog = EngineRun.Load(Worlds.Files("fill-and-no-data").Select(Split));
         var (id, space) = catalog.Spaces.Single();
         foreach (var chunk in new[] { 1, 100000 })
-        foreach (var mode in new[] { "missing", "rejected", "heartbeat", "loss", "hit", "repair", "late" })
+        foreach (var mode in new[] { "missing", "rejected", "heartbeat", "loss", "hit", "repair", "late",
+                                    "duplicate", "lowFirst", "highFirst", "anotherKey" })
         {
             using var engine = new Engine(catalog, id);
             var replay = new Replay(engine, space, [new RecordAdapter(catalog, space)], new ReplayOptions { ChunkRows = chunk });
@@ -50,11 +51,16 @@ public class Phase2CoverageTests
             }
             Send(1, "ItemRow", """{"key":"item","values":{"k":"K","g":"G","n":1,"t":"2026-01-01T00:01:00Z"}}""");
             var sample = """{"key":"sample","values":{"k":"K","g":"G","n":5,"t":"2026-01-01T00:01:30Z"}}""";
+            var low = sample.Replace(":5,", ":1,");
             switch (mode)
             {
                 case "missing": Send(2, "EdgeRow", "{}"); break;
                 case "heartbeat": Send(2, "R", "{}"); break;
                 case "loss": Send(2, "R", """{"lost":1,"time":"2026-01-01T00:01:30Z"}"""); break;
+                case "duplicate": Send(2, "R", sample); Send(2, "R", sample); break;
+                case "lowFirst": Send(2, "R", low); Send(2, "R", sample); break;
+                case "highFirst": Send(2, "R", sample); Send(2, "R", low); break;
+                case "anotherKey": Send(2, "R", sample); Send(2, "R", sample.Replace("sample", "other")); break;
                 case "hit": Send(2, "R", sample); break;
                 default: Send(2, "R", sample.Replace(":5,",":\"five\",")); break;
             }
@@ -62,19 +68,22 @@ public class Phase2CoverageTests
             Send(5, "EdgeRow", "{}");
             if (mode == "late") Send(5, "R", sample);
             replay.FlushPending();
-            var failed = mode is "rejected" or "repair" or "late";
+            var disagreement = mode is "lowFirst" or "highFirst";
+            var failed = disagreement || mode is "rejected" or "repair" or "late";
             Assert.Equal(failed ? 1 : 0, replay.Stats.Rejected);
-            if (failed) Assert.Contains("Expected Integer at R.n", Assert.Single(replay.Stats.RejectionSamples));
+            if (failed) Assert.Contains(disagreement ? "Conflicting values" : "Expected Integer at R.n", Assert.Single(replay.Stats.RejectionSamples));
             Assert.Equal(mode == "loss" ? 1 : 0, replay.Stats.LostEvents);
             Assert.Equal(mode == "late" ? 1 : 0, engine.Counters().LateRows);
             var result = EngineRun.FactsOf(engine);
             Assert.Single(result.Graphs["master"].Entities);
             var windows = result.Graphs["master"].Windows;
-            if (mode is "hit" or "repair") Assert.Equal(5m, Assert.Single(windows).Value);
+            if (mode is "hit" or "repair" or "duplicate" or "highFirst") Assert.Equal(5m, Assert.Single(windows).Value);
+            else if (mode == "lowFirst") Assert.Equal(1m, Assert.Single(windows).Value);
+            else if (mode == "anotherKey") Assert.Equal(10m, Assert.Single(windows).Value);
             else Assert.Empty(windows);
             var signal = engine.Graph("view").State.Entities.SingleOrDefault();
             string? observed = signal == null ? null : signal.Props.Text("d:w.view/prop:state") ?? throw new Exception("state missing");
-            string? expected = mode switch { "missing" or "loss" => null, "hit" or "repair" => "on", _ => "off" };
+            string? expected = mode switch { "missing" or "loss" => null, "hit" or "repair" or "duplicate" or "anotherKey" or "highFirst" => "on", _ => "off" };
             Assert.Equal(expected, observed);
             Console.WriteLine($"chunk={chunk} {mode}: rejected={replay.Stats.Rejected} lost={replay.Stats.LostEvents} late={engine.Counters().LateRows} state={observed ?? "absent"}");
         }

@@ -26,7 +26,7 @@ A field result would still require the [independent truth and timing protocol](.
 
 | Question | From a full Git clone |
 | --- | --- |
-| What changed across releases? | [Two builds, 20 matrix replays, producer control and 12 additional CLI replays](replacement.md#reproduction) |
+| What changed across releases? | [Two builds, 20 matrix replays, producer control and 24 additional CLI replays](replacement.md#reproduction) |
 | Which laws are conditional? | [Proofs and premises](model.md) and `python3 -B research/phase-2/evidence/contracts.py` |
 | Where does the reference agree incorrectly? | [Expected and actual results](runtime.md) and `bash research/phase-2/evidence/runtime.sh` |
 | What can operators recover? | [Host, SQLite, fake transport, Canvas and regression commands](publication.md#reproduction) |

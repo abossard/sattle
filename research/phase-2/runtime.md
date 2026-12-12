@@ -56,8 +56,11 @@ At each boundary, start with the raw prefix. Retain each positive atom whose neg
 | Valid hit 5 at event second 90 | on |
 | Reject then valid retry at clock 180 | on, one rejection |
 | Reject then valid retry at clock 300 | off, one rejection and one late row |
+| Same key, time and hit 5 twice | on, sum 5, no rejection |
+| Same hit twice on distinct keys | on, sum 10, no rejection |
+| Same key and capture time with hits 1 then 5, or 5 then 1 | off with sum 1, or on with sum 5. One rejection either way. |
 
-[Replay](../../engine/src/Sattle.Runtime/Replay.cs#L299) reports progress before [validation](../../engine/src/Sattle.Runtime/RecordAdapter.cs#L81). The result fits [envelope progress](../../engine/PROTOCOL.md#L392), but progress cannot justify imputing a known zero after rejection. Revoke affected coverage until repair. The tested rule is synthetic. Neither engine/definitions nor engine/tutorial declares this fill setting at the checkpoint.
+[Replay](../../engine/src/Sattle.Runtime/Replay.cs#L299) reports progress before [validation](../../engine/src/Sattle.Runtime/RecordAdapter.cs#L81). The result fits [envelope progress](../../engine/PROTOCOL.md#L392), but progress cannot justify imputing a known zero after rejection. Revoke affected coverage until repair. At the record boundary the [adapter](../../engine/src/Sattle.Runtime/RecordAdapter.cs#L89) rejects a disagreeing second copy while leaving the first active. This differs from the [watch case](replacement.md#counterexamples-beyond-replacement), where the converter suppresses the second report without a rejection. Both differ from withholding the disputed value. The tested rule is synthetic. Neither engine/definitions nor engine/tutorial declares this fill setting at the checkpoint.
 
 Separately, [FillOnlyObservation](../phase-0/evidence/witnesses.patch) reproduced one Signal vs none when including or omitting an advance at 60 before 120, holding final master, progress and frontier fixed. [Presence](../../engine/src/Sattle.Runtime/Output.cs#L337) is inferred from ticks. [Fill itself reads since](../../engine/src/Sattle.Runtime/Output.cs#L213), qualifying the claim in the [time table](../../docs/gkql-conformance.md#L105) that only the no-data record reads it. Require onset as input for last-state semantics. [Current fold](../../engine/src/Sattle.Runtime/Operators.cs#L1093) retains a seed at look-back. [Conformance notes](../../docs/gkql-conformance.md#L108) describe a future faithful drain alongside current behavior. The successful tests do not supply that premise.
 
