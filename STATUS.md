@@ -15,8 +15,8 @@ The clean default engine tests passed 1,511 and skipped two Cosmos cases. Canvas
 
 ## Phase 1
 
-Verified [d6d5b40](research/phase-1/README.md#starting-checkpoint). [1.1](research/phase-1/claims.md) defines eleven claims including the separate causal and received-operation questions. Rechecked the service policy against its GKQL and the 209 selected local forward observations against the offline counter.
+Verified [d6d5b40](research/phase-1/README.md#starting-checkpoint). Accepted [claim contracts](research/phase-1/claims.md), [source matrix](research/phase-1/sources.md) and [20 paired cases](research/phase-1/pairs.md). All 22 public collector tests passed, one local-only case skipped in the clean export. Missing reply status qualifies the earlier packet claim. External user outcomes are not universally identifiable.
 
 ## Next action
 
-Resume [1.2](PLAN.md#phase-1-checklist) with the source matrix and public collector replays. Preserve the unrelated diff. No issue, product or live work.
+Resume [1.4](PLAN.md#phase-1-checklist) with explicit cut-by-cut expectations. Run the public observations.py and pairs.py with python3 -B under research/phase-1/evidence. No issue, product or live work.
