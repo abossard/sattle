@@ -2,7 +2,15 @@
 
 Start with the [findings and coverage](research/phase-0/README.md) and [independent review](research/phase-0/audit.md). All product observations refer to [5ea2db8](research/phase-0/baseline.md) unless a different revision is given. The linked reports contain inputs, commands, counterevidence and limitations. Keep subsequent results versioned and distinguish statements in a proof from conformance of a running implementation.
 
-## Research results
+## Phase 1
+
+[Research record](research/phase-1/README.md) · 2026-12-12
+
+| Status | Finding and boundary | Reproduction and limits |
+| --- | --- | --- |
+| Conditional proof | Exact answers require constancy on each observation class. A path and its causal effect can disagree even with identical observed distributions. | [1.1 claim contracts](research/phase-1/claims.md). Information sufficiency grants no implementation result. |
+
+## Phase 0 research results
 
 | Status | Narrowest supported conclusion | Check and remaining question |
 | --- | --- | --- |

@@ -15,8 +15,8 @@ The clean default engine tests passed 1,511 and skipped two Cosmos cases. Canvas
 
 ## Phase 1
 
-Verified the [starting checkpoint](research/phase-1/README.md) at d6d5b40. Independent investigations are checking platform fields, the candidate workload and inference limits. No change to the product or live environment.
+Verified [d6d5b40](research/phase-1/README.md#starting-checkpoint). [1.1](research/phase-1/claims.md) defines eleven claims including the separate causal and received-operation questions. Rechecked the service policy against its GKQL and the 209 selected local forward observations against the offline counter.
 
 ## Next action
 
-Resume [1.1](PLAN.md#phase-1-checklist) with the claim contract. Check HEAD, remote and unrelated diff against the receipt before continuing. Use Git for decisions. No repeat of archival or closure.
+Resume [1.2](PLAN.md#phase-1-checklist) with the source matrix and public collector replays. Preserve the unrelated diff. No issue, product or live work.

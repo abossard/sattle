@@ -27,3 +27,4 @@ For future decisions, record the date, choice, reason, affected work and link to
 | Decision | Reason and evidence |
 | --- | --- |
 | Accept the user's authorization for all of [Phase 1](PLAN.md#phase-1-checklist), including research commits and push. | Supersedes the Phase 0 pause for this investigation only. The proposed layout, live resources, product work and later phases stay outside scope. [Checkpoint](research/phase-1/README.md). |
+| Define dependency separately as a transport observation, received operation and causal effect. | [1.1](research/phase-1/claims.md) gives distinct evidence and withdrawal conditions. Success on one cannot substitute for another. |
