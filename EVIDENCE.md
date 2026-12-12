@@ -7,6 +7,7 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 [Starting receipt and public reproduction](research/phase-2/README.md#starting-receipt) · 69ddfcd · 2026-12-12
 
 * **Measured and refuted.** [20 replacement replays and 12 additional CLI controls](research/phase-2/replacement.md) distinguish receipt from row boundaries. Equal written data can conceal different binding state. Tied capture order changes attribution.
+* **Conditional laws and finite checks.** [One model](research/phase-2/model.md) defines input equality, a closure condition for joins, the patch domain and checkpoint sufficiency. 35,280 prefix and 729 policy comparisons in a synthetic fragment.
 
 ## Offline follow-up on 2026-12-12
 
