@@ -37,9 +37,14 @@ for path in paths:
                    flow["IP"]["destination"], tcp["destination_port"])
             points[key].append((pair, datetime.fromisoformat(flow["time"].replace("Z", "+00:00"))))
     for group in points.values():
+        forwards = sum(pair == ("EGRESS", "FORWARDED") for pair, _ in group)
+        counts["keys_with_forward"] += int(forwards > 0)
+        counts["keys_with_multiple_forwards"] += int(forwards > 1)
         for pair, time in group:
             if pair == ("EGRESS", "FORWARDED"):
-                counts["also_dropped"] += int(any(
-                    q == ("INGRESS", "DROPPED") and abs((t - time).total_seconds()) < 1
-                    for q, t in group))
+                distances = [abs((t - time).total_seconds()) for q, t in group
+                             if q == ("INGRESS", "DROPPED")]
+                counts["also_dropped"] += int(any(d < 1 for d in distances))
+                counts["drop_within_10ms"] += int(any(d < 0.01 for d in distances))
+                counts["multiple_drops_within_1s"] += int(sum(d < 1 for d in distances) > 1)
     print(dict(counts))

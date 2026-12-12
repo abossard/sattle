@@ -1,6 +1,6 @@
 # Sattle recovery findings
 
-**Baseline [5ea2db8](baseline.md) · 12 December 2026 · proposal for review**
+**Baseline [5ea2db8](baseline.md) · 12 December 2026 · [Independent audit and corrections](audit.md)**
 
 Sattle can turn observations into inspectable graph changes. On a small estate we reconstructed all 18 final structural snapshots from their edits. The operator's harder question is what those changes mean. In real test traffic, all 209 selected forwarded observations had a nearby ingress drop. A rule that calls forwarding a successful operation can be reproducible and wrong.
 
