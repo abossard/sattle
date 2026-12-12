@@ -2,7 +2,7 @@
 
 **Phase 2 in progress, 2026-12-12.** [Checklist](PLAN.md#phase-2-checklist) · [Research](research/phase-2/README.md)
 
-Verified through [2.2](research/phase-2/model.md). The model separates the evidence at a cut from admitted inputs, output, delivery and independent truth. Next, test the operational discrepancies against recomputation (2.3). On interruption check GitHub main, local HEAD and the unrelated diff against the receipt. Inspect the last commit touching STATUS.md before retrying publication. Research only, stop after audit for user review.
+Verified through [2.3](research/phase-2/runtime.md). An on-time withdrawal can leave a stale joined result. The independent one-ID fragment matched at 2,550 boundaries. Next, test support, publication and recovery (2.4). On interruption check GitHub main, local HEAD and the unrelated diff against the receipt. Inspect the last commit touching STATUS.md before retrying publication. Research only, stop after audit for user review.
 
 ## Phase 1 and authorized offline follow-up · [Results](research/phase-1/README.md) · [Audit](research/phase-1/audit.md) · [Checklist](PLAN.md#phase-1-checklist) · [Evidence](EVIDENCE.md)
 

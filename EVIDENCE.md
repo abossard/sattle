@@ -8,6 +8,7 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 * **Measured and refuted.** [20 replacement replays and 12 additional CLI controls](research/phase-2/replacement.md) distinguish receipt from row boundaries. Equal written data can conceal different binding state. Tied capture order changes attribution.
 * **Conditional laws and finite checks.** [One model](research/phase-2/model.md) defines input equality, a closure condition for joins, the patch domain and checkpoint sufficiency. 35,280 prefix and 729 policy comparisons in a synthetic fragment.
+* **Measured and refuted.** [Incremental and reference comparisons](research/phase-2/runtime.md) passed bounded conflict checks but shared stale join and tied aggregate failures. The trace, reference and numeric edge cases have different failure domains.
 
 ## Offline follow-up on 2026-12-12
 
