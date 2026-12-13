@@ -112,3 +112,7 @@ Keep the product unchanged for user review.
 [Level 3] A join cannot multiply the matches of one input row if the other input has a unique key. Use the [identity and key checks](engine/src/Sattle.Runtime/Engine.cs) to avoid copying the graph in this case. Keep the copy when the check cannot exclude repeated matches. The [comparison](EVIDENCE.md#join-keys) includes a second creator and an identity link.
 
 [Level 2] The [first scale test](EVIDENCE.md#first-phase-4-scale-test) exceeded the live memory limit by 70,614,200 bytes. For consecutive windows with the same value, store that value once. Keep the start, period and count. Restore the individual samples when a change requires them. The [small check](EVIDENCE.md#repeated-values) preserved the results.
+
+## Phase 5 on 13 December 2026
+
+[Level 4] Start Phase 5 after the [Phase 4 release checks](EVIDENCE.md#phase-4-release-checks). The user approved the phases in sequence. Keep the [registered experiment](research/phase-1/protocol.md) separate from offline checks and calibration.

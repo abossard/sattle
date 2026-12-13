@@ -1,8 +1,13 @@
 # Sattle handoff
 
+## Phase 5
+
+[Level 4] The user approved the [Azure experiment](PLAN.md#phase-5-checklist) after Phase 4. Work on `main`.
+Start with the pinned sample, observer, scoring controls and operating conditions. Check the [calibration requirement](research/phase-1/protocol.md#before-field-measurement) before a field measurement.
+
 ## Phase 4
 
-[Level 4] Work started on 13 December 2026. Use the [Phase 4 checklist](PLAN.md#phase-4-checklist) on `main`.
+[Level 2] The [Phase 4 checklist](PLAN.md#phase-4-checklist) is complete. Read the [release checks and limits](EVIDENCE.md#phase-4-release-checks).
 
 [Level 4] The user selected [three Phase 4 requirements](DECISIONS.md#user-decisions-for-phase-4) for late changes, coverage and lineage.
 
@@ -12,13 +17,12 @@
 
 [Level 2] The [default engine tests](EVIDENCE.md#engine-tests) passed with two skips. All four process restart checks passed with matching builds. The [public tutorial](EVIDENCE.md#public-tutorial) runs without a private capture.
 
-[Level 2] The [join checks](EVIDENCE.md#join-keys) passed. The earlier extended comparison stopped after a traversal case took more than 15 minutes. Repeat the complete comparison with the new plan.
+[Level 2] The [join checks](EVIDENCE.md#join-keys) passed. The earlier extended comparison stopped after a traversal case took more than 15 minutes. The complete repeat passed all 216 extended tests.
 
 [Level 1] [All 17 cases](EVIDENCE.md#playground) passed after correction of the initial drafts. The live dashboard followed the engine.
 
 [Level 2] The [first scale test](EVIDENCE.md#first-phase-4-scale-test) exceeded the live memory and window close limits. Keep those results in `.work/phase-4/scale`. Use a separate directory for the next measurement.
 [Level 2] The [repeated value check](EVIDENCE.md#repeated-values) and 110 selected engine tests passed. The [repeat measurement](EVIDENCE.md#phase-4-scale-result) at `a3de1c4` met the four limits. The first populated window took 22.642 seconds.
-Check the extended tests in `.work/phase-4/accept/slow.log` and the active processes before repeating a test. An incomplete log cannot establish a pass.
 
 ## Phase 3 results
 

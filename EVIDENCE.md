@@ -200,6 +200,21 @@ The tests cannot establish how much of the time difference came from the softwar
 
 [Level 2] The logs in `.work/phase-4/release/` include `revision.txt`, `versions.sha256`, `checked.log`, `hash.log`, `admission.log`, `replay.log` and `replay-time.log`.
 
+### Phase 4 release checks
+
+[Level 2] The clean [join build](https://github.com/abossard/sattle/commit/302415fbc84cd5a6e90d7d6cc07113f3000bc224) passed all 144 extended engine checks and 72 extended differential checks.
+From `engine` after the release build, run `dotnet test -c Release --no-build --settings tests/slow.runsettings`.
+The log is `.work/phase-4/accept/slow.log`. The two earlier restart failures did not occur.
+
+[Level 2] The later [window store build](https://github.com/abossard/sattle/commit/a3de1c439ce80da87c8fbb4f2ca451aac0bfa211) passed the [GitHub checks](https://github.com/abossard/sattle/actions/runs/49111134767), [store controls](#repeated-values), [browser checks](#phase-4-browser-checks) and [scale limits](#phase-4-scale-result).
+The full extended run and the 17 game cases used the join build. The test selections overlap.
+
+[Level 1] At ten times the recorded speed, Chrome opened the dashboard too late to confirm a change on the second run.
+At five times the recorded speed the report changed from revision 4 to 5. The engine and the browser agreed on the final document. Several screenshots showed **Rendering**. The time for the original request is unknown.
+
+[Level 2] Two Cosmos checks need an emulator. The tutorial still has three warnings. No new operator took the usability test.
+The checks do not establish a production security guarantee, performance on a live workload or a correct application result.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.

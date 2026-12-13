@@ -159,7 +159,20 @@ Each task needs the result of the previous task. Independent agents can examine 
 | [x] | Measure the first Phase 4 build | Seven input files and the [original limits](research/phase-0/runtime.md#scale-evidence) | [Compare all six graphs](EVIDENCE.md#first-phase-4-scale-test). Measure memory, processor use and window close times. Keep both failures. |
 | [x] | Keep repeated values through a restart | Closed windows and a change to a previous sample | [Compare sample order and values](EVIDENCE.md#repeated-values) before and after a snapshot restore. Repeat the browser tests from GitHub. |
 | [x] | Meet the release limits | Reproduce the live memory and time failures | [Repeat the 101-minute workload](EVIDENCE.md#phase-4-scale-result). Require identical results, at most 8 gigabytes live, 12 gigabytes peak, 37 microseconds per record and 5 seconds at the 99th percentile for window closes. |
-| [ ] | Verify the release | Reviewed changes on GitHub | Repeat the release checks from clean files. Resolve independent review findings. Report unmet [release criteria](CHARTER.md#3-the-playground) before Phase 5. |
+| [x] | Verify the release | Reviewed changes on GitHub | Repeat the release checks from clean files. Resolve independent review findings. Report the [results and limits](EVIDENCE.md#phase-4-release-checks) before Phase 5. |
+
+## Phase 5 checklist
+
+[Level 4] The user approved Phase 5 after Phase 4. Use the [experiment](research/phase-1/experiment.md) and the [registered protocol](research/phase-1/protocol.md).
+
+| Done | Outcome | Prerequisite | Acceptance test |
+| --- | --- | --- | --- |
+| [ ] | Check the experiment inputs | Pinned sample and independent test data | Verify the sample revision, unchanged workload, separate observer and scoring controls. |
+| [ ] | Check the operating conditions | Actual Azure access and the registered scope | Identify the subscription, region, isolation, permissions, capacity, cost limit, data retention and removal procedure. |
+| [ ] | Verify the queue observations | Isolated calibration with independent labels | Distinguish publication, delivery, settlement and effects. Detect missing observations before scoring. |
+| [ ] | Freeze the experiment | Successful calibration and verified operating conditions | Record the input digests, rules, traffic, assignments, baselines, observation sources and fault controls before deployment. |
+| [ ] | Run the registered comparison | Independent deployments and frozen inputs | Collect the measurements and check the denominators, missing evidence and uncertainty for each [registered condition](research/phase-1/protocol.md#population-and-timing). |
+| [ ] | Check removal and the results | Deployment and measurement records | Verify removal, remaining costs and independent review. Identify unsupported claims before Phase 6. |
 
 ## Session prompts
 
