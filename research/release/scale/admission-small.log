@@ -1,0 +1,26 @@
+records activity-log 6
+records arg 64
+records authoring 17
+records azure-metrics 250
+records hubble 510
+records kubernetes-watch 94
+records prometheus 20
+records sattle-forwarder 10
+rows accounts 12
+rows activity 6
+rows caps 4
+rows deployments 12
+rows endpoints 30
+rows events 9
+rows flows 510
+rows hostRefs 18
+rows metrics 40
+rows nodes 1
+rows pods 30
+rows realizes 3
+rows resourceMetrics 250
+rows resources 64
+rows selections 12
+rows services 18
+rows signalRules 10
+records 971 rows 1029 skipped 0 rejected 0 unbound 0

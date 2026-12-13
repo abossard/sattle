@@ -1,5 +1,15 @@
 # Sattle handoff
 
+## Implementation
+
+[4] Work continues on `research/charter-implementation` in `.work/research/charter-implementation` under the original repository. Use the [implementation checklist](PLAN.md#implementation-checklist). Earlier stops are historical. No approval for live Azure work or publication. No test resources created.
+
+[2] Base commit `28833115d5eb27fa849842e956d37daa88b34127` matches GitHub main. The [baseline tests](research/release/baseline.md) reproduced the previous faults. The [release rules](research/release/rules.md) specify the required results. The [full review](research/release/reviews/28833115.md) gave 12 findings. The [scale test](research/release/scale/report.md) reproduced the historical digest with two worker limits. Both runs exceeded the processor and peak memory limits. The product is unchanged.
+
+[3] From the implementation working tree, run `git status --short --branch && git log -1 --format=%H && git ls-remote origin refs/heads/main refs/heads/research/charter-implementation`. Check the review output in `../../reviews/2883311/` before any retry. Verify every finding. Apply the release tests to the candidate. Do not use the historical runtime export to certify a correction.
+
+## Previous checkpoint
+
 **Phase 3 research is complete. Stop for user review.** 13 December 2026 · [Checklist](PLAN.md#phase-3-checklist) · [Report](research/phase-3/README.md) · [Review](research/phase-3/audit.md)
 
 The recorded Azure Monitor measurement has an arithmetic mean of **1,200,634 nanocores**.

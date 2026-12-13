@@ -2,6 +2,28 @@
 
 Use the [charter](CHARTER.md) for the research question and the [status page](STATUS.md) for the current checkpoint. Keep detailed tasks here. Link results to the [evidence index](EVIDENCE.md) and record consequential choices in [decisions](DECISIONS.md).
 
+## Implementation checklist
+
+13 December 2026. [4] The current authorization supersedes the previous stops. The numbered phases below are historical records. The [release rules](research/release/rules.md) specify the expected results. Use [the evidence index](EVIDENCE.md#implementation) for each checkpoint.
+
+| Done | Outcome | Prerequisite | Acceptance and evidence |
+| --- | --- | --- | --- |
+| [x] | Protect the existing checkout | Git history and GitHub main | Match revision, index, previous diff and workflows in the [receipt](research/release/baseline.md). Use a separate branch. |
+| [x] | Separate fault reproduction from acceptance | Pinned studies and original inputs | Reproduce the [counterexamples](research/release/baseline.md#historical-controls) and retain the original tests. |
+| [ ] | Review the full repository | Clean clone and requested settings | Verify the model, context, revision and every reported result. Repeat at each integrated correction, release and experiment. [Reviews](EVIDENCE.md#implementation) |
+| [ ] | Preserve the source claim | [Receipt rules](research/release/rules.md#identity-and-receipt) | Check ordered and tied versions, complete and interrupted relists, scoped loss, conflicts, retries, thresholds 1, 50 and 2,000, full and reduced polls. [Controls](research/phase-2/replacement.md) |
+| [ ] | Recalculate each affected graph | [Time rules](research/release/rules.md#time-and-calculation) | Check every port, both signs, expiry, fill, folds, conflicts and policy withdrawal. Test 299, 300, 360 and 361 s and the 270 s limit plus 1 ns. [Original failures](research/phase-2/runtime.md) |
+| [ ] | Check the kernel and reference independently | Typed identities and test oracle | Verify both tuple cases, group counts, tie rules, arithmetic bounds, required fields, patch guards and every previous value. [Witnesses](research/phase-0/science.md#three-executable-challenges) |
+| [ ] | Recover and inspect one consistent cut | Retained inputs and release versions | Verify individual supports, extension rules, forward and reverse pages, references, 501 and 10,001 sources, errors, real reconnect, missing history, run change, seal mismatch and withdrawal after restart. [Host tests](research/phase-2/publication.md) |
+| [ ] | Check a recorded measurement in Canvas | [Measurement rules](research/release/rules.md#measurement-and-inspection) | Compare all 35 cuts, seven browser journeys, changed evidence without patches and both directions of historical lineage. [Original limits](research/phase-3/controls.md) |
+| [ ] | Align the playground | Strict plans before updates, current definitions and public data | Regenerate six graphs, test tutorial, kiln, dashboards, visual edits, GKQL, invalid edits, preview, commit, policy, revision comparison and restoration. [Journeys](research/phase-0/experience.md) |
+| [ ] | Run Rattle in Sattle | Working editor and [game design](paper/research/13-rattle-in-sattle.md) | Submit executable projections, change inputs and compare independent answers. Verify hints and evidence at the first wrong revision. [Issue 6](archive/github/issues/6.json) |
+| [ ] | Measure release limits | Validated workload and [acceptance limits](research/release/rules.md#acceptance-limits) | Check nonempty graphs, then measure a million nodes. Compare with the [historical runs](research/release/scale/report.md). Keep raw timing, memory, processor and close samples. Test permissions, keyboard, accessibility, reliability and newcomer tasks. [Scale controls](research/phase-0/runtime.md#scale-evidence) |
+| [ ] | Prepare the independent study | [Sample](research/phase-1/sample.md) and [protocol](research/phase-1/protocol.md) | Verify manifest and images, separate generic inputs, challenge leakage and wrong receivers, validate all scorer gates, then freeze the inputs and procedures. [Experiment](research/phase-1/experiment.md) |
+| [ ] | Test the deployment | Explicit approval for the actual live scope and successful independent calibration | Run all registered arms, faults and controls. Retain failures, charge all costs, verify restoration and removal. Require 30 independent campaigns and 486,000 starts. [Study gates](research/phase-1/protocol.md#denominators-and-decisions) |
+| [ ] | Present the four parts | Verified results and [history](research/phase-0/history.md) | Reconcile proofs, measurements, references, ADRs and PR overlap. Check moves, notices, links, generators, white paper, pitch, demo and all [newcomer tasks](CHARTER.md#verify-approachability). |
+| [ ] | Verify the candidate from GitHub | Integrated commits and reviewed corrections | Match all versions, rerun the acceptance tests, record unresolved results and obtain a fresh independent challenge. [Acceptance limits](research/release/rules.md#acceptance-limits) |
+
 ## Sequence
 
 | Phase | Work | Evidence required to finish |
@@ -134,7 +156,7 @@ Each task needs the result of the previous task. Independent agents can examine 
 | [x] | [3.5](research/phase-3/audit.md) Check the evidence independently. | Get a fresh review and a GitHub Copilot review with Gemini. Check each item against the source. Correct errors in the research. Identify product problems separately. Recheck the 19 additional cuts and seven browser tests. |
 | [x] | [3.6](research/phase-3/audit.md#tests-from-github) Check the published result. | Repeat the acceptance tests in a clean checkout from GitHub. Check the links, scope, previous changes and remote commit. Update the handoff and stop for user review. |
 
-**Phase 3 review boundary.** The research checks passed. The [report](research/phase-3/README.md) identifies the product limits.
+**Historical Phase 3 review boundary.** The research checks passed. The [report](research/phase-3/README.md) identifies the product limits.
 Stop for user review. Do not start Phase 4.
 
 ## Session prompts
@@ -214,5 +236,7 @@ Historical launch prompt only. The archive and closures have already been verifi
 > Work in my existing Sattle checkout. Read AGENTS.md, CHARTER.md, STATUS.md and PLAN.md. Execute Phase 0 only. Use independent read-only subagents for the five investigations and a fresh reviewer for the audit. You own the synthesis. I authorize you to commit and push the project records and issue archive to abossard/sattle, verify the remote archive, then close all verified open issues as specified in the plan. Leave pull requests and unrelated changes untouched. Record the outcome and stop for my review before redesign.
 
 ### Resume a later session
+
+Historical prompt. Use the [implementation checklist](#implementation-checklist) and [current checkpoint](STATUS.md) for the active work.
 
 > Read AGENTS.md, STATUS.md, CHARTER.md and PLAN.md. Verify the last checkpoint against the actual repository and evidence. Resume the next authorized incomplete task. Use independent subagents where helpful, run the acceptance checks and update the repository records. Respect the Phase 0 review boundary and do not repeat completed external actions.

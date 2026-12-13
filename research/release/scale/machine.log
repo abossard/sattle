@@ -1,0 +1,22 @@
+Sun Dec 13 00:49:11 UTC 2026
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+hw.ncpu: 10
+hw.memsize: 68719476736
+machdep.cpu.brand_string: Apple M1 Max
+11.0.101
+ 1:49  up 9 days, 17:06, 8 users, load averages: 27.98 44.36 51.63
+54bbb6213d28801f41338061319f47a6b7d4b909
+157792282170ebf96cfbdcd0ed85a8cee79bf800
+782234ea2d1cc7223d5fbffcddc6292efa8a9629
+1f83fc3bf3c23fe5fbbe8589f1fe6bad3bd66ff9624bdf6f81ce5232667bd01d  engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll
+00d3ed4ef8164784104476c5fb5b2aeb46fde89b82f2aef0054adde1697675ac  engine/src/Sattle.Cli/bin/Release/net11.0/Sattle.Runtime.dll
+Sun Dec 13 00:57:01 UTC 2026
+ 1:57  up 9 days, 17:14, 8 users, load averages: 17.42 34.52 44.42
+Sun Dec 13 01:03:22 UTC 2026
+ 2:03  up 9 days, 17:20, 8 users, load averages: 10.78 16.96 32.13
+Sun Dec 13 01:03:48 UTC 2026
+ 2:03  up 9 days, 17:21, 8 users, load averages: 16.05 17.71 31.96
+Sun Dec 13 01:12:12 UTC 2026
+ 2:12  up 9 days, 17:29, 8 users, load averages: 97.92 53.15 40.54

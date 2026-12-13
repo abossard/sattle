@@ -2,6 +2,16 @@
 
 Start with the [findings and coverage](research/phase-0/README.md) and [independent review](research/phase-0/audit.md). All product observations refer to [5ea2db8](research/phase-0/baseline.md) unless a different revision is given. The linked reports contain inputs, commands, counterevidence and limitations. Keep subsequent results versioned and distinguish statements in a proof from conformance of a running implementation.
 
+## Implementation
+
+[2] [Baseline checks and versions](research/release/baseline.md) · [Release criteria](research/release/rules.md) · [Checklist](PLAN.md#implementation-checklist)
+
+[2] At `28833115`, the unchanged product failed the two new producer checks, three delta and patch checks, four order and tuple checks and seven of nine lineage and seal checks. The two valid seals passed. Run the release tests on the candidate separately from the [historical tests](research/release/baseline.md#historical-controls).
+
+[2] The first full review started at `28833115d5eb27fa849842e956d37daa88b34127`. GitHub Copilot CLI 1.0.126-2 used `--model gemini-4-neon --reasoning-effort xhigh --context long_context`. The log identified `gemini-4-neon` and `xhigh`. The model catalog gave 1,048,576 tokens in total and 983,040 for input. The clean clone had 2,877 files and 532 commits. The [full report](research/release/reviews/28833115.md) gives the checks and limits. The [scale runs](research/release/scale/report.md) and the SQLite tests used the original stores. The reviewer's temporary build excluded SQLite. The review ended with exit 0. The usage record gave `gemini-4-neon`. A request with 465,128 input tokens exceeded the default limit of 200,000.
+
+[2] The review used the complete Git repository. It examined the charter, research records, engine and lab code, Canvas, deployment, public instructions and selected tests. It did not check every tracked file. It did not run the browser, the full .NET test suite, the Azure study, the million-node benchmark, the GQL lab or a newcomer study. The original report is a source for investigation. Use independently verified results for acceptance.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.

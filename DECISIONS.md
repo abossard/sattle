@@ -88,3 +88,11 @@ Use the loss information and the rule version with the graph for inspection.
 Two [controls at the same logical time](research/phase-3/audit.md#additional-expected-results) gave the same graph with different evidence of loss.
 The [browser test](research/phase-3/README.md#canvas) shows the limits of the current explanation.
 Keep the product unchanged for user review.
+
+## Implementation on 13 December 2026
+
+[4] The user authorized all remaining charter work on a dedicated implementation branch. This supersedes the earlier stops. Live Azure work requires a separate decision on the actual scope, cost, time, access, isolation, data, faults and removal. Site publication also needs separate approval. Preserve the existing working tree, issues, archive and pull requests.
+
+[3] Adopt the [release rules](research/release/rules.md) for the five [ranked decisions](research/phase-2/README.md#discrepancies-and-proposed-decisions) and the [Phase 3 controls](research/phase-3/controls.md). Distinguish late delivery from expiry. Apply authoritative changes together. A previous publication remains part of the history. Check coverage apart from graph equality. Use an explicit interval to justify fill. Keep the general engine independent of Azure.
+
+[3] Use the six current operations graphs for the public static replay. Keep the 13-graph measurements and examples identified by their original versions. Keep the [94 decisions](brainstorm/dist/adrs.json) at their current path. [The path comparison](research/release/baseline.md) shows that PR 232 overlaps all 496 previous local changes.

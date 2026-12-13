@@ -348,3 +348,18 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Public data | Data that all persons have permission to see. |
 | Private data | Data that only persons with permission can see. |
 | Credential | Data that give access to a system. |
+| Campaign | One test on a separate cluster and day with nine specified conditions. |
+| Roster | All items that a specified test must include. |
+| Abstention | No definite answer at a specified cut. |
+| Precision | The fraction of positive answers that are correct. |
+| Recall | The fraction of actual positive cases that have a correct positive answer. |
+| Percentile | A value at a specified percentage position in an ordered set of measurements. |
+| Settlement | The decision of a broker about the result of a delivery. |
+| Scorer | A program that compares answers with independent results. |
+| Tuple | A sequence of values in a specified order. |
+| Tombstone | A record of the key and version of a deletion. |
+| Manifest | A file that identifies the items and versions for a specified operation. |
+| Image | A set of files that a system uses to start a container. |
+| Rollup | A calculation that combines values from more than one group or window. |
+| Pilot | A test with a smaller scope than the specified study. |
+| Accessibility | The ability of persons with different capabilities to use a product. |
