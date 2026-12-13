@@ -8,7 +8,7 @@ produces: ["../objects/delivery/issue-branch.md", "../objects/assurance/proof-lo
 accuracy: 97
 confidence: 94
 assessed_at: 2026-12-07
-assessment_basis: "Worker rules and the code index skill define scoped edits and focused checks. The command guard constrains unsafe literal commands."
+assessment_basis: "Worker rules define scoped edits and focused checks. The command guard constrains unsafe literal commands."
 revision: d2b772f300132bd830a0850357d6e17730a4f619
 citation: "docs/agents/briefs/common.md:1-46"
 ---
@@ -29,7 +29,7 @@ A broad edit can change the index or the behavior that another issue owns. A bro
 
 1. Match the issue, criterion, worktree, branch, and base commit.
 2. Read the affected source at the current commit.
-3. Use the code index to find leads. Verify each lead in the source.
+3. Use `git grep` to find callers and tests. Verify each match in the source.
 4. Change only paths named by the issue.
 5. Add or update a focused test when the criterion needs new behavior.
 6. Run only the check that covers the changed path.
@@ -48,7 +48,7 @@ A broad edit can change the index or the behavior that another issue owns. A bro
 | Surface | Role |
 |---|---|
 | Worker | edits and checks |
-| Repowise skill | supplies a source lead |
+| Git search | locates callers and tests |
 | Command guard | rejects selected unsafe literal commands |
 | Proof logger | records the command result |
 
@@ -56,6 +56,6 @@ A broad edit can change the index or the behavior that another issue owns. A bro
 
 Citation: `docs/agents/briefs/common.md:1-46`
 
-- Objects: [criterion](../objects/coordination/acceptance-criterion.md), [code index](../objects/knowledge/code-index.md), [proof log](../objects/assurance/proof-log.md), [Freehand harness](../objects/execution/freehand-harness.md)
+- Objects: [criterion](../objects/coordination/acceptance-criterion.md), [code lookup](../objects/knowledge/code-index.md), [proof log](../objects/assurance/proof-log.md), [Freehand harness](../objects/execution/freehand-harness.md)
 - Source: [worker rules](../../docs/agents/briefs/common.md)
 - Source: [command guard](../../scripts/orch/command_guard.py)

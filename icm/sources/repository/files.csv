@@ -211,10 +211,10 @@ path,area,role,universe,process_relevance,source_accuracy,accuracy,confidence,ba
 .agents/skills/icm-architect/scripts/links.py,.agents,implementation,live,direct,100,98,98,explicit current process path
 .agents/skills/icm-architect/scripts/quotes.py,.agents,implementation,live,direct,100,98,98,explicit current process path
 .agents/skills/icm-architect/scripts/viz.py,.agents,implementation,live,direct,100,98,98,explicit current process path
-.agents/skills/repowise/SKILL.md,.agents,contract,live,direct,100,98,98,explicit current process path
 .agents/skills/sattle-orchestrate/SKILL.md,.agents,contract,live,direct,100,98,98,explicit current process path
 .agents/skills/sattle-work/SKILL.md,.agents,contract,live,direct,100,98,98,explicit current process path
 .agents/skills/tuios/SKILL.md,.agents,contract,live,direct,100,98,98,explicit current process path
+.archify/explainer-sattle-dataflow-20261207-114618/candidate.archify.md,.archify,evidence,live,domain-only,100,88,82,no process role found by path rules
 .claude/launch.json,.claude,implementation,leftover,related,100,94,90,related process or publication path
 .claude/settings.json,.claude,implementation,leftover,related,100,94,90,related process or publication path
 .github/skills/stop-slop/LICENSE,.github,implementation,live,related,100,94,90,related process or publication path
@@ -232,9 +232,15 @@ path,area,role,universe,process_relevance,source_accuracy,accuracy,confidence,ba
 .github/workflows/heavy.yml,.github,assurance,leftover,direct,100,98,98,explicit process path retained as a documented leftover
 .github/workflows/pages.yml,.github,assurance,live,related,100,94,90,related process or publication path
 .gitignore,.gitignore,implementation,live,domain-only,100,88,82,no process role found by path rules
+AGENTS.md,AGENTS.md,catalog,live,domain-only,100,88,82,no process role found by path rules
+CHARTER.md,CHARTER.md,evidence,live,domain-only,100,88,82,no process role found by path rules
 CLAUDE.md,CLAUDE.md,catalog,live,direct,100,98,98,explicit current process path
+DECISIONS.md,DECISIONS.md,evidence,live,domain-only,100,88,82,no process role found by path rules
+EVIDENCE.md,EVIDENCE.md,evidence,live,domain-only,100,88,82,no process role found by path rules
 LICENSE,LICENSE,implementation,live,domain-only,100,88,82,no process role found by path rules
+PLAN.md,PLAN.md,evidence,live,domain-only,100,88,82,no process role found by path rules
 README.md,README.md,evidence,live,related,100,94,90,related process or publication path
+STATUS.md,STATUS.md,evidence,live,domain-only,100,88,82,no process role found by path rules
 architecture-review/.gitignore,architecture-review,implementation,live,related,100,94,90,related process or publication path
 architecture-review/README.md,architecture-review,catalog,live,related,100,94,90,related process or publication path
 architecture-review/data/week-source.json,architecture-review,implementation,live,related,100,94,90,related process or publication path
@@ -868,6 +874,7 @@ docs/learn/captions-local.js,docs,implementation,live,domain-only,100,88,82,no p
 docs/learn/captions.vtt,docs,implementation,live,domain-only,100,88,82,no process role found by path rules
 docs/learn/change-data.js,docs,implementation,live,domain-only,100,88,82,no process role found by path rules
 docs/learn/chapters.jpg,docs,implementation,live,domain-only,100,88,82,no process role found by path rules
+docs/learn/data-flow/index.html,docs,implementation,live,domain-only,100,88,82,no process role found by path rules
 docs/learn/film-version.txt,docs,evidence,live,domain-only,100,88,82,no process role found by path rules
 docs/learn/film/BRIEF.md,docs,evidence,live,domain-only,100,88,82,no process role found by path rules
 docs/learn/film/assets/canvas-replay.mp4,docs,implementation,live,domain-only,100,88,82,no process role found by path rules

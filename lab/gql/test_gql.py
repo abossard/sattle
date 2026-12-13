@@ -383,7 +383,17 @@ class CollectorEnvelopeTests(unittest.TestCase):
     def test_actual_scrubbed_collector_recordings(self):
         with GqlHealthLab() as lab:
             records = lab.load_collector_replay(ROOT / "lab/collector/recordings")
-            kinds = Counter(record["source"] for record in records)
+            kinds = Counter(record["source"] for record in records if "lost" not in record["payload"])
+            losses = [record for record in records if "lost" in record["payload"]]
+            self.assertEqual(len(losses), 1)
+            self.assertEqual(losses[0]["source"], "records:MetricRow")
+            self.assertEqual(losses[0]["payload"], {
+                "lost": 0, "time": "2026-11-25T10:17:00.000000Z", "reason": "outsideOverlap"})
+            observed = lab.query(
+                "master",
+                "MATCH (o:Observation)-[:DERIVED_FROM]->(r:RawCapture) WHERE o.operation = 'loss' "
+                "RETURN o.event_at AS event_time, r.category AS category")
+            self.assertEqual(observed, [{"event_time": losses[0]["payload"]["time"], "category": "capture_loss"}])
             self.assertEqual(kinds, Counter({
                 "records:RequestRow": 11,
                 "records:SampleRow": 91,
@@ -394,10 +404,10 @@ class CollectorEnvelopeTests(unittest.TestCase):
             self.assertTrue(assessments)
             self.assertFalse(any(row["state"] == "HEALTHY" for row in assessments))
             summary = lab.master_summary()
-            self.assertEqual(summary["observations"], 206)
+            self.assertEqual(summary["observations"], 206 + len(losses))
             sample = lab.query(
                 "master",
-                "MATCH (o:Observation) WHERE o.row_type = 'MetricRow' "
+                "MATCH (o:Observation) WHERE o.row_type = 'MetricRow' AND o.operation = 'upsert' "
                 "RETURN o.record_key AS key, o.values_json AS values LIMIT 1")
             self.assertIn('"at"', sample[0]["values"])
 

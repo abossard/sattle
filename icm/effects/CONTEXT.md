@@ -49,7 +49,7 @@ A new reader follows a row to the first cards that can change. The row does not 
 | the weekly review site or a provenance claim | [architecture review site](../objects/assurance/architecture-review-site.md) | static evidence, build check, and deployment notice |
 | a skill or rule file | [project rule](../objects/knowledge/project-rule.md), [skill](../objects/knowledge/project-skill.md) | trust check for the exact worktree and the agent entry |
 | a term or glossary entry | [approved vocabulary](../objects/knowledge/approved-vocabulary.md) | public text, process cards, and the glossary |
-| the index or a search result | [code index](../objects/knowledge/code-index.md) | the named source commit, branch caller, and focused test |
+| code lookup | [Git search](../objects/knowledge/code-index.md) | the named source commit, branch caller, and focused test |
 | a mail or handoff rule | [agent mail](../objects/execution/agent-mail.md), [handoff controller](../objects/execution/handoff-controller.md) | inbox lock, expected commit, pane owner, and issue card |
 | a branch or PR object | [issue branch](../objects/delivery/issue-branch.md), [pull request](../objects/delivery/pull-request.md) | push guard, CI, independent review, and merge tip |
 | a brief or worker handover | [issue brief](../objects/execution/issue-brief.md), [handoff controller](../objects/execution/handoff-controller.md) | ignored local paths, card, pane, and context replacement |
@@ -59,14 +59,13 @@ A new reader follows a row to the first cards that can change. The row does not 
 
 ## Current limits
 
-Open [known process gaps](../_meta/open-gaps.md) before a change to closure, retry, process ownership, command safety, or indexed search.
+Open [known process gaps](../_meta/open-gaps.md) before a change to closure, retry, process ownership, or command safety.
 
 ## Outside consumers
 
 The map also affects copies and services outside the repository. These consumers cannot be found by an inward link scan.
 
 - A person copies the reviewed harness manifest and hooks into user configuration.
-- A local Repowise service reads its own index and configuration.
 - Historical board helpers read issue and pane state outside the repository.
 - GitHub Pages consumes the learning package.
 - The `sattle-architecture-review` Cloudflare project consumes the static review build when deployment secrets exist.

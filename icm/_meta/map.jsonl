@@ -42,9 +42,9 @@
 {"node": "objects/execution/pane.md", "type": "object", "title": "Worker pane", "description": "The Tuios window that runs one worker process and reports its own state.", "tags": "", "accuracy": 99, "confidence": 97, "assessed_at": "2026-12-07"}
 {"node": "objects/execution/worker-session.md", "type": "object", "title": "Worker session", "description": "The named Freehand session that can resume in the same fixed worktree.", "tags": "", "accuracy": 98, "confidence": 95, "assessed_at": "2026-12-07"}
 {"node": "objects/knowledge/CONTEXT.md", "type": "contract", "title": "Knowledge objects", "description": "", "tags": "", "accuracy": 94, "confidence": 90, "assessed_at": "2026-12-07"}
-{"node": "objects/knowledge/_index.md", "type": "catalog", "title": "Knowledge", "description": "", "tags": "", "accuracy": 100, "confidence": 100, "assessed_at": "2026-12-07"}
+{"node": "objects/knowledge/_index.md", "type": "catalog", "title": "Knowledge", "description": "", "tags": "", "accuracy": 100, "confidence": 100, "assessed_at": "2026-12-12"}
 {"node": "objects/knowledge/approved-vocabulary.md", "type": "object", "title": "Approved vocabulary", "description": "The one vocabulary set for project, process, and plain technical terms.", "tags": "", "accuracy": 94, "confidence": 91, "assessed_at": "2026-12-07"}
-{"node": "objects/knowledge/code-index.md", "type": "object", "title": "Code index", "description": "The local index that finds declarations, callers, decisions, and focused test leads.", "tags": "", "accuracy": 94, "confidence": 88, "assessed_at": "2026-12-07"}
+{"node": "objects/knowledge/code-index.md", "type": "object", "title": "Code lookup", "description": "Git searches for declarations, callers, change history and focused tests at a named commit.", "tags": "", "accuracy": 94, "confidence": 88, "assessed_at": "2026-12-12"}
 {"node": "objects/knowledge/project-rule.md", "type": "object", "title": "Project rule", "description": "A repository-level rule that every current Sattle worker must apply.", "tags": "", "accuracy": 98, "confidence": 96, "assessed_at": "2026-12-07"}
 {"node": "objects/knowledge/project-skill.md", "type": "object", "title": "Project skill", "description": "An installed Agent Skills package that routes one class of task to local guidance.", "tags": "", "accuracy": 99, "confidence": 97, "assessed_at": "2026-12-07"}
 {"node": "processes/CONTEXT.md", "type": "contract", "title": "Process cards", "description": "", "tags": "", "accuracy": 96, "confidence": 93, "assessed_at": "2026-12-07"}
@@ -72,7 +72,7 @@
 {"node": "sources/github/CONTEXT.md", "type": "contract", "title": "GitHub issue ledger", "description": "", "tags": "", "accuracy": 99, "confidence": 99, "assessed_at": "2026-12-07"}
 {"node": "sources/github/_index.md", "type": "catalog", "title": "GitHub issue sources", "description": "", "tags": "", "accuracy": 100, "confidence": 100, "assessed_at": "2026-12-07"}
 {"node": "sources/repository/CONTEXT.md", "type": "contract", "title": "Repository file ledger", "description": "", "tags": "", "accuracy": 99, "confidence": 97, "assessed_at": "2026-12-07"}
-{"node": "sources/repository/_index.md", "type": "catalog", "title": "Repository sources", "description": "", "tags": "", "accuracy": 100, "confidence": 100, "assessed_at": "2026-12-07"}
+{"node": "sources/repository/_index.md", "type": "catalog", "title": "Repository sources", "description": "", "tags": "", "accuracy": 100, "confidence": 100, "assessed_at": "2026-12-12"}
 {"edge": ["AGENTS.md", "CONTEXT.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["AGENTS.md", "_meta/open-gaps.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["AGENTS.md", "_meta/CONTEXT.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
@@ -97,7 +97,6 @@
 {"edge": ["_meta/open-gaps.md", "../docs/agents/harness/README.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["_meta/open-gaps.md", "../CLAUDE.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["_meta/open-gaps.md", "../docs/agents/briefs/reviewer.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
-{"edge": ["_meta/open-gaps.md", "../.agents/skills/repowise/SKILL.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["effects/CONTEXT.md", "objects/coordination/issue.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["effects/CONTEXT.md", "objects/coordination/acceptance-criterion.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["effects/CONTEXT.md", "objects/coordination/orchestrator-state.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
@@ -283,7 +282,7 @@
 {"edge": ["objects/knowledge/approved-vocabulary.md", "../docs/agents/briefs/common.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["objects/knowledge/code-index.md", "objects/knowledge/project-rule.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["objects/knowledge/code-index.md", "objects/execution/worker-session.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
-{"edge": ["objects/knowledge/code-index.md", "../.agents/skills/repowise/SKILL.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
+{"edge": ["objects/knowledge/code-index.md", "../CLAUDE.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["objects/knowledge/code-index.md", "../.agents/skills/sattle-work/SKILL.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["objects/knowledge/code-index.md", "../docs/agents/briefs/reviewer.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["objects/knowledge/code-index.md", "_meta/open-gaps.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
@@ -297,7 +296,6 @@
 {"edge": ["objects/knowledge/project-skill.md", "../.agents/skills/sattle-work/SKILL.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["objects/knowledge/project-skill.md", "../.agents/skills/sattle-orchestrate/SKILL.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["objects/knowledge/project-skill.md", "../.agents/skills/tuios/SKILL.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
-{"edge": ["objects/knowledge/project-skill.md", "../.agents/skills/repowise/SKILL.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["objects/knowledge/project-skill.md", "_meta/open-gaps.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["processes/_index.md", "processes/CONTEXT.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}
 {"edge": ["processes/_index.md", "processes/check-public-text.md"], "accuracy": 100, "confidence": 100, "assessment_basis": "The Markdown source contains the resolved relative link."}

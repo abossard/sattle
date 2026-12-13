@@ -27,7 +27,7 @@ One state issue prevents active decisions and worker handovers from scattering a
 - Issue 9 established issue 122 as the single state issue.
 - Issue 99 is a historical roadmap that later moved into issue 122.
 - The ledger has duplicate `D37` entries and some stale worker rows.
-- The live decisions include D31 for the process reset and Reference First, the 2026-11-30 D37 for branches and PR merge, the 2026-12-03 D37 for the Freehand restart, and D38 through D42 for context, reuse, long context, and Repowise.
+- The recorded decisions include D31 for the process reset and Reference First, the 2026-11-30 D37 for branches and PR merge, the 2026-12-03 D37 for the Freehand restart, and D38 through D42 for context, reuse, long context, and code lookup.
 - Decisions D7, D15, D30, and D35 remain in the public body as superseded history.
 - The orchestrator marks a superseded decision in place and does not delete it.
 - A new issue decision stays on its own issue unless it changes the run-level process.

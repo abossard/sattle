@@ -8,7 +8,7 @@
 
 # Code lookup
 
-Use the [Repowise skill](.agents/skills/repowise/SKILL.md) when a worker or reviewer needs to locate affected code, a decision or a focused check.
+Use `git grep -n <symbol> <commit> -- <paths>` to find declarations, callers and tests. Read the matching code at that commit. For the reason behind a change, use `git log -- <path>` and check the linked issue decision.
 
 # Process map
 

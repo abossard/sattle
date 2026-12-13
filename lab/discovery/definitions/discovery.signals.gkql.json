@@ -1,0 +1,353 @@
+{
+  "graph": "signals",
+  "ontology": "discovery",
+  "description": "Show resource measurements, diagnostic results and readiness at the time of observation. User results require separate evidence.",
+  "history": 120,
+  "inputs": [{"name": "master", "ontology": "discovery"}],
+  "parameters": [],
+  "verbs": [
+    {
+      "id": "measurement",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {"nodes": [{"var": "r", "label": "Observation", "props": {"kind": {"lit": "Measurement"}}}]}
+    },
+    {
+      "id": "showMeasurement",
+      "verb": "nodes",
+      "rule": "observedMeasurement",
+      "target": {
+        "nodes": [
+          {
+            "var": "s",
+            "label": "PlatformSignal",
+            "id": {"identity": "signal", "args": [{"ref": "r.subject"}]},
+            "props": {
+              "subject": {"ref": "r.subject"},
+              "kind": {"ref": "r.kind"},
+              "family": {"ref": "r.family"},
+              "at": {"ref": "r.at"},
+              "scope": {"ref": "r.scope"},
+              "receipt": {"ref": "r.receipt"},
+              "version": {"ref": "r.version"},
+              "metric": {"ref": "r.metric"},
+              "unit": {"ref": "r.unit"},
+              "aggregate": {"ref": "r.aggregate"},
+              "grain": {"ref": "r.grain"},
+              "dimensions": {"ref": "r.dimensions"},
+              "value": {"ref": "r.value"},
+              "category": {"ref": "r.category"},
+              "operation": {"ref": "r.operation"},
+              "status": {"ref": "r.status"},
+              "ready": {"ref": "r.ready"},
+              "basis": {"lit": "Provider aggregate"},
+              "userHealth": {"lit": "Unknown"},
+              "userLatency": {"lit": "Unknown"},
+              "userQuality": {"lit": "Unknown"}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "diagnostic",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {"nodes": [{"var": "r", "label": "Observation", "props": {"kind": {"lit": "Diagnostic"}}}]}
+    },
+    {
+      "id": "showDiagnostic",
+      "verb": "nodes",
+      "rule": "observedDiagnostic",
+      "target": {
+        "nodes": [
+          {
+            "var": "s",
+            "label": "PlatformSignal",
+            "id": {"identity": "signal", "args": [{"ref": "r.subject"}]},
+            "props": {
+              "subject": {"ref": "r.subject"},
+              "kind": {"ref": "r.kind"},
+              "family": {"ref": "r.family"},
+              "at": {"ref": "r.at"},
+              "scope": {"ref": "r.scope"},
+              "receipt": {"ref": "r.receipt"},
+              "version": {"ref": "r.version"},
+              "metric": {"ref": "r.metric"},
+              "unit": {"ref": "r.unit"},
+              "aggregate": {"ref": "r.aggregate"},
+              "grain": {"ref": "r.grain"},
+              "dimensions": {"ref": "r.dimensions"},
+              "value": {"ref": "r.value"},
+              "category": {"ref": "r.category"},
+              "operation": {"ref": "r.operation"},
+              "status": {"ref": "r.status"},
+              "ready": {"ref": "r.ready"},
+              "basis": {"lit": "Diagnostic operation"},
+              "userHealth": {"lit": "Unknown"},
+              "userLatency": {"lit": "Unknown"},
+              "userQuality": {"lit": "Unknown"}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "activity",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {"nodes": [{"var": "r", "label": "Observation", "props": {"kind": {"lit": "Activity"}}}]}
+    },
+    {
+      "id": "showActivity",
+      "verb": "nodes",
+      "rule": "observedActivity",
+      "target": {
+        "nodes": [
+          {
+            "var": "s",
+            "label": "PlatformSignal",
+            "id": {"identity": "signal", "args": [{"ref": "r.subject"}]},
+            "props": {
+              "subject": {"ref": "r.subject"},
+              "kind": {"ref": "r.kind"},
+              "family": {"ref": "r.family"},
+              "at": {"ref": "r.at"},
+              "scope": {"ref": "r.scope"},
+              "receipt": {"ref": "r.receipt"},
+              "version": {"ref": "r.version"},
+              "metric": {"ref": "r.metric"},
+              "unit": {"ref": "r.unit"},
+              "aggregate": {"ref": "r.aggregate"},
+              "grain": {"ref": "r.grain"},
+              "dimensions": {"ref": "r.dimensions"},
+              "value": {"ref": "r.value"},
+              "category": {"ref": "r.category"},
+              "operation": {"ref": "r.operation"},
+              "status": {"ref": "r.status"},
+              "ready": {"ref": "r.ready"},
+              "basis": {"lit": "Control plane operation"},
+              "userHealth": {"lit": "Unknown"},
+              "userLatency": {"lit": "Unknown"},
+              "userQuality": {"lit": "Unknown"}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pod",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {"nodes": [{"var": "r", "label": "Observation", "props": {"kind": {"lit": "Pod"}}}]}
+    },
+    {
+      "id": "showPod",
+      "verb": "nodes",
+      "rule": "observedPod",
+      "target": {
+        "nodes": [
+          {
+            "var": "s",
+            "label": "PlatformSignal",
+            "id": {"identity": "signal", "args": [{"ref": "r.subject"}]},
+            "props": {
+              "subject": {"ref": "r.subject"},
+              "kind": {"ref": "r.kind"},
+              "family": {"ref": "r.family"},
+              "at": {"ref": "r.at"},
+              "scope": {"ref": "r.scope"},
+              "receipt": {"ref": "r.receipt"},
+              "version": {"ref": "r.version"},
+              "metric": {"ref": "r.metric"},
+              "unit": {"ref": "r.unit"},
+              "aggregate": {"ref": "r.aggregate"},
+              "grain": {"ref": "r.grain"},
+              "dimensions": {"ref": "r.dimensions"},
+              "value": {"ref": "r.value"},
+              "category": {"ref": "r.category"},
+              "operation": {"ref": "r.operation"},
+              "status": {"ref": "r.status"},
+              "ready": {"ref": "r.ready"},
+              "basis": {"lit": "Pod readiness"},
+              "userHealth": {"lit": "Unknown"},
+              "userLatency": {"lit": "Unknown"},
+              "userQuality": {"lit": "Unknown"}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "scoped",
+      "verb": "where",
+      "condition": {
+        "fn": "and",
+        "args": [
+          {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "r.scope"}, {"lit": ""}]}, {"lit": ""}]},
+          {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "r.operation"}, {"lit": ""}]}, {"lit": ""}]},
+          {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "r.category"}, {"lit": ""}]}, {"lit": ""}]}
+        ]
+      }
+    },
+    {
+      "id": "outcomeCounts",
+      "verb": "summarize",
+      "by": {
+        "scope": {"fn": "coalesce", "args": [{"ref": "r.scope"}, {"lit": ""}]},
+        "operation": {"fn": "coalesce", "args": [{"ref": "r.operation"}, {"lit": ""}]},
+        "category": {"fn": "coalesce", "args": [{"ref": "r.category"}, {"lit": ""}]},
+        "minute": {"fn": "coalesce", "args": [{"ref": "r.minute"}, {"ref": "r.at"}]}
+      },
+      "aggregates": {
+        "reports": {"fn": "count"},
+        "outcomes": {
+          "fn": "sum",
+          "args": [
+            {
+              "fn": "iff",
+              "args": [
+                {
+                  "fn": "or",
+                  "args": [
+                    {
+                      "fn": "==",
+                      "args": [{"fn": "coalesce", "args": [{"ref": "r.status"}, {"lit": ""}]}, {"lit": "Succeeded"}]
+                    },
+                    {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "r.status"}, {"lit": ""}]}, {"lit": "Failed"}]}
+                  ]
+                },
+                {"lit": 1},
+                {"lit": 0}
+              ]
+            }
+          ]
+        },
+        "succeeded": {
+          "fn": "sum",
+          "args": [
+            {
+              "fn": "iff",
+              "args": [
+                {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "r.status"}, {"lit": ""}]}, {"lit": "Succeeded"}]},
+                {"lit": 1},
+                {"lit": 0}
+              ]
+            }
+          ]
+        },
+        "durations": {
+          "fn": "sum",
+          "args": [
+            {
+              "fn": "iff",
+              "args": [
+                {"fn": ">=", "args": [{"fn": "coalesce", "args": [{"ref": "r.value"}, {"lit": -1.0}]}, {"lit": 0.0}]},
+                {"lit": 1},
+                {"lit": 0}
+              ]
+            }
+          ]
+        },
+        "sumMs": {"fn": "sum", "args": [{"fn": "coalesce", "args": [{"ref": "r.value"}, {"lit": 0.0}]}]}
+      }
+    },
+    {
+      "id": "reportedResults",
+      "verb": "nodes",
+      "rule": "reportedResults",
+      "target": {
+        "nodes": [
+          {
+            "var": "s",
+            "label": "DiagnosticMinute",
+            "id": {
+              "identity": "diagnosticMinute",
+              "args": [{"ref": "scope"}, {"ref": "operation"}, {"ref": "category"}, {"ref": "minute"}]
+            },
+            "props": {
+              "scope": {"ref": "scope"},
+              "operation": {"ref": "operation"},
+              "category": {"ref": "category"},
+              "minute": {"ref": "minute"},
+              "reports": {"ref": "reports"},
+              "outcomes": {"ref": "outcomes"},
+              "succeeded": {"ref": "succeeded"},
+              "durations": {"ref": "durations"},
+              "sumMs": {"ref": "sumMs"},
+              "result": {
+                "fn": "iff",
+                "args": [
+                  {"fn": "<", "args": [{"ref": "succeeded"}, {"ref": "outcomes"}]},
+                  {"lit": "Failure observed"},
+                  {
+                    "fn": "iff",
+                    "args": [
+                      {"fn": "<", "args": [{"ref": "outcomes"}, {"ref": "reports"}]},
+                      {"lit": "Incomplete"},
+                      {"lit": "Reported success"}
+                    ]
+                  }
+                ]
+              },
+              "coverage": {"lit": "Unknown"}
+            }
+          }
+        ]
+      }
+    },
+    {"id": "hasdurations", "verb": "where", "condition": {"fn": ">", "args": [{"ref": "durations"}, {"lit": 0}]}},
+    {
+      "id": "reportedmeanMs",
+      "verb": "nodes",
+      "rule": "reportedmeanMs",
+      "target": {
+        "nodes": [
+          {
+            "var": "s",
+            "label": "DiagnosticMinute",
+            "id": {
+              "identity": "diagnosticMinute",
+              "args": [{"ref": "scope"}, {"ref": "operation"}, {"ref": "category"}, {"ref": "minute"}]
+            },
+            "extend": true,
+            "props": {"meanMs": {"fn": "/", "args": [{"ref": "sumMs"}, {"ref": "durations"}]}}
+          }
+        ]
+      }
+    },
+    {"id": "hasoutcomes", "verb": "where", "condition": {"fn": ">", "args": [{"ref": "outcomes"}, {"lit": 0}]}},
+    {
+      "id": "reportedsuccessFraction",
+      "verb": "nodes",
+      "rule": "reportedsuccessFraction",
+      "target": {
+        "nodes": [
+          {
+            "var": "s",
+            "label": "DiagnosticMinute",
+            "id": {
+              "identity": "diagnosticMinute",
+              "args": [{"ref": "scope"}, {"ref": "operation"}, {"ref": "category"}, {"ref": "minute"}]
+            },
+            "extend": true,
+            "props": {"successFraction": {"fn": "/", "args": [{"ref": "succeeded"}, {"ref": "outcomes"}]}}
+          }
+        ]
+      }
+    }
+  ],
+  "wires": [
+    {"from": "measurement", "to": "showMeasurement"},
+    {"from": "diagnostic", "to": "showDiagnostic"},
+    {"from": "activity", "to": "showActivity"},
+    {"from": "pod", "to": "showPod"},
+    {"from": "diagnostic", "to": "scoped"},
+    {"from": "scoped", "to": "outcomeCounts"},
+    {"from": "outcomeCounts", "to": "reportedResults"},
+    {"from": "outcomeCounts", "to": "hasdurations"},
+    {"from": "hasdurations", "to": "reportedmeanMs"},
+    {"from": "outcomeCounts", "to": "hasoutcomes"},
+    {"from": "hasoutcomes", "to": "reportedsuccessFraction"}
+  ]
+}

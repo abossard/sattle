@@ -22,7 +22,6 @@ DIRECT_FILES = (
     "docs/agents/",
     "scripts/orch/",
     ".agents/skills/hallmark/SKILL.md",
-    ".agents/skills/repowise/",
     ".agents/skills/sattle-orchestrate/",
     ".agents/skills/sattle-work/",
     ".agents/skills/tuios/",

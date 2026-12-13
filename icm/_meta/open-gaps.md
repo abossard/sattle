@@ -58,7 +58,6 @@ This file records current conflicts and limits. It does not mark them as resolve
 | The public failure audit omits later duplicate-comment and `unknown`-pane observations. | [session audit](../../docs/agents/session-failures.md), [handoff issue](https://github.com/abossard/sattle/issues/227) | 98 | 96 |
 | Default CI does not run the tests for the orchestration scripts. | [default CI](../../.github/workflows/ci.yml), [lifecycle test](../../scripts/orch/test-worker-lifecycle.py) | 100 | 99 |
 | Issue 200 requests a closed vocabulary for `proved`, `tested`, `measured`, `open`, and `unverified`. The vocabulary is not complete in one schema. | [status issue](https://github.com/abossard/sattle/issues/200) | 98 | 96 |
-| The local code-index service is a search aid, not proof. It was unavailable in this task environment. | [Repowise skill](../../.agents/skills/repowise/SKILL.md) | 100 | 100 |
 
 ## Unbuilt process work
 

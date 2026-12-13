@@ -31,7 +31,7 @@ Independent review catches a weaker test, a wrong commit, or a wrong claim befor
 2. Keep the review to the diff, called code, criteria, and proof. Aim for about 20 tool calls.
 3. Read the exact criteria and applicable decisions.
 4. Read the cited commits and the code they call.
-5. Use Repowise for one affected caller or test. Verify that lead at the PR head.
+5. Use `git grep` to find one affected caller or test. Read it at the PR head.
 6. Do not run `dotnet` as the reviewer. Judge work on the engine from code, diffs, and cited logs.
 7. For canvas, run only `npx vitest run --project pure` and `npx tsc --noEmit`. Do not use the default command that builds the engine.
    Canvas has no ESLint step in this review contract.

@@ -32,7 +32,7 @@ The repository is public. A local worker can publish a private path, secret, raw
 - Public text uses ASD-STE100 English and the project glossary terms.
 - Public text excludes contributor names, local paths, transcripts, model attribution, and raw private data.
 - A scrubbed lab output uses one scrub module and one gitignored salt for that output directory.
-- Keep raw cloud captures local. Keep resource maps, cloud environment names, Repowise data, and session traces local too.
+- Keep raw cloud captures, resource maps, cloud environment names, local search data and session traces private.
 - A worker needs owner approval before a cloud cost run and keeps local cloud state out of Git.
 - For lab tests under Node 24, name the test files explicitly. A package-wide default glob can skip tests.
 

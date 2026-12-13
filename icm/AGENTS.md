@@ -24,7 +24,7 @@ This Interpretable Context Methodology (ICM) map describes how Sattle work enter
 | an issue, criterion, decision, or card | [coordination](objects/coordination/_index.md) | one object card |
 | a worker, worktree, session, pane, brief, or mail | [execution](objects/execution/_index.md) | one object card |
 | proof, review, CI, public text, or an audit | [assurance](objects/assurance/_index.md) | one object card |
-| a rule, skill, or code index | [knowledge](objects/knowledge/_index.md) | one object card |
+| a rule, skill, or code lookup | [knowledge](objects/knowledge/_index.md) | one object card |
 | a branch, PR, merge, or release | [delivery](objects/delivery/_index.md) | one object card |
 | a process | [processes](processes/_index.md) | one process card |
 | change impact | [effects/CONTEXT.md](effects/CONTEXT.md) | the named impact row |

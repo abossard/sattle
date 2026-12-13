@@ -37,7 +37,7 @@ The skill keeps detailed task guidance outside the always-loaded project rule. A
 - **owns:** task-specific routes and references
 - **owned-by:** the repository or its pin in `skills-lock.json`
 - **joins:** [project rule](project-rule.md), [fixed worktree](../execution/fixed-worktree.md)
-- **looks-like-but-is-not:** the code index, which finds source paths but does not define a process
+- **looks-like-but-is-not:** a search result, which identifies a source path
 
 ## If you change this
 
@@ -60,6 +60,5 @@ Citation: `skills-lock.json:1-22`
 - [Orchestrator skill](../../../.agents/skills/sattle-orchestrate/SKILL.md)
 - [Skill lock](../../../skills-lock.json)
 - [Tuios skill](../../../.agents/skills/tuios/SKILL.md)
-- [Repowise skill](../../../.agents/skills/repowise/SKILL.md)
 - [Launcher](../../../scripts/orch/start-worker.sh)
 - [Open skill and trust gaps](../../_meta/open-gaps.md)

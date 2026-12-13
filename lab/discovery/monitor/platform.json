@@ -1,0 +1,5 @@
+{
+  "AzureActivity": "TimeGenerated, _ResourceId, _ItemId=tostring(column_ifexists('_ItemId', '')), OperationId=column_ifexists('OperationId', dynamic(null)), ActivityStatusValue=column_ifexists('ActivityStatusValue', dynamic(null)), CategoryValue=column_ifexists('CategoryValue', dynamic(null))",
+  "AzureDiagnostics": "TimeGenerated, _ResourceId, _ItemId=tostring(column_ifexists('_ItemId', '')), Category=column_ifexists('Category', dynamic(null)), OperationName=column_ifexists('OperationName', dynamic(null)), ResultType=column_ifexists('ResultType', dynamic(null)), DurationMs=column_ifexists('DurationMs', dynamic(null))",
+  "AzureMetrics": "TimeGenerated, _ResourceId, _ItemId=tostring(column_ifexists('_ItemId', '')), MetricName=column_ifexists('MetricName', dynamic(null)), UnitName=column_ifexists('UnitName', dynamic(null)), TimeGrain=column_ifexists('TimeGrain', dynamic(null)), Count=column_ifexists('Count', dynamic(null)), Total=column_ifexists('Total', dynamic(null)), Average=column_ifexists('Average', dynamic(null)), Minimum=column_ifexists('Minimum', dynamic(null)), Maximum=column_ifexists('Maximum', dynamic(null))"
+}
