@@ -14,8 +14,11 @@
 
 [Level 2] The [join checks](EVIDENCE.md#join-keys) passed. The earlier extended comparison stopped after a traversal case took more than 15 minutes. Repeat the complete comparison with the new plan.
 
-Complete the remaining engine, playground and scale checks. Check the logs in `.work/phase-4` and the active processes before repeating a test.
-The scale test uses `.work/phase-4/scale`. Check `start.log`, `admission.log` and `replay.log`. An incomplete log cannot establish a pass.
+[Level 1] [All 17 cases](EVIDENCE.md#playground) passed after correction of the initial drafts. The live dashboard followed the engine.
+
+[Level 2] The [first scale test](EVIDENCE.md#first-phase-4-scale-test) exceeded the live memory and window close limits. Keep those results in `.work/phase-4/scale`. Use a separate directory for the next measurement.
+[Level 2] The [repeated value check](EVIDENCE.md#repeated-values) passed on the small input. Repeat the full workload before accepting this change.
+Check the extended tests in `.work/phase-4/accept/slow.log` and the active processes before repeating a test. An incomplete log cannot establish a pass.
 
 ## Phase 3 results
 

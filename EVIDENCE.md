@@ -105,6 +105,48 @@ These figures measure allocation during the test. The [memory check](#memory-che
 [Level 2] The 51 selected checks passed. The engine kept the validation copy for a different key, two creators, an extension of the property and an identity link.
 The overflow controls still rejected the change before either graph changed. See `.work/phase-4/group/scope/` for `baseline.log`, `guard.log`, `counter.log`, `tests-final.log` and `overflow-final.log`.
 
+### Playground
+
+[Level 1] The [clean checkout](https://github.com/abossard/sattle/commit/302415fbc84cd5a6e90d7d6cc07113f3000bc224) repeated the 35 cuts and ten browser scenarios. Both engine test projects and the command-line program used the same runtime file.
+
+[Level 1] The [game check](canvas/scripts/check-rattle.mjs) found the first incorrect revision in each of 17 initial drafts.
+All seven revisions passed for each corrected draft. The input had 5,837 records. See the [reproduction commands](engine/examples/rattle/README.md).
+
+[Level 1] The [live report](canvas/scripts/document-live-cdp.mjs) followed revisions 4 and 5 without a reload.
+The final report matched the saved [readiness report](canvas/public/demo/estate/readinessReport.document.md) byte for byte.
+The [accessibility check](canvas/scripts/a11y-cdp.mjs) found zero violations in 39 checks in Chrome. Keyboard, focus and label checks passed.
+These automated checks give no result for a new operator without help.
+
+### First Phase 4 scale test
+
+[Level 2] The synthetic input represented 101 minutes with one million requested nodes. The seven file digests matched the previous input.
+The [admission check](lab/sattle-lab/Bench.cs) counted 74,320,054 records and as many rows. No record was late, skipped, rejected or unbound.
+The six graph counts, revisions, window counts and state digest matched the previous run at `bebdf19`.
+The [replay](engine/src/Sattle.Cli/Bench.Phases.cs) used the build saved before the last change to the join plan.
+The runtime file digest was `837c8f4ce49346cf67b1cf7a5d2105354e2010e8d6f0cb42188d601a6fedc0ea`.
+
+| Measurement | Result | [Limit](paper/ch13-performance.md#131-the-target-of-gate-1c-and-what-the-hypotheses-are) |
+| --- | --- | --- |
+| Live memory after compaction | 8,070,614,200 bytes | 8,000,000,000 bytes |
+| Peak resident memory | 10,911,924,224 bytes | 12,000,000,000 bytes |
+| Processor time per input record | 13.76 microseconds | 37 microseconds |
+| 99th percentile of all 103 window closes | 7.433 seconds | 5 seconds |
+
+[Level 2] The first populated close took 37.528 seconds.
+Five of the next 100 closes took more than 5 seconds. The 99th percentile for these 100 closes was 6.199 seconds.
+The machine also ran other work. The log cannot separate the effects of all competing processes.
+See `.work/phase-4/scale/` for `input.sha256`, `files.sha256`, `admission.log`, `replay.log` and `replay-time.log`.
+
+### Repeated values
+
+[Level 2] With the same 742,927 input records, the [window store](engine/src/Sattle.Runtime/Stores.cs) used 4.6 megabytes instead of 26.2 megabytes.
+Total live memory fell from 112 to 91 megabytes. The counts and state digest matched.
+The 99th percentile of the next 100 closes fell from 90 to 82 milliseconds. Total collection pauses increased from 0.09 to 0.14 seconds.
+
+[Level 2] The 69 selected engine tests and 44 differential tests passed.
+Ten controls checked removal, insertion, late replacement, decimal values and expiry after 101 equal samples.
+The logs are in `.work/phase-4/memory/steady/`. Use `control.log`, `series.log`, `series-tests.log`, `series-diff.log` and `controls.log`.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.

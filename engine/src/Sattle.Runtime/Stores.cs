@@ -582,16 +582,19 @@ public sealed class InMemoryWindowStore(int logCapacity = 4_000_000) : IWindowSt
         public int Count { get; private set; }
         long origin; int[] steps = []; long[]? starts;      // `starts`: the plain form, once a start is off the grid
         long[] packed = []; decimal[]? values;               // `values`: the plain form, once a value does not pack
-        public long Start(int i) => starts is null ? origin + (long)steps[i] * Width : starts[i];
-        public decimal Value(int i) => values is null ? Unpack(packed[i]) : values[i];
+        long repeated;
+        public long Start(int i) => starts is null ? origin + (steps.Length == 0 ? i : steps[i]) * Width : starts[i];
+        public decimal Value(int i) => values is null ? Unpack(packed.Length == 0 ? repeated : packed[i]) : values[i];
         public void SetValue(int i, decimal v)
         {
+            if (Capacity == 0) Grow();
             if (values is null && TryPack(v, out var code)) { packed[i] = code; return; }
             PlainValues(); values![i] = v;
         }
         /// <summary>The slot of a window start, or the complement of the slot it would take.</summary>
         public int Find(long start)
         {
+            if (Count > 0 && start > Start(Count - 1)) return ~Count;
             int lo = 0, hi = Count - 1;
             while (lo <= hi)
             {
@@ -606,6 +609,17 @@ public sealed class InMemoryWindowStore(int logCapacity = 4_000_000) : IWindowSt
         public void Insert(int i, long start, decimal value)
         {
             if (Count == 0 && starts is null) origin = start;
+            if (Capacity == 0)
+            {
+                if (i == Count && Width > 0 && (Int128)origin + (Int128)Count * Width == start
+                    && TryPack(value, out var code) && (Count == 0 || code == repeated))
+                {
+                    repeated = code;
+                    Count++;
+                    return;
+                }
+                Grow();
+            }
             var d = start - origin;
             var onGrid = starts is null && d % Width == 0 && d / Width is >= int.MinValue and <= int.MaxValue;
             if (starts is null && !onGrid) PlainStarts();
@@ -620,6 +634,16 @@ public sealed class InMemoryWindowStore(int logCapacity = 4_000_000) : IWindowSt
         /// <summary>Removes `n` slots from slot `i`.</summary>
         public void RemoveAt(int i, int n = 1)
         {
+            if (Capacity == 0)
+            {
+                if (i == 0 || i + n == Count)
+                {
+                    if (i == 0 && n < Count) origin = Start(n);
+                    Count -= n;
+                    return;
+                }
+                Grow();
+            }
             if (starts is null) Array.Copy(steps, i + n, steps, i, Count - i - n); else Array.Copy(starts, i + n, starts, i, Count - i - n);
             if (values is null) Array.Copy(packed, i + n, packed, i, Count - i - n); else Array.Copy(values, i + n, values, i, Count - i - n);
             Count -= n;
@@ -628,9 +652,15 @@ public sealed class InMemoryWindowStore(int logCapacity = 4_000_000) : IWindowSt
         int Capacity => starts?.Length ?? steps.Length;
         void Grow()
         {
-            var cap = Count == 0 ? 4 : 2 * Count;
+            var expand = Capacity == 0;
+            var cap = Math.Max(4, 2 * Count);
             if (starts is null) Array.Resize(ref steps, cap); else Array.Resize(ref starts, cap);
             if (values is null) Array.Resize(ref packed, cap); else Array.Resize(ref values, cap);
+            if (expand)
+            {
+                for (var i = 0; i < Count; i++) steps[i] = i;
+                Array.Fill(packed, repeated, 0, Count);
+            }
         }
         void PlainStarts()
         {

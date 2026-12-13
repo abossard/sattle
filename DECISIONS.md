@@ -110,3 +110,5 @@ Keep the product unchanged for user review.
 [Level 2] Compress the group state after a window closes. Restore it for a late change or expiry. The [small comparison](EVIDENCE.md#memory-check) used less memory with the same result. Check this decision again at one million nodes.
 
 [Level 3] A join cannot multiply the matches of one input row if the other input has a unique key. Use the [identity and key checks](engine/src/Sattle.Runtime/Engine.cs) to avoid copying the graph in this case. Keep the copy when the check cannot exclude repeated matches. The [comparison](EVIDENCE.md#join-keys) includes a second creator and an identity link.
+
+[Level 2] The [first scale test](EVIDENCE.md#first-phase-4-scale-test) exceeded the live memory limit by 70,614,200 bytes. For consecutive windows with the same value, store that value once. Keep the start, period and count. Restore the individual samples when a change requires them. The [small check](EVIDENCE.md#repeated-values) preserved the results.
