@@ -20,7 +20,7 @@ public static class Program
         sattle check  [--defs DIR] [--update-pins] [--plan]
         sattle replay CAPTURE [--defs DIR] [--overlay FILE] [--space NAME] [--speed N] [--advance-every 60s] [--lateness 60s] [--chunk N]
                               [--store memory|sqlite=PATH] [--until RFC3339] [--out DIR]
-        sattle serve  CAPTURE [replay options] [--port 5080] [--write-definitions] [--store sqlite=PATH] [--seal-every ENTRIES] [--no-seal] [--verify-journal] [--retain-patches N] [--retain-events N]
+        sattle serve  CAPTURE [replay options] [--port 5080] [--read-only] [--write-definitions] [--store sqlite=PATH] [--seal-every ENTRIES] [--no-seal] [--verify-journal] [--retain-patches N] [--retain-events N]
         sattle serve  --store sqlite=PATH [--port 5080]       (restart from the journal of the store, no capture needed)
         sattle serve  --live --follow NDJSON [--from latest|earliest] [--seconds 300] [--live-out DIR]
         sattle bench  phases [--capture DIR] [--census [--unit-types TYPE,TYPE]] [--timing-only] [--graph-workers N]
@@ -65,7 +65,7 @@ public static class Program
         public List<string> Positional { get; } = [];
         public Dictionary<string, string> Named { get; } = new(StringComparer.Ordinal);
         public HashSet<string> Flags { get; } = new(StringComparer.Ordinal);
-        static readonly HashSet<string> FlagNames = ["update-pins", "plan", "no-flush", "trace-alloc", "live", "write-definitions", "no-seal", "verify-journal", "no-tree", "census", "export", "timing-only"];
+        static readonly HashSet<string> FlagNames = ["update-pins", "read-only", "plan", "no-flush", "trace-alloc", "live", "write-definitions", "no-seal", "verify-journal", "no-tree", "census", "export", "timing-only"];
         public static Options Parse(string[] a)
         {
             var o = new Options();
@@ -228,6 +228,7 @@ public static class Program
         var spaceId = o.Get("space") is { } sn ? cat.Spaces.Keys.FirstOrDefault(k => Ids.Name(k) == sn) ?? throw new ArgumentException($"no graph space '{sn}'") : cat.Spaces.Keys.First();
         if (serve) return Serve(o, capture, output, ext);
         var adapters = AdapterRegistry.Create(cat.Spaces[spaceId], cat);
+        using var recordAdapter = adapters.OfType<RecordAdapter>().Single();
         var bad = AdapterRegistry.Verify(cat, cat.Spaces[spaceId], adapters);
         if (bad.Count > 0) { Print(bad); return 1; }
         var store = o.Get("store") ?? "memory";
@@ -298,7 +299,7 @@ public static class Program
             output.WriteLine("  " + string.Join(", ", byType));
         }
         var c = e.Counters();          // the numbers the liveness route serves under `counters`
-        output.WriteLine($"identities: {c.Minted:N0} minted, {c.Aliased:N0} aliased, {c.Merged:N0} merged, {c.Conflicts:N0} conflict(s); runtime faults: {c.DivisionByZero} division by zero, {c.Overflow} overflow or canonicalization failure, {c.InvalidParameter} invalid parameter(s) (a fold that does not come to rest, a fixpoint value outside its order); late rows dropped {c.LateRows}; skipped emits {e.Graphs.Sum(g => g.Cx.SkippedEmits):N0}, uniqueness rejections {e.Graphs.Sum(g => g.Out.Counts.Rejections)}");
+        output.WriteLine($"identities: {c.Minted:N0} minted, {c.Aliased:N0} aliased, {c.Merged:N0} merged, {c.Conflicts:N0} conflict(s); runtime faults: {c.DivisionByZero} division by zero, {c.Overflow} overflow or canonicalization failure, {c.InvalidParameter} invalid parameter(s) (a fold that does not come to rest, a fixpoint value outside its order); late rows {c.LateRows}; skipped emits {e.Graphs.Sum(g => g.Cx.SkippedEmits):N0}, uniqueness rejections {e.Graphs.Sum(g => g.Out.Counts.Rejections)}");
         output.WriteLine($"merges: {c.Merged:N0} in {e.EpochsWithMerge:N0} epoch(s) of {e.Epochs:N0}, at most {e.MostMergesInOneEpoch:N0} in one; windows written under two ids of one class {e.Graphs.Sum(g => g.Out.Counts.WindowsOfTwoIds):N0}, of them without a value by a merge conflict {e.Graphs.Sum(g => g.Out.Counts.MergeConflicts):N0}");
         output.WriteLine($"conflicts: {e.Graphs.Sum(g => g.Out.Counts.PropertyConflicts):N0} property, {e.Graphs.Sum(g => g.Out.Counts.ElementConflicts):N0} element, {e.Graphs.Sum(g => g.Out.Counts.WindowConflicts) + e.Graphs.Sum(g => e.Windows.MergeConflicts(g.Key)):N0} window, {e.Graphs.Sum(g => g.Out.Counts.Rejections):N0} uniqueness" + string.Concat(e.Graphs.Where(g => g.Out.Counts.PropertyConflicts + g.Out.Counts.WindowConflicts + g.Out.Counts.Rejections > 0).Select(g => $"; {g.Name} {g.Out.Counts.PropertyConflicts}/{g.Out.Counts.WindowConflicts}/{g.Out.Counts.Rejections}")));
         output.WriteLine("state digest " + e.StateDigest());

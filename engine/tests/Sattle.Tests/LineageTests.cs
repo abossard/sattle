@@ -7,6 +7,551 @@ namespace Sattle.Tests;
 /// <summary>Theorem 9.7, lineage of lifted elements: an edge or node of a higher level names every lower element it is made of (complete, paged), and a lower element names the higher elements it is part of. `replay --out` writes the same answers as files.</summary>
 public class LineageTests
 {
+    static SourceFile[] Receipts(bool extend = false) =>
+    [
+        new("origin.module.gkql.json", """
+            {"module":"origin","version":"1.0.0","imports":[],
+             "entities":[{"name":"Item","properties":[{"name":"key","type":"Text"}]},
+                         {"name":"Summary","properties":[{"name":"name","type":"Text"},{"name":"detail","type":"Text","optional":true}]}],
+             "identities":[{"name":"item","type":"Item","components":[{"name":"key","type":"Text"}]},
+                           {"name":"summary","type":"Summary","components":[{"name":"name","type":"Text"}]}],
+             "rows":[{"name":"ItemRow","fields":[{"name":"key","type":"Text"},{"name":"$recordKey","type":"Text"}]},
+                     {"name":"OtherRow","fields":[{"name":"key","type":"Text"},{"name":"$recordKey","type":"Text"}]}],
+             "space":{"name":"s","sources":[{"name":"items","adapter":"record","rows":"ItemRow"},{"name":"other","adapter":"record","rows":"OtherRow"}],
+             "graphs":[{"name":"master","projection":"ingest","master":true,"inputs":{"items":"items"}},
+                       {"name":"mirror","projection":"mirror","inputs":{"items":"other"}},
+                       {"name":"rolled","projection":"roll","inputs":{"master":"master","mirror":"mirror"}}]}}
+            """),
+        new("origin.ingest.gkql.json", IngestText),
+        new("origin.mirror.gkql.json", IngestText.Replace("ingest", "mirror").Replace("ItemRow", "OtherRow")),
+        new("origin.roll.gkql.json", """
+            {"graph":"roll","ontology":"origin","inputs":[{"name":"master","ontology":"origin"},{"name":"mirror","ontology":"origin"}],"parameters":[],
+             "verbs":[{"id":"a","verb":"graph-match","graph":"master","pattern":{"nodes":[{"var":"i","label":"Item"}]}},
+                      {"id":"b","verb":"graph-match","graph":"mirror","pattern":{"nodes":[{"var":"i","label":"Item"}]}},
+                      {"id":"first","verb":"nodes","rule":"createSummary","target":{"nodes":[{"var":"x","label":"Summary","id":{"identity":"summary","args":[{"lit":"all"}]},"props":{"name":{"lit":"all"}}}]}},
+                      {"id":"second","verb":"nodes","rule":"secondSource","target":{"nodes":[{"var":"x","label":"Summary","id":{"identity":"summary","args":[{"lit":"all"}]},REMAINING}]}}],
+             "wires":[{"from":"a","to":"first"},{"from":"b","to":"second"}]}
+            """.Replace("REMAINING", extend ? """
+            "extend":true,"props":{"detail":{"ref":"i.key"}}
+            """ : """
+            "props":{"name":{"lit":"all"}}
+            """))
+    ];
+
+    const string IngestText = """
+        {"graph":"ingest","ontology":"origin","inputs":[{"name":"items","rows":"origin.ItemRow"}],"parameters":[],
+         "verbs":[{"id":"rows","verb":"rows","source":"items"},
+                  {"id":"item","verb":"nodes","rule":"observed","target":{"nodes":[{"var":"i","label":"Item",
+                        "id":{"identity":"item","args":[{"ref":"key"}]},"props":{"key":{"ref":"key"}}}]}}],
+         "wires":[{"from":"rows","to":"item"}]}
+        """;
+
+    static void Write(SpaceHost host, long seq, string source, string receipt, long weight, params string[] keys)
+    {
+        var writer = new RowWriter(host.RowLayout(source), host.Interner);
+        foreach (var key in keys)
+        {
+            writer.Begin(weight);
+            writer.Text("key", key);
+            writer.Text("$recordKey", receipt + key);
+        }
+        host.Ingest(source, writer.Build()!, seq);
+    }
+
+    [Theory]
+    [InlineData("left", "items", "A", "1970-01-01T00:00:01Z")]
+    [InlineData("right", "other", "B", "1970-01-01T00:00:02Z")]
+    [InlineData("split", "items", "A", "unknown")]
+    [InlineData("union", "unknown", "A B", "1970-01-01T00:00:01Z 1970-01-01T00:00:02Z")]
+    public void Forward_lineage_follows_the_record_key_through_a_projection(string shape, string source, string keys, string version)
+    {
+        var files = Receipts()[..2];
+        var module = JsonNode.Parse(files[0].Text)!;
+        module["space"]!["graphs"] = JsonNode.Parse("""
+            [{"name":"master","projection":"ingest","master":true,"inputs":{"items":"items","partner":"other"}}]
+            """);
+        foreach (var row in module["rows"]!.AsArray())
+            row!["fields"]!.AsArray().Add(JsonNode.Parse("""{"name":"$recordVersion","type":"Instant"}"""));
+        files[0] = files[0] with { Text = module.ToJsonString() };
+        var projection = JsonNode.Parse(IngestText)!;
+        projection["inputs"]!.AsArray().Add(JsonNode.Parse("""{"name":"partner","rows":"origin.OtherRow"}"""));
+        var verbs = projection["verbs"]!.AsArray();
+        verbs.Add(JsonNode.Parse("""{"id":"second","verb":"rows","source":"partner"}"""));
+        if (shape == "union")
+        {
+            verbs.Add(JsonNode.Parse("""{"id":"both","verb":"union"}"""));
+            projection["wires"] = JsonNode.Parse("""[{"from":"rows","to":"both"},{"from":"second","to":"both"},{"from":"both","to":"item"}]""");
+        }
+        else
+        {
+            var left = JsonNode.Parse("""{"id":"left","verb":"project","columns":{"key":{"ref":"key"}}}""")!;
+            var right = JsonNode.Parse("""{"id":"right","verb":"project","columns":{"match":{"ref":"key"}}}""")!;
+            (shape == "right" ? right : left)["columns"]!["chosen"] = JsonNode.Parse("""{"ref":"$recordKey"}""");
+            (shape == "left" ? left : right)["columns"]!["stamp"] = JsonNode.Parse("""{"ref":"$recordVersion"}""");
+            verbs.Add(left);
+            verbs.Add(right);
+            verbs.Add(JsonNode.Parse("""{"id":"both","verb":"join","kind":"inner","on":[{"left":"key","right":"match"}]}"""));
+            verbs.Add(JsonNode.Parse("""{"id":"keep","verb":"project","columns":{"key":{"ref":"key"},"$recordKey":{"ref":"chosen"},"$recordVersion":{"ref":"stamp"}}}"""));
+            projection["wires"] = JsonNode.Parse("""
+                [{"from":"rows","to":"left"},{"from":"second","to":"right"},
+                 {"from":"left","to":"both","port":"left"},{"from":"right","to":"both","port":"right"},
+                 {"from":"both","to":"keep"},{"from":"keep","to":"item"}]
+                """);
+        }
+        files[1] = files[1] with { Text = projection.ToJsonString() };
+        using var h = new SpaceHost(files, new HostOptions { Projections = Repo.Projections });
+        foreach (var (input, key, seq) in new[] { ("items", "A", 1), ("other", "B", 2) })
+        {
+            using var writer = new RowWriter(h.RowLayout(input), h.Interner);
+            writer.Begin();
+            writer.Text("key", "x");
+            writer.Text("$recordKey", key);
+            writer.Instant("$recordVersion", seq * 1_000_000_000L);
+            h.Ingest(input, writer.Build()!, seq);
+        }
+        var entry = h.Lineage("master", h.Engine.Master.State.Entities.Single().Id);
+        var records = entry["records"]!.AsArray();
+        Assert.Equal(keys, string.Join(' ', records.Select(r => r!["key"]!.ToString())));
+        Assert.All(records, r => Assert.Equal(source, r!["source"]!.ToString()));
+        Assert.All(records, r => Assert.Equal(entry["sink"]!.ToString(), r!["sink"]?.ToString()));
+        Assert.Equal(version, string.Join(' ', records.Select(r => r!["version"]!.ToString())));
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void A_property_names_only_the_rules_that_supply_its_value(bool creator)
+    {
+        var files = Receipts(true);
+        var module = JsonNode.Parse(files[0].Text)!;
+        module["entities"]![0]!["properties"]!.AsArray().Add(JsonNode.Parse("""{"name":"detail","type":"Text","optional":true}"""));
+        files[0] = files[0] with { Text = module.ToJsonString() };
+        var roll = JsonNode.Parse(files[3].Text)!;
+        var target = roll["verbs"]![2]!["target"]!["nodes"]![0]!["props"]!;
+        target["detail"] = new JsonObject { ["ref"] = creator ? "i.key" : "i.detail" };
+        files[3] = files[3] with { Text = roll.ToJsonString() };
+        using var h = new SpaceHost(files, new HostOptions { Projections = Repo.Projections });
+        Write(h, 1, "items", "A", 1, "x");
+        var id = h.Engine.Graph("rolled").State.Entities.Single().Id;
+        string[] Rules(long? cut = null) => h.Lineage("rolled", id, cut: cut)["propertySources"]!.AsArray()
+            .Where(r => r!["property"]!.ToString().EndsWith("/prop:detail", StringComparison.Ordinal))
+            .Select(r => r!["rule"]!.ToString()).Order().ToArray();
+        var creators = creator ? 1 : 0;
+        Assert.Equal(creators, Rules().Length);
+        Write(h, 2, "other", "B", 1, "x");
+        Assert.Equal(creator ? ["createSummary", "secondSource"] : new[] { "secondSource" }, Rules());
+        Write(h, 3, "other", "C", 1, "y");
+        Assert.Empty(Rules());
+        Assert.Equal(creators, Rules(1).Length);
+        Assert.Equal(1 + creators, Rules(2).Length);
+        Write(h, 4, "other", "C", -1, "y");
+        Assert.Equal(1 + creators, Rules().Length);
+    }
+
+    [Theory]
+    [InlineData(1, false, 1)]
+    [InlineData(500, false, 500)]
+    [InlineData(500, false, 10_000)]
+    [InlineData(1, true, 1)]
+    public void Every_page_includes_the_sources_of_one_cut(int limit, bool extend, int count)
+    {
+        using var h = new SpaceHost(Receipts(extend), new HostOptions { Projections = Repo.Projections });
+        Write(h, 1, "items", "A", 1, [.. Enumerable.Range(1, count).Select(i => i.ToString())]);
+        var master = h.Snapshot("master", null)["extent"]!["entities"]!.AsArray().OrderBy(x => x!["id"].Id(), StringComparer.Ordinal).ToArray();
+        var last = master[^1]!;
+        var key = last["properties"]![0]!["value"]!["value"]!.ToString();
+        Write(h, 2, "other", "B", 1, key);
+        var id = h.Snapshot("rolled", null)["extent"]!["entities"]![0]!["id"].Id();
+        var one = h.Lineage("rolled", id, limit);
+        Assert.Equal((count + 1).ToString(), one["sourceCount"]!.ToString());
+        var next = one["next"]!.ToString();
+        var page = one;
+        var sources = new List<(string Graph, string Element)>();
+        for (var start = 0; start <= count; start += limit)
+        {
+            if (start > 0) page = h.Lineage("rolled", id, limit, page["next"]!.ToString());
+            var items = page["sources"]!.AsArray();
+            Assert.Equal(Math.Min(limit, count + 1 - start), items.Count);
+            sources.AddRange(items.Select(s => (s!["graph"]!.ToString(), s["element"]!.ToString())));
+        }
+        Assert.Null(page["next"]);
+        Assert.Equal(master.Select(m => ("master", m!["id"].Id())).Append(("mirror", last["id"].Id())), sources);
+        Write(h, 3, "other", "B", -1, key);
+        Assert.Equal(409, Assert.Throws<HostError>(() => h.Lineage("rolled", id, limit, next)).Status);
+        Assert.Equal(count.ToString(), h.Lineage("rolled", id)["sourceCount"]!.ToString());
+    }
+
+    [Theory]
+    [InlineData("sqlite", "valid")]
+    [InlineData("memory", "valid")]
+    [InlineData("sqlite", "data")]
+    [InlineData("memory", "data")]
+    [InlineData("sqlite", "prefix")]
+    [InlineData("memory", "prefix")]
+    public void A_seal_must_match_the_journal_before_the_next_withdrawal(string kind, string fault)
+    {
+        var options = new HostOptions { Projections = Repo.Projections };
+        using var durable = new RestartTests.Durable(kind);
+        var store = durable.Open();
+        using var other = new InMemoryGraphStore();
+        using (var x = SpaceHost.OpenDurable(store, Receipts(), options))
+        using (var y = SpaceHost.OpenDurable(other, Receipts(), options))
+            foreach (var h in new[] { x, y })
+            {
+                Write(h, 1, "items", "A", 1, "1", "2");
+                Write(h, 2, "items", "B", 1, h == x ? "1" : "2");
+                h.Seal();
+            }
+        var seal = store.SealLatest()!;
+        var wrong = other.SealLatest()!;
+        Assert.Equal(seal.Position, wrong.Position);
+        if (fault == "data") store.SealPut(seal.Position, seal.Meta, [0xff]);
+        if (fault == "prefix") store.SealPut(wrong.Position, wrong.Meta, wrong.Data);
+        durable.Close();
+        store = durable.Open();
+        using (var check = SpaceHost.OpenDurable(store, null, options with { VerifyJournal = true }))
+            Assert.Equal(fault == "valid", check.Restart!.SealChecked);
+        using var restart = SpaceHost.OpenDurable(store, null, options);
+        Assert.Equal(fault == "valid", restart.Restart!.FromSeal);
+        Write(restart, 3, "items", "A", -1, "1");
+        Assert.Equal(2, restart.Engine.Master.State.EntityCount);
+        Write(restart, 4, "items", "B", -1, "1");
+        Assert.Equal(1, restart.Engine.Master.State.EntityCount);
+    }
+
+    [Theory]
+    [InlineData("resume")]
+    [InlineData("different")]
+    [InlineData("gap")]
+    public async Task A_socket_resumes_only_a_retained_prefix_of_the_same_run(string mode)
+    {
+        var options = new HostOptions { Projections = Repo.Projections, RetainEvents = mode == "gap" ? 1 : 20 };
+        using var first = new SpaceHost(Receipts(), options);
+        using var next = new SpaceHost(Receipts(), options);
+        Write(first, 1, "items", "A", 1, "1");
+        Write(next, 1, "items", "A", 1, "2");
+        Assert.Equal(first.Seq, next.Seq);
+        using var warning = new Timer(_ => Console.Error.WriteLine("Warning. The socket resume check still runs after 30 s."), null, 30_000, Timeout.Infinite);
+        async Task<JsonNode> Read(SpaceHost h, string? after)
+        {
+            return await ServerTests.Serving(h, async http =>
+            {
+                using var socket = new System.Net.WebSockets.ClientWebSocket();
+                await socket.ConnectAsync(new UriBuilder(http.BaseAddress!) { Scheme = "ws", Path = "/ws" }.Uri, CancellationToken.None);
+                async Task<JsonNode> Receive()
+                {
+                    var bytes = new byte[65536];
+                    var message = await socket.ReceiveAsync(new ArraySegment<byte>(bytes), CancellationToken.None);
+                    Assert.True(message.EndOfMessage);
+                    return JsonNode.Parse(bytes.AsSpan(0, message.Count))!;
+                }
+                var hello = await Receive();
+                Assert.Equal("hello", hello["type"]!.ToString());
+                Assert.Equal(h.Instance, hello["space"]!["run"]?.ToString());
+                var request = new JsonObject { ["op"] = "subscribe", ["graph"] = "master", ["run"] = first.Instance, ["after"] = after };
+                var body = System.Text.Encoding.UTF8.GetBytes(request.ToJsonString());
+                await socket.SendAsync(new ArraySegment<byte>(body), System.Net.WebSockets.WebSocketMessageType.Text, true, CancellationToken.None);
+                var response = await Receive();
+                if (after is not null && mode != "resume")
+                {
+                    Assert.Equal("gap", response["type"]!.ToString());
+                    response = await Receive();
+                }
+                await socket.CloseOutputAsync(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, "", CancellationToken.None);
+                return response;
+            });
+        }
+        var initial = await Read(first, null);
+        Assert.Equal("snapshot", initial["type"]!.ToString());
+        if (mode != "different") Write(first, 2, "items", "B", 1, "2");
+        if (mode == "gap") Write(first, 3, "items", "C", 1, "3");
+        var current = mode == "different" ? next : first;
+        var resumed = await Read(current, initial["seq"]!.ToString());
+        Assert.Equal(mode == "resume" ? "patch" : "snapshot", resumed["type"]!.ToString());
+        if (mode == "resume")
+            Assert.True(JsonNode.DeepEquals(current.Patches("master", 1).Single(), resumed["patch"]));
+        else
+            Assert.True(JsonNode.DeepEquals(current.Snapshot("master", null), resumed["snapshot"]));
+    }
+
+    [Theory]
+    [InlineData("memory", false)]
+    [InlineData("memory", true)]
+    [InlineData("sqlite", false)]
+    [InlineData("sqlite", true)]
+    public void A_live_withdrawal_can_remove_a_record_from_a_recovered_capture(string kind, bool seal)
+    {
+        var options = new HostOptions { Projections = Repo.Projections, UseSeal = seal };
+        using var durable = new RestartTests.Durable(kind);
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllLines(Path.Combine(dir.FullName, "input.ndjson"), [
+                """{"source":"records:ItemRow","capturedAt":"2026-01-01T00:00:00Z","meta":{"receiptGroup":"pair","index":0,"size":2},"payload":{"key":"r1","values":{"key":"a"}}}""",
+                """{"source":"records:OtherRow","capturedAt":"2026-01-01T00:00:00Z","meta":{"receiptGroup":"pair","index":1,"size":2},"payload":{"key":"r2","values":{"key":"b"}}}"""
+            ]);
+            using (var initial = SpaceHost.OpenDurable(durable.Open(), Receipts(), options))
+            {
+                initial.RunCapture(dir.FullName, new ReplayOptions { FlushAtEnd = false });
+                initial.Finish();
+                Assert.Equal(1, initial.Engine.Master.State.EntityCount);
+                if (seal) initial.Seal();
+            }
+            durable.Close();
+            using (var host = SpaceHost.OpenDurable(durable.Open(), null, options))
+            {
+                host.StartLive(new ReplayOptions());
+                const string delete = """{"source":"records:ItemRow","capturedAt":"2026-01-01T00:01:00Z","payload":{"key":"r1","deleted":true}}""";
+                host.LiveEnvelope("test", delete, "1");
+                host.LiveFlush();
+                Assert.Equal(0, host.Engine.Master.State.EntityCount);
+            }
+            durable.Close();
+            using var again = SpaceHost.OpenDurable(durable.Open(), null, options with { VerifyJournal = true });
+            Assert.Equal(0, again.Engine.Master.State.EntityCount);
+            Assert.Equal(1, again.Engine.Graph("mirror").State.EntityCount);
+            Assert.Equal(1, again.Head("rolled"));
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(50)]
+    [InlineData(2000)]
+    public void A_partial_receipt_cannot_remove_the_previous_item(int threshold)
+    {
+        using var h = new SpaceHost(Receipts(), new HostOptions { Projections = Repo.Projections });
+        h.StartLive(new ReplayOptions { ChunkRows = threshold, LatenessNs = 0 });
+        const string first = """{"source":"records:ItemRow","capturedAt":"2026-01-01T00:00:00Z","payload":{"key":"r1","values":{"key":"a"}}}""";
+        const string remove = """{"source":"records:ItemRow","capturedAt":"2026-01-01T00:01:00Z","meta":{"receiptGroup":"batch","index":0,"size":2},"payload":{"key":"r1","deleted":true}}""";
+        const string add = """{"source":"records:ItemRow","capturedAt":"2026-01-01T00:01:00Z","meta":{"receiptGroup":"batch","index":1,"size":2},"payload":{"key":"r2","values":{"key":"b"}}}""";
+        h.LiveEnvelope("test", first, "1");
+        h.LiveFlush();
+        foreach (var invalid in new[] { "null", "1", "\" \"" })
+        {
+            Assert.Equal(SpaceHost.LiveResult.Rejected, h.LiveEnvelope("test", remove.Replace("\"batch\"", invalid), "2"));
+            Assert.Equal(1, h.Head("master"));
+        }
+        h.LiveEnvelope("test", remove, "2");
+        Assert.Equal(SpaceHost.LiveResult.Duplicate, h.LiveEnvelope("test", remove, "2"));
+        h.LiveFlush();
+        Assert.Equal(1, h.Head("master"));
+        Assert.Equal(1, h.Engine.Master.State.EntityCount);
+        var at = h.Engine.LogicalTime;
+        Assert.Equal(SpaceHost.LiveResult.Rejected, h.LiveEnvelope("test", add.Replace("\"b\"", "false"), "3"));
+        Assert.Equal(at, h.Engine.LogicalTime);
+        Assert.Equal(1, h.Head("master"));
+        Assert.NotEmpty(h.Engine.Windows.PartialWindows(h.Engine.Master.Key));
+        h.LiveEnvelope("test", remove.Replace("batch", "unfinished"), "4");
+        Assert.Equal(SpaceHost.LiveResult.Consumed, h.LiveEnvelope("test", remove.Replace("\"size\":2", "\"size\":3"), "4"));
+        var other = add.Replace("ItemRow", "OtherRow").Replace("\"size\":2", "\"size\":3");
+        h.LiveEnvelope("test", other, "5");
+        h.LiveFlush();
+        Assert.Equal(1, h.Head("master"));
+        Assert.Equal(0, h.Head("mirror"));
+        h.LiveEnvelope("test", add.Replace("\"index\":1,\"size\":2", "\"index\":2,\"size\":3"), "6");
+        Assert.Equal(1, h.Head("mirror"));
+        h.LiveFlush();
+        Assert.Equal(2, h.Head("master"));
+        Assert.Equal(1, h.Engine.Master.State.EntityCount);
+        Assert.Equal(1, h.Head("rolled"));
+        Assert.Equal(2, h.Patches("master", 1).Single()["edits"]!.AsArray().Count);
+    }
+
+    [Theory]
+    [InlineData("memory", false, "exact")]
+    [InlineData("memory", false, "fresh")]
+    [InlineData("memory", false, "same")]
+    [InlineData("memory", true, "exact")]
+    [InlineData("memory", true, "fresh")]
+    [InlineData("memory", true, "same")]
+    [InlineData("sqlite", false, "exact")]
+    [InlineData("sqlite", false, "fresh")]
+    [InlineData("sqlite", false, "same")]
+    [InlineData("sqlite", true, "exact")]
+    [InlineData("sqlite", true, "fresh")]
+    [InlineData("sqlite", true, "same")]
+    public void A_duplicate_member_preserves_a_dispute_in_the_same_receipt(string kind, bool seal, string mode)
+    {
+        var options = new HostOptions { Projections = Repo.Projections, UseSeal = seal };
+        using var store = new RestartTests.Durable(kind);
+        const string a = """{"source":"records:ItemRow","key":"a","capturedAt":"2026-01-01T00:01:00Z","meta":{"receiptGroup":"pair","index":0,"size":2},"payload":{"key":"first","values":{"key":"A"}}}""";
+        const string b = """{"source":"records:OtherRow","key":"b","capturedAt":"2026-01-01T00:01:00Z","meta":{"receiptGroup":"pair","index":1,"size":2},"payload":{"key":"second","values":{"key":"B"}}}""";
+        const string del = """{"source":"records:OtherRow","key":"delete","capturedAt":"2026-01-01T00:02:00Z","payload":{"key":"second","deleted":true}}""";
+        using (var h = SpaceHost.OpenDurable(store.Open(), Receipts(), options))
+        {
+            h.StartLive(new ReplayOptions { ChunkRows = 1, LatenessNs = 0 });
+            Assert.Equal(SpaceHost.LiveResult.Consumed, h.LiveEnvelope("fixture", a, "1"));
+            Assert.Equal(0, h.Head("master"));
+            Assert.Equal(SpaceHost.LiveResult.Consumed, h.LiveEnvelope("fixture", b, "2"));
+            h.LiveFlush();
+            Assert.Equal(1, h.Head("master"));
+            Assert.Equal(1, h.Head("mirror"));
+            if (seal) h.Seal();
+        }
+        store.Close();
+        using var next = SpaceHost.OpenDurable(store.Open(), null, options);
+        Assert.Equal(seal, next.Restart!.FromSeal);
+        var second = mode == "exact" ? b : b.Replace("\"B\"", "\"changed\"");
+        var ra = next.LiveEnvelope("fixture", mode == "fresh" ? a.Replace("\"a\"", "\"a2\"") : a, "3");
+        var rb = next.LiveEnvelope("fixture", mode == "fresh" ? second.Replace("\"b\"", "\"b2\"") : second, "4");
+        next.LiveFlush();
+        var mirror = next.Engine.Graph("mirror");
+        Assert.Equal(1, next.Engine.Master.State.EntityCount);
+        if (mode == "exact")
+        {
+            Assert.Equal((SpaceHost.LiveResult.Duplicate, SpaceHost.LiveResult.Duplicate), (ra, rb));
+            Assert.Equal(1, mirror.State.EntityCount);
+            Assert.Empty(next.Engine.Windows.PartialWindows(mirror.Key));
+            Assert.Equal(SpaceHost.LiveResult.Duplicate, next.LiveEnvelope("fixture", a, "4"));
+        }
+        else
+        {
+            Assert.Equal(SpaceHost.LiveResult.Rejected, rb);
+            Assert.Empty(mirror.State.Entities);
+            Assert.Equal("recordConflict", Assert.Single(next.Engine.Windows.PartialWindows(mirror.Key)).Value.Reason);
+        }
+        next.LiveEnvelope("fixture", del, "5");
+        next.LiveFlush();
+        Assert.Empty(mirror.State.Entities);
+        Assert.Empty(next.Engine.Windows.PartialWindows(next.Engine.Master.Key));
+    }
+
+    [Theory]
+    [InlineData(1, false)] [InlineData(50, false)] [InlineData(2000, false)]
+    [InlineData(1, true)] [InlineData(50, true)] [InlineData(2000, true)]
+    [InlineData(1, false, true)] [InlineData(50, false, true)] [InlineData(2000, false, true)]
+    public void A_receipt_distinguishes_superseded_values_from_conflicts(int chunk, bool together, bool newer = false)
+    {
+        using var host = new SpaceHost(Receipts(), new HostOptions { Projections = Repo.Projections });
+        host.StartLive(new ReplayOptions { ChunkRows = chunk, LatenessNs = 0 });
+        int index = 0;
+        SpaceHost.LiveResult Deliver(string id, string? value, int minute, bool grouped)
+        {
+            var row = new JsonObject
+            {
+                ["source"] = "records:ItemRow", ["capturedAt"] = $"2026-01-01T00:0{minute}:00Z",
+                ["payload"] = value is null ? new JsonObject { ["key"] = id, ["deleted"] = true }
+                    : new JsonObject { ["key"] = id, ["values"] = new JsonObject { ["key"] = value } }
+            };
+            if (grouped) row["meta"] = new JsonObject { ["receiptGroup"] = "batch", ["size"] = together ? 3 : 2, ["index"] = index++ };
+            var result = host.LiveEnvelope("test", row.ToJsonString(), index.ToString());
+            host.LiveFlush();
+            return result;
+        }
+        if (newer)
+        {
+            Deliver("old", "u", 2, false);
+            var clock = host.Engine.LogicalTime;
+            Deliver("old", null, 1, true);
+            Assert.Equal(SpaceHost.LiveResult.Consumed, Deliver("new", "b", 1, true));
+            Assert.Equal(clock, host.Engine.LogicalTime);
+            Assert.Equal(["b", "u"], host.Entities("master", "Item").Select(e => e.Prop("key")).Order());
+            Assert.Empty(host.Engine.Windows.PartialWindows(host.Engine.Master.Key));
+            return;
+        }
+        Deliver("old", "u", 0, false);
+        if (!together) Deliver("new", "a", 1, false);
+        Deliver("old", null, 1, true);
+        if (together) Deliver("new", "a", 1, true);
+        Assert.Equal(SpaceHost.LiveResult.Rejected, Deliver("new", "b", 1, true));
+        Assert.Equal("u", Assert.Single(host.Entities("master", "Item")).Prop("key"));
+        Assert.NotEmpty(host.Engine.Windows.PartialWindows(host.Engine.Master.Key));
+        Deliver("new", "b", 2, false);
+        Assert.Equal(2, host.Engine.Master.State.EntityCount);
+    }
+
+    [Theory]
+    [InlineData(0)] [InlineData(1)]
+    public void A_historical_reference_does_not_use_a_later_graph(int keep)
+    {
+        var refMod = """
+        {
+          "module": "reftest", "version": "1.0.0", "imports": [],
+          "space": {
+            "name": "refSpace",
+            "sources": [{"name": "a", "adapter": "record", "rows": "ARow"}, {"name": "b", "adapter": "record", "rows": "BRow"}],
+            "graphs": [
+              {"name": "master", "master": true, "projection": "ing", "inputs": {"a": "a", "b": "b"}},
+              {"name": "view", "projection": "view", "inputs": {"master": "master"}}
+            ]
+          },
+          "identities": [
+            {"name": "aId", "type": "A", "components": [{"name": "k", "type": "Text"}]},
+            {"name": "bId", "type": "B", "components": [{"name": "k", "type": "Text"}]}
+          ],
+          "entities": [
+            {"name": "A", "properties": [{"name": "k", "type": "Text", "label": true}]},
+            {"name": "B", "properties": [{"name": "k", "type": "Text", "label": true}]}
+          ],
+          "relationships": [{"name": "Link", "from": "A", "to": "B"}],
+          "rows": [
+            {"name": "ARow", "fields": [{"name": "k", "type": "Text"}]},
+            {"name": "BRow", "fields": [{"name": "k", "type": "Text"}]}
+          ]
+        }
+        """;
+        var refIng = """
+        {
+          "graph": "ing", "ontology": "reftest", "description": "ingest", "history": 1,
+          "inputs": [{"name": "a", "rows": "reftest.ARow"}, {"name": "b", "rows": "reftest.BRow"}],
+          "parameters": [],
+          "verbs": [
+            {"id": "sa", "verb": "rows", "source": "a"},
+            {"id": "sb", "verb": "rows", "source": "b"},
+            {"id": "ea", "verb": "nodes", "rule": "ra", "target": {"nodes": [{"var": "x", "label": "A", "id": {"identity": "aId", "args": [{"ref": "k"}]}, "props": {"k": {"ref": "k"}}}]}},
+            {"id": "eb", "verb": "nodes", "rule": "rb", "target": {"nodes": [{"var": "y", "label": "B", "id": {"identity": "bId", "args": [{"ref": "k"}]}, "props": {"k": {"ref": "k"}}}]}}
+          ],
+          "wires": [{"from": "sa", "to": "ea"}, {"from": "sb", "to": "eb"}]
+        }
+        """;
+        var refView = """
+        {
+          "graph": "view", "ontology": "reftest", "description": "view", "history": 1,
+          "inputs": [{"name": "master", "ontology": "reftest"}],
+          "parameters": [],
+          "verbs": [
+            {"id": "ma", "verb": "graph-match", "graph": "master", "pattern": {"nodes": [{"var": "a", "label": "A"}]}},
+            {"id": "ea", "verb": "nodes", "rule": "va", "target": {"nodes": [{"var": "x", "label": "A", "id": {"identity": "aId", "args": [{"ref": "a.k"}]}, "props": {"k": {"ref": "a.k"}}}]}},
+            {"id": "el", "verb": "edges", "rule": "vl", "target": {"nodes": [{"var": "x", "label": "A", "id": {"identity": "aId", "args": [{"ref": "a.k"}]}}, {"var": "y", "label": "B", "id": {"identity": "bId", "args": [{"ref": "a.k"}]}}], "edges": [{"var": "e", "label": "Link", "from": "x", "to": "y"}]}}
+          ],
+          "wires": [{"from": "ma", "to": "ea"}, {"from": "ma", "to": "el"}]
+        }
+        """;
+        using var host = new SpaceHost([
+            new("reftest.module.gkql.json", refMod),
+            new("reftest.ing.gkql.json", refIng),
+            new("reftest.view.gkql.json", refView),
+        ], new HostOptions { Projections = Repo.Projections, RetainPatches = keep });
+        host.StartLive(new ReplayOptions { LatenessNs = 0 });
+        host.LiveEnvelope("src", """{"v":1,"source":"records:ARow","capturedAt":"2026-11-25T10:00:00Z","key":"a1","payload":{"key":"a1","values":{"k":"x"}}}""", "1");
+        host.LiveFlush();
+        var refsBefore = host.References("view", 1, run: host.Instance);
+        host.LiveEnvelope("src", """{"v":1,"source":"records:BRow","capturedAt":"2026-11-25T10:01:00Z","key":"b1","payload":{"key":"b1","values":{"k":"x"}}}""", "2");
+        host.LiveFlush();
+        host.LiveEnvelope("src", """{"v":1,"source":"records:ARow","capturedAt":"2026-11-25T10:02:00Z","key":"a2","payload":{"key":"a2","values":{"k":"y"}}}""", "3");
+        host.LiveFlush();
+        Assert.Equal(2, host.Head("view"));
+        if (keep == 1) Assert.Equal(410, Assert.Throws<HostError>(() => host.References("view", 0)).Status);
+        var refsAfter = host.References("view", 1, run: host.Instance);
+        Assert.Equal("absent", refsBefore["references"]![0]!["state"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(refsBefore, refsAfter));
+        Assert.True(JsonNode.DeepEquals(refsBefore["references"], host.Snapshot("view", 1)["extent"]!["references"]));
+        Assert.Contains(host.References("view", null)["references"]!.AsArray(), r => r!["state"]!.GetValue<string>() == "inOtherGraph");
+    }
+
+    [Fact]
+    public void An_aggregate_extension_keeps_its_group_members()
+    {
+        var host = OnEstate.Value;
+        const string capability = "e:gazs2u5nbyvmam7l4w2womvdjx";
+        const string realizes = "r:mzj6vlzc2ogq44ea2sjev2m55d";
+        var sources = host.Lineage("capabilities", capability);
+        Assert.Contains(sources["sources"]!.AsArray(), s => s!["graph"]!.ToString() == "authored" && s["element"]!.ToString() == realizes);
+        var reverse = host.LineageReverse("authored", realizes);
+        Assert.Contains(reverse["partOf"]!.AsArray(), s => s!["graph"]!.ToString() == "capabilities" && s["element"]!.ToString() == capability);
+    }
+
     static string Estate => EstateTests.EstateDir;
     static List<SourceFile> EstateFiles() => Catalog.ReadDirectory(Repo.Definitions).ToList();
 

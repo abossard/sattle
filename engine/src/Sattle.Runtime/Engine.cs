@@ -31,12 +31,13 @@ public sealed class CompiledProjection
     public required TypedProjection Typed { get; init; }
     public required IReadOnlyList<PhysOp> Ops { get; init; }
     public required PlanInfo Info { get; init; }
+    internal bool RequiresPreflight { get; init; }
     public Layout PortLayout(string port) => Layout.Of(Typed.Port(port).Rows!);
 }
 
 public static class PlanCompiler
 {
-    public const string EngineVersion = "0.1";
+    public const string EngineVersion = "0.2";
 
     /// <summary>Element-valued columns of a schema that come from a Match or a Traverse, each with the input whose graph holds the element. `graphOf` says that for a variable of a pattern: a reference (Version 3.28) is an entity of another graph, and no source when no input of the projection holds its type.</summary>
     static (string Role, int Col, bool IsRel, string Port)[] ElementCols(TypedProjection tp, Schema schema, Func<TMatch, string, string?> graphOf)
@@ -133,7 +134,7 @@ public static class PlanCompiler
     }
 
     /// <summary>`held`: per graph port, the entity types the graph bound to it holds (`TypedProjection.EntityTypes` of the projection that produces it). `traced`: the graph's operators are traced, so its plan runs as written.</summary>
-    public static CompiledProjection Compile(TypedProjection tp, Catalog catalog, OpContext cx, IReadOnlyDictionary<string, IReadOnlySet<string>> held, bool traced)
+    public static CompiledProjection Compile(TypedProjection tp, Catalog catalog, OpContext cx, IReadOnlyDictionary<string, IReadOnlySet<string>> held, bool traced, long retentionNs)
     {
         if (!traced) tp = JoinsBelowTraverses(tp);
         var ops = new List<PhysOp>(); var byName = new Dictionary<string, PhysOp>();
@@ -145,8 +146,16 @@ public static class PlanCompiler
             return src.IsPort ? Layout.Of(tp.Port(src.Name).Rows!) : byName[src.Name].OutLayout;
         }
         IdentityCatalog cat = cx.Ids;
+        bool FeedsOnlyFolds(TOp op)
+        {
+            var consumers = tp.Ops.Where(o => o.Inputs.Values.Any(s => !s.IsPort && s.Name == op.Name)).ToList();
+            return consumers.Count > 0 && consumers.All(o => o is TFold || o is TRollup && FeedsOnlyFolds(o));
+        }
         var sink = 0;
         var sources = new Dictionary<string, Sources>();
+        var products = new HashSet<string>(StringComparer.Ordinal);
+        var collapsed = new HashSet<string>(StringComparer.Ordinal);
+        var requiresPreflight = false;
         var references = tp.Ops.OfType<TMatch>().ToDictionary(m => m.Name, m => m.References(held[m.GraphPort], catalog.OntologyOf(tp.Port(m.GraphPort).ExpectsModule!).IsSubtype));
         // the input whose graph holds what a pattern variable binds: the pattern's own, and for a reference the first other input whose graph holds its type
         string? GraphOf(TMatch m, string v) => !references[m.Name].Contains(v) ? m.GraphPort
@@ -157,6 +166,35 @@ public static class PlanCompiler
             var inSchema = !t.Inputs.TryGetValue("in", out var inSrc) ? null : inSrc.IsPort ? tp.Port(inSrc.Name).Rows : tp.Ops.First(o => o.Name == inSrc.Name).Out;
             var from = inSrc is null ? null : inSrc.IsPort ? (inSchema is null ? null : new Sources(ElementCols(tp, inSchema, GraphOf), null)) : sources[inSrc.Name];
             (sources[t.Name], var carry) = SourcesOf(tp, t, inSchema, from, GraphOf);
+            var upstream = t.Inputs.Values.Count(s => !s.IsPort && products.Contains(s.Name));
+            var repeated = t.Inputs.Values.Any(s => !s.IsPort && collapsed.Contains(s.Name));
+            if (t is TUnion or TMatch { Nodes.Count: 1, Edges.Count: 0 } || t is TMap && (t.Out.Cols.All(c => c.T.Ty.Tag is not (Tag.Ent or Tag.Rel)) ||
+                sources[t.Name].Cols.Any(c => !c.IsRel && c.Col >= t.Out.Cols.Count))) repeated = true;
+            if (repeated && t is not (TGroup or TDistinct)) collapsed.Add(t.Name);
+            if (t is TJoin join)
+            {
+                bool Unique(string side, IEnumerable<TExpr> keys)
+                {
+                    var source = join.Inputs[side];
+                    var names = keys.OfType<TField>().Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
+                    while (!source.IsPort)
+                    {
+                        var step = tp.Ops.First(o => o.Name == source.Name);
+                        if (step is TMatch { Nodes.Count: 1, Edges.Count: 0 } match) return names.Contains(match.Nodes[0].Var);
+                        if (step is TGroup { ClosesWindows: false } group) return group.Keys.All(k => names.Contains(k.Name));
+                        if (step is TMap map)
+                            names = map.Assigns.Where(a => names.Contains(a.Name)).Select(a => a.Value).OfType<TField>().Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
+                        else if (step is not TFilter) break;
+                        source = step.Inputs["in"];
+                    }
+                    return false;
+                }
+                var multiplies = !Unique("left", join.Keys.Select(k => k.Left)) && !Unique("right", join.Keys.Select(k => k.Right));
+                if (upstream == 2 || repeated && multiplies) requiresPreflight = true;
+                if (upstream > 0 || multiplies)
+                    products.Add(t.Name);
+            }
+            else if (upstream > 0 && t is not (TGroup or TDistinct)) products.Add(t.Name);
             VExpr Compile(TExpr e)
             {
                 VExpr IdC(TId id)
@@ -196,29 +234,36 @@ public static class PlanCompiler
                 case TWindow w: op = new WindowOp(w, inL, cx); strategies.Add($"{w.Name}: Window, linear, window assignment"); break;
                 case TGroup g when g.ClosesWindows:
                     {
-                        var (width, _, lambda) = tp.WindowsOf(g);
+                        var (width, _, _) = tp.WindowsOf(g);
                         // #172 D2: a fold straight after it reads its windows before their end
                         var open = readers.Count > 0 && readers.All(o => o is TFold && o.Inputs["in"] is { IsPort: false } i && i.Name == g.Name);
-                        op = new WindowedGroupOp(g, width, lambda!.Value, inL, cx, withCompanions, open);
+                        op = new WindowedGroupOp(g, width, retentionNs, inL, cx, withCompanions, open);
                         strategies.Add($"{g.Name}: Group over windows, per-window hash accumulators, windows close on the logical frontier, a late row revises its window");
                         break;
                     }
                 case TGroup g: op = new GroupOp(g, inL, cx, from?.Cols, withCompanions); strategies.Add($"{g.Name}: Group, per-key accumulators updated by signed weights"); break;
-                case TSeries s: op = new SeriesOp(s, inL, cx.It); strategies.Add($"{s.Name}: Series, bilinear: new rows against seen windows, new windows against all rows, retraction at the look-back"); break;
+                case TSeries s:
+                    {
+                        var privateHistory = FeedsOnlyFolds(s);
+                        var span = privateHistory ? checked(retentionNs + s.PeriodNs - 1) : s.WithinNs;
+                        op = new SeriesOp(s, inL, cx.It, span);
+                        strategies.Add(privateHistory ? $"{s.Name}: Series retains fold inputs until window expiry" : $"{s.Name}: Series retracts inputs at the end of the look-back");
+                        break;
+                    }
                 case TRollup r: op = new RollupOp(r, inL, cx, withCompanions); strategies.Add($"{r.Name}: Rollup, per (key, window) accumulators, decomposable sum"); break;
                 case TFold fo:
                     {
                         var (width, hop, lambda) = tp.WindowsOf(fo);
-                        // Def. 6.7 (#172 D1): a window of a Series leaves the look-back when the Series drops it, never before it closes; a window of a Window when it closes
+                        // Def. 6.7 (#172 D1): a window of a Series leaves the look-back when the Series drops it, never before it closes; a direct window at the end of retention
                         var lookback = width + lambda!.Value;
                         for (var cur = (TOp)fo; cur.Inputs.TryGetValue("in", out var up) && !up.IsPort;)
                         {
                             cur = tp.Ops.First(o => o.Name == up.Name);
-                            if (cur is TSeries feed) { lookback = Math.Max(feed.WithinNs + 1, lookback); break; }
-                            if (cur is TWindow) break;
+                            if (cur is TSeries feed) { lookback = Math.Max(checked(((SeriesOp)byName[feed.Name]).Within + 1), lookback); break; }
+                            if (cur is TWindow) { lookback = checked(width + retentionNs); break; }
                         }
                         op = new FoldOp(fo, inL, InputLayout(fo, "policy"), cx, width, hop, lambda.Value, lookback);
-                        strategies.Add($"{fo.Name}: Fold, per key a seed and a state over its windows in the look-back, selected when the clock reaches a window's close; a change at a closed window steps the key again from that window, a window that leaves the look-back is stepped once more and dropped");
+                        strategies.Add($"{fo.Name}: Fold recalculates the state of each affected key from its retained windows");
                         break;
                     }
                 case TEmitEntity e: op = new EmitEntityOp(e, sink++, inL, cx, Compile, from?.Cols ?? [], from?.Group); strategies.Add($"{e.Name}: EmitEntity {(e.Update ? "update" : "create")}, support-counted element layer"); break;
@@ -246,8 +291,8 @@ public static class PlanCompiler
             if (chain.Count > 1) chains.Add(chain);
         }
         var digest = Digests.Of("[\"" + EngineVersion + "\",\"" + catalog.Modules.GetValueOrDefault(tp.Module)?.Digest + "\",\"" + tp.Id + "\"]");
-        var bound = "Series and Rollup state is bounded by look-back / period windows per key; Group by open windows plus the closed windows within the lateness the program declares; Fold by its seed, policy rows and windows in the look-back per key; Match, Join-free, holds no state beyond the input graph.";
-        return new CompiledProjection { Typed = tp, Ops = ops, Info = new PlanInfo(tp.Name, digest, strategies, chains, bound) };
+        var bound = "Series and Rollup keep the look-back for each key. A Series that feeds only folds keeps inputs until window expiry. Group keeps open and retained windows. Fold keeps policy rows and retained windows for each key.";
+        return new CompiledProjection { Typed = tp, Ops = ops, RequiresPreflight = requiresPreflight, Info = new PlanInfo(tp.Name, digest, strategies, chains, bound) };
     }
 }
 
@@ -297,9 +342,10 @@ public sealed class Engine : IDisposable, IEngineInput
     internal long ConfigurationRevision { get; set; }
     readonly EngineOptions options;
     readonly IGraphStore store;
+    (Catalog Catalog, string Space)? preflight;
     readonly Dictionary<string, GraphRuntime> byName = [];
     readonly List<GraphRuntime> graphs = [];
-    readonly Dictionary<string, (string GraphId, string Port)> sourcePort = new(StringComparer.Ordinal);
+    readonly Dictionary<string, (string GraphId, List<string> Ports)> sourcePorts = new(StringComparer.Ordinal);
     long epochId;
     long lambda = long.MinValue;
 
@@ -335,8 +381,8 @@ public sealed class Engine : IDisposable, IEngineInput
                 var col = b.Cols[c];
                 cells[c] = !col.Present(row) ? null : col.IsDec ? col.D[row] : layout.Interned?[c] == true ? Interner.Get((int)col.L[row]) : col.L[row];
             }
-            var key = string.Join("\u001f", cells.Select(x => x switch { null => "\u0000", decimal d => "d" + Norm.Decimal(d), long l => "i" + l.ToString(System.Globalization.CultureInfo.InvariantCulture), var o => "t" + o }));
-            var w = (rows.TryGetValue(key, out var had) ? had.Weight : 0) + b.Weight(row);
+            var key = System.Text.Json.JsonSerializer.Serialize(cells.Select(x => x switch { null => "\u0000", decimal d => "d" + Norm.Decimal(d), long l => "i" + l.ToString(System.Globalization.CultureInfo.InvariantCulture), var o => "t" + o }));
+            var w = checked((rows.TryGetValue(key, out var had) ? had.Weight : 0) + b.Weight(row));
             if (w == 0) rows.Remove(key); else rows[key] = (w, cells);
         }
     }
@@ -383,18 +429,25 @@ public sealed class Engine : IDisposable, IEngineInput
             TypedProjection ProjectionOf(TGraph g) => g.Instance ?? catalog.Projections[g.ProjectionId];
             var tp = ProjectionOf(next);
             var key = new GraphKey(this.options.Tenant, next.Name);
-            var outb = new OutputBuilder(Interner);
+            var outb = new OutputBuilder(Interner, catalog.OntologyOf(tp.OutputModule));
             var cx = new OpContext(Interner, Faults, Identities, this.options.Tenant, tp.OutputModule, key, outb);
             foreach (var series in tp.Ops.OfType<TSeries>().Where(x => x.WithinNs > this.options.WindowRetentionNs))
                 throw new InvalidOperationException($"graph {next.Name}: {series.Name} reads {Norm.DurationText(series.WithinNs)} back, and windows are retained for {Norm.DurationText(this.options.WindowRetentionNs)} (Def. 7.13)");
             foreach (var op in tp.Ops.Where(x => x is TFold or TGroup { ClosesWindows: true }))
                 if (tp.WindowsOf(op).Lateness is { } late && late > this.options.WindowRetentionNs)
                     throw new InvalidOperationException($"graph {next.Name}: {op.Name} keeps a window revisable for {Norm.DurationText(late)} after its end, and windows are retained for {Norm.DurationText(this.options.WindowRetentionNs)} (Def. 7.13)");
-            var gr = new GraphRuntime { Name = next.Name, Key = key, Plan = PlanCompiler.Compile(tp, catalog, cx, next.Bindings.Where(kv => active.Any(x => x.Name == kv.Value)).ToDictionary(kv => kv.Key, kv => ProjectionOf(active.First(x => x.Name == kv.Value)).EntityTypes), this.options.TraceGraphs?.Contains(next.Name) == true), IsMaster = next.Master, Ingests = tp.Purpose == "ingestion", Cx = cx, Out = outb, State = new Graph(Interner) };
+            var gr = new GraphRuntime { Name = next.Name, Key = key, Plan = PlanCompiler.Compile(tp, catalog, cx, next.Bindings.Where(kv => active.Any(x => x.Name == kv.Value)).ToDictionary(kv => kv.Key, kv => ProjectionOf(active.First(x => x.Name == kv.Value)).EntityTypes), this.options.TraceGraphs?.Contains(next.Name) == true, this.options.WindowRetentionNs), IsMaster = next.Master, Ingests = tp.Purpose == "ingestion", Cx = cx, Out = outb, State = new Graph(Interner) };
             foreach (var (port, from) in next.Bindings) gr.PortSources[port] = from;
             graphs.Add(gr); byName[next.Name] = gr;
             gr.Head = store.Head(key).Head;
-            if (gr.Ingests) foreach (var (port, from) in next.Bindings) sourcePort[from] = (next.Name, port);
+            if (!gr.Ingests && gr.Plan.RequiresPreflight) preflight = (catalog, spaceId);
+            if (gr.Ingests)
+                foreach (var (port, from) in next.Bindings)
+                {
+                    if (tp.Port(port).Kind != "rows") { preflight = (catalog, spaceId); continue; }
+                    if (!sourcePorts.TryGetValue(from, out var binding)) sourcePorts[from] = binding = (next.Name, []);
+                    binding.Ports.Add(port);
+                }
         }
         WantsProgress = graphs.Any(g => g.Plan.Ops.OfType<SeriesOp>().Any(s => s.Fills));
         // a Series reads its windows from the store of the graph it reads
@@ -435,37 +488,98 @@ public sealed class Engine : IDisposable, IEngineInput
 
     public Layout RowLayout(string source)
     {
-        var (g, port) = sourcePort.TryGetValue(source, out var sp) ? sp : throw new ArgumentException($"unknown source {source}");
-        return byName[g].Plan.PortLayout(port);
+        var (g, ports) = sourcePorts.TryGetValue(source, out var sp) ? sp : throw new ArgumentException($"unknown source {source}");
+        return byName[g].Plan.PortLayout(ports[0]);
     }
-    public IEnumerable<string> Sources => sourcePort.Keys;
+    public IEnumerable<string> Sources => sourcePorts.Keys;
     public GraphRuntime Graph(string name) => byName[name];
 
     /// <summary>Ingests one batch of source rows (an ordered input). Deterministic: the same ordered inputs give the same graphs.</summary>
     public void Ingest(string source, Batch rows, long seq)
     {
-        var (gname, port) = sourcePort[source];
+        if (preflight is not null)
+        {
+            IngestGroup(new EngineInput.Group([new EngineInput.Rows(source, rows, seq)], null));
+            return;
+        }
         var ep = new Epoch { Id = ++epochId };
-        if (OnTime(byName[gname], port, rows) is { } kept) ep.Rows[port] = kept;
-        InputRows += rows.Rows;
-        Interner.Release(rows);
-        Run(ep, seq, source, gname);
+        var graph = BindRows(ep.Rows, source, rows, lambda);
+        Run(ep, seq, source, graph);
     }
 
-    /// <summary>Ch. 6, Def. 6.1: the rows of a port that declares a lateness, less the late ones, counted. A row arrives at the clock when it enters, a withdrawal
-    /// too: a withdrawal that comes later than its time plus the lateness is late itself and is left out.</summary>
-    Batch? OnTime(GraphRuntime g, string port, Batch rows)
+    Engine? ValidationCopy()
     {
-        if (g.Typed.Port(port) is not { TimeField: { } time, LatenessNs: { } lateness } || lambda == long.MinValue) return rows;
-        var at = rows.Cols[g.Plan.PortLayout(port).Index(time)].L;
-        var sel = new int[rows.Rows]; var n = 0;
-        for (var k = 0; k < rows.Rows; k++)
+        if (preflight is not { } plan) return null;
+        var snapshot = StateSnapshot.Open(StateSnapshot.Save(StateRootOf()));
+        var texts = new Interner();
+        texts.ReplaceAll(snapshot.Texts);
+        var trial = new Engine(plan.Catalog, plan.Space, options with
         {
-            var i = rows.RowAt(k);
-            if ((Int128)at[i] + lateness >= lambda) sel[n++] = i;
-            else g.Cx.LateDropped++;
+            StoreFactory = _ => new HeadOnlyGraphStore(),
+            WindowStoreFactory = () => new InMemoryWindowStore()
+        }, texts) { preflight = null };
+        try
+        {
+            var root = trial.StateRootOf();
+            StateSnapshot.Load(snapshot, root);
+            trial.AdoptState(root);
+            return trial;
         }
-        return n == rows.Rows ? rows : n == 0 ? null : rows.WithSelection(sel, n);
+        catch
+        {
+            trial.Dispose();
+            throw;
+        }
+    }
+
+    public void IngestGroup(EngineInput.Group group)
+    {
+        try
+        {
+            using var trial = ValidationCopy();
+            trial?.ApplyGroup(group);
+        }
+        catch
+        {
+            foreach (var row in group.Members) Interner.Release(row.Batch);
+            throw;
+        }
+        ApplyGroup(group);
+    }
+
+    void ApplyGroup(EngineInput.Group group)
+    {
+        var ep = new Epoch { Id = ++epochId };
+        if (group.Clock is { } clock && clock > lambda)
+        {
+            ep.HasAdvance = true;
+            ep.Lambda = clock;
+        }
+        Dictionary<string, Dictionary<string, Batch>> byGraph = [];
+        foreach (var r in group.Members)
+        {
+            var name = sourcePorts[r.Source].Item1;
+            if (!byGraph.TryGetValue(name, out var ports)) byGraph[name] = ports = [];
+            BindRows(ports, r.Source, r.Batch, ep.HasAdvance ? ep.Lambda : lambda);
+        }
+        Run(ep, group.Members[0].Seq, string.Join("+", group.Members.Select(r => r.Source)), grouped: byGraph);
+    }
+
+    string BindRows(Dictionary<string, Batch> batches, string source, Batch rows, long clock)
+    {
+        var (gname, ports) = sourcePorts[source];
+        var graph = byName[gname];
+        foreach (var port in ports)
+        {
+            batches[port] = rows;
+            if (graph.Typed.Port(port) is not { TimeField: { } time, LatenessNs: { } lateness } || clock == long.MinValue) continue;
+            var at = rows.Cols[graph.Plan.PortLayout(port).Index(time)].L;
+            for (var k = 0; k < rows.Rows; k++)
+                if ((Int128)at[rows.RowAt(k)] + lateness < clock) graph.Cx.LateRows++;
+        }
+        InputRows += rows.Rows;
+        Interner.Release(rows);
+        return gname;
     }
 
     /// <summary>Def. 7.14: the sources that feed a event property of a graph. From every sink that sets it, everything upstream: a rows port gives the source bound to it, a Series gives the sources that feed what it reads, a graph that is only matched gives none.</summary>
@@ -492,34 +606,54 @@ public sealed class Engine : IDisposable, IEngineInput
     /// <summary>Whether a graph reads source progress (a filling Series). Fixed when the graphs are built: the replay asks it for every record.</summary>
     public bool WantsProgress { get; }
 
-    /// <summary>How far each source has reported (Def. 7.14): the greatest `until` of its progress records.</summary>
-    readonly Dictionary<string, long> covered = new(StringComparer.Ordinal);
-
-    /// <summary>The progress of a source (Def. 10.9): it has reported up to `untilNs`, the capture time of an envelope less the allowed lateness. A recorded input like a row: a window that ends at or before it is covered by this source. The graphs step only when a window of a filling Series becomes covered.</summary>
     public void Progress(string source, long untilNs, long seq)
     {
-        if (covered.TryGetValue(source, out var had) && untilNs <= had) return;
-        covered[source] = untilNs;
-        if (!graphs.Any(g => g.Plan.Ops.OfType<SeriesOp>().Any(s => s.CoverageMoved(lambda, covered)))) return;
-        Run(new Epoch { Id = ++epochId, Progress = true }, seq, "progress");
+        if (!WantsProgress) return;
+        using var trial = ValidationCopy();
+        trial?.Progress(source, untilNs, seq);
+        Run(new Epoch { Id = ++epochId, Progress = true, Coverage = (source, long.MinValue, untilNs) }, seq, "progress");
     }
 
-    /// <summary>A source reported lost events at an observed time: the master window containing it becomes Partial(sourceLoss).</summary>
-    public void RecordLoss(long timeNs, long count, string reason = "sourceLoss")
+    public void Coverage(string source, long fromNs, long untilNs)
     {
-        var periods = Master.Typed.Ops.SelectMany(o => o switch { TEmitEntity e => e.Sets, TEmitRel r => r.Sets, _ => [] }).Where(x => x.Events).Select(x => x.Period).ToList();
-        var period = periods.Count == 0 ? 60_000_000_000 : periods.Min();
-        var ws = timeNs - ((timeNs % period) + period) % period;
-        Windows.MarkPartial(Master.Key, ws, reason, count);
-        // a window with a loss mark is not covered (Def. 7.14): the graphs that fill take their fills of it back
-        if (WantsProgress) Run(new Epoch { Id = ++epochId, Progress = true, Loss = ws }, 0, "loss");
+        if (untilNs <= fromNs) throw new ArgumentException("The coverage interval must have a positive duration.");
+        if (!WantsProgress) return;
+        using var trial = ValidationCopy();
+        trial?.Coverage(source, fromNs, untilNs);
+        Run(new Epoch { Id = ++epochId, Progress = true, Coverage = (source, fromNs, untilNs) }, 0, "coverage");
+    }
+
+    public void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null, long? untilNs = null)
+    {
+        if (untilNs <= timeNs) throw new ArgumentException("The loss interval must have a positive duration.");
+        using var trial = WantsProgress ? ValidationCopy() : null;
+        trial?.RecordLoss(timeNs, count, reason, source, untilNs);
+        MarkPartial(source, timeNs, reason, count, untilNs);
+        if (WantsProgress) Run(new Epoch { Id = ++epochId, Progress = true, Loss = (source, reason == "unlocatedInput" ? long.MinValue : timeNs, untilNs - 1 ?? timeNs) }, 0, "loss");
+    }
+
+    void MarkPartial(string? source, long timeNs, string reason, long count, long? untilNs = null)
+    {
+        var affected = new HashSet<string>(StringComparer.Ordinal);
+        if (source is not null) affected.Add(source);
+        foreach (var graph in graphs)
+        {
+            if (source is not null && source != graph.Name && !graph.PortSources.Values.Any(affected.Contains)) continue;
+            affected.Add(graph.Name);
+            var period = graph.Typed.Ops.SelectMany(o => o switch { TEmitEntity e => e.Sets, TEmitRel r => r.Sets, _ => [] })
+                .Where(x => x.Events).Select(x => x.Period).DefaultIfEmpty(60_000_000_000)
+                .Aggregate((a, b) => (long)System.Numerics.BigInteger.GreatestCommonDivisor(a, b));
+            var ws = OpContext.Clamp((Int128)timeNs - ((timeNs % period) + period) % period);
+            Windows.MarkPartial(graph.Key, ws, reason, count, untilNs);
+        }
     }
 
     /// <summary>Explicit logical-time control: closes windows whose end is at or before the frontier (ADR-048).</summary>
     public void Advance(long lambdaNs, long seq)
     {
         if (lambdaNs <= lambda) return;
-        lambda = lambdaNs;
+        using var trial = ValidationCopy();
+        trial?.Advance(lambdaNs, seq);
         var ep = new Epoch { Id = ++epochId, HasAdvance = true, Lambda = lambdaNs };
         Run(ep, seq, "advance");
     }
@@ -529,10 +663,13 @@ public sealed class Engine : IDisposable, IEngineInput
     public long MostMergesInOneEpoch { get; private set; }
 
     /// <summary>`rowsFor`: the graph that ingests the epoch's rows, null when it carries none.</summary>
-    void Run(Epoch master, long seq, string cause, string? rowsFor = null)
+    void Run(Epoch master, long seq, string cause, string? rowsFor = null, Dictionary<string, Dictionary<string, Batch>>? grouped = null)
     {
         var mergesBefore = Identities.Merges;
-        try { RunEpoch(master, seq, cause, rowsFor); Interner.Collect(); }       // the texts that no stateful step took in this step are freed
+        var previous = lambda;
+        if (master.HasAdvance) lambda = master.Lambda;
+        try { RunEpoch(master, seq, cause, rowsFor, grouped); Interner.Collect(); }       // the texts that no stateful step took in this step are freed
+        catch (OverflowException) { lambda = previous; throw; }
         finally
         {
             var merged = Identities.Merges - mergesBefore;
@@ -540,36 +677,29 @@ public sealed class Engine : IDisposable, IEngineInput
         }
     }
 
-    void RunEpoch(Epoch master, long seq, string cause, string? rowsFor)
+    void RunEpoch(Epoch master, long seq, string cause, string? rowsFor, Dictionary<string, Dictionary<string, Batch>>? grouped)
     {
         var results = new Dictionary<string, GraphResult>();
         var deltas = new Dictionary<string, GraphDelta>();          // one per graph that stepped, shared by every graph that reads it: so is its index of changes
         foreach (var g in graphs)
         {
-            Epoch ep;
             var filling = master.Progress && g.Plan.Ops.OfType<SeriesOp>().Any(s => s.Fills);
-            if (master.Progress && g.Ingests && !filling) continue;       // the progress of a source concerns the graphs that fill
-            if (g.Ingests)
-            {
-                // every graph that ingests steps with the master, after it: a merge the master's link makes in this step reaches their sinks before the views read them
-                ep = new Epoch { Id = master.Id, HasAdvance = master.HasAdvance, Lambda = master.Lambda, Progress = master.Progress, Covered = covered, Loss = master.Loss };
-                if (g.Name == rowsFor) foreach (var (port, b) in master.Rows) ep.Rows[port] = b;
-            }
-            else
-            {
-                ep = new Epoch { Id = master.Id, HasAdvance = master.HasAdvance, Lambda = master.Lambda, Progress = master.Progress, Covered = covered, Loss = master.Loss };
-                var any = master.HasAdvance || filling;
-                foreach (var (port, from) in g.PortSources)
-                    if (results.TryGetValue(from, out var r))
-                    {
-                        if (!deltas.TryGetValue(from, out var d)) deltas[from] = d = new GraphDelta(r.Patch, byName[from].State, r.Windows);
-                        ep.Graphs[port] = d;
-                        any |= r.Patch is not null || r.Windows.Count > 0;
-                    }
-                if (!any) continue;
-            }
+            var ep = new Epoch { Id = master.Id, HasAdvance = master.HasAdvance, Lambda = master.Lambda, Progress = master.Progress, Coverage = master.Coverage, Loss = master.Loss };
+            var inputs = g.Name == rowsFor ? master.Rows : grouped?.GetValueOrDefault(g.Name);
+            if (inputs is not null) foreach (var (port, b) in inputs) ep.Rows[port] = b;
+            var any = master.HasAdvance || filling || g.Ingests && !master.Progress;
+            foreach (var (port, from) in g.PortSources)
+                if (results.TryGetValue(from, out var r))
+                {
+                    if (!deltas.TryGetValue(from, out var d)) deltas[from] = d = new GraphDelta(r.Patch, byName[from].State, r.Windows);
+                    ep.Graphs[port] = d;
+                    any |= r.Patch is not null || r.Windows.Count > 0;
+                }
+            if (!any) continue;
             if (preparation.Workers > 1) ep.Preparation = preparation;
             results[g.Name] = Execute(g, ep, seq, cause);
+            if (ep.MissingHistory is { } gaps)
+                foreach (var start in gaps) MarkPartial(g.Name, start, "historyUnavailable", 0);
         }
         // retention after every graph stepped: a Series retracts a window that leaves its look-back by reading it from the store of the graph it reads, which stepped before it
         if (master.HasAdvance) foreach (var name in results.Keys) Windows.Retain(byName[name].Key, master.Lambda, options.WindowRetentionNs);
@@ -605,6 +735,8 @@ public sealed class Engine : IDisposable, IEngineInput
                 outputs[op.Name] = output;
                 Trace(g, op, output);
             }
+            ep.StoreJoins();
+            ep.StoreRetained?.Invoke();
         }
         finally
         {
@@ -687,8 +819,8 @@ public sealed class Engine : IDisposable, IEngineInput
         return (all.Digest(""), perGraph);
     }
 
-    /// <summary>The counters of a run, the one calculation `replay` prints and the liveness route serves: identities minted, aliased through links, merged and refused as conflicts; rows dropped as late (PROTOCOL 3.3); rows dropped by a runtime fault.</summary>
-    public RunCounters Counters() => new(Identities.Minted, Identities.Aliased, Identities.Merges, Identities.Conflicts, graphs.Sum(g => g.Cx.LateDropped), Faults.DivisionByZero, Faults.Overflow, Faults.InvalidParameter);
+    /// <summary>The counters of a run, the one calculation `replay` prints and the liveness route serves: identities minted, aliased through links, merged and refused as conflicts; late rows at each port; rows dropped by a runtime fault.</summary>
+    public RunCounters Counters() => new(Identities.Minted, Identities.Aliased, Identities.Merges, Identities.Conflicts, graphs.Sum(g => g.Cx.LateRows), Faults.DivisionByZero, Faults.Overflow, Faults.InvalidParameter);
 
     public void Advance(long lambdaNs) => Advance(lambdaNs, 0);
 
@@ -704,13 +836,12 @@ public sealed class Engine : IDisposable, IEngineInput
     {
         public Interner Interner = null!; public RuntimeFaults Faults = null!; public IdentityCatalog Identities = null!; public IWindowStore Windows = null!;
         public long EpochId, Lambda, InputRows; public List<GraphStateRoot> Graphs = [];
-        public Dictionary<string, long> Covered = null!;
     }
 
     /// <summary>The objects that hold this engine's state, for a snapshot. Live objects, not a copy.</summary>
     public StateRoot StateRootOf() => new()
     {
-        Interner = Interner, Faults = Faults, Identities = Identities, Windows = Windows, EpochId = epochId, Lambda = lambda, InputRows = InputRows, Covered = covered,
+        Interner = Interner, Faults = Faults, Identities = Identities, Windows = Windows, EpochId = epochId, Lambda = lambda, InputRows = InputRows,
         Graphs = [.. graphs.Select(g => new GraphStateRoot { Name = g.Name, Head = g.Head, WindowPosition = g.WindowPosition, Skipped = g.Skipped, State = g.State, Out = g.Out, Cx = g.Cx, Ops = [.. g.Plan.Ops] })],
     };
 

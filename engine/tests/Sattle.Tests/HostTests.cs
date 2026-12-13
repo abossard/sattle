@@ -277,6 +277,57 @@ public class HostTests
         Assert.Equal(["ok", "degraded", "ok"], statuses);
     }
 
+    [Theory]
+    [InlineData(0, "Complete", "Partial(sourceLoss)")]
+    [InlineData(2, "Partial(sourceLoss)", "Partial(sourceLoss)")]
+    [InlineData(5, "Complete", "Complete")]
+    public void The_point_reports_only_losses_inside_its_own_period(int minute, string fast, string slow)
+    {
+        SourceFile[] files =
+        [
+            new("mp2.module.gkql.json", """
+                {"module":"mp2","version":"1.0.0","imports":[],
+                 "entities":[{"name":"M","properties":[
+                   {"name":"name","type":"Text"},
+                   {"name":"fast","type":"Decimal","optional":true,"events":{"temporality":"delta","combine":"sum","period":"60s"}},
+                   {"name":"slow","type":"Decimal","optional":true,"events":{"temporality":"delta","combine":"sum","period":"300s"}}
+                 ]}],
+                 "identities":[{"name":"m","type":"M","components":[{"name":"name","type":"Text"}]}],
+                 "rows":[{"name":"R","fields":[{"name":"name","type":"Text"},{"name":"at","type":"Instant"},{"name":"v","type":"Decimal"}]}],
+                 "space":{"name":"s","sources":[{"name":"r","adapter":"record","rows":"R"}],
+                 "graphs":[{"name":"master","projection":"ingest","master":true,"inputs":{"r":"r"}}]}}
+                """),
+            new("mp2.ingest.gkql.json", """
+                {"graph":"ingest","ontology":"mp2","inputs":[{"name":"r","rows":"mp2.R","time":"at","lateness":"0s"}],"parameters":[],
+                 "verbs":[{"id":"rows","verb":"rows","source":"r"},
+                          {"id":"w1","verb":"window","window":{"time":"at","period":"60s"}},
+                          {"id":"g1","verb":"summarize","by":{"name":{"ref":"name"},"windowStart":{"ref":"windowStart"}},"aggregates":{"v":{"fn":"sum","args":[{"ref":"v"}]}}},
+                          {"id":"w5","verb":"window","window":{"time":"at","period":"300s"}},
+                          {"id":"g5","verb":"summarize","by":{"name":{"ref":"name"},"windowStart":{"ref":"windowStart"}},"aggregates":{"v":{"fn":"sum","args":[{"ref":"v"}]}}},
+                          {"id":"n","verb":"nodes","rule":"n","target":{"nodes":[{"var":"m","label":"M","id":{"identity":"m","args":[{"ref":"name"}]},"props":{"name":{"ref":"name"}}}]}},
+                          {"id":"e1","verb":"nodes","rule":"e1","target":{"nodes":[{"var":"m","label":"M","id":{"identity":"m","args":[{"ref":"name"}]},"extend":true,"props":{"fast":{"ref":"v"}}}]}},
+                          {"id":"e5","verb":"nodes","rule":"e5","target":{"nodes":[{"var":"m","label":"M","id":{"identity":"m","args":[{"ref":"name"}]},"extend":true,"props":{"slow":{"ref":"v"}}}]}}],
+                 "wires":[{"from":"rows","to":"n"},{"from":"rows","to":"w1"},{"from":"w1","to":"g1"},{"from":"g1","to":"e1"},{"from":"rows","to":"w5"},{"from":"w5","to":"g5"},{"from":"g5","to":"e5"}]}
+                """),
+        ];
+        using var h = new SpaceHost(files, new HostOptions { Projections = Repo.Projections });
+        long t1000 = Norm.TryParseInstant("2026-01-01T10:00:00Z", out var n0) ? n0 : 0;
+        long t1002 = t1000 + 120_000_000_000;
+        long t1005 = t1000 + 300_000_000_000;
+        var w = new RowWriter(h.RowLayout("r"), h.Interner);
+        w.Begin(1); w.Text("name", "a"); w.Instant("at", t1002); w.Dec(w.Col("v"), 7m);
+        h.Ingest("r", w.Build()!, 1);
+        h.RecordLoss(t1000 + minute * Min, 1, "sourceLoss", "r");
+        h.Advance(t1005, 2);
+        foreach (var (name, expected) in new[] { ("fast", fast), ("slow", slow) })
+        {
+            var result = h.Windows("master", t1000, t1005, name, null, false);
+            var series = Assert.Single(result["series"]!.AsArray())!;
+            var point = Assert.Single(series["points"]!.AsArray())!;
+            Assert.Equal(expected, point["completeness"]!.ToString());
+        }
+    }
+
     [Fact]
     public void Window_range_read_and_meters_come_from_the_definitions_and_never_from_revisions()
     {
@@ -286,6 +337,8 @@ public class HostTests
         Assert.Single(series);
         var pts = series[0]!["points"]!.AsArray();
         Assert.Equal(3, pts.Count);
+        Assert.Equal("graphInterval", series[0]!["coverageScope"]!.ToString());
+        Assert.All(pts, point => Assert.Equal("Complete", point!["completeness"]!.ToString()));
         Assert.Equal(Norm.Instant(T0), pts[0]!["windowStart"]!.GetValue<string>());
         Assert.Equal(60, series[0]!["periodSeconds"]!.GetValue<long>());
         var meters = h.Meters("serviceTree");
@@ -345,10 +398,24 @@ public class HostTests
         Assert.All(answer["meters"]!.AsArray(), m => Assert.False(m!.AsObject().ContainsKey("warn"), m.ToJsonString()));
     }
 
-    [Fact]
-    public void A_version_bump_commits_with_the_import_versions_and_pins_of_its_dependents_rewritten()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_version_bump_commits_with_the_import_versions_and_pins_of_its_dependents_rewritten(bool versionFirst)
     {
-        using var h = NewHost();
+        using var h = new SpaceHost(Shared.Value.Files.Select(f =>
+        {
+            if (!versionFirst || !f.Path.EndsWith("acme.space.module.gkql.json", StringComparison.Ordinal)) return f;
+            var module = JsonNode.Parse(f.Text)!;
+            foreach (var dependency in module["imports"]!.AsArray())
+            {
+                var item = dependency!.AsObject();
+                var version = item["version"]!;
+                item.Remove("version");
+                item.Insert(0, "version", version);
+            }
+            return f with { Text = module.ToJsonString() };
+        }).ToList(), new HostOptions { Projections = Repo.Projections });
         var text = h.Definition("acme.svc").Replace("\"module\": \"acme.svc\",\n  \"version\": \"1.0.0\"", "\"module\": \"acme.svc\",\n  \"version\": \"1.1.0\"");
         Assert.Contains("\"version\": \"1.1.0\"", text);
         h.Commit("acme.svc", text, h.CatalogRevision);
@@ -356,6 +423,8 @@ public class HostTests
         Assert.Equal("1.1.0", served["version"]!.GetValue<string>());
         var import = JsonNode.Parse(h.Definition("acme.space"))!["imports"]!.AsArray().Single(i => i!["module"]!.GetValue<string>() == "acme.svc")!;
         Assert.Equal(("1.1.0", served["digest"]!.GetValue<string>()), (import["version"]!.GetValue<string>(), import["digest"]!.GetValue<string>()));
+        var draft = h.CreateDraft(null)["draft"]!.GetValue<string>();
+        Assert.Equal(h.Definition("acme.space"), h.DraftText(draft, "acme.space"));
     }
 
     /// <summary>#57: every revision of a graph has its commit time, the engine's logical time when it was committed: served by the revisions route and sent with the revision's patch event. Revisions before the first advance have none; a revision an advance commits is at that advance's time.</summary>

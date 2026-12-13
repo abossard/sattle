@@ -12,6 +12,77 @@ static partial class LabBench
 {
     const long Min = 60_000_000_000;
 
+    sealed class EstateAdmission(Engine engine) : IEngineInput
+    {
+        long frontier = long.MinValue;
+        public long Rows, Late;
+        public Interner Interner => engine.Interner;
+        public Layout RowLayout(string source) => engine.RowLayout(source);
+        public bool WantsProgress => false;
+        public void Advance(long lambdaNs, long seq) => frontier = lambdaNs;
+        public void Progress(string source, long untilNs, long seq) { }
+        public void Coverage(string source, long fromNs, long untilNs) => throw new ArgumentException("Unexpected coverage record.");
+        public void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null, long? untilNs = null) => throw new ArgumentException("Unexpected loss record.");
+
+        public void Ingest(string source, Batch rows, long seq)
+        {
+            var port = engine.Master.Typed.Ports.FirstOrDefault(p => engine.Master.PortSources[p.Name] == source);
+            var time = port?.TimeField is { } field ? rows.Cols[rows.Layout.Index(field)].L : null;
+            for (var i = 0; i < rows.Rows; i++)
+            {
+                var row = rows.RowAt(i);
+                if (rows.Weight(row) != 1) throw new ArgumentException($"Unexpected row weight in {source}.");
+                if (time is not null && port?.LatenessNs is { } lag && (Int128)time[row] + lag < frontier) Late++;
+            }
+            Rows += rows.Rows;
+            Interner.Release(rows);
+            Interner.Collect();
+        }
+    }
+
+    static int CheckEstate(Program.Options o, string path, int slices, int hosts, int pairs, int minutes)
+    {
+        var catalog = new Catalog(Program.Projections);
+        var load = catalog.Load(Catalog.ReadDirectory(o.Get("defs") ?? Bench.FindDefs()));
+        if (load.HasErrors) throw new ArgumentException(string.Join("\n", load.Diagnostics));
+        if (catalog.Spaces.Count != 1 || catalog.Spaces.Values.Single().Name != "operations")
+            throw new ArgumentException("Use the operations definitions.");
+        var (id, space) = catalog.Spaces.Single();
+        var adapters = AdapterRegistry.Create(space, catalog);
+        using var recordAdapter = adapters.OfType<RecordAdapter>().Single();
+        var errors = AdapterRegistry.Verify(catalog, space, adapters);
+        if (errors.Count > 0) throw new ArgumentException(string.Join("\n", errors));
+        using var engine = new Engine(catalog, id);
+        var input = new EstateAdmission(engine);
+        var replay = new Replay(input, space, adapters, Program.ReplayOptionsOf(o));
+        ReplayStats stats;
+        try { stats = replay.Run(path); }
+        catch (ReplayRefusedException e) { throw new ArgumentException(e.Message); }
+        var expected = new Dictionary<string, long>
+        {
+            ["accounts"] = 2L * slices, ["units"] = 2L * slices, ["hostRefs"] = 3L * slices,
+            ["instances"] = 5L * slices, ["services"] = 3L * slices, ["selections"] = 2L * slices,
+            ["endpoints"] = 5L * slices, ["nodes"] = hosts, ["resources"] = 10L * slices + hosts + 3,
+            ["caps"] = 4, ["realizes"] = 3, ["metrics"] = 4L * hosts * minutes,
+            ["resourceMetrics"] = (4L * slices + 1) * minutes, ["flows"] = (pairs + 4L * slices) * minutes,
+            ["events"] = (slices + 96L) / 100 * 3 * Math.Clamp(minutes - 4, 0, 3),
+            ["activity"] = (long)(minutes / 50) * slices + (long)(slices / 50) * (minutes % 50) + Math.Min(minutes % 50, slices % 50)
+        };
+        var records = stats.Records.Values.Sum();
+        var valid = records == expected.Values.Sum() && input.Rows == records && input.Late == 0 &&
+            stats.Skipped == 0 && stats.Rejected == 0 && stats.Dropped.Count == 0;
+        foreach (var source in space.Sources.OrderBy(s => s.Name, StringComparer.Ordinal))
+        {
+            var count = expected.GetValueOrDefault(source.Name);
+            var envelopes = stats.Records.GetValueOrDefault("records:" + Ids.Name(source.RowTypeId));
+            var rows = stats.Rows.GetValueOrDefault(source.Name);
+            Console.WriteLine($"source {source.Name} expected {count} records {envelopes} rows {rows}");
+            valid &= count == envelopes && count == rows;
+        }
+        Console.WriteLine($"records {records} rows {input.Rows} skipped {stats.Skipped} rejected {stats.Rejected} unbound {stats.Dropped.Values.Sum()} late {input.Late}");
+        return valid ? 0 : 1;
+    }
+
     static long WorkingSet(Process p) { p.Refresh(); return p.WorkingSet64; }
     static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
     static double Pct(List<double> xs, double p) { var s = xs.Order().ToList(); return s.Count == 0 ? 0 : s[Math.Min(s.Count - 1, (int)Math.Ceiling(p * s.Count) - 1)]; }

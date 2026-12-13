@@ -45,13 +45,25 @@ static partial class Bench
             e.Ingest(source, rows, seq);
             if (master.Head != h) IngestCommitted = true;
         }
+        public void IngestGroup(EngineInput.Group group)
+        {
+            var head = e.Master.Head;
+            var start = Stopwatch.GetTimestamp();
+            e.IngestGroup(group);
+            if (e.Master.Head != head) IngestCommitted = true;
+            if (group.Clock is null) return;
+            var elapsed = Stopwatch.GetTimestamp() - start;
+            AdvTicks += elapsed;
+            Closes.Add(Ms(elapsed));
+        }
         public void Advance(long lambdaNs, long seq)
         {
             var t = Stopwatch.GetTimestamp();
             e.Advance(lambdaNs, seq);
             var d = Stopwatch.GetTimestamp() - t; AdvTicks += d; Closes.Add(Ms(d));
         }
-        public void RecordLoss(long timeNs, long count, string reason = "sourceLoss") => e.RecordLoss(timeNs, count, reason);
+        public void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null, long? untilNs = null) => e.RecordLoss(timeNs, count, reason, source, untilNs);
+        public void Coverage(string source, long fromNs, long untilNs) => e.Coverage(source, fromNs, untilNs);
         public bool WantsProgress => e.WantsProgress;
         public void Progress(string source, long untilNs, long seq) => e.Progress(source, untilNs, seq);
     }
@@ -59,18 +71,20 @@ static partial class Bench
     sealed class Rig : IDisposable
     {
         public readonly Catalog Cat = new(Program.Projections); public readonly string Space; public readonly Engine Engine; public readonly TimingInput Input; public readonly Replay Replay;
+        readonly RecordAdapter recordAdapter;
         public Rig(Func<string, IGraphStore> factory, int chunkRows)
         {
             var res = Cat.Load(Catalog.ReadDirectory(FindDefs()), updatePins: true);
             if (res.HasErrors) throw new InvalidOperationException(string.Join("\n", res.Diagnostics));
             Space = Cat.Spaces.Keys.First();
             var adapters = AdapterRegistry.Create(Cat.Spaces[Space], Cat);
+            recordAdapter = adapters.OfType<RecordAdapter>().Single();
             Engine = new Engine(Cat, Space, new EngineOptions { Tenant = "lab", StoreFactory = factory });
             Input = new TimingInput(Engine);
             var ro = Program.ReplayOptionsOf(Program.Options.Parse([]));
             Replay = new Replay(Input, Cat.Spaces[Space], adapters, new ReplayOptions { ChunkRows = chunkRows, AdvanceEveryNs = ro.AdvanceEveryNs, LatenessNs = ro.LatenessNs, FlushAtEnd = true, Speed = 0 });
         }
-        public void Dispose() => Engine.Dispose();
+        public void Dispose() { recordAdapter.Dispose(); Engine.Dispose(); }
     }
 
     static string Capture(Program.Options o) => Program.FindCapture(o.Get("capture") ?? "latest");
@@ -299,7 +313,7 @@ static partial class Bench
                 replay.FlushPending(); replay.RequireRead();
                 if (pass == 0) { first = pf; last = pl; span = last - first; }
                 var logical = (pl + offset - first) / 1e9;
-                Console.WriteLine($"pass {pass + 1}: logical span {logical / 3600:F2} h, {host.InputRows:N0} rows, journal {store.JournalCount:N0} entries, late rows dropped {host.Engine.Graphs.Sum(g => g.Cx.LateDropped):N0} (rows later than their input's lateness inside their own pass are dropped in every pass alike), master {host.Engine.Master.State.EntityCount:N0} entities and {host.Engine.Master.State.RelCount:N0} relationships, of them evidence kept by `retain` ({string.Join(", ", host.Engine.Master.State.Entities.Where(x => Sattle.Core.Ids.Name(x.Type) is "ActivityEvent" or "WarningEvent" or "AuditEvent").GroupBy(x => Sattle.Core.Ids.Name(x.Type)).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count():N0}"))}; they age out as the passes move the frontier), wall {wall.Elapsed.TotalSeconds:F0} s");
+                Console.WriteLine($"pass {pass + 1}: logical span {logical / 3600:F2} h, {host.InputRows:N0} rows, journal {store.JournalCount:N0} entries, late rows {host.Engine.Graphs.Sum(g => g.Cx.LateRows):N0}, master {host.Engine.Master.State.EntityCount:N0} entities and {host.Engine.Master.State.RelCount:N0} relationships, of them evidence kept by `retain` ({string.Join(", ", host.Engine.Master.State.Entities.Where(x => Sattle.Core.Ids.Name(x.Type) is "ActivityEvent" or "WarningEvent" or "AuditEvent").GroupBy(x => Sattle.Core.Ids.Name(x.Type)).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count():N0}"))}; they age out as the passes move the frontier), wall {wall.Elapsed.TotalSeconds:F0} s");
                 if (logical >= hours * 3600) break;
             }
             host.Finish();

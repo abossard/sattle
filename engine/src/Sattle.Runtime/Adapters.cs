@@ -12,6 +12,14 @@ namespace Sattle.Runtime;
 public sealed record Envelope(string Source, long CapturedNs, long Seq, string File, JsonElement Payload, JsonElement Meta, bool HasMeta) : IDisposable
 {
     JsonDocument? index; string? key; bool keyRead;
+    internal string Text => index!.RootElement.GetRawText();
+    internal bool HasReceipt => HasMeta && Meta.ValueKind == JsonValueKind.Object &&
+        (Meta.TryGetProperty("receiptGroup", out _) || Meta.TryGetProperty("index", out _) && Meta.TryGetProperty("size", out _));
+    internal bool MultiRecord => HasReceipt && Meta.P("size") is { ValueKind: JsonValueKind.Number } size
+        && size.TryGetInt32(out var count) && count > 1;
+    internal string? Delivery => Key is null ? null : HasReceipt
+        ? JsonSerializer.Serialize(new object?[] { Source, Meta.S("receiptGroup"), Meta.P("index"), Meta.P("size"), Key })
+        : JsonSerializer.Serialize(new[] { Source, Key });
     internal Envelope Owning(JsonDocument doc) { index = doc; return this; }
     /// <summary>The delivery key of the envelope (`key`), read when first asked: only live input deduplicates by it.</summary>
     public string? Key { get { if (!keyRead) { key = index?.RootElement.S("key"); keyRead = true; } return key; } }
@@ -22,10 +30,13 @@ public sealed record Envelope(string Source, long CapturedNs, long Seq, string F
 /// <summary>Where adapters write rows. Rows of one type accumulate into a chunk; a row of another type flushes the current chunk first, so input order is kept across row types.</summary>
 public interface IRowSink
 {
+    void Accepted() { }
+    void Replacement(bool withdrawal, Int128? deadline) => Accepted();
+    void Coverage(long fromNs, long untilNs) => throw new InvalidOperationException("This sink does not support coverage.");
     RowWriter Begin(string rowType);
     void Rejected(string source, string reason);
     /// <summary>The source lost events at timeNs (count 0 when unknown). reason names the kind of loss; the windows containing the time become Partial(reason).</summary>
-    void SourceLoss(long timeNs, long count, string reason = "sourceLoss");
+    void SourceLoss(long timeNs, long count, string reason = "sourceLoss", long? untilNs = null);
 }
 
 public sealed record RowField(string Name, string Kind, bool Optional);

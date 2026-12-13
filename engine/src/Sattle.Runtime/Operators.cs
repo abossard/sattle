@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Runtime.InteropServices;
+using GroupRow = (Sattle.Runtime.KeyTable Table, int Slot, int Row);
 using Sattle.Core;
 using Sattle.Language;
 
@@ -9,16 +11,22 @@ public sealed class Epoch
 {
     public long Id;
     internal MatchPreparation? Preparation;
+    internal List<(JoinOp Join, Batch? Left, Batch? Right)>? Joins;
+    internal Action? StoreRetained;
+    internal void StoreJoins()
+    {
+        if (Joins is null) return;
+        foreach (var (join, left, right) in Joins) join.StoreInputs(left, right);
+    }
     public bool HasAdvance;
     public long Lambda;
     public Dictionary<string, Batch> Rows { get; } = [];
     public Dictionary<string, GraphDelta> Graphs { get; } = [];
     /// <summary>The step was caused by the progress of a source and carries no rows and no advance (Def. 10.9).</summary>
     public bool Progress;
-    /// <summary>How far each source has reported (Def. 7.14), at this step.</summary>
-    public IReadOnlyDictionary<string, long> Covered = new Dictionary<string, long>();
-    /// <summary>The start of a window that was marked with a loss in this step (Def. 7.7, Def. 10.4), or null. A window with a loss mark is not covered.</summary>
-    public long? Loss;
+    public (string Source, long From, long Until)? Coverage;
+    public (string? Source, long Time, long Last)? Loss;
+    public HashSet<long>? MissingHistory;
 }
 
 /// <summary>A committed change of an input graph, as seen by a projection: the patch, the graph after it, and the windows that changed in the same step.</summary>
@@ -63,9 +71,8 @@ public sealed class OpContext(Interner it, RuntimeFaults faults, IdentityCatalog
     public string ProjectionId { get; } = projectionId;
     public GraphKey Graph { get; } = graph;
     public OutputBuilder Out { get; } = output;
-    public long LateDropped, SkippedEmits;
-    /// <summary>Whether a window that ended at `end` can no longer be revised at this frontier: its end plus the lateness its program declares (Ch. 6, Cor. 6.5, #169 D1).</summary>
-    public static bool PastRevision(long end, long frontier, long lateness) => (Int128)end + lateness <= frontier;
+    public long LateRows, SkippedEmits;
+    public static bool PastRevision(long end, long frontier, long retention) => (Int128)end + retention <= frontier;
     public static long Clamp(Int128 time) => time > long.MaxValue ? long.MaxValue : (long)time;
 }
 
@@ -92,7 +99,7 @@ public sealed class BatchBuilder(Layout layout)
     {
         var b = Batch;
         var i = b.N;
-        if (i >= b.W!.Length) { b.Ensure(i * 2); }
+        if (i >= b.W!.Length) b.Ensure(checked(i * 2));
         b.W![i] = weight;
         b.N++;
         // a row starts as in a new batch, zero and present: writers leave columns they do not set, and a reused batch holds the rows of the call before
@@ -104,7 +111,7 @@ public sealed class BatchBuilder(Layout layout)
     {
         var b = Batch;
         var end = checked(b.N + source.N);
-        if (end > b.W!.Length) b.Ensure((int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)end));
+        if (end > b.W!.Length) b.Ensure(checked((int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)end)));
         source.W!.AsSpan(0, source.N).CopyTo(b.W.AsSpan(b.N));
         for (var c = 0; c < b.Cols.Length; c++)
         {
@@ -290,7 +297,7 @@ sealed class KeyTable
         public decimal Get(int row, int v) => Dec[v] ? Unpack(T.Get(row, DigitsAt[v]), T.Get(row, DigitsAt[v] + 1)) : T.Get(row, At[v]);
         public int First(int slot) => Head[slot] - 1;
         /// <summary>Adds `w` to the row of a slot whose compared columns are `row`; a new row is first in its slot's chain. The row, -1 when it went, and whether it is new.</summary>
-        public (int Row, bool New) Add(int slot, ReadOnlySpan<long> row, long w)
+        public (int Row, bool New) Add(int slot, ReadOnlySpan<long> row, long w, Dictionary<Table, Dictionary<long[], long>>? pending)
         {
             int prev = -1, r = First(slot);
             for (; r >= 0; prev = r, r = Next[r] - 1)
@@ -298,6 +305,16 @@ sealed class KeyTable
                 var same = true;
                 for (var c = 0; c < row.Length && same; c++) same = T.Get(r, c) == row[c];
                 if (same) break;
+            }
+            if (pending is not null)
+            {
+                if (!pending.TryGetValue(T, out var weights))
+                    pending[T] = weights = new(EqualityComparer<long[]>.Create(
+                        (a, b) => a.AsSpan().SequenceEqual(b), key => Table.HashOf(key).GetHashCode()));
+                ref var weight = ref CollectionsMarshal.GetValueRefOrAddDefault(weights, [slot, .. row], out var found);
+                if (!found) weight = T.Weight(r);
+                weight = checked(weight + w);
+                return (r, false);
             }
             if (r < 0)
             {
@@ -315,6 +332,7 @@ sealed class KeyTable
     }
     /// <summary>Counts the changes of the row sets: what was read from one holds until the next change.</summary>
     public long RowChanges { get; private set; }
+    public bool WideRows { get; private set; }
 
     /// <summary>`nIndex`: one more than the greatest index an aggregate's multiset is filed under.</summary>
     /// <summary>`keyWidths`: 4 or 8 bytes per key column. `rowSetWidths`: per row set, per value (the order first, then each member) 16 for a decimal, else 4 or 8 bytes.</summary>
@@ -339,14 +357,15 @@ sealed class KeyTable
     public int FindOrAdd(ReadOnlySpan<long> keyOf) { var slot = rows.Find(keyOf); return slot >= 0 ? slot : rows.Add(keyOf, 1); }
 
     public long Cnt(int slot) => rows.Get(slot, cnt);
-    public void AddCnt(int slot, long w) => rows.Set(slot, cnt, rows.Get(slot, cnt) + w);
+    public void AddCnt(int slot, long w) => rows.Set(slot, cnt, checked(rows.Get(slot, cnt) + w));
+    public void UndoCnt(int slot, long w) => rows.Set(slot, cnt, checked(rows.Get(slot, cnt) - w));
     public long L(int slot, int i) => rows.Get(slot, accL + i);
-    public void AddL(int slot, int i, long v) => rows.Set(slot, accL + i, rows.Get(slot, accL + i) + v);
+    public void AddL(int slot, int i, long v) => rows.Set(slot, accL + i, checked(rows.Get(slot, accL + i) + v));
     public decimal D(int slot, int i) => Unpack(rows.Get(slot, accD + 2 * i), rows.Get(slot, accD + 2 * i + 1));
     public void AddD(int slot, int i, decimal v) => SetD(slot, i, D(slot, i) + v);
     /// <summary>An integer sum, exact: a 128-bit integer in the accumulators `i` and `i + 1` (#159 G4).</summary>
     public Int128 Sum(int slot, int i) => new((ulong)L(slot, i + 1), (ulong)L(slot, i));
-    public void AddSum(int slot, int i, Int128 v) { var s = Sum(slot, i) + v; rows.Set(slot, accL + i, (long)(ulong)s); rows.Set(slot, accL + i + 1, (long)(ulong)(s >> 64)); }
+    public void AddSum(int slot, int i, Int128 v) { var s = checked(Sum(slot, i) + v); rows.Set(slot, accL + i, (long)(ulong)s); rows.Set(slot, accL + i + 1, (long)(ulong)(s >> 64)); }
     /// <summary>A decimal sum, exact: the accumulators `i` to `i + 3` (`ExactSum`).</summary>
     public void AddSum(int slot, int i, decimal v, long w)
     {
@@ -370,11 +389,18 @@ sealed class KeyTable
     public bool Touch(int slot) { if (touched.Has(slot)) return false; touched[slot] = 1; TouchedList.Add(slot); return true; }
     public void ClearTouched() { foreach (var s in TouchedList) touched.Clear(s); TouchedList.Clear(); }
 
+    public long Multiplicity(int slot, int a, long v) => longs!.Weight(longs.Find([slot, a, v]));
+    public long DecimalMultiplicity(int slot, int a, decimal value)
+    {
+        var (lo, hi) = DecimalKey.Of(value);
+        return decimals!.Weight(decimals.Find([slot, a, lo, hi]));
+    }
+
     /// <summary>Adds a weight to a value of a multiset; the change of the number of distinct values (+1, -1 or 0).</summary>
     public int AddLong(int slot, int a, long v, long w)
     {
-        var had = longs!.Find([slot, a, v]) >= 0;
-        var has = longs.Add([slot, a, v], w) >= 0;
+        var had = Multiplicity(slot, a, v) > 0;
+        var has = longs!.Weight(longs.Add([slot, a, v], w)) > 0;
         return (has ? 1 : 0) - (had ? 1 : 0);
     }
     /// <summary>Adds a weight to a value of a `min` or `max` over integers and keeps the extreme. A key with one value keeps nothing more: that value is the extreme. A key with more values has the extreme in its row, in accumulator `a`: a new value that beats it takes its place, and only when the extreme itself goes are the values of the key walked for the next one.</summary>
@@ -382,7 +408,7 @@ sealed class KeyTable
     {
         var change = AddLong(slot, a, v, w);
         if (change == 0) return;
-        var values = Values(longsOf!, slot, a);
+        var values = Values(longs!, longsOf!, slot, a).Count;
         if (values < 2) { if (L(slot, a) != 0) rows.Set(slot, accL + a, 0); }
         else if (change > 0 && values > 2) { if (desc ? v > L(slot, a) : v < L(slot, a)) rows.Set(slot, accL + a, v); }
         else if (change > 0 || v == L(slot, a))        // the second value came, or the extreme went
@@ -390,7 +416,8 @@ sealed class KeyTable
             long best = 0; var any = false;
             for (var r = longsOf!.First([slot, a]); r >= 0; r = longsOf.Next(r))
             {
-                var x = longs!.Get(r, 2);
+                if (longs!.Weight(r) <= 0) continue;
+                var x = longs.Get(r, 2);
                 if (!any || (desc ? x > best : x < best)) { best = x; any = true; }
             }
             rows.Set(slot, accL + a, best);
@@ -400,17 +427,18 @@ sealed class KeyTable
     public int AddDecimal(int slot, int a, decimal v, long w)
     {
         var (lo, hi) = DecimalKey.Of(v);
-        var had = decimals!.Find([slot, a, lo, hi]) >= 0;
+        var had = decimals!.Weight(decimals.Find([slot, a, lo, hi])) > 0;
         var row = decimals.Add([slot, a, lo, hi], w);
-        if (row >= 0 && !had) { var (x, y) = Pack(v); decimals.Set(row, 4, x); decimals.Set(row, 5, y); }
-        return (row >= 0 ? 1 : 0) - (had ? 1 : 0);
+        var has = decimals.Weight(row) > 0;
+        if (has && !had) { var (x, y) = Pack(v); decimals.Set(row, 4, x); decimals.Set(row, 5, y); }
+        return (has ? 1 : 0) - (had ? 1 : 0);
     }
     /// <summary>The same as `AddExtremeL` for a `min` or `max` over decimals.</summary>
     public void AddExtremeD(int slot, int a, decimal v, long w, bool desc)
     {
         var change = AddDecimal(slot, a, v, w);
         if (change == 0) return;
-        var values = Values(decimalsOf!, slot, a);
+        var values = Values(decimals!, decimalsOf!, slot, a).Count;
         if (values < 2) { if (D(slot, a) != 0) SetD(slot, a, 0); }
         else if (change > 0 && values > 2) { if (desc ? v > D(slot, a) : v < D(slot, a)) SetD(slot, a, v); }
         else if (change > 0 || v == D(slot, a))
@@ -418,33 +446,39 @@ sealed class KeyTable
             decimal best = 0; var any = false;
             for (var r = decimalsOf!.First([slot, a]); r >= 0; r = decimalsOf.Next(r))
             {
-                var x = Unpack(decimals!.Get(r, 4), decimals.Get(r, 5));
+                if (decimals!.Weight(r) <= 0) continue;
+                var x = Unpack(decimals.Get(r, 4), decimals.Get(r, 5));
                 if (!any || (desc ? x > best : x < best)) { best = x; any = true; }
             }
             SetD(slot, a, best);
         }
     }
     /// <summary>How many values aggregate `a` of a key's row has: 0, 1, 2, or 3 for more.</summary>
-    static int Values(Arrangement of, int slot, int a)
+    static (int Count, int First) Values(Table table, Arrangement of, int slot, int a)
     {
-        var n = 0;
-        for (var r = of.First([slot, a]); r >= 0 && n < 3; r = of.Next(r)) n++;
-        return n;
+        int n = 0, first = -1;
+        for (var r = of.First([slot, a]); r >= 0 && n < 3; r = of.Next(r))
+        {
+            if (table.Weight(r) <= 0) continue;
+            if (n == 0) first = r;
+            n++;
+        }
+        return (n, first);
     }
     void SetD(int slot, int i, decimal v) { var (a, b) = Pack(v); rows.Set(slot, accD + 2 * i, a); rows.Set(slot, accD + 2 * i + 1, b); }
 
     /// <summary>The extreme of a `min` or `max` over integers; false when it has no value. One value is the extreme itself, of more the key's row holds it.</summary>
     public bool ExtremeL(int slot, int a, out long v)
     {
-        var first = longsOf!.First([slot, a]);
-        v = first < 0 ? 0 : longsOf.Next(first) < 0 ? longs!.Get(first, 2) : L(slot, a);
-        return first >= 0;
+        var (count, first) = Values(longs!, longsOf!, slot, a);
+        v = count switch { 0 => 0, 1 => longs!.Get(first, 2), _ => L(slot, a) };
+        return count > 0;
     }
     public bool ExtremeD(int slot, int a, out decimal v)
     {
-        var first = decimalsOf!.First([slot, a]);
-        v = first < 0 ? 0 : decimalsOf.Next(first) < 0 ? Unpack(decimals!.Get(first, 4), decimals.Get(first, 5)) : D(slot, a);
-        return first >= 0;
+        var (count, first) = Values(decimals!, decimalsOf!, slot, a);
+        v = count switch { 0 => 0, 1 => Unpack(decimals!.Get(first, 4), decimals.Get(first, 5)), _ => D(slot, a) };
+        return count > 0;
     }
     /// <summary>The value of nearest rank `percent` of a `percentile` over integers or decimals: of its values with a positive weight, each counted as often as its weight (n in all), the r-th smallest, r = max(1, ⌈percent · n / 100⌉); a decimal as its number without trailing zeros. False when no value has a positive weight. One weighted selection over the key's distinct values, copied to a scratch array the table reuses and grows only for a key with more values than any before.</summary>
     public bool Percentile(int slot, int a, bool dec, decimal percent, out decimal v)
@@ -457,7 +491,7 @@ sealed class KeyTable
             if (w <= 0) continue;
             if (m == scratch.Length) Array.Resize(ref scratch, Math.Max(16, 2 * m));
             scratch[m++] = (dec ? DecimalKey.Number(t.Get(r, 2), t.Get(r, 3)) : t.Get(r, 2), w);
-            n += w;
+            n = checked(n + w);
         }
         v = n == 0 ? 0 : Select(scratch.AsSpan(0, m), (long)Math.Max(1m, Math.Ceiling(percent * n / 100m)));
         return n > 0;
@@ -475,14 +509,14 @@ sealed class KeyTable
             (xs[p], xs[^1]) = (xs[^1], xs[p]);
             var pivot = xs[^1]; var below = 0; long wBelow = 0;
             for (var i = 0; i < xs.Length - 1; i++)
-                if (xs[i].Value < pivot.Value) { wBelow += xs[i].Weight; (xs[i], xs[below]) = (xs[below], xs[i]); below++; }
+                if (xs[i].Value < pivot.Value) { wBelow = checked(wBelow + xs[i].Weight); (xs[i], xs[below]) = (xs[below], xs[i]); below++; }
             if (r <= wBelow) xs = xs[..below];
             else if (r <= wBelow + pivot.Weight) return pivot.Value;
             else { r -= wBelow + pivot.Weight; xs = xs[below..^1]; }
         }
     }
     /// <summary>Adds a weight to a row of a row set: its order, the value of each member, and `has`, a bit per member that has a value.</summary>
-    public void AddRow(int slot, int set, decimal ord, ReadOnlySpan<decimal> values, long has, long w)
+    public void AddRow(int slot, int set, decimal ord, ReadOnlySpan<decimal> values, long has, long w, Dictionary<Table, Dictionary<long[], long>>? pending)
     {
         var rs = rowSets[set]; var t = rs.T;
         Span<long> key = stackalloc long[rs.HasAt + 1];
@@ -494,7 +528,9 @@ sealed class KeyTable
             if (rs.Dec[v]) (key[rs.At[v]], key[rs.At[v] + 1]) = DecimalKey.Of(x); else key[rs.At[v]] = (long)x;
         }
         key[rs.HasAt] = has;
-        var (row, added) = rs.Add(slot, key, w);
+        var (row, added) = rs.Add(slot, key, w, pending);
+        if (pending is not null) return;
+        if (t.Weight(row) is < int.MinValue or > int.MaxValue) WideRows = true;
         RowChanges++;
         if (!added) return;
         for (var v = 0; v <= rs.Members; v++)
@@ -505,8 +541,13 @@ sealed class KeyTable
         }
     }
     /// <summary>The rows of a row set of one key: the first, and the one after `row`; -1 when there is none.</summary>
-    public int FirstRow(int slot, int set) => rowSets[set].First(slot);
-    public int NextRow(int set, int row) => rowSets[set].Next[row] - 1;
+    public int NextRow(int slot, int set, int row = -1)
+    {
+        var rows = rowSets[set];
+        for (var r = row < 0 ? rows.First(slot) : rows.Next[row] - 1; r >= 0; r = rows.Next[r] - 1)
+            if (rows.T.Weight(r) > 0) return r;
+        return -1;
+    }
     public decimal RowOrder(int set, int row) => rowSets[set].Get(row, 0);
     public bool RowHas(int set, int row, int member) => (rowSets[set].T.Get(row, rowSets[set].HasAt) >> member & 1) != 0;
     public decimal RowValue(int set, int row, int member) => rowSets[set].Get(row, 1 + member);
@@ -618,7 +659,7 @@ abstract class AggregatingOp : PhysOp
     {
         if (winner.Table == t && winner.Changes == t.RowChanges && winner.Slot == slot && winner.Set == set) return winner.Row;
         var best = -1;
-        for (var r = t.FirstRow(slot, set); r >= 0; r = t.NextRow(set, r))
+        for (var r = t.NextRow(slot, set); r >= 0; r = t.NextRow(slot, set, r))
             if (best < 0 || Above(t, set, r, best)) best = r;
         winner = (t, t.RowChanges, slot, set, best);
         return best;
@@ -703,12 +744,106 @@ abstract class AggregatingOp : PhysOp
         for (var a = 0; a < aggs.Length; a++) { valueCols[a] = aggs[a].Value?.Eval(b); orderCols[a] = aggs[a].Order?.Eval(b); }
     }
 
-    protected void Accumulate(KeyTable t, int slot, Batch b, Column?[] valueCols, int row, long w)
+    protected void Accumulate(Batch b, ReadOnlySpan<GroupRow> rows, LineageLayer? lineage = null)
     {
-        t.AddCnt(slot, w);
+        var count = 0;
+        var touched = rows;
+        try
+        {
+            if (rows.Length > 1 && b.W is not null)
+            {
+                var wide = false;
+                var negative = false;
+                foreach (var (table, slot, row) in rows)
+                {
+                    var weight = b.Weight(row);
+                    negative |= weight < 0;
+                    wide |= weight is < int.MinValue or > int.MaxValue || table.Cnt(slot) > int.MaxValue;
+                    if (wide && negative) break;
+                }
+                if (wide && negative)
+                {
+                    var net = new Dictionary<long[], (GroupRow Item, Int128 Weight)>(EqualityComparer<long[]>.Create(
+                        (a, b) => a.AsSpan().SequenceEqual(b), key => Table.HashOf(key).GetHashCode()));
+                    foreach (var item in rows)
+                    {
+                        var key = new long[2 * b.Cols.Length];
+                        for (var i = 0; i < b.Cols.Length; i++)
+                            if (b.Cols[i].Present(item.Row)) { key[2 * i] = 1; key[2 * i + 1] = KeyCode(b.Cols[i], item.Row); }
+                        ref var change = ref CollectionsMarshal.GetValueRefOrAddDefault(net, key, out _);
+                        change.Item = item;
+                        change.Weight += b.Weight(item.Row);
+                    }
+                    var weights = new long[b.N];
+                    foreach (var (item, weight) in net.Values) weights[item.Row] = checked((long)weight);
+                    b = b.WithColumns(b.Layout, b.Cols);
+                    b.W = weights;
+                    rows = net.Values.Where(x => x.Weight != 0).OrderBy(x => x.Weight > 0).Select(x => x.Item).ToArray();
+                }
+            }
+            if (rowSets.Length > 0)
+                foreach (var item in rows)
+                {
+                    if (!item.Table.WideRows && b.Weight(item.Row) is >= int.MinValue and <= int.MaxValue) continue;
+                    var pending = new Dictionary<Table, Dictionary<long[], long>>();
+                    foreach (var (table, slot, row) in rows)
+                        Accumulate(table, slot, row, b.Weight(row), pending);
+                    break;
+                }
+            for (var a = 0; a < aggs.Length; a++)
+            {
+                var agg = aggs[a];
+                if (agg.Kind is not (AggKind.Distinct or AggKind.ExtL or AggKind.PctL or AggKind.ExtD or AggKind.PctD or AggKind.Mean)) continue;
+                var col = valueCols[a]!;
+                var weights = new Dictionary<(KeyTable, int, long), long>();
+                foreach (var (table, slot, row) in rows)
+                {
+                    if (!col.Present(row)) continue;
+                    var value = agg.Kind == AggKind.Mean ? 0 : KeyCode(col, row);
+                    var key = (table, slot, value);
+                    if (!weights.TryGetValue(key, out var prior))
+                        prior = agg.Kind switch
+                        {
+                            AggKind.Mean => table.L(slot, agg.Index2),
+                            AggKind.ExtD or AggKind.PctD => table.DecimalMultiplicity(slot, agg.Index, col.IsDec ? col.D[row] : col.L[row]),
+                            _ => table.Multiplicity(slot, agg.Index, value)
+                        };
+                    weights[key] = checked(prior + b.Weight(row));
+                }
+            }
+            for (; count < rows.Length; count++)
+            {
+                var (table, slot, row) = rows[count];
+                table.AddCnt(slot, b.Weight(row));
+            }
+        }
+        catch (OverflowException)
+        {
+            while (--count >= 0)
+            {
+                var (table, slot, row) = rows[count];
+                table.UndoCnt(slot, b.Weight(row));
+            }
+            foreach (var (table, slot) in touched.ToArray().Select(r => (r.Table, r.Slot)).Distinct())
+            {
+                table.ClearTouched();
+                table.ReleaseIfDead(slot);
+            }
+            throw;
+        }
+        foreach (var (table, slot, row) in rows)
+        {
+            Accumulate(table, slot, row, b.Weight(row));
+            lineage?.Member(Name, table.KeyAt(slot), b, row, b.Weight(row));
+        }
+    }
+
+    void Accumulate(KeyTable t, int slot, int row, long w, Dictionary<Table, Dictionary<long[], long>>? pending = null)
+    {
         for (var a = 0; a < aggs.Length; a++)
         {
             var s = aggs[a];
+            if (pending is not null && s.Kind != AggKind.Last) continue;
             switch (s.Kind)
             {
                 case AggKind.SumL: { var c = valueCols[a]!; if (c.P is null || c.P[row]) t.AddSum(slot, s.Index, (Int128)w * c.L[row]); break; }
@@ -755,7 +890,7 @@ abstract class AggregatingOp : PhysOp
                             if (mc.P is not null && !mc.P[row]) continue;
                             values[m] = mc.IsDec ? mc.D[row] : mc.L[row]; has |= 1L << m;
                         }
-                        t.AddRow(slot, s.RowSet, o.IsDec ? o.D[row] : o.L[row], values, has, w);
+                        t.AddRow(slot, s.RowSet, o.IsDec ? o.D[row] : o.L[row], values, has, w, pending);
                         break;
                     }
                 case AggKind.Distinct:
@@ -768,7 +903,6 @@ abstract class AggregatingOp : PhysOp
                     }
             }
         }
-        _ = b;
     }
 
     protected long AggL(KeyTable t, int slot, int a) => aggs[a].Kind switch
@@ -863,17 +997,23 @@ sealed class GroupOp : AggregatingOp
         var b = In(inputs, "in"); if (b is null || b.Rows == 0) return null;
         Evaluate(b);
         var bb = EmptyOutput();
-        for (var k = 0; k < b.Rows; k++)
+        var rows = ArrayPool<GroupRow>.Shared.Rent(b.Rows);
+        try
         {
-            var row = b.RowAt(k);
-            var ok = true;
-            for (var i = 0; i < keyCols.Length; i++) { if (keyCols[i].P is not null && !keyCols[i].P![row]) { ok = false; break; } keyBuf[i] = KeyCode(keyCols[i], row); }
-            if (!ok) continue;
-            var slot = table.FindOrAdd(keyBuf.AsSpan(0, keyCols.Length));
-            if (table.Touch(slot) && table.Cnt(slot) > 0) WriteRow(bb, table, slot, -1, null, null, -1, -1);       // a key emitted what it had at the end of the last step: a row iff its count was positive
-            Accumulate(table, slot, b, valueCols, row, b.Weight(row));
-            if (members.Length > 0) cx.Out.Lineage.Member(Name, keyBuf.AsSpan(0, keyCols.Length), b, row, b.Weight(row));
+            var n = 0;
+            for (var k = 0; k < b.Rows; k++)
+            {
+                var row = b.RowAt(k);
+                var ok = true;
+                for (var i = 0; i < keyCols.Length; i++) { if (!keyCols[i].Present(row)) { ok = false; break; } keyBuf[i] = KeyCode(keyCols[i], row); }
+                if (!ok) continue;
+                var slot = table.FindOrAdd(keyBuf.AsSpan(0, keyCols.Length));
+                if (table.Touch(slot) && table.Cnt(slot) > 0) WriteRow(bb, table, slot, -1, null, null, -1, -1);
+                rows[n++] = (table, slot, row);
+            }
+            Accumulate(b, rows.AsSpan(0, n), members.Length == 0 ? null : cx.Out.Lineage);
         }
+        finally { ArrayPool<GroupRow>.Shared.Return(rows, clearArray: true); }
         foreach (var slot in table.TouchedList) if (table.Cnt(slot) > 0) WriteRow(bb, table, slot, 1, null, null, -1, -1);
         foreach (var slot in table.TouchedList) table.ReleaseIfDead(slot);       // groups whose rows all went give their rows back
         table.ClearTouched();
@@ -884,9 +1024,15 @@ sealed class GroupOp : AggregatingOp
 /// <summary>Group over a Window whose key includes windowStart: windows close when the logical frontier passes windowEnd (research 03 section 10.1). Closed windows emit once; a late row revises its closed window.</summary>
 sealed class WindowedGroupOp : AggregatingOp
 {
-    sealed class W(KeyTable t, long end) { public KeyTable Table = t; public long End = end; public bool Closed; }
+    sealed class W(KeyTable t, long end)
+    {
+        public KeyTable? Table = t;
+        public byte[]? Saved;
+        public long End = end;
+        public bool Closed;
+    }
     readonly SortedDictionary<long, W> windows = [];
-    readonly long width, lateness; readonly int wsKey, outWs;
+    readonly long width, retention; readonly int wsKey, outWs;
     readonly int[] keyOutNoWs;
     long frontier = long.MinValue;
     readonly int nKeys;
@@ -895,17 +1041,22 @@ sealed class WindowedGroupOp : AggregatingOp
     /// <summary>Read by folds only: a window is given from the first row accepted for it, not from its end, so a fold reads it before the advance that drops it (#172 D2).</summary>
     readonly bool open;
 
-    public WindowedGroupOp(TGroup t, long width, long lateness, Layout inLayout, OpContext cx, bool withCompanions = false, bool open = false)
+    public WindowedGroupOp(TGroup t, long width, long retention, Layout inLayout, OpContext cx, bool withCompanions = false, bool open = false)
         : base(t, t.Keys.Where(k => !(k.Name == "windowStart")).ToList(), t.Aggs, inLayout, cx, [.. t.Keys.Where(k => k.Name != "windowStart").Select(k => k.Name)], withCompanions)
     {
-        this.width = width; this.lateness = lateness; name = t.Name; this.open = open;
+        this.width = width; this.retention = retention; name = t.Name; this.open = open;
         nKeys = keyExprs.Length;
         wsKey = inLayout.Index("windowStart");
         outWs = OutLayout.Index("windowStart");
         keyOutNoWs = [];
     }
 
-    KeyTable NewTable() => NewKeyTable(nKeys);
+    KeyTable NewTable(byte[]? saved = null)
+    {
+        var table = NewKeyTable(nKeys);
+        if (saved is not null) StateSnapshot.Load(saved, table);
+        return table;
+    }
     /// <summary>A loop, not a lambda: a lambda over the current window would make its closure on every call.</summary>
     bool Revising(W win) { foreach (var r in revised) if (r.Win == win) return true; return false; }
 
@@ -916,39 +1067,57 @@ sealed class WindowedGroupOp : AggregatingOp
         if (b is not null && b.Rows > 0)
         {
             Evaluate(b);
-            var wsCol = b.Cols[wsKey].L;
-            W? cur = null; long curWs = long.MinValue;
-            for (var k = 0; k < b.Rows; k++)
+            var rows = ArrayPool<GroupRow>.Shared.Rent(b.Rows);
+            try
             {
-                var row = b.RowAt(k);
-                var ws = wsCol[row];
-                if (cur is null || ws != curWs)
+                var count = 0;
+                var wsCol = b.Cols[wsKey].L;
+                W? cur = null; long curWs = long.MinValue;
+                for (var k = 0; k < b.Rows; k++)
                 {
-                    if (!windows.TryGetValue(ws, out cur))
+                    var row = b.RowAt(k);
+                    var ws = wsCol[row];
+                    if (cur is null || ws != curWs)
                     {
-                        // beyond the allowed lateness the window's state is gone: a row for it is dropped, never a new window that would replace what was emitted
-                        if (OpContext.PastRevision(ws + width, frontier, lateness)) { cx.LateDropped++; cur = null; curWs = long.MinValue; continue; }
-                        cur = new W(NewTable(), ws + width); windows[ws] = cur; if (cur.End <= frontier) cur.Closed = true;
+                        if (!windows.TryGetValue(ws, out cur))
+                        {
+                            var end = checked(ws + width);
+                            if (OpContext.PastRevision(end, frontier, retention))
+                            {
+                                (ep.MissingHistory ??= []).Add(ws);
+                                continue;
+                            }
+                            cur = new W(NewTable(), end) { Closed = end <= frontier };
+                            windows[ws] = cur;
+                        }
+                        else if (cur.Saved is { } saved)
+                        {
+                            cur.Table = NewTable(saved);
+                            cur.Saved = null;
+                        }
+                        curWs = ws;
                     }
-                    curWs = ws;
+                    var ok = true;
+                    for (var i = 0; i < nKeys; i++) { if (keyCols[i].P is not null && !keyCols[i].P![row]) { ok = false; break; } keyBuf[i] = KeyCode(keyCols[i], row); }
+                    if (!ok) continue;
+                    var slot = cur.Table!.FindOrAdd(keyBuf.AsSpan(0, nKeys));
+                    if (cur.Closed || open)
+                    {
+                        // a revision of a closed window: what the key emitted is retracted before the row changes it; a key of a closed window has emitted a row iff its count is positive
+                        if (cur.Table.Touch(slot) && cur.Table.Cnt(slot) > 0) WriteRow(bb, cur.Table, slot, -1, ws, ws + width, outWs, OutLayout.Has("windowEnd") ? OutLayout.Index("windowEnd") : -1);
+                        if (!Revising(cur)) revised.Add((cur, ws));
+                    }
+                    rows[count++] = (cur.Table, slot, row);
                 }
-                var ok = true;
-                for (var i = 0; i < nKeys; i++) { if (keyCols[i].P is not null && !keyCols[i].P![row]) { ok = false; break; } keyBuf[i] = KeyCode(keyCols[i], row); }
-                if (!ok) continue;
-                var slot = cur.Table.FindOrAdd(keyBuf.AsSpan(0, nKeys));
-                if (cur.Closed || open)
-                {
-                    // a revision of a closed window: what the key emitted is retracted before the row changes it; a key of a closed window has emitted a row iff its count is positive
-                    if (cur.Table.Touch(slot) && cur.Table.Cnt(slot) > 0) WriteRow(bb, cur.Table, slot, -1, ws, ws + width, outWs, OutLayout.Has("windowEnd") ? OutLayout.Index("windowEnd") : -1);
-                    if (!Revising(cur)) revised.Add((cur, ws));
-                }
-                Accumulate(cur.Table, slot, b, valueCols, row, b.Weight(row));
+                Accumulate(b, rows.AsSpan(0, count));
             }
+            catch (OverflowException) { revised.Clear(); throw; }
+            finally { ArrayPool<GroupRow>.Shared.Return(rows, clearArray: true); }
         }
         // revisions of closed windows: insert the new aggregate
         foreach (var (win, ws) in revised)
         {
-            var t = win.Table;
+            var t = win.Table!;
             foreach (var slot in t.TouchedList) if (t.Cnt(slot) > 0) WriteRow(bb, t, slot, 1, ws, ws + width, outWs, -1);
             t.ClearTouched();
         }
@@ -959,17 +1128,23 @@ sealed class WindowedGroupOp : AggregatingOp
             foreach (var (ws, win) in windows)
             {
                 if (win.End > frontier) break;
-                if (win.Closed) continue;
+                var wasVisible = win.Closed || open;
+                var visible = !OpContext.PastRevision(win.End, frontier, retention);
+                if (wasVisible != visible)
+                {
+                    var table = win.Table ?? NewTable(win.Saved);
+                    foreach (var slot in table.Slots())
+                        if (table.Cnt(slot) > 0) WriteRow(bb, table, slot, visible ? 1 : -1, ws, win.End, outWs, -1);
+                }
+                if (win.Closed && visible && win.Table is { } closed)
+                {
+                    win.Saved = StateSnapshot.Save(closed);
+                    win.Table = null;
+                }
                 win.Closed = true;
-                if (open) continue;
-                var t = win.Table;
-                foreach (var slot in t.Slots())
-                    if (t.Cnt(slot) > 0) WriteRow(bb, t, slot, 1, ws, ws + width, outWs, -1);
             }
-            foreach (var ws in windows.Where(w => OpContext.PastRevision(w.Value.End, frontier, lateness)).Select(w => w.Key).ToList())
-            {
-                windows.Remove(ws);
-            }
+            while (windows.Count > 0 && windows.First() is var first && OpContext.PastRevision(first.Value.End, frontier, retention))
+                windows.Remove(first.Key);
         }
         return bb.Build();
     }
@@ -996,12 +1171,6 @@ sealed class RollupOp : AggregatingOp
 
     string Member(Batch b, int row) => string.Join(',', memberCols.Select(c => !b.Cols[c].Present(row) ? "" : b.Cols[c].IsDec ? "d" + decimals.Code(b.Cols[c].D[row]) : b.Cols[c].L[row].ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
-    static void Count(SortedDictionary<long, long> counts, long window, long weight)
-    {
-        var n = counts.GetValueOrDefault(window) + weight;
-        if (n == 0) counts.Remove(window); else counts[window] = n;
-    }
-
     void WriteMarker(BatchBuilder bb, Silence s, long ws, long weight)
     {
         var row = bb.Add(weight); var bt = bb.Batch;
@@ -1016,36 +1185,60 @@ sealed class RollupOp : AggregatingOp
     public override Batch? Run(OpContext cx, Epoch ep, IReadOnlyDictionary<string, Batch?> inputs)
     {
         var b = In(inputs, "in"); if (b is null || b.Rows == 0) return null;
-        var quiet = silence is null ? null : new List<Silence>();
+        var quiet = silence is null ? null : new Dictionary<string, Silence>();
+        var members = silence is null ? null : new Dictionary<(Silence, string), (long Normal, long Marked)>();
+        var markers = silence is null ? null : new Dictionary<(Silence, long), long>();
         Evaluate(b);
         var wsCol = b.Cols[inWs].L;
         var n = keyCols.Length;
         var bb = EmptyOutput();
-        for (var k = 0; k < b.Rows; k++)
+        var rows = ArrayPool<GroupRow>.Shared.Rent(b.Rows);
+        try
         {
-            var row = b.RowAt(k);
-            var ok = true;
-            for (var i = 0; i < n; i++) { if (keyCols[i].P is not null && !keyCols[i].P![row]) { ok = false; break; } keyBuf[i] = KeyCode(keyCols[i], row); }
-            if (!ok) continue;
-            keyBuf[n] = wsCol[row];
-            Silence? s = null;
-            if (silence is not null)
+            var count = 0;
+            for (var k = 0; k < b.Rows; k++)
             {
-                var id = string.Join(',', keyBuf[..n]);
-                if (!silence.TryGetValue(id, out s)) silence[id] = s = new Silence { Key = keyBuf[..n] };
-                quiet!.Add(s);
-                var member = Member(b, row); var marked = b.Cols[inNoData].L[row] != 0;
-                var had = s.Members.GetValueOrDefault(member);
-                var has = marked ? (had.Normal, had.Marked + b.Weight(row)) : (had.Normal + b.Weight(row), had.Marked);
-                if (has == (0, 0)) s.Members.Remove(member); else s.Members[member] = has;
-                if (marked) { Count(s.Markers, wsCol[row], b.Weight(row)); continue; }       // the record of a member in no data is not aggregated
+                var row = b.RowAt(k);
+                var ok = true;
+                for (var i = 0; i < n; i++) { if (!keyCols[i].Present(row)) { ok = false; break; } keyBuf[i] = KeyCode(keyCols[i], row); }
+                if (!ok) continue;
+                keyBuf[n] = wsCol[row];
+                if (silence is not null)
+                {
+                    var id = string.Join(',', keyBuf[..n]);
+                    if (!quiet!.TryGetValue(id, out var s)) quiet[id] = s = silence.GetValueOrDefault(id) ?? new Silence { Key = keyBuf[..n] };
+                    var member = Member(b, row); var marked = b.Cols[inNoData].L[row] != 0;
+                    if (!members!.TryGetValue((s, member), out var had)) had = s.Members.GetValueOrDefault(member);
+                    members[(s, member)] = marked ? (had.Normal, checked(had.Marked + b.Weight(row))) : (checked(had.Normal + b.Weight(row)), had.Marked);
+                    if (marked)
+                    {
+                        var ws = wsCol[row];
+                        if (!markers!.TryGetValue((s, ws), out var prior)) prior = s.Markers.GetValueOrDefault(ws);
+                        markers[(s, ws)] = checked(prior + b.Weight(row));
+                        continue;
+                    }
+                }
+                Retract(bb, table.FindOrAdd(keyBuf.AsSpan(0, n + 1)), n, out var slot);
+                rows[count++] = (table, slot, row);
             }
-            Retract(bb, table.FindOrAdd(keyBuf.AsSpan(0, n + 1)), n, out var slot);
-            Accumulate(table, slot, b, valueCols, row, b.Weight(row));
+            Accumulate(b, rows.AsSpan(0, count));
         }
+        catch (OverflowException)
+        {
+            foreach (var slot in table.TouchedList) table.ReleaseIfDead(slot);
+            table.ClearTouched();
+            throw;
+        }
+        finally { ArrayPool<GroupRow>.Shared.Return(rows, clearArray: true); }
         if (quiet is not null)
-            foreach (var s in quiet.Distinct())
+        {
+            foreach (var ((s, member), weight) in members!)
+                if (weight == (0, 0)) s.Members.Remove(member); else s.Members[member] = weight;
+            foreach (var ((s, ws), weight) in markers!)
+                if (weight == 0) s.Markers.Remove(ws); else s.Markers[ws] = weight;
+            foreach (var (id, s) in quiet)
             {
+                silence![id] = s;
                 var marked = s.Markers.Where(m => m.Value > 0).Select(m => (long?)m.Key).LastOrDefault();
                 var reporting = s.Members.Values.Any(m => m.Normal > 0 && m.Marked <= 0);       // a member with rows that is not in no data
                 var want = marked is not null && !reporting ? marked : null;
@@ -1057,8 +1250,9 @@ sealed class RollupOp : AggregatingOp
                     if (want is { } now) WriteMarker(bb, s, now, 1);
                     s.Emitted = want;
                 }
-                if (s.Markers.Count == 0 && s.Members.Count == 0 && s.Emitted is null) silence!.Remove(string.Join(',', s.Key));
+                if (s.Markers.Count == 0 && s.Members.Count == 0 && s.Emitted is null) silence.Remove(id);
             }
+        }
         foreach (var slot in table.TouchedList)
         {
             var ws = table.KeyAt(slot)[n];
@@ -1090,15 +1284,9 @@ sealed class RollupOp : AggregatingOp
 /// closed: a key's first window that is not silent and has a policy, and every window whose shown state differs from the one before. The policy of a window
 /// is the present policy row (told apart as a whole row) of greatest `since` below its close, `since` being its stamp (Def. 6.6): the clock it entered at, 0 before
 /// the clock first moves, kept while the row is present at every clock end. A step that moves the clock has its changes at the new clock.
-/// The fold has a look-back (Def. 6.7): window `ws` leaves it at `ws + lookback`, the window of a Series when the Series drops it and never before it closes,
-/// that of a Window at its close (#172 D1). At the advance that drops windows, a key is stepped through them with what the fold read before this step, their
-/// transitions stay in the output and are no longer held, the state after them is the key's seed, and no row of them is read again. A windowed Group read by
-/// folds only gives a window from its first row on (#172 D2). At a step that moves the clock, a key with no policy row and no window row in the look-back has
-/// the seed none (#180), and once it holds no row it is forgotten.
-/// Within the look-back the fold is a function of its present rows (D6): a row added or withdrawn at a closed window, or a policy row withdrawn, changes the key's
-/// transitions from that window on (Prop. 6.7 (2)), and the operator retracts and writes only the rows that differ. Per key it keeps its seed, its policy rows, the
-/// observations of its windows in the look-back, its states where they change and the transitions it wrote there. A key whose state a silent window leaves as it
-/// is has reached its `rest` and is stepped again at its next observed window or the next window a policy row enters.</summary>
+/// The fold retains the observations, policies, state changes and transitions for each key. A change to a closed window
+/// causes a new calculation from that window. When an input expires, start again at the first retained observation
+/// that has an applicable policy. Ignore earlier decisions. A policy can still apply if its start precedes retention.</summary>
 sealed class FoldOp : PhysOp
 {
     /// <summary>One value of a column: its number or code, or absent.</summary>
@@ -1171,14 +1359,14 @@ sealed class FoldOp : PhysOp
     /// it has two or more; an aggregate with no value in place has no others.</summary>
     record struct Seen(Cell Value, long N);
 
-    /// <summary>A key's mode in the fold. Between steps a key is Inactive (seed none and no n_k: it waits for a window that starts it), Moving (its last window
+    /// <summary>A key's mode in the fold. Between steps a key is Inactive (it waits for a window that starts it), Moving (its last window
     /// changed its state: it is due at the close of the next window), Resting (a silent window left its state as it is: it is due at its next event) or Stopped
     /// (resting since `next` kept changing its state over `MaxQuiet` silent windows). Within a step a key that a change reached at a closed window, or whose close
     /// came, is Dirty: it is stepped from `From`, or from the window after `At` when that is earlier. `At` is the newest window stepped. Where a key is
     /// scheduled is a function of its mode (`DueWindow`).</summary>
     enum Phase { Inactive, Moving, Resting, Stopped, Dirty }
     /// <summary>What happens to a key: a change reaches closed window `ws`; its close comes; a job ends at window `ws` moving, at rest or stopped; no window
-    /// starts it up to `ws`; the look-back drops windows up to `ws`; it has the seed none.</summary>
+    /// starts it up to `ws`; the look-back drops windows up to `ws`; it has no initial window.</summary>
     enum Event { Changed, Due, Moved, Rested, Stopped, Unstarted, Dropped, Emptied }
     readonly record struct Mode(Phase Phase, long At, long From)
     {
@@ -1206,12 +1394,9 @@ sealed class FoldOp : PhysOp
         /// <summary>The windows in the look-back with a row or a value (`Seen`), and how many of them have a positive weight.</summary>
         public readonly ByWindow<Seen> Obs = new(1 + aggs);
         public int Present;
+        public string? Issue;
         /// <summary>Per window and observe aggregate with two or more values, the ones not in place.</summary>
         public Dictionary<(long Ws, int Agg), Dictionary<Cell, long>>? Spill;
-        /// <summary>The state after the dropped windows (Def. 6.7), null for none.</summary>
-        public Cell[]? Seed;
-        /// <summary>With the seed none, the window that started the key (n_k), null while none did; the states σ_n there and at every window where the state
-        /// changes, up to `Mode.At`.</summary>
         public long? Start; public readonly ByWindow<Cell[]> Trace = new(1);
         /// <summary>The transitions written, by window.</summary>
         public readonly ByWindow<Cell[]> Out = new(1);
@@ -1358,7 +1543,6 @@ sealed class FoldOp : PhysOp
     long DueWindow(KeyState st) => st.Mode.Phase switch
     {
         Phase.Dirty => long.MaxValue,
-        Phase.Inactive when !st.Policies.Any(p => p.Count > 0) => long.MaxValue,
         Phase.Moving => After(st.Mode.At),
         _ => NextEvent(st, st.Mode.At),
     };
@@ -1412,11 +1596,10 @@ sealed class FoldOp : PhysOp
                 var p = st.Policies.Find(x => x.Whole.AsSpan().SequenceEqual(whole));
                 if (p is null)
                 {
-                    if (w <= 0) continue;
                     st.Policies.Add(p = new Policy(whole, [.. polZeta.Select(i => whole[i])], frontier == long.MinValue ? 0 : frontier));        // stamped with the clock after this step's advance, 0 before the clock first moves
                 }
                 changed.TryAdd(p, (st, p.Count > 0));
-                p.Count += w;
+                p.Count = checked(p.Count + w);
                 if (p.Count <= 0) { left.Add(st); suspects.Add(st); }
             }
             // a row that leaves or comes back changes the key from the first window it is in force at; one that leaves and comes back in the step changes nothing
@@ -1458,7 +1641,7 @@ sealed class FoldOp : PhysOp
             if (i < 0) st.Obs.Insert(i = ~i, ws);
             var win = st.Obs.At(i);
             var was = win[0].N > 0;
-            win[0].N += w;
+            win[0].N = checked(win[0].N + w);
             for (var a = 0; a < oc.Length; a++)
                 if (Cell.Of(oc[a], row) is { P: true } v) See(st, ws, a, ref win[1 + a], v, w);
             if (was != win[0].N > 0) st.Present += was ? -1 : 1;
@@ -1478,7 +1661,7 @@ sealed class FoldOp : PhysOp
         if (at.N == 0) { at = new(v, w); return; }
         if (at.Value == v)
         {
-            at.N += w;
+            at.N = checked(at.N + w);
             if (at.N == 0 && st.Spill is { } sp && sp.Remove((ws, agg), out var rest))         // another value takes its place
             {
                 var (nv, nn) = rest.First(); rest.Remove(nv);
@@ -1489,7 +1672,7 @@ sealed class FoldOp : PhysOp
             return;
         }
         var others = (st.Spill ??= []).TryGetValue((ws, agg), out var o) ? o : st.Spill[(ws, agg)] = [];
-        var n = others.GetValueOrDefault(v) + w;
+        var n = checked(others.GetValueOrDefault(v) + w);
         if (n != 0) others[v] = n;
         else if (others.Remove(v) && others.Count == 0 && st.Spill.Remove((ws, agg)) && st.Spill.Count == 0) st.Spill = null;
     }
@@ -1516,23 +1699,57 @@ sealed class FoldOp : PhysOp
         static bool Less(Cell a, Cell b) => a.D != b.D ? a.D < b.D : a.L < b.L;
     }
 
-    /// <summary>The job of a key that changed or is due: from the first window a change reached, else from the window after the newest stepped one, up to
-    /// `last`; from its seed, or with the seed none from n_k afresh when the change reached n_k or the key is not active. Null when there is nothing to step.</summary>
-    Job? JobOf(KeyState st, long last)
+    bool Blocked(KeyState st, OpContext cx, long last, out long? start)
     {
+        var enters = long.MaxValue;
+        foreach (var p in st.Policies) if (p.Count > 0) enters = Math.Min(enters, Enters(p.Since));
+        start = null;
+        for (var i = 0; i < st.Obs.Count && st.Obs.Key(i) <= last && st.Present > 0; i++)
+        {
+            if (st.Obs.At(i)[0].N <= 0) continue;
+            start ??= st.Obs.Key(i);
+            if (st.Obs.Key(i) >= enters) { start = st.Obs.Key(i); break; }
+        }
+        for (var ws = start ?? long.MaxValue; ws <= last; ws = NextPolicy(st, ws))
+        {
+            if (InForce(st, ws) is not null) continue;
+            var since = st.Policies.Where(p => p.Count > 0 && p.Since < Close(ws)).Select(p => (long?)p.Since).Max();
+            string? Text(Cell v, Ty type) => !v.P ? null : type.Tag == Tag.Decimal ? Norm.Decimal(v.D) : Norm.Text(Codec.ToValue(v.L, type, cx.It));
+            var key = Name + System.Text.Json.JsonSerializer.Serialize(t.Keys.Select((k, j) => Text(st.Key[j], k.Value.Type.Ty)));
+            var alternatives = st.Policies.Where(p => p.Count > 0 && p.Since == since)
+                .Select(p => System.Text.Json.JsonSerializer.Serialize(t.Policy.Select((c, j) => (c.Name, Value: Text(p.Zeta[j], c.T.Ty))).ToDictionary()))
+                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+            st.Issue = "policy " + key;
+            cx.Out.PolicyIssue(st.Issue, new(since is null ? "missingPolicy" : "policy", key, null, ws, alternatives));
+            return true;
+        }
+        if (st.Issue is { } issue) { cx.Out.PolicyIssue(issue, null); st.Issue = null; }
+        return false;
+    }
+
+    /// <summary>Evaluate a key from the first affected window through the last closed window. A key without an applicable policy has no result.</summary>
+    Job? JobOf(KeyState st, long last, OpContext cx)
+    {
+        if (Blocked(st, cx, last, out var start))
+        {
+            st.Start = null;
+            st.Trace.Cut(0);
+            st.Mode = Mode.Next(st.Mode, Event.Unstarted, last);
+            return null;
+        }
         var from = Math.Max(Math.Min(st.Mode.From, After(st.Mode.At)), first);
-        if (st.Seed is not null || st.Start is { } nk && from > nk)
+        if (st.Start is { } nk && nk == start && from > nk)
         {
             st.Trace.Cut(st.Trace.From(from));
-            var before = st.Trace.Count > 0 ? st.Trace[st.Trace.Count - 1] : st.Seed;
+            var before = st.Trace[st.Trace.Count - 1];
             return new Job(st, from, from, last, before);
         }
         st.Start = null; st.Trace.Cut(0);
-        // n_k: the first window that is not silent with a policy in force, at or after the first window a present policy row enters
-        var enters = long.MaxValue;
-        foreach (var p in st.Policies) if (p.Count > 0) enters = Math.Min(enters, Enters(p.Since));
-        for (var i = st.Obs.From(enters); i < st.Obs.Count && st.Obs.Key(i) <= last; i++)
-            if (st.Obs.At(i)[0].N > 0 && InForce(st, st.Obs.Key(i)) is not null) { st.Start = st.Obs.Key(i); return new Job(st, long.MinValue, st.Obs.Key(i), last, null); }
+        if (start is { } initial)
+        {
+            st.Start = initial;
+            return new Job(st, long.MinValue, initial, last, null);
+        }
         st.Mode = Mode.Next(st.Mode, Event.Unstarted, last);
         return null;
     }
@@ -1543,7 +1760,7 @@ sealed class FoldOp : PhysOp
     {
         var jobs = new List<Job>();
         foreach (var st in pending)
-            if (JobOf(st, last) is { } job) jobs.Add(job);
+            if (JobOf(st, last, cx) is { } job) jobs.Add(job);
             else { Retract(st, long.MinValue, [], bb); Schedule(st); Hold(st); }
         var round = new List<Job>();
         while (jobs.Count > 0)
@@ -1551,14 +1768,8 @@ sealed class FoldOp : PhysOp
             round.Clear();
             foreach (var job in jobs)
             {
-                // with no policy in force the state stays up to the next window a policy row enters, which needs no evaluation
-                while (job.N <= job.Last && job.State is not null && (job.Zeta = InForce(job.St, job.N)) is null)
-                {
-                    steps++; job.Quiet = 0; job.Then = Event.Rested;
-                    job.N = Math.Min(NextPolicy(job.St, job.N), After(job.Last));
-                }
                 if (job.N > job.Last) { Finish(job, bb); continue; }
-                job.Zeta ??= InForce(job.St, job.N);
+                job.Zeta = InForce(job.St, job.N) ?? throw new InvalidOperationException("The fold has no applicable policy.");
                 job.Obs = Observed(job.St, job.N, out job.Silent);
                 round.Add(job);
             }
@@ -1601,19 +1812,12 @@ sealed class FoldOp : PhysOp
         }
     }
 
-    /// <summary>Def. 6.7 at an advance that moves the first window of the look-back to `to`: the keys are stepped through the windows below it with what the
-    /// fold read before this step, the transitions of those windows stay in the output and are no longer held, the state after them is the key's seed, and their
-    /// observations are forgotten.</summary>
     void Drop(BatchBuilder bb, OpContext cx, long to)
     {
-        var last = OpContext.Clamp((Int128)to - hop);
-        while (due.Count > 0 && due.Min.Close <= Close(last)) Due();
-        if (pending.Count > 0) Step(bb, cx, last);
-        pending.Clear();
+        first = to;
         while (held.Count > 0 && held.Min.Ws < to)
         {
             var st = byId[held.Min.Id]!;
-            if (st.Trace.From(to) is var n and > 0) { st.Seed = st.Trace[n - 1]; st.Trace.Drop(n); st.Start = null; }
             var o = st.Obs.From(to);
             for (var i = 0; i < o; i++)
             {
@@ -1621,28 +1825,29 @@ sealed class FoldOp : PhysOp
                 if (st.Spill is { } sp) { for (var a = 0; a < observed.Length; a++) sp.Remove((st.Obs.Key(i), a)); if (sp.Count == 0) st.Spill = null; }
             }
             st.Obs.Drop(o);
-            st.Out.Drop(st.Out.From(to));
-            st.Mode = Mode.Next(st.Mode, Event.Dropped, last);
+            st.Start = null;
+            st.Trace.Cut(0);
+            Retract(st, long.MinValue, [], bb);
+            if (st.Issue is not null) Blocked(st, cx, LastClosed() ?? long.MinValue, out _);
+            st.Mode = Mode.Next(st.Mode, Event.Dropped, OpContext.Clamp((Int128)to - hop));
             suspects.Add(st);
             Hold(st);
+            Touch(st, to);
         }
-        first = to;
     }
 
-    /// <summary>Def. 6.7: at a step that moves the clock, a key with no policy row and no window row in the look-back has the seed none; while the clock
-    /// stands a key keeps its seed, so how the rows between two moves of the clock are cut does not change it (#180). A key that holds no row is forgotten.</summary>
     void Forget(BatchBuilder bb, bool advanced)
     {
         suspects.RemoveWhere(st =>
         {
-            if (advanced && st.Present == 0 && !st.Policies.Any(p => p.Count > 0) && (st.Seed is not null || st.Start is not null))
+            if (advanced && st.Present == 0 && !st.Policies.Any(p => p.Count > 0) && st.Start is not null)
             {
-                st.Seed = null; st.Start = null; st.Trace.Cut(0);
+                st.Start = null; st.Trace.Cut(0);
                 st.Mode = Mode.Next(st.Mode, Event.Emptied, 0);
                 Retract(st, long.MinValue, [], bb);
                 Schedule(st); Hold(st);
             }
-            if (st.Policies.Count > 0 || st.Obs.Count > 0 || st.Seed is not null || st.Start is not null || st.Out.Count > 0) return advanced;
+            if (st.Policies.Count > 0 || st.Obs.Count > 0 || st.Start is not null || st.Out.Count > 0) return advanced;
             if (st.Due != long.MaxValue) due.Remove((st.Due, st.Id));
             if (st.HeldAt != long.MaxValue) held.Remove((st.HeldAt, st.Id));
             states.Remove(st.Key); byId[st.Id] = null; free.Push(st.Id);
@@ -1757,6 +1962,7 @@ static class DecimalKey
 sealed class DistinctOp : PhysOp
 {
     readonly int n; readonly int[] at; readonly Table counts;
+    bool wideWeights;
     public DistinctOp(TDistinct t, Layout inL) : base(t)
     {
         n = inL.Count; at = new int[n + 1];
@@ -1784,12 +1990,26 @@ sealed class DistinctOp : PhysOp
         // decide per row in order: a row crossing zero is emitted at that moment, so batch-internal cancellation is visible
         var bb = EmptyOutput();
         Span<long> key = stackalloc long[counts.Columns];
+        if (b.Rows > 1 && (wideWeights || b.W is not null && b.W.AsSpan(0, b.N).ContainsAnyExceptInRange((long)int.MinValue, int.MaxValue)))
+        {
+            var pending = new Dictionary<long[], long>(EqualityComparer<long[]>.Create(
+                (a, b) => a.AsSpan().SequenceEqual(b), row => Table.HashOf(row).GetHashCode()));
+            for (var k = 0; k < b.Rows; k++)
+            {
+                var src = b.RowAt(k);
+                Encode(b, src, key);
+                ref var weight = ref CollectionsMarshal.GetValueRefOrAddDefault(pending, key.ToArray(), out var found);
+                if (!found) weight = counts.Weight(counts.Find(key));
+                weight = checked(weight + b.Weight(src));
+            }
+        }
         for (var k = 0; k < b.Rows; k++)
         {
             var src = b.RowAt(k);
             Encode(b, src, key);
-            var before = counts.Weight(counts.Find(key)); var after = before + b.Weight(src);
+            var before = counts.Weight(counts.Find(key)); var after = checked(before + b.Weight(src));
             counts.Add(key, b.Weight(src));
+            if (after is < int.MinValue or > int.MaxValue) wideWeights = true;
             var was = before > 0; var now = after > 0;
             if (was == now) continue;
             var row = bb.Add(now ? 1 : -1);
@@ -1884,7 +2104,7 @@ public sealed class FixpointOp : PhysOp
             var k = KeyOf(nb.Cols[key], row); var n = Get(k);
             var v = nb.Cols[value]; var p = 0;
             if (v.Present(row) && !(valueDec ? decAt.TryGetValue(v.D[row], out p) : codeAt.TryGetValue(v.L[row], out p)) && w > 0) cx.Faults.InvalidParameter++;
-            n.Own[p] += w; aff.Add(k);
+            n.Own[p] = checked(n.Own[p] + w); aff.Add(k);
         }
         for (var r = 0; eb is not null && r < eb.Rows; r++)
         {
@@ -1893,7 +2113,7 @@ public sealed class FixpointOp : PhysOp
             NodeKey f = KeyOf(eb.Cols[from], row), d = KeyOf(eb.Cols[to], row);
             var map = by >= 0 && eb.Cols[by].Present(row) && mapOf.TryGetValue(eb.Cols[by].L[row], out var m) ? m : -1;
             var fn = Get(f); var dn = Get(d);
-            var before = fn.Out.GetValueOrDefault((d, map)); var after = before + w;
+            var before = fn.Out.GetValueOrDefault((d, map)); var after = checked(before + w);
             if (after == 0) fn.Out.Remove((d, map)); else fn.Out[(d, map)] = after;
             if (before <= 0 && after > 0) dn.In[f] = dn.In.GetValueOrDefault(f) + 1;
             else if (before > 0 && after <= 0 && --dn.In[f] == 0) dn.In.Remove(f);
@@ -1939,7 +2159,7 @@ public sealed class FixpointOp : PhysOp
 
 // ---- join ------------------------------------------------------------------------------------------------
 
-/// <summary>Equi-join of two data inputs. Each side keeps its input's rows as a Z-set (`Table`): a row is its join key, every column as its code (a decimal as its number in the graph's `DecimalCodes`) and a bit per absent column, all of it the key of the row, with the multiplicity as its weight; an `Arrangement` by the join key gives the rows a probe matches. The joins of a graph that read one input with keys that are its columns keep its rows once (`JoinInputs`). A step joins a left batch with the right rows before the step, a right batch with the left rows before the step, and the two batches with each other; then the last reader of each input in plan order adds the input's batch. Rows with an absent key component never join and are not kept.</summary>
+/// <summary>Equi-join of two data inputs. Each side keeps its input's rows as a Z-set (`Table`): a row is its join key, every column as its code (a decimal as its number in the graph's `DecimalCodes`) and a bit per absent column, all of it the key of the row, with the multiplicity as its weight; an `Arrangement` by the join key gives the rows a probe matches. The joins of a graph that read one input with keys that are its columns keep its rows once (`JoinInputs`). A step joins a left batch with the right rows before the step, a right batch with the left rows before the step, and the two batches with each other; the last reader of each input stores the batch after all operators succeed. Rows with an absent key component never join and are not kept.</summary>
 sealed class JoinOp : PhysOp
 {
     /// <summary>The rows of one side as a Z-set (`Table`), arranged by the join key. A stored row is the join key's parts that are not a column of the row, then every column, then a bit per absent number in words of 31 bits; a part of the key that is a column is read from that column. A column of codes (a text, an element, a decimal as its number in `DecimalCodes`) takes 4 bytes and is -1 when absent; a number (an integer, an instant, a boolean) takes 8 bytes and its absence is a bit. A side whose key parts are all columns stores just the input's rows, and the table is the input's, shared with the other joins of the graph that read it.</summary>
@@ -1955,7 +2175,7 @@ sealed class JoinOp : PhysOp
         public readonly int ColsAt, BitsAt;
         public readonly Table Rows; public readonly Arrangement ByKey;
         /// <summary>This side adds its input's batch to `Rows`: it is the last reader of the table in plan order.</summary>
-        public bool Adds;
+        public bool Adds, WideWeights;
         /// <summary>The key of the batch in hand, evaluated once per call.</summary>
         public readonly Column[] KeyCols;
         public Side(Layout layout, VExpr[] keys, bool[] keyDec, int[] keyField, bool[] keyCode, Src input, JoinInputs inputs)
@@ -2052,18 +2272,37 @@ sealed class JoinOp : PhysOp
         }
     }
 
+    void CheckWeights(Batch b, Side side)
+    {
+        if (!side.Adds || !side.WideWeights && (b.W is null || !b.W.AsSpan(0, b.N).ContainsAnyExceptInRange((long)int.MinValue, int.MaxValue))) return;
+        var pending = new Dictionary<long[], long>(EqualityComparer<long[]>.Create(
+            (a, b) => a.AsSpan().SequenceEqual(b), row => Table.HashOf(row).GetHashCode()));
+        Span<long> key = stackalloc long[side.Keys.Length];
+        for (var k = 0; k < b.Rows; k++)
+        {
+            var row = b.RowAt(k);
+            if (!Key(side, row, key)) continue;
+            var stored = new long[side.Rows.Columns];
+            Encode(side, b, row, key, stored);
+            ref var count = ref CollectionsMarshal.GetValueRefOrAddDefault(pending, stored, out var found);
+            if (!found) count = side.Rows.Weight(side.Rows.Find(stored));
+            count = checked(count + b.Weight(row));
+        }
+    }
+
     /// <summary>A batch of `self` against the stored rows of `other`, as they were before this step.</summary>
     void Probe(Batch? b, Side self, Side other, bool selfIsLeft, BatchBuilder bb)
     {
         if (b is null || b.Rows == 0) return;
         for (var i = 0; i < self.Keys.Length; i++) self.KeyCols[i] = self.Keys[i].Eval(b);
+        CheckWeights(b, self);
         Span<long> key = stackalloc long[self.Keys.Length];
         for (var k = 0; k < b.Rows; k++)
         {
             var row = b.RowAt(k);
             if (!Key(self, row, key)) continue;
             var w = b.Weight(row);
-            for (var r = other.ByKey.First(key); r >= 0; r = other.ByKey.Next(r)) Emit(bb, self, b, row, other, r, selfIsLeft, w * other.Rows.Weight(r));
+            for (var r = other.ByKey.First(key); r >= 0; r = other.ByKey.Next(r)) Emit(bb, self, b, row, other, r, selfIsLeft, checked(w * other.Rows.Weight(r)));
         }
     }
 
@@ -2072,6 +2311,21 @@ sealed class JoinOp : PhysOp
     {
         var m = left.Keys.Length;
         Span<long> key = stackalloc long[m];
+        const long maximum = 1L << 30;
+        if ((long)lb.Rows * rb.Rows + (bb.Build()?.N ?? 0) > maximum)
+        {
+            if (m == 0) throw new OverflowException("The join result exceeds the batch capacity.");
+            var counts = new Table([.. Enumerable.Repeat(8, m)], m);
+            for (var i = 0; i < rb.Rows; i++)
+                if (Key(right, rb.RowAt(i), key)) counts.Add(key, 1);
+            long size = bb.Build()?.N ?? 0;
+            for (var i = 0; i < lb.Rows; i++)
+            {
+                if (!Key(left, lb.RowAt(i), key)) continue;
+                size += counts.Weight(counts.Find(key));
+                if (size > maximum) throw new OverflowException("The join result exceeds the batch capacity.");
+            }
+        }
         crossHead.Clear(); crossNext.Clear(); crossKeys.Clear();
         for (var k = 0; k < rb.Rows; k++)
         {
@@ -2093,7 +2347,7 @@ sealed class JoinOp : PhysOp
             {
                 if (!keys.Slice(j * m, m).SequenceEqual(key)) continue;
                 var rrow = rb.RowAt(j);
-                var o = bb.Add(lb.Weight(row) * rb.Weight(rrow));
+                var o = bb.Add(checked(lb.Weight(row) * rb.Weight(rrow)));
                 Copy(bb, o, left, lb, row, 0); Copy(bb, o, right, rb, rrow, left.N);
             }
         }
@@ -2112,7 +2366,8 @@ sealed class JoinOp : PhysOp
             var row = b.RowAt(k);
             if (!Key(s, row, key)) continue;
             Encode(s, b, row, key, stored);
-            s.Rows.Add(stored, b.Weight(row));
+            var index = s.Rows.Add(stored, b.Weight(row));
+            if (s.Rows.Weight(index) is < int.MinValue or > int.MaxValue) s.WideWeights = true;
         }
     }
 
@@ -2127,9 +2382,15 @@ sealed class JoinOp : PhysOp
             for (var i = 0; i < left.Keys.Length; i++) { left.KeyCols[i] = left.Keys[i].Eval(lb); right.KeyCols[i] = right.Keys[i].Eval(rb); }
             Cross(lb, rb, bb);
         }
+        if (left.Adds && lb is { Rows: > 0 } || right.Adds && rb is { Rows: > 0 })
+            (ep.Joins ??= []).Add((this, lb, rb));
+        return bb.Build();
+    }
+
+    internal void StoreInputs(Batch? lb, Batch? rb)
+    {
         if (left.Adds) Store(lb, left);
         if (right.Adds) Store(rb, right);
-        return bb.Build();
     }
 }
 
@@ -2367,7 +2628,7 @@ sealed class TraverseOp : PhysOp
                 for (var r = rowsOf.First([start]); r >= 0; r = rowsOf.Next(r))
                 {
                     var w = rows.Weight(r);
-                    foreach (var (n, e) in was) if (!now.TryGetValue(n, out var x) || !Same(n, e, x)) Emit(bb, null, r, n, e, -w);
+                    foreach (var (n, e) in was) if (!now.TryGetValue(n, out var x) || !Same(n, e, x)) Emit(bb, null, r, n, e, checked(-w));
                     foreach (var (n, e) in now) if (!was.TryGetValue(n, out var x) || !Same(n, x, e)) Emit(bb, null, r, n, e, w);
                 }
                 Unvisit(start);
@@ -2391,7 +2652,7 @@ sealed class TraverseOp : PhysOp
                 for (var r = rowsOf.First([start]); r >= 0; r = rowsOf.Next(r))
                 {
                     var w = rows.Weight(r);
-                    if (wasItem is not null) Emit(bb, null, r, n, wasItem, -w);
+                    if (wasItem is not null) Emit(bb, null, r, n, wasItem, checked(-w));
                     if (nowItem is not null) Emit(bb, null, r, n, nowItem, w);
                 }
             }
@@ -2487,7 +2748,7 @@ sealed class ValuesOp(TValues t, Interner it) : PhysOp(t)
 /// <summary>Retain: rows are event facts that stay in the graph for a bounded span of logical time. The rows that passed are held as a multiset (a row and the sum of its weights, in any order of arrival); when an advance moves the frontier to a point at or past `time + age`, what is held of the row is withdrawn, so whatever was derived from it goes with it. A row that is already that old on arrival never passes, and its retraction is absorbed. The buffer holds the rows of one span, nothing older.</summary>
 sealed class RetainOp : PhysOp
 {
-    sealed class Held(bool[] present, long[] l, decimal[] d, long weight) { public readonly bool[] Present = present; public readonly long[] L = l; public readonly decimal[] D = d; public long Weight = weight; }
+    sealed class Held(bool[] present, long[] l, decimal[] d, long weight) { public readonly bool[] Present = present; public readonly long[] L = l; public readonly decimal[] D = d; public readonly long Weight = weight; }
     readonly SortedDictionary<long, List<Held>> byTime = [];
     readonly int ts, n; readonly long age; readonly bool[] isDec;
     long lambda = long.MinValue;
@@ -2508,6 +2769,10 @@ sealed class RetainOp : PhysOp
 
     public override Batch? Run(OpContext cx, Epoch ep, IReadOnlyDictionary<string, Batch?> inputs)
     {
+        var incoming = In(inputs, "in");
+        if (incoming is not { Rows: > 0 } && !ep.HasAdvance) return null;
+        var changed = new Dictionary<long, List<Held>>();
+        long expired = 0;
         var bb = EmptyOutput();
         void Emit(Held h, long weight)
         {
@@ -2519,20 +2784,22 @@ sealed class RetainOp : PhysOp
                 if (isDec[c]) dst.D[row] = h.D[c]; else dst.L[row] = h.L[c];
             }
         }
-        if (In(inputs, "in") is { } b && b.Rows > 0)
+        if (incoming is { Rows: > 0 } b)
             for (var k = 0; k < b.Rows; k++)
             {
                 var src = b.RowAt(k); var w = b.Weight(src);
                 if (!b.Cols[ts].Present(src)) { cx.Faults.MissingRequired++; continue; }      // the checker requires the column; a row without it is neither kept nor expired later
                 var time = b.Cols[ts].L[src];
-                if (lambda != long.MinValue && time + age <= lambda) { if (w > 0) Expired++; continue; }  // expired on arrival; the retraction of a row that was withdrawn is absorbed
-                if (!byTime.TryGetValue(time, out var list)) byTime[time] = list = [];
+                if (lambda != long.MinValue && (Int128)time + age <= lambda) { if (w > 0) expired++; continue; }  // expired on arrival; the retraction of a row that was withdrawn is absorbed
+                if (!changed.TryGetValue(time, out var list))
+                    changed[time] = list = byTime.TryGetValue(time, out var old) ? [.. old] : [];
                 var i = list.FindIndex(h => Same(h, b, src, isDec));
                 Held held;
                 if (i >= 0)
                 {
-                    held = list[i]; held.Weight += w;
-                    if (held.Weight == 0) { list.RemoveAt(i); if (list.Count == 0) byTime.Remove(time); }
+                    var prior = list[i];
+                    held = new Held(prior.Present, prior.L, prior.D, checked(prior.Weight + w));
+                    if (held.Weight == 0) list.RemoveAt(i); else list[i] = held;
                 }
                 else
                 {
@@ -2549,13 +2816,26 @@ sealed class RetainOp : PhysOp
             }
         if (ep.HasAdvance && ep.Lambda > lambda)
         {
-            lambda = ep.Lambda;
-            foreach (var time in byTime.Keys.TakeWhile(t => t + age <= lambda).ToList())
+            foreach (var (time, list) in byTime)
             {
-                foreach (var h in byTime[time]) { Emit(h, -h.Weight); Expired++; }
-                byTime.Remove(time);
+                if ((Int128)time + age > ep.Lambda) break;
+                changed.TryAdd(time, list);
+            }
+            foreach (var (time, list) in changed)
+            {
+                if ((Int128)time + age > ep.Lambda) continue;
+                foreach (var h in list) { Emit(h, checked(-h.Weight)); expired++; }
+                changed[time] = [];
             }
         }
+        ep.StoreRetained += () =>
+        {
+            if (ep.HasAdvance) lambda = Math.Max(lambda, ep.Lambda);
+            Expired += expired;
+            foreach (var (time, list) in changed)
+                if (list.Count == 0) byTime.Remove(time);
+                else byTime[time] = list;
+        };
         return bb.Build();
     }
 }

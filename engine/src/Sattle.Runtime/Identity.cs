@@ -119,7 +119,7 @@ public sealed class IdentityCatalog(string tenant, Interner it)
         if (ld.IdentifiesType is not null && rd.IdentifiesType is not null && ld.IdentifiesType != rd.IdentifiesType) { if (w > 0) Conflicts++; return; }
         var pair = a < b ? (a, b) : (b, a);
         ref var weight = ref CollectionsMarshal.GetValueRefOrAddDefault(links, pair, out _);
-        var was = weight > 0; weight += w;
+        var was = weight > 0; weight = checked(weight + w);
         var now = weight > 0;
         if (weight == 0) links.Remove(pair);
         if (was == now) return;

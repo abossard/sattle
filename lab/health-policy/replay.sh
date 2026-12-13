@@ -4,6 +4,7 @@
 set -euo pipefail
 here=$(dirname "$0")
 dll=${1:-engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll}
+dotnet "$dll" check --defs "$here/definitions" --plan >/dev/null
 run() {  # case, run name, step
   local c=$here/cases/$1
   rm -rf "$c/replays/$2"

@@ -82,6 +82,32 @@ public class DraftTests
     }
 
     [Fact]
+    public void Editing_an_old_draft_cannot_import_a_new_module()
+    {
+        var (h, d) = NewDraft(); using var hostGuard = h;
+        h.Commit("extra", """{"module":"extra","version":"1.0.0","imports":[],"entities":[{"name":"Extra","properties":[{"name":"k","type":"Text"}]}]}""", h.CatalogRevision);
+        Assert.DoesNotContain("d:extra", h.DraftSnapshot(d).ToJsonString());
+        var check = h.SetDraftText(d, "acme.svc", WithTwoGroups(h), 0);
+        Assert.True(check["ok"]!.GetValue<bool>());
+        Assert.DoesNotContain("d:extra", h.DraftSnapshot(d).ToJsonString());
+        Assert.DoesNotContain("extra", check["modules"]!.AsObject().Select(k => k.Key));
+    }
+
+    [Fact]
+    public void The_text_and_check_use_the_requested_base_revision()
+    {
+        var (h, d) = NewDraft(); using var hostGuard = h;
+        var before = h.CatalogRevision;
+        var original = h.Definition("acme.svc");
+        h.SetDraftText(d, "acme.svc", WithTwoGroups(h), 0);
+        h.CommitDraft(d, before);
+        var older = h.CreateDraft(before)["draft"]!.ToString();
+        Assert.Equal(original, h.DraftText(older, "acme.svc"));
+        Assert.Equal(original, h.CheckDraft(older)["modules"]!["acme.svc"]!["text"]!.ToString());
+        Assert.NotEqual(original, h.Definition("acme.svc"));
+    }
+
+    [Fact]
     public void Invalid_structure_is_reported_by_definition_element_id()
     {
         var (h, d) = NewDraft(); using var hostGuard = h;
@@ -114,6 +140,8 @@ public class DraftTests
         // restore the first release into a new draft and commit it: the digest comes back
         var d2 = h.CreateDraft(null)["draft"]!.GetValue<string>();
         var restored = h.Restore(d2, originalDigest);
+        Assert.NotNull(restored["patch"]);
+        Assert.Equal("1", restored["revision"]!.ToString());
         Assert.True(restored["ok"]!.GetValue<bool>(), restored["diagnostics"]!.ToJsonString());
         h.CommitDraft(d2, h.CatalogRevision);
         Assert.Equal(originalDigest, Digest());

@@ -2,12 +2,12 @@
   "module": "acme.ops",
   "version": "1.0.0",
   "imports": [
-    {"module": "sattle.infra", "alias": "infra", "version": "1.0.0", "digest": null},
-    {"module": "sattle.source.platform", "alias": "platform", "version": "1.0.0", "digest": null},
-    {"module": "sattle.source.flowlog", "alias": "flowlog", "version": "1.0.0", "digest": null},
-    {"module": "sattle.cloud", "alias": "cloud", "version": "1.0.0", "digest": null},
-    {"module": "sattle.source.cloud", "alias": "cloudsrc", "version": "1.0.0", "digest": null},
-    {"module": "sattle.source.metrics", "alias": "metrics", "version": "1.0.0", "digest": null}
+    {"module": "sattle.infra", "alias": "infra", "version": "1.0.0", "digest": "sha256:b563b1a98404e862c374c98eeeabacd78636ce9577cfaaeb3a6f53cdb9c2e93d"},
+    {"module": "sattle.source.platform", "alias": "platform", "version": "1.0.0", "digest": "sha256:90aef56b2428bed255a27d4d76432b79f67158232d4f6fb738e4ec4de8082725"},
+    {"module": "sattle.source.flowlog", "alias": "flowlog", "version": "1.0.0", "digest": "sha256:43758f62ae7d62cd8dd847c910d350e0fc695bedf392324320591af504609d51"},
+    {"module": "sattle.cloud", "alias": "cloud", "version": "1.0.0", "digest": "sha256:c6c50f261824035a18c04512647eb68f991baed5d3e1d7e6a26135c1f739aea7"},
+    {"module": "sattle.source.cloud", "alias": "cloudsrc", "version": "1.0.0", "digest": "sha256:b3fcfb884f4b2eee54f4b5cbbd06a3b6e45bea0ef6d513df2b6a283f52d0aed7"},
+    {"module": "sattle.source.metrics", "alias": "metrics", "version": "1.0.0", "digest": "sha256:bb9cb666a899a8f77cd1ed80422384e78dfe857166e392723b39f97182061cd0"}
   ],
   "entities": [
     {"name": "Capability", "properties": [{"name": "capId", "type": "Text"}, {"name": "name", "type": "Text", "label": true}, {"name": "owner", "type": "Text"}, {"name": "status", "type": "Text"}]},

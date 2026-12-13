@@ -1,0 +1,40 @@
+{
+  "graph": "ingest",
+  "ontology": "minute",
+  "description": "Keep the source key and the two values for the arithmetic mean.",
+  "history": 30,
+  "inputs": [{"name": "metrics", "rows": "minute.MetricRow", "time": "at", "lateness": "25m"}],
+  "parameters": [],
+  "verbs": [
+    {"id": "sourceRows", "verb": "rows", "source": "metrics"},
+    {"id": "oneMinute", "verb": "where", "condition": {"fn": "and", "args": [
+      {"fn": "==", "args": [{"ref": "grain"}, {"lit": 60.0}]},
+      {"fn": ">", "args": [{"ref": "count"}, {"lit": 0.0}]}
+    ]}},
+    {"id": "active", "verb": "retain", "retain": {"time": "at", "age": "30m"}},
+    {"id": "resource", "verb": "nodes", "rule": "resourceName", "target": {"nodes": [
+      {"var": "r", "label": "Resource", "id": {"identity": "resource", "args": [{"ref": "resourceId"}]},
+       "props": {"name": {"ref": "resourceId"}}}
+    ]}},
+    {"id": "reading", "verb": "nodes", "rule": "recordReading", "target": {"nodes": [
+      {"var": "m", "label": "Reading", "id": {"identity": "reading", "args": [{"ref": "$recordKey"}]},
+       "props": {"name": {"ref": "metric"}, "at": {"ref": "at"}, "receiptKey": {"ref": "$recordKey"},
+                 "subject": {"ref": "resourceId"}, "seconds": {"ref": "grain"},
+                 "total": {"ref": "total"}, "count": {"ref": "count"}}}
+    ]}},
+    {"id": "reports", "verb": "edges", "rule": "connectReading", "target": {
+      "nodes": [
+        {"var": "r", "label": "Resource", "id": {"identity": "resource", "args": [{"ref": "resourceId"}]}},
+        {"var": "m", "label": "Reading", "id": {"identity": "reading", "args": [{"ref": "$recordKey"}]}}
+      ],
+      "edges": [{"var": "e", "label": "Reports", "from": "r", "to": "m"}]
+    }}
+  ],
+  "wires": [
+    {"from": "sourceRows", "to": "oneMinute"},
+    {"from": "oneMinute", "to": "active"},
+    {"from": "active", "to": "resource"},
+    {"from": "active", "to": "reading"},
+    {"from": "active", "to": "reports"}
+  ]
+}

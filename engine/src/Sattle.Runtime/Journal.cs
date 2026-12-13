@@ -39,20 +39,25 @@ public closed record Entry
     public sealed record Header(string Tenant, string Space, string Mode, IReadOnlyList<SourceFile> Files, IReadOnlyList<DurableGraphKeyMapping>? Keys = null) : Entry;
     /// <summary>A batch of source rows.</summary>
     public sealed record Rows(string Source, long Seq, Batch Batch) : Entry;
+    public sealed record Group(EngineInput.Group Input) : Entry;
     /// <summary>Logical time moves on to `Lambda`.</summary>
     public sealed record Advance(long Lambda, long Seq) : Entry;
     /// <summary>A source has reported everything up to `Until`.</summary>
     public sealed record Progress(string Source, long Until, long Seq) : Entry;
     /// <summary>A source lost `Count` records at `Time`.</summary>
-    public sealed record Loss(long Time, long Count, string Reason) : Entry;
+    public sealed record Coverage(string Source, long From, long Until) : Entry;
+    public sealed record Loss(long Time, long Count, string Reason, string? Source = null, long? Until = null) : Entry;
     /// <summary>The input has ended.</summary>
     public sealed record Finish : Entry;
     /// <summary>A live input starts, with the options its envelopes are read with.</summary>
+    public sealed record Receipt(string Body) : Entry;
+    public sealed record Capture(bool Open) : Entry;
+    public sealed record AdapterState(string Records) : Entry;
     public sealed record LiveStart(ReplayOptions Options) : Entry;
     /// <summary>One envelope of a live source, and the position of the source after it.</summary>
     public sealed record Envelope(string Source, string Body, string After) : Entry;
     /// <summary>An envelope of a live source that was not consumed (a duplicate, or not an envelope): only the position of the source after it.</summary>
-    public sealed record Skipped(string Source, string After) : Entry;
+    public sealed record Skipped(string Source, string After, bool Invalid = false) : Entry;
     /// <summary>The pending rows of the live input go to the engine here.</summary>
     public sealed record Flush : Entry;
     /// <summary>An event that is not stored used a sequence number (a draft event).</summary>
@@ -76,12 +81,21 @@ public closed record Entry
     {
         Header h => WithKeys(new JsonObject { ["k"] = "h", ["tenant"] = h.Tenant, ["space"] = h.Space, ["mode"] = h.Mode, ["generation"] = 0, ["files"] = FilesJson(h.Files) }, h.Keys).ToJsonString(),
         Rows r => BatchCodec.Encode(r.Source, r.Seq, r.Batch, it),
+        Group g => new JsonObject { ["k"] = "m", ["clock"] = g.Input.Clock,
+            ["members"] = new JsonArray([.. g.Input.Members.Select(r => JsonNode.Parse(BatchCodec.Encode(r.Source, r.Seq, r.Batch, it)))]) }.ToJsonString(),
         Advance a => $"{{\"k\":\"a\",\"l\":{a.Lambda.ToString(CultureInfo.InvariantCulture)},\"q\":{a.Seq.ToString(CultureInfo.InvariantCulture)}}}",
         Progress g => new JsonObject { ["k"] = "g", ["s"] = g.Source, ["u"] = g.Until, ["q"] = g.Seq }.ToJsonString(),
-        Loss l => new JsonObject { ["k"] = "l", ["t"] = l.Time, ["n"] = l.Count, ["r"] = l.Reason }.ToJsonString(),
+        Coverage v => new JsonObject { ["k"] = "v", ["s"] = v.Source, ["f"] = v.From, ["u"] = v.Until }.ToJsonString(),
+        Loss { Until: { } until } l => new JsonObject { ["k"] = "l", ["t"] = l.Time, ["n"] = l.Count, ["r"] = l.Reason, ["s"] = l.Source, ["u"] = until }.ToJsonString(),
+        Loss { Source: null } l => new JsonObject { ["k"] = "l", ["t"] = l.Time, ["n"] = l.Count, ["r"] = l.Reason }.ToJsonString(),
+        Loss l => new JsonObject { ["k"] = "l", ["t"] = l.Time, ["n"] = l.Count, ["r"] = l.Reason, ["s"] = l.Source }.ToJsonString(),
         Finish => "{\"k\":\"f\"}",
+        Receipt r => new JsonObject { ["k"] = "i", ["receipt"] = r.Body }.ToJsonString(),
+        Capture c => new JsonObject { ["k"] = "C", ["open"] = c.Open }.ToJsonString(),
+        AdapterState a => new JsonObject { ["k"] = "b", ["records"] = a.Records }.ToJsonString(),
         LiveStart s => new JsonObject { ["k"] = "L", ["o"] = OptionsText(s.Options) }.ToJsonString(),
         Envelope e => new JsonObject { ["k"] = "e", ["s"] = e.Source, ["t"] = e.Body, ["p"] = e.After }.ToJsonString(),
+        Skipped { Invalid: true } p => new JsonObject { ["k"] = "p", ["s"] = p.Source, ["p"] = p.After, ["invalid"] = true }.ToJsonString(),
         Skipped p => new JsonObject { ["k"] = "p", ["s"] = p.Source, ["p"] = p.After }.ToJsonString(),
         Flush => "{\"k\":\"F\"}",
         SequenceStep => "{\"k\":\"s\"}",
@@ -109,13 +123,22 @@ public closed record Entry
         return kind switch
         {
             'h' => new Header(S("tenant"), S("space"), S("mode"), ParseFiles(JsonNode.Parse(text)!["files"]!), DurableGraphKeyMapping.Parse(JsonNode.Parse(text)!["keys"])),
+            'm' => new Group(new EngineInput.Group([.. r.GetProperty("members").EnumerateArray().Select(member =>
+            {
+                var (source, seq, rows) = BatchCodec.Decode(member.GetRawText(), layoutOf, it);
+                return new EngineInput.Rows(source, rows, seq);
+            })], r.GetProperty("clock").ValueKind == JsonValueKind.Null ? null : N("clock"))),
             'a' => new Advance(N("l"), N("q")),
             'g' => new Progress(S("s"), N("u"), N("q")),
-            'l' => new Loss(N("t"), N("n"), S("r")),
+            'v' => new Coverage(S("s"), N("f"), N("u")),
+            'l' => new Loss(N("t"), N("n"), S("r"), r.S("s"), r.P("u")?.GetInt64()),
             'f' => new Finish(),
+            'i' => new Receipt(S("receipt")),
+            'C' => new Capture(r.GetProperty("open").GetBoolean()),
+            'b' => new AdapterState(S("records")),
             'L' => new LiveStart(ParseOptions(S("o"))),
             'e' => new Envelope(S("s"), S("t"), S("p")),
-            'p' => new Skipped(S("s"), S("p")),
+            'p' => new Skipped(S("s"), S("p"), r.P("invalid") is { ValueKind: JsonValueKind.True }),
             'F' => new Flush(),
             's' => new SequenceStep(),
             'c' => new Commit(N("e"), r.GetProperty("t").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString()), DurableGraphKeyMapping.Parse(JsonNode.Parse(text)!["keys"])),

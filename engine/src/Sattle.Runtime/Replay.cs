@@ -161,8 +161,11 @@ public interface IEngineInput
     Interner Interner { get; }
     Layout RowLayout(string source);
     void Ingest(string source, Batch rows, long seq);
+    void IngestGroup(EngineInput.Group group) => throw new NotSupportedException("This input cannot apply a receipt group.");
     void Advance(long lambdaNs, long seq);
-    void RecordLoss(long timeNs, long count, string reason = "sourceLoss");
+    void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null, long? untilNs = null);
+    void Coverage(string source, long fromNs, long untilNs);
+    void Receipt(string body) { }
     /// <summary>The progress of a source (Def. 10.9): it has reported up to `untilNs`. A recorded input.</summary>
     void Progress(string source, long untilNs, long seq);
     /// <summary>Whether a graph of the space reads source progress (a Series that fills or has a time to live). Without one the progress of the sources is not recorded, and the inputs are those of a space without it.</summary>
@@ -182,6 +185,12 @@ public sealed class Replay : IRowSink
     /// <summary>The unbound row types the record being consumed wrote rows of: counted and emptied once it is consumed.</summary>
     readonly List<Out> unbound = [];
     string curAdapter = ""; Out? current; long seq; long lastLambda = long.MinValue;
+    readonly List<string> group = [];
+    string? groupId;
+    int groupSize;
+    long groupTime;
+    List<Out>? collecting;
+    long? groupClock;
     public ReplayStats Stats { get; } = new();
     public event Action<long>? Progress;
 
@@ -242,6 +251,12 @@ public sealed class Replay : IRowSink
     {
         if (!writers.TryGetValue((curAdapter, rowType), out var o)) writers[(curAdapter, rowType)] = o = Writer(rowType);
         if (o.Source is null) { if (!unbound.Contains(o)) unbound.Add(o); return o.W; }       // never joins a chunk and never cuts one: the space sees the input of an adapter that does not deliver the type
+        if (collecting is not null)
+        {
+            if (!collecting.Contains(o)) collecting.Add(o);
+            o.W.InstantOffset = TimeShiftNs;
+            return o.W;
+        }
         if (current is not null && current != o) FlushCurrent();
         current = o;
         o.W.InstantOffset = TimeShiftNs;
@@ -262,13 +277,96 @@ public sealed class Replay : IRowSink
         if (Stats.RejectionSamples.Count < 10) Stats.RejectionSamples.Add($"{source}: {reason}");
     }
 
+    internal void InvalidEnvelope()
+    {
+        if (group.Count > 0) Incomplete();
+        FlushPending();
+        engine.RecordLoss(last, 0, "unlocatedInput");
+    }
+
     void Malformed(string where, string reason)
     {
+        InvalidEnvelope();
         Stats.Rejected++;
         Stats.Malformed++;
         if (Stats.RejectionSamples.Count < 10) Stats.RejectionSamples.Add($"{where}: {reason}");
     }
-    public void SourceLoss(long timeNs, long count, string reason = "sourceLoss") { Stats.LostEvents += count; engine.RecordLoss(timeNs, count, reason); }
+    string? recordSource;
+    long pendingCapture;
+    bool accepted;
+    bool lateChange;
+
+    bool lossReported;
+    public void SourceLoss(long timeNs, long count, string reason = "sourceLoss", long? untilNs = null)
+    {
+        lossReported = true;
+        FlushPending();
+        Stats.LostEvents += count;
+        engine.RecordLoss(timeNs, count, reason, recordSource, untilNs);
+    }
+
+    public void Coverage(long fromNs, long untilNs)
+    {
+        FlushPending();
+        if (recordSource is not null) engine.Coverage(recordSource, fromNs, untilNs);
+    }
+
+    long Grid(long time, long offset)
+    {
+        var remainder = time % opt.AdvanceEveryNs;
+        var floor = (Int128)time - remainder - (remainder < 0 ? opt.AdvanceEveryNs : 0);
+        return (long)Int128.Clamp(floor + offset, long.MinValue, long.MaxValue);
+    }
+
+    public void Replacement(bool withdrawal, Int128? deadline)
+    {
+        if (!withdrawal && collecting is null && Grid(pendingCapture, -opt.LatenessNs) > lastLambda)
+        {
+            FlushPending();
+            collecting = [];
+        }
+        Accepted();
+        lateChange = deadline < lastLambda;
+    }
+
+    public void Accepted()
+    {
+        accepted = true;
+        if (!started) { started = true; first = last = pendingCapture; wallStart = wall.ElapsedTicks; }
+        last = Math.Max(last, pendingCapture);
+        var lambda = Grid(pendingCapture, -opt.LatenessNs);
+        if (lambda <= lastLambda) return;
+        FlushPending();
+        RecordProgress();
+        if (collecting is null) engine.Advance(lambda, ++seq);
+        else groupClock = lambda;
+        Stats.Advances++;
+        lastLambda = lambda;
+        Progress?.Invoke(pendingCapture);
+    }
+
+    void PublishGroup()
+    {
+        if (collecting is null) return;
+        var members = new List<EngineInput.Rows>();
+        foreach (var output in collecting)
+        {
+            if (output.W.Build() is not { } batch) continue;
+            var source = output.Source!;
+            Stats.Rows[source] = Stats.Rows.GetValueOrDefault(source) + batch.Rows;
+            members.Add(new EngineInput.Rows(source, batch, seq + 1));
+        }
+        if (members.Count > 0)
+        {
+            Stats.Chunks++;
+            seq++;
+            if (members.Count == 1 && groupClock is null) engine.Ingest(members[0].Source, members[0].Batch, seq);
+            else engine.IngestGroup(new EngineInput.Group([.. members], groupClock));
+        }
+        else if (groupClock is { } clock) engine.Advance(clock, ++seq);
+        collecting = null;
+        groupClock = null;
+    }
 
     void FlushCurrent()
     {
@@ -283,6 +381,7 @@ public sealed class Replay : IRowSink
         engine.Ingest(src, b, ++seq);
     }
 
+    bool started;
     long first, last, wallStart;
     readonly Stopwatch wall = Stopwatch.StartNew();
 
@@ -290,22 +389,155 @@ public sealed class Replay : IRowSink
     public bool Process(Envelope e, bool pace = true)
     {
         if (opt.UntilNs is { } until && e.CapturedNs > until) return false;
-        if (first == 0) { first = e.CapturedNs; wallStart = wall.ElapsedTicks; }
-        last = e.CapturedNs;
+        if (group.Count > 0 && groupId != e.Meta.S("receiptGroup")) Incomplete();
+        var rejected = Stats.Rejected;
+        Repeated = false;
+        var result = Admit(e, pace);
+        RejectedCurrent = Stats.Rejected > rejected;
+        return result;
+    }
+
+    readonly HashSet<string> completed = new(StringComparer.Ordinal);
+    readonly Queue<string> completionOrder = [];
+
+    bool Delivered(Envelope item) => item.Delivery is { } key && completed.Contains(key)
+        && !(adapters.FirstOrDefault(a => a.Handles(item.Source)) is IRedelivery again && again.Counts(item));
+    internal bool Repeated { get; private set; }
+    internal bool RejectedCurrent { get; private set; }
+
+    bool Admit(Envelope e, bool pace)
+    {
+        if (!e.HasReceipt) return ProcessOne(e, pace, true);
+        var id = e.Meta.S("receiptGroup");
+        Repeated = Delivered(e);
+        if (Repeated && group.Count == 0 && e.Meta.P("index") is { ValueKind: JsonValueKind.Number } previous
+            && previous.TryGetInt32(out var earlier) && earlier > 0) return true;
+        if (e.Meta.P("index") is not { ValueKind: JsonValueKind.Number } item || !item.TryGetInt32(out var index)
+            || e.Meta.P("size") is not { ValueKind: JsonValueKind.Number } total || !total.TryGetInt32(out var size)
+            || size < 1 || index < 0 || index > group.Count || index >= size || string.IsNullOrWhiteSpace(id)
+            || group.Count > 0 && (groupSize != size || groupTime != e.CapturedNs))
+        {
+            group.Add(e.Text); groupTime = e.CapturedNs;
+            Incomplete();
+            return true;
+        }
+        if (index < group.Count)
+        {
+            using var prior = CaptureReader.Journaled(group[index], e.File);
+            if (prior.Source == e.Source && prior.Key == e.Key && JsonElement.DeepEquals(prior.Payload, e.Payload)
+                && JsonElement.DeepEquals(prior.Meta, e.Meta)) Repeated = true;
+            else
+            {
+                group.Add(e.Text);
+                Incomplete();
+            }
+            return true;
+        }
+        if (size == 1) return ProcessOne(e, pace, true);
+        groupId = id; groupTime = e.CapturedNs; groupSize = size;
+        group.Add(e.Text);
+        if (group.Count < size) return true;
+        lock (gate)
+        {
+            FlushPending();
+            Dictionary<(string Source, string Key), List<object?[]?>> proposed = [];
+            var adapter = adapters.OfType<RecordAdapter>().SingleOrDefault();
+            foreach (var text in group)
+            {
+                using var row = CaptureReader.Journaled(text, e.File);
+                if (Delivered(row) || adapter is not null && adapter.Handles(row.Source) && adapter.ReadRecord(row, null, proposed)) continue;
+                Incomplete();
+                return true;
+            }
+            collecting = [];
+            if (proposed.Values.Any(choices => choices.Count > 1))
+            {
+                curAdapter = adapter!.Id;
+                foreach (var (key, choices) in proposed.Where(x => x.Value.Count > 1))
+                {
+                    recordSource = sourceOfRowType[curAdapter + "|" + key.Source[RecordAdapter.Prefix.Length..]];
+                    adapter.Withhold(key, groupTime, choices, this);
+                }
+                PublishGroup();
+                Incomplete(conflict: true);
+                return true;
+            }
+            var acceptedKeys = new List<string>();
+            for (int i = 0; i < group.Count; i++)
+            {
+                using var member = CaptureReader.Journaled(group[i], e.File);
+                if (Delivered(member)) continue;
+                ProcessOne(member, pace && i == 0, i + 1 == size);
+                if (member.Delivery is { } key) acceptedKeys.Add(key);
+            }
+            PublishGroup();
+            foreach (var key in acceptedKeys)
+            {
+                if (!completed.Add(key)) continue;
+                completionOrder.Enqueue(key);
+                if (completionOrder.Count > SpaceHost.LiveKeyWindow) completed.Remove(completionOrder.Dequeue());
+            }
+            group.Clear();
+            groupId = null;
+        }
+        return true;
+    }
+
+    internal void Complete()
+    {
+        if (group.Count > 0) Incomplete();
+        FlushPending();
+    }
+
+    void Incomplete(bool conflict = false)
+    {
+        FlushPending();
+        HashSet<(string? Source, long Time)> missing = [];
+        foreach (var text in group)
+        {
+            using var row = CaptureReader.Journaled(text, "receipt");
+            if (!conflict && Delivered(row)) continue;
+            Stats.Records[row.Source] = Stats.Records.GetValueOrDefault(row.Source) + 1;
+            Rejected(row.Source, conflict ? "Disputed receipt group." : "Incomplete receipt group.");
+            if (adapters.FirstOrDefault(a => a.Handles(row.Source)) is RecordAdapter record)
+            {
+                var source = sourceOfRowType.GetValueOrDefault(record.Id + "|" + row.Source[RecordAdapter.Prefix.Length..]);
+                Receipt(row, source, false);
+                if (!conflict)
+                    foreach (var at in record.AffectedTimes(row).DefaultIfEmpty(row.CapturedNs)) missing.Add((source, at));
+            }
+            else missing.Add((null, row.CapturedNs));
+        }
+        foreach (var (source, at) in missing) engine.RecordLoss(at, 0, "incompleteReceipt", source);
+        group.Clear();
+        groupId = null;
+    }
+
+    void Receipt(Envelope e, string? source, bool accepted)
+    {
+        if (source is not null && engine is not Engine && e.Payload.S("key") is { } key)
+        {
+            var receipt = new System.Text.Json.Nodes.JsonObject
+            {
+                ["source"] = source, ["key"] = key, ["delivery"] = e.Key,
+                ["version"] = Norm.Instant(e.CapturedNs), ["accepted"] = accepted,
+                ["withdrawal"] = e.Payload.P("deleted") is { ValueKind: JsonValueKind.True },
+            };
+            if (accepted && lateChange) receipt["lateChange"] = true;
+            if (e.HasMeta)
+                foreach (var field in new[] { "receiptGroup", "index", "size", "sourceId", "sourceVersion", "listVersion", "position" })
+                    if (e.Meta.P(field) is { } value) receipt[field] = System.Text.Json.Nodes.JsonNode.Parse(value.GetRawText());
+            engine.Receipt(receipt.ToJsonString());
+        }
+    }
+
+    bool ProcessOne(Envelope e, bool pace, bool boundary)
+    {
         Stats.Records[e.Source] = Stats.Records.GetValueOrDefault(e.Source) + 1;
         ISourceAdapter? adapter = null;
         foreach (var a in adapters) if (a.Handles(e.Source)) { adapter = a; break; }
         if (adapter is null) { Stats.Skipped++; return true; }
-        if (engine.WantsProgress && (adapter is RecordAdapter ? sourcesOfAdapter.TryGetValue(adapter.Id + "|" + e.Source[RecordAdapter.Prefix.Length..], out var fed) : sourcesOfAdapter.TryGetValue(adapter.Id, out fed)))
-            foreach (var source in fed) reported[source] = Math.Max(reported.GetValueOrDefault(source, long.MinValue), e.CapturedNs - opt.LatenessNs);       // every envelope of an adapter is progress of its sources, a marker or a heartbeat without rows as well
-        var lambda = e.CapturedNs / opt.AdvanceEveryNs * opt.AdvanceEveryNs - opt.LatenessNs;
-        if (lambda > lastLambda)
-        {
-            FlushCurrent(); current = null; RecordProgress(); engine.Advance(lambda, ++seq); Stats.Advances++;
-            lastLambda = lambda;
-            Progress?.Invoke(e.CapturedNs);
-        }
-        if (pace && opt.Speed > 0)
+        if (pace && opt.Speed > 0 && started)
         {
             var target = TimeSpan.FromSeconds((e.CapturedNs - first) / 1e9 / opt.Speed);
             var wait = target - wall.Elapsed;
@@ -314,10 +546,22 @@ public sealed class Replay : IRowSink
         lock (gate)
         {
             curAdapter = adapter.Id;
+            recordSource = adapter is RecordAdapter ? sourceOfRowType.GetValueOrDefault(adapter.Id + "|" + e.Source[RecordAdapter.Prefix.Length..]) : null;
+            pendingCapture = e.CapturedNs;
+            accepted = false;
+            lateChange = false;
+            if (adapter is not RecordAdapter)
+            {
+                if (engine.WantsProgress && sourcesOfAdapter.TryGetValue(adapter.Id, out var fed))
+                    foreach (var source in fed) reported[source] = Math.Max(reported.GetValueOrDefault(source, long.MinValue), e.CapturedNs - opt.LatenessNs);
+                Accepted();
+            }
             var (writer, written) = (current, current?.W.Rows ?? 0);
             var consumed = true;
+            var beforeRejection = Stats.Rejected;
+            lossReported = false;
             try { adapter.Consume(e, this); } // the rows of one record are never split across chunks, so a retraction and its insertion stay together
-            catch (Exception x) when (x is InvalidOperationException or FormatException or KeyNotFoundException or ArgumentException or IndexOutOfRangeException or System.Text.Json.JsonException or OverflowException)
+            catch (Exception x) when ((!accepted || adapter is not RecordAdapter) && (x is InvalidOperationException or FormatException or KeyNotFoundException or ArgumentException or IndexOutOfRangeException or System.Text.Json.JsonException or OverflowException))
             {
                 // A record whose values have another JSON type than its adapter reads (a number written as text) is that record's fault: it is rejected and counted, and the records around it go on.
                 // An exception here would stop a replay, and a live space could never start again, because the record is in its journal. The rows the record wrote into the current chunk are taken back.
@@ -325,9 +569,18 @@ public sealed class Replay : IRowSink
                 Rejected(e.Source, $"malformed record ({x.GetType().Name}: {x.Message})");
                 current?.W.Truncate(current == writer ? written : 0);
             }
+            if (Stats.Rejected > beforeRejection && !lossReported)
+            {
+                var lostAt = e.Payload.S("time");
+                if (lostAt is not null && Norm.TryParseInstant(lostAt, out var ns)) SourceLoss(ns, 0, "recordRejected");
+                else SourceLoss(e.CapturedNs, 0, "unlocatedInput");
+            }
             foreach (var o in unbound) { if (consumed) Stats.Dropped[o.Name] = Stats.Dropped.GetValueOrDefault(o.Name) + o.W.Rows; o.W.Truncate(0); }
             unbound.Clear();
-            if (current is not null && current.W.Rows >= opt.ChunkRows) FlushCurrent();
+            if (boundary && !accepted && Stats.Rejected == beforeRejection) Repeated = true;
+            Receipt(e, recordSource, accepted);
+            if (boundary && collecting is not null) PublishGroup();
+            else if (boundary && current is not null && current.W.Rows >= opt.ChunkRows) FlushCurrent();
         }
         return true;
     }
@@ -356,18 +609,20 @@ public sealed class Replay : IRowSink
     public ReplayStats Run(string captureDir)
     {
         var sw = Stopwatch.StartNew();
+        (engine as SpaceHost)?.CaptureBoundary(true);
         foreach (var e in CaptureReader.Read(captureDir, Malformed)) if (!Process(e)) break;
-        FlushPending();
+        Complete();
         Stats.FirstCaptureNs = first; Stats.LastCaptureNs = last;
         Stats.Elapsed = sw.Elapsed;
         RequireRead();
-        if (opt.FlushAtEnd && last != 0)
+        if (opt.FlushAtEnd && started)
         {
             RecordProgress();
-            engine.Advance(last / opt.AdvanceEveryNs * opt.AdvanceEveryNs + opt.AdvanceEveryNs + opt.LatenessNs, ++seq);
+            engine.Advance(Grid(last, checked(opt.AdvanceEveryNs + opt.LatenessNs)), ++seq);
             Stats.Advances++;
         }
         Stats.Elapsed = sw.Elapsed;
+        (engine as SpaceHost)?.CaptureBoundary(false);
         return Stats;
     }
 }

@@ -7,7 +7,7 @@ namespace Sattle.Tests;
 
 /// <summary>
 /// Def. 7.14 to 7.16 and Def. 10.9 through the adapters, the replay and a durable host, read from the served graph. A view over the shipped master reads the warning events of each instance with a fill of 0 and a time to live.
-/// Every envelope of a source is progress of it, a heartbeat (`{}`) too: while the event source reports, an instance without events has windows of 0 and its signal goes off; when it stops reporting and only another source goes on, the windows of the instance are silent, and three in a row make it silent (#151 D3: silence is silent windows, the fold's `gap`).
+/// A complete interval permits a fill of zero for an instance. A heartbeat supplies no evidence of coverage.
 /// </summary>
 [Trait("Category", "Slow")]
 public class SourceProgressTests
@@ -56,7 +56,7 @@ public class SourceProgressTests
         key = "ev-" + seq,
         values = new { eventId = "ev-" + seq, time = at, site = "s", @namespace = "ns", kind = "Instance", name = instance, reason = "BackOff", type = "Warning", count = 1 },
     });
-    /// <summary>A heartbeat: progress of the source `rows` and no row.</summary>
+    /// <summary>A heartbeat identifies an active source.</summary>
     static string Heartbeat(string rows, long seq, string at) => Line("records:" + rows, at, seq, new { });
 
     static string Capture(IEnumerable<string> lines)
@@ -67,11 +67,13 @@ public class SourceProgressTests
         return dir;
     }
 
-    /// <summary>Two instances at 10:00 and a warning for `a` at 10:00:30. Then one heartbeat a minute until 10:09: of the event source (`reporting`), or of the flows only.</summary>
-    static List<string> Lines(bool reporting)
+    static List<string> Lines(bool reporting, bool complete = true)
     {
         var lines = new List<string> { Instance(1, At(0), "a"), Instance(2, At(0, 1), "b"), Warning(3, At(0, 30), "a") };
-        for (var m = 1; m <= 9; m++) lines.Add(Heartbeat(reporting ? "EventRow" : "FlowRow", 10 + m, At(m, 5)));
+        for (var m = 1; m <= 9; m++)
+            lines.Add(reporting && complete
+                ? Line("records:EventRow", At(m, 5), 10 + m, new { coverage = new { from = At(m - 1), until = At(m) } })
+                : Heartbeat(reporting ? "EventRow" : "FlowRow", 10 + m, At(m, 5)));
         return lines;
     }
 
@@ -80,11 +82,12 @@ public class SourceProgressTests
     static Dictionary<string, string?> Expected(string a, string? b) => b is null ? new() { ["a"] = a } : new() { ["a"] = a, ["b"] = b };
 
     [Theory]
-    [InlineData(true, "off", "off")]            // covered silence: the windows after the warning are 0, two of them end the state; the instance without events has windows of 0 too
-    [InlineData(false, "silent", null)]         // the source of the events stopped reporting: nothing is filled, `a` is silent after three silent windows; `b` never had a window that is not silent, so it never starts and has no state (D3)
-    public void A_covered_silence_is_a_record_and_a_silent_source_is_no_data(bool reporting, string a, string? b)
+    [InlineData(true, true, "off", "off")]
+    [InlineData(true, false, "silent", null)]
+    [InlineData(false, false, "silent", null)]
+    public void A_fill_requires_evidence_of_coverage(bool reporting, bool complete, string a, string? b)
     {
-        var dir = Capture(Lines(reporting));
+        var dir = Capture(Lines(reporting, complete));
         try
         {
             var store = new InMemoryGraphStore();
@@ -92,7 +95,8 @@ public class SourceProgressTests
             string digest;
             using (var host = SpaceHost.OpenDurable(store, Files(), options))
             {
-                new Replay(host, host.Space, host.Adapters, new ReplayOptions { ChunkRows = 2, AdvanceEveryNs = Min, LatenessNs = Min}).Run(dir);
+                var stats = new Replay(host, host.Space, host.Adapters, new ReplayOptions { ChunkRows = 2, AdvanceEveryNs = Min, LatenessNs = Min }).Run(dir);
+                Assert.Equal(0, stats.Rejected);
                 Assert.Equal(Expected(a, b), States(host));
                 digest = host.StateDigest();
             }

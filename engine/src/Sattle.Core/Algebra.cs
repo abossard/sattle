@@ -13,6 +13,7 @@ public sealed class Patch : IEquatable<Patch>
     public ImmutableArray<Edit> Edits { get; }
     public Cause Cause { get; }
     readonly Dictionary<ElementKey, Edit> byKey;
+    public ImmutableArray<(string Source, string Target, string Type)> RequiredVacancies { get; init; } = [];
 
     public Patch(string graphId, long from, long to, IEnumerable<Edit> edits, Cause? cause = null)
     {
@@ -31,10 +32,14 @@ public sealed class Patch : IEquatable<Patch>
     public bool TryGet(ElementKey k, out Edit e) => byKey.TryGetValue(k, out e!);
     public bool IsEmpty => Edits.Length == 0;
 
-    /// <summary>Def. 4.2. Undefined (null) unless to(p) = from(q) and every shared key composes. Guard-only results are kept.</summary>
+    /// <summary>Def. 4.2. Require adjacent revisions, compatible edits and unique relationships before, between and after the changes. Keep guards.</summary>
     public Patch? Then(Patch q)
     {
         if (GraphId != q.GraphId || To != q.From) return null;
+        var intermediate = new HashSet<(string, string, string)>();
+        foreach (var state in Edits.Select(e => e.After).Concat(q.Edits.Where(e => !byKey.ContainsKey(e.Key)).Select(e => e.Before)))
+            if (state is Rel r && !intermediate.Add((r.Source, r.Target, r.Type))) return null;
+        if (intermediate.Overlaps(RequiredVacancies) || intermediate.Overlaps(q.RequiredVacancies)) return null;
         var merged = new List<Edit>();
         foreach (var e in Edits)
         {
@@ -46,21 +51,42 @@ public sealed class Patch : IEquatable<Patch>
             else merged.Add(e);
         }
         foreach (var f in q.Edits) if (!byKey.ContainsKey(f.Key)) merged.Add(f);
-        return new Patch(GraphId, From, q.To, merged, new Cause([.. Cause.Inputs, .. q.Cause.Inputs], q.Cause.Configuration));
+        var initial = new HashSet<(string, string, string)>();
+        var final = new HashSet<(string, string, string)>();
+        foreach (var e in merged)
+        {
+            if (e.Before is Rel a && !initial.Add((a.Source, a.Target, a.Type))) return null;
+            if (e.After is Rel b && !final.Add((b.Source, b.Target, b.Type))) return null;
+        }
+        intermediate.UnionWith(RequiredVacancies);
+        intermediate.UnionWith(q.RequiredVacancies);
+        intermediate.ExceptWith(initial);
+        intermediate.ExceptWith(final);
+        return new Patch(GraphId, From, q.To, merged, new Cause([.. Cause.Inputs, .. q.Cause.Inputs], q.Cause.Configuration))
+            { RequiredVacancies = [.. intermediate] };
     }
 
     public Patch ThenOrThrow(Patch q) => Then(q) ?? throw new AlgebraRejected("p then q is undefined");
 
     /// <summary>Def. 4.3: swaps from and to, and the before and after state of every edit.</summary>
-    public Patch Inverse() => new(GraphId, To, From, Edits.Select(e => e.Inverted()), Cause);
+    public Patch Inverse() => new(GraphId, To, From, Edits.Select(e => e.Inverted()), Cause) { RequiredVacancies = RequiredVacancies };
     /// <summary>The guard identity: same keys, before = after = before.</summary>
-    public Patch Epsilon() => new(GraphId, From, From, Edits.Select(e => new Edit(e.Key, e.Before, e.Before)), Cause);
+    public Patch Epsilon()
+    {
+        var vacant = RequiredVacancies.ToHashSet();
+        foreach (var e in Edits) if (e.After is Rel r) vacant.Add((r.Source, r.Target, r.Type));
+        foreach (var e in Edits) if (e.Before is Rel r) vacant.Remove((r.Source, r.Target, r.Type));
+        return new Patch(GraphId, From, From, Edits.Select(e => new Edit(e.Key, e.Before, e.Before)), Cause)
+            { RequiredVacancies = [.. vacant] };
+    }
     /// <summary>Def. 4.4: removes guard-only edits.</summary>
-    public Patch Net() => new(GraphId, From, To, Edits.Where(e => e.Effective), Cause);
+    public Patch Net() => new(GraphId, From, To, Edits.Where(e => e.Effective), Cause) { RequiredVacancies = RequiredVacancies };
 
     /// <summary>apply(p, G): partial; the result is a new graph, G is untouched.</summary>
     public Graph? ApplyTo(Graph g)
     {
+        foreach (var (source, target, type) in RequiredVacancies)
+            if (g.FindRel(source, target, type) is not null) return null;
         var c = g.Clone();
         return c.Apply(Edits) is null ? c : null;
     }
@@ -76,7 +102,7 @@ public sealed class Patch : IEquatable<Patch>
         return d;
     }
 
-    public bool Equals(Patch? o) => o is not null && GraphId == o.GraphId && From == o.From && To == o.To && Edits.AsSpan().SequenceEqual(o.Edits.AsSpan());
+    public bool Equals(Patch? o) => o is not null && GraphId == o.GraphId && From == o.From && To == o.To && Edits.AsSpan().SequenceEqual(o.Edits.AsSpan()) && (RequiredVacancies.AsSpan().SequenceEqual(o.RequiredVacancies.AsSpan()) || RequiredVacancies.ToHashSet().SetEquals(o.RequiredVacancies));
     public override bool Equals(object? o) => o is Patch p && Equals(p);
     public override int GetHashCode() => HashCode.Combine(GraphId, From, To, Edits.Length);
 }
@@ -97,11 +123,12 @@ public sealed class Delta : IEquatable<Delta>
     public void Add(Fact f, long weight)
     {
         if (weight == 0) return;
-        var n = w.GetValueOrDefault(f) + weight;
+        if (f.Key != f.State.Key) throw new ArgumentException("The fact key must identify the state.", nameof(f));
+        var n = checked(w.GetValueOrDefault(f) + weight);
         if (n == 0) w.Remove(f); else w[f] = n;
     }
     public static Delta operator +(Delta a, Delta b) { var r = a.Copy(); foreach (var (f, x) in b.w) r.Add(f, x); return r; }
-    public static Delta operator -(Delta a) { var r = new Delta(); foreach (var (f, x) in a.w) r.Add(f, -x); return r; }
+    public static Delta operator -(Delta a) { var r = new Delta(); foreach (var (f, x) in a.w) r.Add(f, checked(-x)); return r; }
     public static Delta operator -(Delta a, Delta b) => a + -b;
     public Delta Copy() { var r = new Delta(); foreach (var (f, x) in w) r.w[f] = x; return r; }
 

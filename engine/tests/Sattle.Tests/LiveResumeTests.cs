@@ -160,6 +160,7 @@ public class LiveResumeTests
         readonly IDurableStore inner = new InMemoryGraphStore();
         /// <summary>Whether the next commit fails (once).</summary>
         public bool FailNext { get; set; } = true;
+        public bool FailAdapterState { get; init; }
         public HeadInfo Head(GraphKey g) => inner.Head(g);
         public CommitResult Commit(CommitBatch batch)
         {
@@ -172,7 +173,11 @@ public class LiveResumeTests
         public SealInfo Seal(GraphKey g, long revision) => inner.Seal(g, revision);
         public IEnumerable<Element> OpenSnapshot(GraphKey g, long revision) => inner.OpenSnapshot(g, revision);
         public long JournalCount => inner.JournalCount;
-        public void JournalAppend(string body) => inner.JournalAppend(body);
+        public void JournalAppend(string body)
+        {
+            if (FailAdapterState && Entry.KindOf(body) == 'b') throw new StoreFailure();
+            inner.JournalAppend(body);
+        }
         public IEnumerable<string> JournalRead(long after = 0) => inner.JournalRead(after);
         public void SealPut(long position, string meta, byte[] data) => inner.SealPut(position, meta, data);
         public SealRecord? SealLatest() => inner.SealLatest();
@@ -191,6 +196,30 @@ public class LiveResumeTests
             if (fail) { fail = false; throw new RecordingFailure(); }
             Lines.Add(text);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_interrupted_capture_cannot_receive_live_withdrawals(bool seal)
+    {
+        using var store = new FailingStore { FailNext = false, FailAdapterState = true };
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllLines(Path.Combine(dir.FullName, "input.ndjson"), First.Value.Take(2));
+            using (var h = SpaceHost.OpenDurable(store, Files, Options(0)))
+            {
+                Assert.Throws<StoreFailure>(() => h.RunCapture(dir.FullName, Ro));
+                Assert.True(h.Head("master") > 0);
+                if (seal) h.Seal();
+            }
+            using var restored = SpaceHost.OpenDurable(store, null, Options(0) with { UseSeal = seal });
+            Assert.Equal(seal, restored.Restart!.FromSeal);
+            Assert.False(restored.Evidence()["complete"]!.GetValue<bool>());
+            Assert.Equal("IncompleteCapture", Assert.Throws<HostError>(() => restored.StartLive(Ro)).Code);
+        }
+        finally { dir.Delete(true); }
     }
 
     [Fact]

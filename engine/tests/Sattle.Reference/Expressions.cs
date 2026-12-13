@@ -53,7 +53,8 @@ public static class Expressions
             case "Add" or "Subtract" or "Multiply" when c.Type.Ty.Tag == Tag.Integer:
                 {
                     BigInteger x = Canon.Integer(args[0]), y = Canon.Integer(args[1]);
-                    return Value.Integer(c.Fn switch { "Add" => x + y, "Subtract" => x - y, _ => x * y });
+                    var result = c.Fn switch { "Add" => x + y, "Subtract" => x - y, _ => x * y };
+                    return result < long.MinValue || result > long.MaxValue ? Value.Null : Value.Integer(result);
                 }
             case "Add" or "Subtract" or "Multiply":
                 {
@@ -68,7 +69,9 @@ public static class Expressions
                     try { return Value.Decimal(x / y); } catch (OverflowException) { return Value.Null; }
                 }
             case "Shift": return Value.Instant(((InstantValue)args[0]).Ns + (long)Canon.Integer(args[1]));
-            case "Negate": return args[0] is IntegerValue n ? Value.Integer(-n.N) : Value.Decimal(-Canon.Number(args[0]));
+            case "Negate": return args[0] is IntegerValue n
+                ? n.N == long.MinValue ? Value.Null : Value.Integer(-n.N)
+                : Value.Decimal(-Canon.Number(args[0]));
             case "ToDecimal": return Value.Decimal(Canon.Number(args[0]));
             case "Round":       // gkql `round` (conformance note, scalars): the multiple of 10^-digits nearest to x, half away from zero; digits from 0 to 28
                 {

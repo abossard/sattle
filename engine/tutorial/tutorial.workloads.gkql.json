@@ -1,7 +1,7 @@
 {
   "graph": "workloads",
   "ontology": "tutorial",
-  "description": "Lift real pod calls to deployments and the services backed by those pods.",
+  "description": "Show observed network traffic between pods, controllers and services.",
   "history": 120,
   "inputs": [{"name": "master", "ontology": "tutorial"}],
   "parameters": [],
@@ -25,7 +25,8 @@
               "cluster": {"ref": "d.cluster"},
               "namespace": {"ref": "d.namespace"},
               "name": {"ref": "d.name"},
-              "replicas": {"ref": "d.replicas"}
+              "replicas": {"ref": "d.replicas"},
+              "uid": {"ref": "d.uid"}
             }
           }
         ]
@@ -51,7 +52,8 @@
               "namespace": {"ref": "s.namespace"},
               "name": {"ref": "s.name"},
               "externalName": {"ref": "s.externalName"},
-              "address": {"ref": "s.address"}
+              "address": {"ref": "s.address"},
+              "uid": {"ref": "s.uid"}
             }
           }
         ]
@@ -195,6 +197,102 @@
         ],
         "edges": [{"var": "edge", "label": "ScheduledOn", "from": "source", "to": "target"}]
       }
+    },
+    {
+      "id": "controllerRecords",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {"nodes": [{"var": "c", "label": "Controller"}], "edges": []}
+    },
+    {
+      "id": "controllersView",
+      "verb": "nodes",
+      "target": {
+        "nodes": [
+          {
+            "var": "out",
+            "label": "Controller",
+            "id": {"ref": "c"},
+            "props": {
+              "cluster": {"ref": "c.cluster"},
+              "namespace": {"ref": "c.namespace"},
+              "name": {"ref": "c.name"},
+              "controllerKind": {"ref": "c.controllerKind"},
+              "uid": {"ref": "c.uid"}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ownedTraffic",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {
+        "nodes": [
+          {"var": "a", "label": "Controller"},
+          {"var": "b", "label": "Controller"},
+          {"var": "p", "label": "Pod"},
+          {"var": "q", "label": "Pod"}
+        ],
+        "edges": [
+          {"var": "e0", "label": "PodController", "from": "p", "to": "a"},
+          {"var": "e1", "label": "PodController", "from": "q", "to": "b"},
+          {"var": "e2", "label": "PodCalls", "from": "p", "to": "q"}
+        ]
+      }
+    },
+    {"id": "differentControllers", "verb": "where", "condition": {"fn": "!=", "args": [{"ref": "a"}, {"ref": "b"}]}},
+    {
+      "id": "traffic",
+      "verb": "edges",
+      "target": {
+        "nodes": [
+          {"var": "source", "label": "Controller", "id": {"ref": "a"}},
+          {"var": "target", "label": "Controller", "id": {"ref": "b"}}
+        ],
+        "edges": [{"var": "edge", "label": "ControllerTraffic", "from": "source", "to": "target"}]
+      }
+    },
+    {
+      "id": "parents",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {
+        "nodes": [{"var": "a", "label": "Controller"}, {"var": "b", "label": "Controller"}],
+        "edges": [{"var": "e0", "label": "ControllerOwner", "from": "a", "to": "b"}]
+      }
+    },
+    {
+      "id": "ownerLinks",
+      "verb": "edges",
+      "target": {
+        "nodes": [
+          {"var": "source", "label": "Controller", "id": {"ref": "a"}},
+          {"var": "target", "label": "Controller", "id": {"ref": "b"}}
+        ],
+        "edges": [{"var": "edge", "label": "ControllerOwner", "from": "source", "to": "target"}]
+      }
+    },
+    {
+      "id": "serviceControllers",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {
+        "nodes": [{"var": "a", "label": "Service"}, {"var": "b", "label": "Controller"}],
+        "edges": [{"var": "e0", "label": "SelectsController", "from": "a", "to": "b"}]
+      }
+    },
+    {
+      "id": "controllerLinks",
+      "verb": "edges",
+      "target": {
+        "nodes": [
+          {"var": "source", "label": "Service", "id": {"ref": "a"}},
+          {"var": "target", "label": "Controller", "id": {"ref": "b"}}
+        ],
+        "edges": [{"var": "edge", "label": "SelectsController", "from": "source", "to": "target"}]
+      }
     }
   ],
   "wires": [
@@ -206,6 +304,11 @@
     {"from": "backedPodCalls", "to": "crossService"},
     {"from": "crossService", "to": "serviceCalls"},
     {"from": "selectors", "to": "selections"},
-    {"from": "ownedPodPlacement", "to": "scheduling"}
+    {"from": "ownedPodPlacement", "to": "scheduling"},
+    {"from": "controllerRecords", "to": "controllersView"},
+    {"from": "ownedTraffic", "to": "differentControllers"},
+    {"from": "differentControllers", "to": "traffic"},
+    {"from": "parents", "to": "ownerLinks"},
+    {"from": "serviceControllers", "to": "controllerLinks"}
   ]
 }

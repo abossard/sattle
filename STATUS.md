@@ -6,8 +6,10 @@
 
 [Level 4] The user selected [three Phase 4 requirements](DECISIONS.md#user-decisions-for-phase-4) for late changes, coverage and lineage.
 
-[Level 2] The [source delivery checks](EVIDENCE.md#source-delivery) and [collector checks](EVIDENCE.md#collector) passed. The collector still reports a gap for a correction outside the poll overlap.
-Check the engine and Canvas changes together. Include a failed lineage request and a failed poll. Keep the previous edits in the working tree separate.
+[Level 2] The [source delivery](EVIDENCE.md#source-delivery), [collector](EVIDENCE.md#collector), [group and rollup](EVIDENCE.md#calculation-and-recovery) and [loss interval](EVIDENCE.md#loss-interval) checks passed. The collector still reports a gap for a correction outside the poll overlap.
+
+Complete the engine and browser checks. Check the logs in `.work/phase-4` and the active processes before repeating a test.
+The scale test uses `.work/phase-4/scale`. Check `start.log`, `admission.log` and `replay.log`. An incomplete log cannot establish a pass.
 
 ## Phase 3 results
 

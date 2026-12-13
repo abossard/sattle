@@ -17,7 +17,7 @@ public class SealTests
 
     static void Feed(SpaceHost h) => new Replay(h, h.Space, h.Adapters, new ReplayOptions { ChunkRows = 30, AdvanceEveryNs = Min, LatenessNs = Min}).Run(EstateTests.EstateDir);
 
-    static string Space(SpaceHost h) => h.SpaceInfo().ToJsonString();
+    static string Space(SpaceHost h) => RestartTests.Space(h);
 
     /// <summary>A few more inputs after a restart, the same for every host that is compared.</summary>
     static void MoreInput(SpaceHost h)

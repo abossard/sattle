@@ -38,6 +38,158 @@ public class FoldLookBackTests
         }
     }
 
+    [Fact]
+    public void A_policy_with_zero_weight_stays_absent_in_a_reversed_batch()
+    {
+        var w = Worlds.WindowedFold;
+        Input[] log = [Policy("k", 2), Policy("k", -2), Advance(60), Hit("k", -220) with { Weight = 2 }];
+        foreach (var batch in new[] { Chunking.OneByOne, Chunking.Largest, Chunking.Reversed })
+        {
+            var graph = EngineRun.Final(w.Catalog, log, batch).Graphs["master"];
+            Assert.Empty(graph.Entities);
+            Assert.StartsWith("missingPolicy ", Assert.Single(graph.Conflicts), StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData(239)] [InlineData(240)] [InlineData(241)]
+    public void Withdrawing_the_only_policy_retracts_the_signal_and_transition(int second)
+    {
+        var w = Worlds.WindowedFold;
+        Input[] log = [Policy("k"), Hit("k", 0), Hit("k", 1), Advance(second), Policy("k", -1), Advance(242)];
+        Run(w, log, (engine, input) =>
+        {
+            if (input is AdvanceInput advance)
+                Assert.Equal(advance.Frontier == Origin + second * Second && second >= 240 ? 2 : 0, engine.Master.State.EntityCount);
+            if (input is RowInput { Weight: -1 }) Assert.Empty(engine.Master.State.Entities);
+        });
+        Assert.Null(Differential.FirstMismatch(w, log, 1, reordered: false)?.ToString());
+    }
+
+    static Sattle.Language.Catalog Thresholds() =>
+        EngineRun.Load(Worlds.WindowedFold.Files.Select(f => f with
+        {
+            Text = f.Text.Replace(""" "above": {"lit": 2}""", """ "above": {"ref": "n"}""", StringComparison.Ordinal)
+        }));
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void A_policy_conflict_blocks_the_fold_until_correction_or_expiry(bool observed, bool subsequent, bool expiry)
+    {
+        var catalog = Thresholds();
+        var id = catalog.Spaces.Keys.Single();
+        using var engine = new Engine(catalog, id, new EngineOptions { WindowRetentionNs = 6 * Minute });
+        List<Input> log = [];
+        GraphFacts Reference() => ReferenceEvaluator.Evaluate(catalog, id, log, new Settings(WindowRetentionNs: 6 * Minute)).Graphs["master"];
+        void Send(Input input)
+        {
+            log.Add(input);
+            if (input is AdvanceInput tick) engine.Advance(tick.Frontier, log.Count);
+            else EngineRun.Ingest(engine, [(RowInput)input], log.Count);
+        }
+        static RowInput Threshold(long n, long weight = 1) =>
+            Policy("k", weight) with { Fields = Policy("k").Fields.SetItem("n", Value.Integer(n)) };
+        static string? State(GraphFacts graph) => graph.Entities.Values.SingleOrDefault(e => e.Type == "d:w/entity:Signal")?.Props["d:w/prop:state"] is TextValue state ? state.S : null;
+
+        Send(Advance(0));
+        Send(Threshold(1));
+        Send(Hit("k", 0));
+        Send(Hit("k", 1));
+        if (observed) Send(Hit("k", 60));
+        if (subsequent) Send(Hit("k", 120));
+        Send(Advance(240));
+        Send(Threshold(10));
+        Send(Threshold(20));
+        Assert.Equal("on", State(EngineRun.FactsOf(engine).Graphs["master"]));
+        Send(Advance(300));
+        if (subsequent)
+        {
+            Send(Threshold(100));
+            Send(Advance(360));
+        }
+        var actual = EngineRun.FactsOf(engine).Graphs["master"];
+        var reference = Reference();
+        Assert.All(new[] { actual, reference }, graph =>
+        {
+            Assert.Null(State(graph));
+            Assert.Empty(graph.Entities);
+            Assert.StartsWith("policy ", Assert.Single(graph.Conflicts), StringComparison.Ordinal);
+        });
+        var issue = Assert.Single(engine.Master.Out.Conflicts);
+        Assert.Equal(Origin + Minute, issue.WindowStart);
+        Assert.Equal(["10", "20"], issue.Values.Select(v => System.Text.Json.Nodes.JsonNode.Parse(v)!["above"]!.GetValue<string>()));
+        if (expiry)
+        {
+            Send(Advance(420));
+            Assert.Equal(observed ? null : "off", State(EngineRun.FactsOf(engine).Graphs["master"]));
+            Assert.Equal(observed ? null : "off", State(Reference()));
+            Send(Advance(480));
+            Assert.Equal("off", State(EngineRun.FactsOf(engine).Graphs["master"]));
+            Assert.Equal("off", State(Reference()));
+            Assert.Empty(engine.Master.Out.Conflicts);
+            Send(Advance(540));
+            Assert.Empty(engine.Master.State.Entities);
+            Assert.Empty(Reference().Entities);
+            return;
+        }
+        Send(Threshold(20, -1));
+        var expected = observed && subsequent ? "off" : "on";
+        Assert.Equal(expected, State(EngineRun.FactsOf(engine).Graphs["master"]));
+        Assert.Equal(expected, State(Reference()));
+        Assert.Empty(engine.Master.Out.Conflicts);
+    }
+
+    [Theory]
+    [InlineData(1, 2)] [InlineData(2, 1)] [InlineData(1, 1)]
+    public void A_missing_or_disputed_policy_withholds_the_current_signal(int first, int second)
+    {
+        var catalog = Thresholds();
+        using var engine = new Engine(catalog, catalog.Spaces.Keys.Single());
+        long seq = 0;
+        void Add(RowInput row) => EngineRun.Ingest(engine, [row], ++seq);
+        void Threshold(long n, long weight = 1) => Add(Policy("k", weight) with { Fields = Policy("k").Fields.SetItem("n", Value.Integer(n)) });
+        foreach (var t in new[] { 0, 60, 120, 121, 122, 180, 181, 182, 183 }) Add(Hit("k", t));
+        engine.Advance(Origin + 240 * Second, ++seq);
+        var missing = Assert.Single(engine.Master.Out.Conflicts);
+        Assert.Equal(("missingPolicy", Origin), (missing.Kind, missing.WindowStart));
+        Assert.Empty(engine.Master.State.Entities);
+        Threshold(3);
+        engine.Advance(Origin + 300 * Second, ++seq);
+        string? State() => engine.Master.State.Entities.SingleOrDefault(e => e.Type == "d:w/entity:Signal")?.Props.Text("d:w/prop:state");
+        Assert.Equal("off", State());
+        Assert.Empty(engine.Master.Out.Conflicts);
+        Threshold(first);
+        Threshold(second);
+        engine.Advance(Origin + 360 * Second, ++seq);
+        if (first != second)
+        {
+            var dispute = Assert.Single(engine.Master.Out.Conflicts);
+            Assert.Equal(("policy", Origin + 120 * Second), (dispute.Kind, dispute.WindowStart));
+            Assert.Equal(2, dispute.Values.Count);
+            Assert.Null(State());
+        }
+        else
+        {
+            Assert.Empty(engine.Master.Out.Conflicts);
+            Assert.Equal("on", State());
+        }
+        Threshold(4);
+        engine.Advance(Origin + 420 * Second, ++seq);
+        if (first != second)
+        {
+            Assert.Null(State());
+            Assert.Equal(Origin + 120 * Second, Assert.Single(engine.Master.Out.Conflicts).WindowStart);
+            Threshold(second, -1);
+        }
+        Assert.Empty(engine.Master.Out.Conflicts);
+        Assert.Equal("on", State());
+    }
+
     /// <summary>A2: in `threshold over a short look-back` items come and go. Item k`r` has a window of 6 hits at minute 20`r`, is folded at the advance to minute
     /// 20`r` + 5, and leaves before the advance a minute later. A key whose item left has no policy row and no window, so from that advance on the fold holds nothing
     /// of it: the number of held keys falls back to none after every item, however many came before, and the slots of the keys are reused.</summary>
@@ -62,15 +214,12 @@ public class FoldLookBackTests
         Assert.Equal(1, slots);
     }
 
-    /// <summary>A3: in `fold over a windowed summarize` (windows of a minute and a lateness of 3 minutes, so a window leaves the look-back at its close) key k0 has
-    /// a policy row and two hits in each of `minutes` minutes, the clock a minute behind them. Per key the fold holds at most the windows of its look-back, five,
-    /// and its states and transitions there, however many minutes pass.</summary>
     [Theory]
     [InlineData(10)]
     [InlineData(120)]
     public void A_fold_over_a_windowed_summarize_holds_only_the_windows_of_its_look_back(int minutes)
     {
-        var w = Worlds.WindowedFold;
+        var w = Worlds.WindowedFold with { RetentionNs = 4 * Minute };
         Input[] log = [Policy("k0"), .. Enumerable.Range(0, minutes).SelectMany(m => new Input[] { Hit("k0", m * 60 + 10), Hit("k0", m * 60 + 20), Advance(m * 60 + 60) })];
         Assert.Null(Differential.FirstMismatch(w, log, 1, reordered: false)?.ToString());
         var most = 0;
@@ -106,7 +255,7 @@ public class FoldLookBackTests
             perAdvance.Add((Field<long>(fold, "steps") - steps, changes));
             (steps, rows) = (Field<long>(fold, "steps"), now);
         }, new HashSet<string> { "view" });
-        Assert.Contains(rows.Keys, r => r.Contains("\u001ftoff\u001fton", StringComparison.Ordinal));
+        Assert.Contains(rows.Keys, r => r.Contains("\"toff\",\"ton\"", StringComparison.Ordinal));
         Assert.Equal(1, perAdvance.Sum(x => x.Changes));        // the first transition, written once
         Assert.All(perAdvance.Skip(30), x => Assert.Equal((1L, 0), x));
     }
@@ -135,11 +284,8 @@ public class FoldLookBackTests
         var fold = engine.Master.Plan.Ops.Single(o => o.GetType().Name == "FoldOp").Name;
         Assert.Equal([d], engine.Traced["master"][fold].Values.SelectMany(r => r.Cells.OfType<decimal>()).Select(x => x.ToString(CultureInfo.InvariantCulture)));
     }
-    /// <summary>#172 D2: a fold straight after a windowed summarize reads a window from its first row, before the window ends. In `fold over a windowed
-    /// summarize` k0 turns on in minute 0, which is dropped at 240 s with the seed on; its policy row leaves while its only row is in minute 4, not yet ended, so k0
-    /// keeps its seed, and when a policy row comes back k0 goes on from it. The engine gives the reference's state under every cut.</summary>
     [Fact]
-    public void A_row_in_a_window_not_yet_ended_keeps_the_seed()
+    public void A_new_policy_applies_to_a_window_that_has_not_closed()
     {
         var w = Worlds.WindowedFold;
         var gone = new RowInput("b", Row(("k", Value.Text("k0")), ("g", Value.Text("g0")), ("n", Value.Integer(1)), ("d", Value.Null), ("t", Value.Instant(Origin))), -1);
@@ -214,13 +360,10 @@ public class FoldLookBackTests
         Run(w, log, (engine, _) => Assert.All(Held(Fold(engine, "view")), st => Assert.True(Field<System.Collections.IList>(st, "Policies").Count <= 1)));
     }
 
-    /// <summary>#175 A4: in `fold over a windowed summarize` k0 has a hit in each of minutes 0 to 5, each closed after its hit, so k0 moves at minute 5. Its policy
-    /// row leaves, and the clock jumps `minutes` minutes. With no policy in force the state stays up to the next window a policy row enters, of which there is
-    /// none, so the key reaches the newest closed window in one look and does not step window by window. The reference agrees under every cut.</summary>
     [Theory]
     [InlineData(30)]
     [InlineData(2000)]
-    public void A_key_with_no_policy_in_force_jumps_to_its_next_event(int minutes)
+    public void A_key_with_no_policy_does_not_step_silent_windows(int minutes)
     {
         var w = Worlds.WindowedFold;
         Input[] log = [Policy("k0"), .. Enumerable.Range(0, 6).SelectMany(m => new Input[] { Hit("k0", m * 60 + 10), Advance(m * 60 + 240) }), Policy("k0", -1), Advance(540 + minutes * 60)];
@@ -233,7 +376,7 @@ public class FoldLookBackTests
             var now = Field<long>(Fold(engine, "master"), "steps");
             perAdvance.Add(now - steps); steps = now;
         });
-        Assert.Equal(1L, perAdvance[^1]);
+        Assert.Equal(0L, perAdvance[^1]);
     }
 
     /// <summary>#175 A5: the transition function of a key's mode in the fold. A change at a closed window makes a key dirty from the least window changed; its

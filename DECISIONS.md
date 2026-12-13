@@ -102,3 +102,9 @@ Keep the product unchanged for user review.
 [Level 4] The user approved Phase 4, then Phase 5, then Phase 6. Use separate agents for the phases. Work only on `main`. Keep the [checklist](PLAN.md#phase-4-checklist) current. Commit and push at each checkpoint.
 
 [Level 3] Use the existing product changes from `bebdf19` where they support Phase 4. Keep the later phases separate. The [starting checks](EVIDENCE.md#phase-4) show why the engine needs further tests.
+
+[Level 3] Use the receipt and the calculation as separate points in the history. A valid late correction can arrive before the graph changes. Identify a reading by its source and key. Use the capture time for the withdrawal notice. The record does not give a separate time for the action at the source.
+
+[Level 2] Keep the [end of a failed poll](EVIDENCE.md#loss-interval) with the loss marker. A single time left the middle of the gap without a warning. If any loss count is unknown, the total is unknown.
+
+[Level 2] Compress the group state after a window closes. Restore it for a late change or expiry. The [small comparison](EVIDENCE.md#memory-check) used less memory with the same result. Check this decision again at one million nodes.

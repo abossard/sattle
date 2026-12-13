@@ -87,6 +87,7 @@ public sealed class Lowering
         {
             var rel = $"d:{im.Module}@{im.Version}";
             if (catalog.Entity(rel) is null) { Err("UnknownImport", $"module {im.Module} @ {im.Version} is not loaded", im.Pos); continue; }
+            if (string.IsNullOrWhiteSpace(im.Alias)) { Err("MissingAlias", $"Supply the 'alias' field for module {im.Module}.", im.Pos); continue; }
             if (!alias.TryAdd(im.Alias, im.Module)) { Err("DuplicateAlias", $"import alias '{im.Alias}' is declared twice", im.Pos); continue; }
             b.Edge(mid, "imports", rel, ("alias", T(im.Alias)));
         }

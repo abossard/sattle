@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
 using Sattle.Core;
 using Sattle.Language;
 using static Sattle.Differential.Logs;
@@ -79,12 +80,12 @@ public static class Worlds
     ]) with { Witnesses = ["Unrolled", "Fixed"] };
 
     /// <summary>#159 A7 (Ch. 6, Def. 6.1, Cor. 6.5): rows of `a` (lateness 1 minute) joined on `k` with rows of `b` (lateness 4 minutes), counted and summed in
-    /// windows of a minute of the time of `a`. A row late for its own input is left out; a window stays revisable for 4 minutes after its end.</summary>
+    /// windows of a minute of the time of `a`. Each port counts late rows. A retained window can change.</summary>
     public static readonly World LatenessPerInput = Rows("lateness per input", "Join, Window, Group over windows, lateness per input", 0.25) with { Witnesses = ["window "] };
     /// <summary>Rows in windows of their own time. A late row revises its window.</summary>
     public static readonly World Windowed = Rows("window late revise", "Window, Group over windows", 0.25);
     /// <summary>#173 (Def. 6.7, #172 D1, D2): a fold straight after a windowed summarize of the rows of `a`, the hits and the greatest `d` of a key per minute,
-    /// with a policy row per row of `b`; a window leaves the look-back at its close. The state of a key and each transition with its greatest `d` are nodes.</summary>
+    /// with a policy row per row of `b`; each retained window can change. The state of a key and each transition with its greatest `d` are nodes.</summary>
     public static readonly World WindowedFold = Rows("fold over a windowed summarize", "Window, Group over windows, Fold", 0.3) with { Witnesses = ["state=t:on", "state=t:off", "top=n:2.5"] };
     /// <summary>D3 (#101): sliding windows of 3 minutes that move by 60 s; a row counts in the three windows that hold it.</summary>
     static readonly World Hopped = Rows("hop 3m by 60s", "Window with a hop, Group over windows", 0.25);
@@ -160,7 +161,6 @@ public static class Worlds
     /// step that moves the clock adds the node. A view folds the hits of each item with its `Busy` nodes as policy rows.</summary>
     public static readonly World AdvancePolicy = View("a policy that an advance makes", "Window, Group, EmitEntity, Series, Fold", 0, Dense);
     public static readonly World OptionalProperty = Rows("optional property", "EmitEntity") with { Witnesses = ["prop:d="] };
-    /// <summary>A fold whose look-back (10 minutes) is shorter than the logs: a window leaves the series six windows after it closes (a window and its late horizon of three take four), and the fold drops it (Def. 6.7, #172): its transitions stay and the key goes on from its seed.</summary>
     /// <summary>#159 G2 and #151 D1: a fold by the group `g` of the items, straight over their series, so two items of one group give two rows for one key and window.</summary>
     public static readonly World SharedKeyThreshold = View("threshold by a key two items share", "Series, Fold", 0.3, Dense) with { Witnesses = ["state=t:off"] };
     /// <summary>#170: the transitions of a fold go straight to a nodes sink whose identity has the fold key and the window start (an Instant component). A policy row there before the clock first moves is stamped 0 (Def. 6.6).</summary>
@@ -176,6 +176,33 @@ public static class Worlds
     public static readonly World Fill = Silence("fill and no data", "Series with fill and ttl, Map, Fold");
     /// <summary>Def. 7.14: a window in which the source lost events is not covered, so it holds no fill; a loss mark that arrives after the window was filled takes the fill back.</summary>
     public static readonly World FillAroundLoss = Silence("fill around a loss", "Series with fill and ttl, loss marks, Map, Fold") with { LossShare = 0.12 };
+    public static readonly World TwoSourceFill = FillAroundLoss with
+    {
+        Name = "two sources for hits", RetentionNs = 30 * Minute, Reporting = ["b", "c"],
+        Sources = [Dense[0], Dense[1], Dense[2] with { Name = "c" }],
+        Witnesses = ["state=t:on", "state=t:off"],
+        Files = [.. FillAroundLoss.Files.Select(file =>
+        {
+            var doc = JsonNode.Parse(file.Text)!;
+            if (file.Path == "w.space.module.gkql.json")
+            {
+                var space = doc["space"]!;
+                space["sources"]!.AsArray().Add(JsonNode.Parse("""{"name":"c","adapter":"record","rows":"base.R"}"""));
+                space["graphs"]![0]!["inputs"]!["c"] = "c";
+            }
+            else if (file.Path == "w.base.ingest.gkql.json")
+            {
+                doc["inputs"]!.AsArray().Add(JsonNode.Parse("""{"name":"c","rows":"w.base.R","time":"t","lateness":"3m"}"""));
+                doc["verbs"]!.AsArray().Add(JsonNode.Parse("""{"id":"c","verb":"rows","source":"c"}"""));
+                doc["verbs"]!.AsArray().Add(JsonNode.Parse("""{"id":"both","verb":"union"}"""));
+                var wires = doc["wires"]!.AsArray();
+                wires[0]!["from"] = "both";
+                foreach (var source in new[] { "b", "c" }) wires.Add(new JsonObject { ["from"] = source, ["to"] = "both" });
+            }
+            else return file;
+            return file with { Text = doc.ToJsonString() };
+        })],
+    };
     /// <summary>#111: fill and no data over hop windows: the hits of an item in windows of 3 minutes every 60 s, read with a fill and a time to live, with gaps and loss marks. A filled window is one the source covered to its end, so a fill is neither early nor doubled.</summary>
     public static readonly World FillOverHop = Silence("fill and no data over hop windows", "Window with a hop, Series with fill and ttl, loss marks, Fold") with { LossShare = 0.12 };
     public static readonly World TimeToLive = Silence("no data without a fill", "Series with ttl, Map, Fold") with { AdvanceShare = 0.35 };
@@ -290,7 +317,7 @@ public static class Worlds
         TraverseOneToThree, TraverseIn, TraverseSubtype, JoinOnTraverseStart, JoinOnTraverseStartRight,
         View("emit update", "EmitEntity update") with { Witnesses = ["degree=n:"] },
         View("series and rollup", "Series, Rollup", 0.25) with { Witnesses = ["d:w.view/prop:v"] },
-        Hysteresis, SharedKeyThreshold, FoldTransitionNodes, RowParameters, SharedWindow, Fill, FillAroundLoss, FillOverHop, TimeToLive, RollupAll, TwoKeyRules, LiftedDependency, OptionalProperty,
+        Hysteresis, SharedKeyThreshold, FoldTransitionNodes, RowParameters, SharedWindow, Fill, FillAroundLoss, TwoSourceFill, FillOverHop, TimeToLive, RollupAll, TwoKeyRules, LiftedDependency, OptionalProperty,
         Rows("conflicting fragments", "EmitEntity, Def. 6.4") with { Witnesses = ["prop:g=", "prop:n="] },
         View("threshold", "Series, Rollup, Fold", 0.45, Dense) with { Witnesses = ["state=t:on", "state=t:off"] },
     ];

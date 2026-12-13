@@ -18,7 +18,7 @@ public sealed class FragmentShape
 }
 
 /// <summary>Which elements the rows of a projection say exist, with which type, endpoints and properties. Per (element, fragment) it keeps the summed weight of the rows that say it; `Flush` gives the edits that bring the graph to what the touched elements resolve to (Def. 6.4). Nothing outside reads its tables.</summary>
-sealed class ElementLayer(Interner it, ConflictSet conflicts)
+sealed class ElementLayer(Interner it, ConflictSet conflicts, OntologyView? ontology = null)
 {
     readonly Dictionary<int, Func<string, string, string>> relSinks = [];
     /// <summary>The relationship id function of a sink (the id hashes its endpoints), needed to re-key relationships when an identity merges.</summary>
@@ -89,12 +89,12 @@ sealed class ElementLayer(Interner it, ConflictSet conflicts)
         {
             var fragment = values.Bytes(code).ToArray(); var f = Decode(code);
             var (s, t) = (Code(f.Source), Code(f.Target));
-            var implied = total - own.Sum(x => x.W);
+            var implied = checked(total - own.Sum(x => x.W));
             foreach (var (a, b, w, explicitly) in own.Select(x => (x.A, x.B, x.W, true)).Append(isRel ? (s, t, implied, false) : (elem, -1, implied, false)))
             {
                 if (w == 0 || dest(elem, f.Sink, s, t, a, b) is not { } d) continue;
-                if (explicitly) Own(elem, fragment, a, b, -w);
-                AddFragment(elem, fragment, -w, s, t);
+                if (explicitly) Own(elem, fragment, a, b, checked(-w));
+                AddFragment(elem, fragment, checked(-w), s, t);
                 var into = isRel ? CanonicalFragment(f.Sink, f.Update, f.Type, d.S, d.T, f.Props).ToArray() : fragment;
                 if (known.Add(d.Elem) && isRel) rels.Add(d.Elem);
                 AddFragment(d.Elem, into, w, d.S, d.T);
@@ -344,7 +344,7 @@ sealed class ElementLayer(Interner it, ConflictSet conflicts)
             if (contested.Count > 0 && rels.Has(elem) && contestedBy.ContainsKey(it.Get(elem))) continue;
             if (conflicts.AnyAboutElements && conflicts.About(it.Get(elem))) continue;            // the graph holds it without its conflicting properties: its one row may equal that and still have a conflict to clear
             if (!FromGraph(g, elem, sink, out _, out _) || !values.Bytes(code).SequenceEqual(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(buffer))) continue;
-            contributions.Add([elem, code], -w);
+            contributions.Add([elem, code], checked(-w));
             values.Release(code);
             ones.Set(ones.Add([elem], w), 1, sink);
         }
@@ -356,7 +356,7 @@ sealed class ElementLayer(Interner it, ConflictSet conflicts)
         var row = ones.Find([elem]);
         if (row < 0) return;
         var sink = (int)ones.Get(row, 1); var w = ones.Weight(row);
-        ones.AddAt(row, -w);
+        ones.AddAt(row, checked(-w));
         if (!FromGraph(g, elem, sink, out var source, out var target)) throw new InvalidOperationException($"the graph lost element {it.Get(elem)}, which its sink keeps only there");
         AddFragment(elem, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(buffer), w, source, target);
     }
@@ -374,6 +374,24 @@ sealed class ElementLayer(Interner it, ConflictSet conflicts)
             if (b[p] == 0 && (best < 0 || sink < best)) best = sink;
         }
         return best;
+    }
+
+    internal IEnumerable<(int Sink, string Property)> PropertySources(int elem, Props visible)
+    {
+        var one = ones.Find([elem]);
+        if (one >= 0)
+        {
+            var sink = (int)ones.Get(one, 1);
+            foreach (var p in visible.Items) yield return (sink, p.Key);
+            yield break;
+        }
+        foreach (var (code, weight) in RowsOf(elem))
+        {
+            if (weight <= 0) continue;
+            var fragment = Decode(code);
+            foreach (var (key, value) in fragment.Props.Items)
+                if (value.Equals(visible.Get(key))) yield return (fragment.Sink, key);
+        }
     }
 
     /// <summary>The fragments of an element with their weights, as fragment codes.</summary>
@@ -402,6 +420,12 @@ sealed class ElementLayer(Interner it, ConflictSet conflicts)
         var n = 0;
         foreach (var c in shape.Cols) if (cols[c].Present(row)) n++;
         if (shape.Update && n == 0) return false;
+        if (!shape.Update && n < shape.Cols.Length && ontology is not null)
+        {
+            var properties = ontology.PropsOf(it.Get(shape.Type));
+            for (var i = 0; i < shape.Cols.Length; i++)
+                if (!cols[shape.Cols[i]].Present(row) && properties.GetValueOrDefault(it.Get(shape.Names[i]))) return false;
+        }
         Header(shape.Sink, shape.Update, shape.Type, source, target, n);
         var last = -1;
         for (var i = 0; i < shape.Names.Length; i++)
@@ -435,7 +459,7 @@ sealed class ElementLayer(Interner it, ConflictSet conflicts)
     {
         if (flushed is null || ones.Count == 0) return false;
         var row = ones.Find([elem]);
-        if (row < 0 || ones.Weight(row) + weight <= 0) return false;
+        if (row < 0 || checked(ones.Weight(row) + weight) <= 0) return false;
         (buffer, spare) = (spare, buffer);
         if (!FromGraph(flushed, elem, (int)ones.Get(row, 1), out _, out _) || !fragment.SequenceEqual(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(buffer))) return false;
         ones.AddAt(row, weight);
@@ -487,6 +511,7 @@ sealed class ElementLayer(Interner it, ConflictSet conflicts)
                 conflicts.Note($"property {id} {k}", new Conflict("property", id, k, null, [.. all.Where(c => c.Weight > 0).SelectMany(c => c.F.Props.Items).Where(x => x.Key == k).Select(x => Canonical(x.Value)).Distinct().Order(StringComparer.Ordinal)]));
             }
         }
+        if (conflicting is not null && ontology is not null && conflicting.Any(k => ontology.PropsOf(first.Type).GetValueOrDefault(k))) return null;
         var props = Props.Of(values);
         return rels.Has(elem) ? new Rel(id, first.Source!, first.Target!, first.Type, props) : new Entity(id, first.Type, props);
     }

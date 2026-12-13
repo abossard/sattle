@@ -430,7 +430,7 @@ public sealed class SqliteGraphStore : IDurableStore
                             return new CommitResult.Rejected($"edit {e.Key}: uniqueness violated (U): {ex.Message}");
                         }
                     }
-                    Exec("INSERT INTO \"commit\" VALUES($t,$g,$r,$f,$c,$e)", ("$t", b.Graph.Tenant), ("$g", b.Graph.GraphId), ("$r", rev), ("$f", ElementJson.EncodeFrontier(b.Frontiers[i])), ("$c", string.Join("\n", p.Cause.Inputs)), ("$e", ElementJson.EncodeEdits(edits)));
+                    Exec("INSERT INTO \"commit\" VALUES($t,$g,$r,$f,$c,$e)", ("$t", b.Graph.Tenant), ("$g", b.Graph.GraphId), ("$r", rev), ("$f", ElementJson.EncodeFrontier(b.Frontiers[i])), ("$c", "\u001e" + JsonSerializer.Serialize(p.Cause)), ("$e", ElementJson.EncodeEdits(edits)));
                 }
                 foreach (var bd in b.Bindings)
                     Exec("INSERT OR IGNORE INTO identity_binding VALUES($t,$d,$k,$r,$e,$c)", ("$t", b.Graph.Tenant), ("$d", bd.Domain), ("$k", bd.KeyHash), ("$r", head + b.Patches.Count), ("$e", bd.Entity), ("$c", bd.ComponentsJson));
@@ -486,7 +486,9 @@ public sealed class SqliteGraphStore : IDurableStore
             while (r.Read())
             {
                 var rev = r.GetInt64(0);
-                var cause = new Cause([.. r.GetString(2).Split('\n', StringSplitOptions.RemoveEmptyEntries)], "0");
+                var stored = r.GetString(2);
+                var cause = stored.StartsWith('\u001e') ? JsonSerializer.Deserialize<Cause>(stored[1..])!
+                    : new Cause([.. stored.Split('\n', StringSplitOptions.RemoveEmptyEntries)], "0");
                 res.Add(new CommittedPatch(new Patch(g.GraphId, rev - 1, rev, ElementJson.DecodeEdits(r.GetString(3)), cause), ElementJson.DecodeFrontier(r.GetString(1))));
             }
         }
@@ -547,13 +549,13 @@ public interface IWindowStore
     /// <summary>The (element, property) series the graph's plane holds.</summary>
     int SeriesCount(GraphKey g);
     /// <summary>The windows marked partial (`MarkPartial`), by window start: the reason and the number of lost events.</summary>
-    IReadOnlyDictionary<long, (string Reason, long Count)> PartialWindows(GraphKey g);
+    IReadOnlyDictionary<long, (string Reason, long Count, long? Until)> PartialWindows(GraphKey g);
     /// <summary>Windows that a merge left without a value (`MoveElement`), counted once each.</summary>
     long MergeConflicts(GraphKey g);
     /// <summary>Window changes after a position, in order. Each change is emitted once; this stream is the only window data an engine input may carry (L12). A plane has one reader, its graph, which reads right after its step: what is returned is released.</summary>
     IReadOnlyList<WindowChange> ClosedWindows(GraphKey g, long afterPosition, out long newPosition);
     /// <summary>A source reported lost events (a loss mark): the window becomes Partial(sourceLoss) (Def. 7.7). Part of the ingest side of the port.</summary>
-    void MarkPartial(GraphKey g, long windowStart, string reason, long count);
+    void MarkPartial(GraphKey g, long windowStart, string reason, long count, long? until = null);
     /// <summary>An element changed its id (two identities merged): its windows move to the new id. Where the new id already has the window, the two values combine as if every row had been written under the survivor from the start (Law 7.5): by the property's combine rule for `sum`, `min` and `max` (`combineOf` gives the rule of a property); under any other rule equal values are one value and different values are a conflict, so the window has no value. Each moved window is a window change (removed under the old id, set or removed under the new one) so derived graphs follow.</summary>
     void MoveElement(GraphKey g, int from, int to, Func<int, string?>? combineOf = null);
     /// <summary>The value of one window, if the store has it.</summary>
@@ -676,7 +678,7 @@ public sealed class InMemoryWindowStore(int logCapacity = 4_000_000) : IWindowSt
         /// <summary>The pairs of the windows that carry one (`mean`: sum and count, `last`: order); absent for every other window.</summary>
         public readonly Dictionary<WindowKey, (decimal A, decimal B)> Aux = [];
         public long MergeConflicts;
-        public readonly Dictionary<long, (string Reason, long Count)> Partials = [];
+        public readonly Dictionary<long, (string Reason, long Count, long? Until)> Partials = [];
     }
     readonly Dictionary<GraphKey, Plane> planes = [];
     readonly object gate = new();
@@ -767,6 +769,7 @@ public sealed class InMemoryWindowStore(int logCapacity = 4_000_000) : IWindowSt
         lock (gate)
         {
             var p = Get(g);
+            var partial = p.Partials.Where(kv => (fromNs <= kv.Key || kv.Value.Until > fromNs) && kv.Key < toNs).OrderBy(kv => kv.Key).FirstOrDefault().Value;
             var res = new List<SeriesRead>();
             foreach (var e in elements)
                 foreach (var pr in props)
@@ -779,7 +782,6 @@ public sealed class InMemoryWindowStore(int logCapacity = 4_000_000) : IWindowSt
                         for (var i = lo; i < end; i++) pts.Add(new SeriesPoint(ser.Start(i), ser.Value(i)));
                     }
                     else pts = [];
-                    var partial = p.Partials.Count == 0 ? default : pts.Select(x => p.Partials.GetValueOrDefault(x.WindowStart)).FirstOrDefault(x => x.Reason is not null);
                     res.Add(new SeriesRead(e, pr, pts, partial.Reason is null ? "Complete" : $"Partial({partial.Reason})"));
                 }
             return res;
@@ -900,10 +902,21 @@ public sealed class InMemoryWindowStore(int logCapacity = 4_000_000) : IWindowSt
     public long? RetainedFrom(GraphKey g) { lock (gate) return Get(g).RetainedFrom; }
     public long MergeConflicts(GraphKey g) { lock (gate) return Get(g).MergeConflicts; }
 
-    public void MarkPartial(GraphKey g, long windowStart, string reason, long count)
+    public void MarkPartial(GraphKey g, long windowStart, string reason, long count, long? until = null)
     {
-        lock (gate) { var p = Get(g); var cur = p.Partials.GetValueOrDefault(windowStart); p.Partials[windowStart] = (cur.Reason is null || cur.Reason == reason ? reason : string.Join("+", cur.Reason.Split('+').Append(reason).Distinct().Order(StringComparer.Ordinal)), cur.Count + count); }
+        lock (gate)
+        {
+            var partials = Get(g).Partials;
+            if (partials.TryGetValue(windowStart, out var previous))
+            {
+                if (previous.Reason != reason)
+                    reason = string.Join("+", previous.Reason.Split('+').Append(reason).Distinct().Order(StringComparer.Ordinal));
+                count = previous.Count == 0 || count == 0 ? 0 : checked(previous.Count + count);
+                if (until is null || previous.Until > until) until = previous.Until;
+            }
+            partials[windowStart] = (reason, count, until);
+        }
     }
 
-    public IReadOnlyDictionary<long, (string Reason, long Count)> PartialWindows(GraphKey g) { lock (gate) { return new Dictionary<long, (string, long)>(Get(g).Partials); } }
+    public IReadOnlyDictionary<long, (string Reason, long Count, long? Until)> PartialWindows(GraphKey g) { lock (gate) { return new Dictionary<long, (string, long, long?)>(Get(g).Partials); } }
 }

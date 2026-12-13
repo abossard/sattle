@@ -2,6 +2,39 @@
 
 This is the contract between `sattle serve` and the canvas. Everything is JSON over HTTP and one WebSocket. The version is `3` (sections that are marked **v3** are new or changed since 2). The canvas follows this file. If the engine is different, the engine is wrong.
 
+## Evidence in engine 0.2
+
+[3] These rules supersede the previous rules for clock progress, late changes, fill, lineage, draft restore and seal checks. Protocol version 3 has the following additional fields. Use the engine, definitions and Canvas of the same commit.
+
+* Use `run` from `GET /space` or `hello.space`. Send it in the subscription with `after`. A new host has a different run ID. A different run needs a new snapshot even with the same sequence number.
+* Read `GET /evidence` for the retained cuts. Each cut has its input count, graph revisions, catalog revision, logical time, late rows and partial windows. A source change, coverage interval or clock advance can give a cut without an edit. A subscription with a run ID receives `evidence` messages. These do not advance the graph stream sequence. Read the retained cuts again on reconnect. If `complete` is false, the initial cuts are unavailable.
+* Send `run` and `cut` with each forward or reverse lineage request. Use the same selection and the returned `next` value for the next page. The cursor identifies the source graph and kind even for equal roles and IDs. For references, send `run` and the selected graph revision. Discard an incomplete set on error. HTTP 409 indicates a change of selection or run. HTTP 410 indicates unavailable history.
+* An explanation gives `projectionDigest`, `rules`, `propertySources` and the available `records`. For a graph property, a source identifies a positive contribution with the displayed value at the selected cut. A missing or disputed property has no such source. A source with `windowRule: true` identifies the rule for an event property. This alone cannot attribute a specific window sample. A row type can request `$recordKey` as Text and `$recordVersion` as Instant. The latter gives the capture time of the record version. A missing source key or version limits the explanation. Each record gives the `sink` that used it. Compare this name with `propertySources[].sink`. The `operators` of each property source give its own path. A complete list of graph elements does not establish a complete list of source records.
+* The adapter checks the declared row type and fields before the clock advances. An empty heartbeat cannot authorize fill. A source can report a complete interval with `{"coverage":{"from":"2026-01-01T10:00:00Z","until":"2026-01-01T10:01:00Z"}}`. It includes the start and excludes the end. The end cannot be after capture. Report losses separately. A zero count on a loss can mean an unknown number of missed records.
+* Count late rows at each bound port. Apply valid changes while the necessary history is available. Check for `historyUnavailable` after expiry. A policy conflict or a missing policy cannot support a new health claim.
+* [Level 4] A receipt with `accepted: true` and `lateChange: true` identifies a late correction or withdrawal. Show `Unknown` for the affected result until the engine processes the change. Use the source and record key to identify the reading. For an earlier revision, show the original reading and rule. Give the capture time of a later withdrawal from `receipt.version`. See the [user decisions](../DECISIONS.md#user-decisions-for-phase-4).
+* [Level 2] In a window response, `coverageScope: graphInterval` applies to the requested interval. A gap can affect a minute with no point. Read `partialWindows` on each affected graph. For a failed poll, `until` gives the end of the gap. The gap excludes this instant. A count of zero means that the count is unknown.
+* A preview can request `scope.run` and `scope.cut`. Check the returned scope and count limits. A historical preview has no difference against the current graph. A restore returns the patch and the draft check result.
+* An observation with no usable event time gives `unlocatedInput`. Its evidence cut has `timeKnown: false`.
+  The partial window marks the position in the input. It cannot locate the missing event.
+  Withhold fill for the affected sources until replay with complete evidence. A positive observation remains usable.
+* A receipt with `meta.receiptGroup` must have consecutive `index` values from zero to `size - 1` and one capture time. Check all members before admission. A missing or malformed member gives `incompleteReceipt`. A rejected observation gives `recordRejected` at the available event times. Neither advances the clock. A conflict with a stored value or within the group cannot authorize the other changes. Withdraw only the disputed values. A repeated prefix of a completed receipt does not indicate loss. Check the format of each member before comparing versions. A valid older member cannot replace a newer value or prevent admission of a different key.
+* A `Group` cut records the `sources` that supplied rows in the same step. The journal stores these batches and any associated clock change together in entry `m`. A replacement and expiry at the same instant cannot give an intermediate empty graph. Round the clock down to the grid, including before 1970.
+* The keyed adapter moves all versions to temporary SQLite when the next update exceeds 4,096 keys or 8,388,608 UTF-16 code units.
+  It keeps deleted values as deletion versions. Expiry of a graph element does not authorize reuse of an older version.
+  If the temporary database fails, stop and replay the capture or journal. The database is not a recovery source.
+  Seal format 32 includes the ordered history. If the database exceeds 64 MiB, the host skips the new seal.
+  Check `input.sealSkippedAt` in `GET /space` for the journal position of a skipped seal.
+  Restart then needs the retained journal after the last usable seal.
+* A durable capture starts and ends with journal entries of kind `C`. The final entry follows the adapter state. If a capture stops before this entry, `GET /evidence` gives `incompleteCapture: true` and `complete: false`. The host refuses further input with `IncompleteCapture`. Keep the incomplete store. Replay the original capture into a new store before accepting withdrawals.
+* Seal format 31 includes a digest of the data and a digest of the journal through the seal position. A rejected seal requires journal replay. Check the reported reason. These digests can detect a mismatch. They do not authenticate the store.
+
+## Local access
+
+[3] The server listens on loopback. For inspection only, use `serve --read-only`. It refuses POST, PUT and DELETE with 403. The origin check still applies. To require authentication, supply `SATTLE_SERVER_TOKEN` through the process environment. The client must give the token in the Authorization header with the Bearer scheme. This applies to HTTP and the WebSocket upgrade. Keep the token out of examples, URLs and logs. A browser needs a trusted proxy to add the header to its WebSocket request. The default local server requires no token.
+
+[2] The server accepts up to 1 MiB for a decoded HTTP request body or a complete incoming WebSocket message. The HTTP transport limit is 2 MiB to permit framing. A larger body gives 413. Invalid UTF-8 ends the socket connection. The client can receive close code 1007 or a connection reset. See [the server tests](tests/Sattle.Tests/ServerTests.cs).
+
 ## Conventions
 - Base URL `http://127.0.0.1:5080` (`--port`). All bodies are UTF-8 JSON. Errors are `{ "error": { "code", "message", ... } }` with an HTTP status.
 - **Revisions** are positions in a log for each graph. On the wire they are decimal strings (`"17"`), never JSON numbers. `"0"` is the empty genesis state.
@@ -9,7 +42,7 @@ This is the contract between `sattle serve` and the canvas. Everything is JSON o
 - **Graph ids**: `catalog` (the definitions), and the graphs of the active space (`master`, `tree`, `categories`, ...). There is one tenant for each server.
 - **Element ids** of data graphs are opaque. Element ids of `catalog` are definition ids (`d:m.items/projection:links/op:links#0`).
 - **Shapes** of snapshots, patches, ontologies, descriptors and graph values are the shapes in `brainstorm/contracts/schemas` (`EntityState`, `RelationshipState`, `GraphPatch`, `GraphDescriptor`, `OntologyDefinition`). Revisions are strings in `{ "value": "17" }`. The canvas `StaticSource` reads these shapes today. The kernel ontology exports its `Any` value kind (`Literal.value`) as `text`. Type and property ids in them are names (`Item`, `count`). They are qualified `module.name` when two modules use the same name.
-- The server answers CORS preflights and sends `Access-Control-Allow-Origin: *` (it binds to 127.0.0.1 only).
+- The server binds to 127.0.0.1. It allows loopback origins and the origins in `--allow-origin`. The preflight response includes PUT.
 - Reads are consistent for each request: the engine holds one lock for each request. Writes are serialized.
 
 ## Space and graphs

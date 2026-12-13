@@ -7,10 +7,7 @@ namespace Sattle.Reference;
 /// <summary>A fragment of a sink (Def. 6.3): for one element key, a create or an update with the data properties it assigns, or one window value.
 /// A window fragment also names the id it was written under (`Own`: the id allocated for the key of the row, before any link; for a relationship, those of its two endpoints) and the combine rule of its property: rows written under two ids of one class are two contributions (Law 7.5 item 3).
 /// `Pair`: for a window of a `mean` its sum and count, of a `last` its order (B unused), when the aggregate that wrote it carries them.</summary>
-public sealed record Fragment(bool IsRel, bool Update, string Id, string Type, string? Source, string? Target, ImmutableSortedDictionary<string, Value> Props, WindowId? Window, decimal WindowValue, long WindowWidth = 0, string Own = "", string? Combine = null, (decimal A, decimal B)? Pair = null)
-{
-    public string Text => string.Join('\u001f', IsRel, Update, Id, Type, Source, Target, string.Join(',', Props.Select(p => p.Key + "=" + Canon.Of(p.Value))), Window, Window is null ? "" : Norm.Decimal(WindowValue), Own, Pair is { } q ? Norm.Decimal(q.A) + "/" + Norm.Decimal(q.B) : "");
-}
+public sealed record Fragment(bool IsRel, bool Update, string Id, string Type, string? Source, string? Target, Props Props, WindowId? Window, decimal WindowValue, long WindowWidth = 0, string Own = "", string? Combine = null, (decimal A, decimal B)? Pair = null);
 
 /// <summary>Def. 6.4 as ruled (D34): materialization is a function of the multiset of positive fragments per key, whatever their sink or order. An element is present iff a create fragment for its key has positive support; its state merges the assignments of its positive fragments. A property with more than one value is absent and reported; of several relationships on one (source, target, type) the smallest id is present; a window with more than one value has none (premise B1 broken). Creates of one key that disagree on type or endpoints leave the element absent, reported.</summary>
 public static class Materialization
@@ -42,8 +39,8 @@ public static class Materialization
                 : rows.Columns.Contains(f.Name + "#sum") && read(f.Name + "#sum") is DecimalValue sum && read(f.Name + "#count") is IntegerValue n ? (sum.Q, (decimal)n.N)
                 : rows.Columns.Contains(f.Name + "#order") && read(f.Name + "#order") is DecimalValue o ? (o.Q, 0m) : null;
             foreach (var t in assigned.Where(x => x.Set.Events))
-                yield return (new Fragment(isRel, true, id, type, source, target, NoProps, new WindowId(id, t.Set.PropId, ((InstantValue)read("windowStart")).Ns), Canon.Number(t.Value), t.Set.Period, own, t.Set.Combine, PairOf(t.Set)), weight);
-            var props = assigned.Where(x => !x.Set.Events).ToImmutableSortedDictionary(x => x.Set.PropId, x => x.Value, StringComparer.Ordinal);
+                yield return (new Fragment(isRel, true, id, type, source, target, Props.Empty, new WindowId(id, t.Set.PropId, ((InstantValue)read("windowStart")).Ns), Canon.Number(t.Value), t.Set.Period, own, t.Set.Combine, PairOf(t.Set)), weight);
+            var props = Props.Of(assigned.Where(x => !x.Set.Events).Select(x => KeyValuePair.Create(x.Set.PropId, x.Value)));
             if (!update || props.Count > 0) yield return (new Fragment(isRel, update, id, type, source, target, props, null, 0), weight);
         }
     }
@@ -54,15 +51,15 @@ public static class Materialization
         $"{kind} {element} {property} {windowStart}: {string.Join(" | ", values.Distinct().Order(StringComparer.Ordinal))}";
     static string Plain(Value v) => v switch { DecimalValue d => Norm.Decimal(d.Q), IntegerValue i => i.N.ToString(System.Globalization.CultureInfo.InvariantCulture), TextValue t => t.S, BooleanValue b => b.B ? "true" : "false", InstantValue n => Norm.Instant(n.Ns), EntityValue e => e.Id, _ => Canon.Of(v) };
 
-    public static GraphFacts Of(IEnumerable<(Fragment Fragment, long Weight)> fragments, long? frontier = null, long retention = long.MaxValue)
+    public static GraphFacts Of(IEnumerable<(Fragment Fragment, long Weight)> fragments, long? frontier = null, long retention = long.MaxValue, OntologyView? ontology = null)
     {
-        var positive = fragments.GroupBy(f => f.Fragment.Text, StringComparer.Ordinal).Where(g => g.Sum(f => f.Weight) > 0).Select(g => g.First().Fragment).ToImmutableArray();
+        var positive = fragments.GroupBy(f => f.Fragment).Where(g => g.Sum(f => f.Weight) > 0).Select(g => g.Key).ToImmutableArray();
         var conflicts = ImmutableSortedSet.CreateBuilder<string>(StringComparer.Ordinal);
 
         ImmutableSortedDictionary<string, Value> Merge(string id, IEnumerable<Fragment> parts)
         {
             var props = NoProps;
-            foreach (var p in parts.SelectMany(f => f.Props).GroupBy(kv => kv.Key, StringComparer.Ordinal))
+            foreach (var p in parts.SelectMany(f => f.Props.Items).GroupBy(kv => kv.Key, StringComparer.Ordinal))
             {
                 var values = p.Select(kv => kv.Value).DistinctBy(Canon.Of).ToArray();
                 if (values.Length == 1) props = props.SetItem(p.Key, values[0]);
@@ -79,6 +76,8 @@ public static class Materialization
             var shapes = creates.Select(f => (f.Type, f.Source, f.Target)).Distinct().ToArray();
             if (shapes.Length > 1) { conflicts.Add(Conflict("element", element.Key.Id, null, null, shapes.Select(s => $"{s.Type} {s.Source} -> {s.Target}"))); continue; }
             var props = Merge(element.Key.Id, element);
+            if (ontology is not null && element.SelectMany(f => f.Props.Items).Select(p => p.Key).Any(k =>
+                !props.ContainsKey(k) && ontology.PropsOf(shapes[0].Type).GetValueOrDefault(k))) continue;
             if (element.Key.IsRel) rels = rels.SetItem(element.Key.Id, new RelFact(element.Key.Id, shapes[0].Type, shapes[0].Source!, shapes[0].Target!, props));
             else entities = entities.SetItem(element.Key.Id, new EntityFact(element.Key.Id, shapes[0].Type, props));
         }

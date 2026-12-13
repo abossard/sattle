@@ -27,6 +27,28 @@ The local input had 22 such conflicts. With the cluster information available fi
 In a separate check, an unrelated value of 3 remained available. Equal values produced one reading.
 The [overlap limit](research/phase-3/controls.md#results) still applies. A change outside the overlap gives a gap. The engine cannot recalculate from a change that it did not receive.
 
+### Calculation and recovery
+
+[Level 2] The two group failures and the rollup failure occurred again before correction. A row with a negative weight could change the minimum or maximum.
+After correction, the three cases passed. All 18 comparisons of six input sequences in three orders passed. Previously, 14 differed.
+See the [differential tests](engine/tests/Sattle.Differential/DifferentialTests.cs) and the [weight checks](engine/tests/Sattle.Differential/WeightAndFragmentTests.cs).
+
+[Level 2] The overflow checks previously left a result in one graph and advanced the clock after a rejected change.
+After correction both graphs stayed at revision zero. The clock stayed at its previous time. A valid retry succeeded.
+The [host tests](engine/tests/Sattle.Tests/HostTests.cs) also check that a new draft uses the current version of its imports.
+
+### Loss interval
+
+[Level 2] A failed poll started at 09:47 and ended at 10:02 on 25 November 2026. The original response for 09:50 had no gap.
+With the correction, both the master and health graphs gave a gap at 09:47, 09:50 and 10:01. Neither graph gave a gap at 09:46 or 10:02.
+These 20 checks used one-minute intervals and both response formats of [the window request](engine/PROTOCOL.md). See the [window store cases](engine/tests/Sattle.Tests/StoreTests.cs).
+
+### Memory check
+
+[Level 2] The 101-minute test with `--nodes 10000` admitted 742,927 records. Live memory fell from 176 to 112 megabytes.
+Only the storage of closed groups changed between the two builds. The six graph counts, revisions and state digest matched.
+The logs are `.work/phase-4/memory/baseline.log` and `.work/phase-4/memory/closed.log`. The two runs had different processor priorities. Do not use them to compare speed.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.

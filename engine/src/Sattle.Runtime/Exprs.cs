@@ -193,7 +193,7 @@ sealed class VArith : VExpr
             {
                 try
                 {
-                    o.L[i] = fn switch { "Add" => checked(x.L[i] + y.L[i]), "Subtract" => checked(x.L[i] - y.L[i]), "Multiply" => checked(x.L[i] * y.L[i]), _ => -x.L[i] };
+                    o.L[i] = fn switch { "Add" => checked(x.L[i] + y.L[i]), "Subtract" => checked(x.L[i] - y.L[i]), "Multiply" => checked(x.L[i] * y.L[i]), _ => checked(-x.L[i]) };
                 }
                 catch (OverflowException) { faults.Overflow++; Absent(o, i, n); }
             }
@@ -259,18 +259,30 @@ sealed class VParseInteger : VExpr
 sealed class VIf : VExpr
 {
     readonly VExpr c, t, e;
+    int[] selection = [];
     public VIf(VExpr c, VExpr t, VExpr e, bool dec) { this.c = c; this.t = t; this.e = e; IsDec = dec; }
     public override Column Eval(Batch batch)
     {
-        var cc = c.Eval(batch); var tt = t.Eval(batch); var ee = e.Eval(batch); var n = batch.N;
-        var o = Scratch(n);
-        for (var row = 0; row < batch.Rows; row++)
+        var cc = c.Eval(batch);
+        var o = Scratch(batch.N);
+        if (selection.Length < batch.Rows) selection = new int[batch.Rows];
+        for (int branch = 0; branch < 2; branch++)
         {
-            var i = batch.RowAt(row);
-            if (cc.P is not null && !cc.P[i]) { Absent(o, i, n); continue; }
-            var src = cc.L[i] != 0 ? tt : ee;
-            if (src.P is not null && !src.P[i]) { Absent(o, i, n); continue; }
-            if (IsDec) o.D[i] = src.IsDec ? src.D[i] : src.L[i]; else o.L[i] = src.L[i];
+            int count = 0;
+            for (var row = 0; row < batch.Rows; row++)
+            {
+                var i = batch.RowAt(row);
+                if (!cc.Present(i)) { Absent(o, i, batch.N); continue; }
+                if ((cc.L[i] == 0) == (branch == 0)) selection[count++] = i;
+            }
+            if (count == 0) continue;
+            var src = (branch == 0 ? e : t).Eval(count == batch.Rows ? batch : batch.WithSelection(selection, count));
+            for (var row = 0; row < count; row++)
+            {
+                var i = selection[row];
+                if (!src.Present(i)) { Absent(o, i, batch.N); continue; }
+                if (IsDec) o.D[i] = src.IsDec ? src.D[i] : src.L[i]; else o.L[i] = src.L[i];
+            }
         }
         return o;
     }
@@ -278,20 +290,29 @@ sealed class VIf : VExpr
 
 sealed class VCoalesce : VExpr
 {
-    readonly VExpr[] args; readonly Column[] cols;
-    public VCoalesce(VExpr[] args, bool dec) { this.args = args; IsDec = dec; cols = new Column[args.Length]; }
+    readonly VExpr[] args;
+    int[] missing = [];
+    public VCoalesce(VExpr[] args, bool dec) { this.args = args; IsDec = dec; }
     public override Column Eval(Batch batch)
     {
-        for (var a = 0; a < args.Length; a++) cols[a] = args[a].Eval(batch);
-        var n = batch.N; var o = Scratch(n);
-        for (var row = 0; row < batch.Rows; row++)
+        var o = Scratch(batch.N);
+        var left = batch;
+        if (missing.Length < batch.Rows) missing = new int[batch.Rows];
+        foreach (var arg in args)
         {
-            var i = batch.RowAt(row);
-            Column? hit = null;
-            foreach (var c in cols) if (c.P is null || c.P[i]) { hit = c; break; }
-            if (hit is null) { Absent(o, i, n); continue; }
-            if (IsDec) o.D[i] = hit.IsDec ? hit.D[i] : hit.L[i]; else o.L[i] = hit.L[i];
+            var col = arg.Eval(left);
+            var count = 0;
+            for (var row = 0; row < left.Rows; row++)
+            {
+                var i = left.RowAt(row);
+                if (!col.Present(i)) missing[count++] = i;
+                else if (IsDec) o.D[i] = col.IsDec ? col.D[i] : col.L[i];
+                else o.L[i] = col.L[i];
+            }
+            if (count == 0) return o;
+            left = batch.WithSelection(missing, count);
         }
+        for (var i = 0; i < left.Rows; i++) Absent(o, left.RowAt(i), batch.N);
         return o;
     }
 }

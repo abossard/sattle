@@ -63,12 +63,20 @@ static partial class Bench
             e.Ingest(source, rows, seq);
             Ticks += Stopwatch.GetTimestamp() - t; Alloc += GC.GetAllocatedBytesForCurrentThread() - a; Cpu += ThreadCpuNs() - c;
         }
+        public void IngestGroup(EngineInput.Group group)
+        {
+            Calls++;
+            IngestRows += group.RowCount;
+            if (group.Clock is { } at) Advance(at, group.Members[0].Seq, false, group);
+            else e.IngestGroup(group);
+        }
         public void Advance(long lambdaNs, long seq) => Advance(lambdaNs, seq, endOfCapture: false);
 
-        public void Advance(long lambdaNs, long seq, bool endOfCapture)
+        public void Advance(long lambdaNs, long seq, bool endOfCapture, EngineInput.Group? group = null)
         {
             BeginClose();
-            e.Advance(lambdaNs, seq);
+            if (group is null) e.Advance(lambdaNs, seq);
+            else e.IngestGroup(group);
             long dt = Stopwatch.GetTimestamp() - startTicks, dc = ThreadCpuNs() - startCpu, da = GC.GetAllocatedBytesForCurrentThread() - startAlloc;
             var pause = GC.GetTotalPauseDuration() - startPause;
             var allocated = GC.GetTotalAllocatedBytes(precise: true) - startTotalAlloc;
@@ -89,7 +97,8 @@ static partial class Bench
                 AdvanceKinds[k] = (s.Ms + v.Ms - b.Ms, s.Bytes + v.Bytes - b.Bytes, s.Calls + v.Calls - b.Calls);
             }
         }
-        public void RecordLoss(long timeNs, long count, string reason = "sourceLoss") => e.RecordLoss(timeNs, count, reason);
+        public void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null, long? untilNs = null) => e.RecordLoss(timeNs, count, reason, source, untilNs);
+        public void Coverage(string source, long fromNs, long untilNs) => e.Coverage(source, fromNs, untilNs);
         static double GraphMillis(Engine e, string graphId) => e.OperatorMillis.Where(x => x.Key.StartsWith(graphId + "/", StringComparison.Ordinal)).Sum(x => x.Value);
     }
     /// <summary>One close includes the progress records that precede its advance and the resulting commits.</summary>
@@ -138,6 +147,7 @@ static partial class Bench
         if (load.HasErrors) throw new InvalidOperationException(string.Join("\n", load.Diagnostics));
         var spaceId = cat.Spaces.Keys.First();
         var adapters = AdapterRegistry.Create(cat.Spaces[spaceId], cat);
+        using var recordAdapter = adapters.OfType<RecordAdapter>().Single();
         var engine = new Engine(cat, spaceId, options);
         Console.WriteLine($"setup: catalog load (parse, check, lower, type every module) {loadMs:F0} ms, engine construction (plans for {engine.Graphs.Count} graphs) {setup.Elapsed.TotalMilliseconds - loadMs:F0} ms");
         var detailed = !o.Flags.Contains("timing-only");
@@ -213,8 +223,9 @@ static partial class Bench
             // the unit of the per-node figures: the master entities, or with `--unit-types A,B` those of these types
             var types = o.Get("unit-types")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
             var units = types is null ? engine.Master.State.EntityCount : engine.Master.State.Entities.LongCount(x => types.Contains(Ids.Name(x.Type)));
-            Census.Run($"after the replay, per master node = per {(types is null ? "master entity" : string.Join(", ", types.Order(StringComparer.Ordinal)))} ({units:N0})", Census.EngineRoots(engine), units, engine.Master.State.RelCount, Console.Out);
+            Census.Run($"after the replay, per master node = per {(types is null ? "master entity" : string.Join(", ", types.Order(StringComparer.Ordinal)))} ({units:N0})", Census.EngineRoots(engine, ("adapters", adapters)), units, engine.Master.State.RelCount, Console.Out);
         }
+        GC.KeepAlive(replay);
         engine.Dispose();
         return 0;
     }

@@ -16,7 +16,7 @@ public class EtagTests
         var request = new HttpRequestMessage(HttpMethod.Get, path);
         if (ifNoneMatch is not null) request.Headers.TryAddWithoutValidation("If-None-Match", ifNoneMatch);
         var response = await http.SendAsync(request);
-        return ((int)response.StatusCode, response.Headers.ETag!.ToString(), await response.Content.ReadAsStringAsync());
+        return ((int)response.StatusCode, response.Headers.ETag?.ToString() ?? "", await response.Content.ReadAsStringAsync());
     }
 
     static IReadOnlyList<Sattle.Language.SourceFile> WithRole(string role) =>
@@ -53,6 +53,41 @@ public class EtagTests
         using var restarted = SpaceHost.OpenDurable(store, null, Options);
         Assert.Equal(before, await Tags(restarted, paths));
         Assert.Equal(paths.Length, before.Distinct().Count());                                   // different contents, and one document in two formats, have different tags
+    }
+
+    [Fact]
+    public async Task A_matching_tag_cannot_restore_an_evicted_revision()
+    {
+        using var host = new SpaceHost(Repo.DefinitionFiles(), Options with { RetainPatches = 1 });
+        void Add(int n)
+        {
+            using var row = new RowWriter(host.RowLayout("caps"), host.Interner);
+            row.Begin();
+            row.Text("capId", $"c{n}"); row.Text("name", $"N{n}"); row.Text("owner", "unassigned"); row.Text("status", "active");
+            host.Ingest("caps", row.Build()!, n);
+        }
+        await ServerTests.Serving(host, async http =>
+        {
+            Add(1);
+            string[] paths = ["snapshot?revision=1", "snapshot?revision=1&references=false", "references?revision=1", "patches?after=0&to=1", "revisions?after=0&to=1"];
+            var tags = new Dictionary<string, string>();
+            foreach (var path in paths)
+            {
+                var url = "/graphs/authored/" + path;
+                var first = await Get(http, url);
+                Assert.Equal(200, first.Status);
+                Assert.Equal((304, first.Tag, ""), await Get(http, url, first.Tag));
+                tags[url] = first.Tag;
+            }
+            Add(2);
+            Add(3);
+            foreach (var (url, tag) in tags)
+            {
+                Assert.Equal(410, (await Get(http, url)).Status);
+                Assert.Equal(410, (await Get(http, url, tag)).Status);
+            }
+            return 0;
+        });
     }
 
     [Fact]

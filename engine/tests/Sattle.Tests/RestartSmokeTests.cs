@@ -93,7 +93,7 @@ public class RestartSmokeTests
             Assert.Equal(Heads(fromSeal), fromSeal.Restart!.SealedRevisions + fromSeal.Restart!.Recomputed);        // the heads are the sealed revisions plus those the tail recomputed
             Assert.True(fromSeal.Restart!.Recomputed < Heads(fromSeal));
             var text = fromSeal.RestoreSummary();
-            Assert.Contains("loaded from the seal at journal entry", text); Assert.Contains("were not recomputed", text); Assert.Contains("entries before the seal were not read", text);
+            Assert.Contains("loaded from the seal at journal entry", text); Assert.Contains("were not recomputed", text); Assert.Contains("entries through the seal were hashed", text);
             Assert.DoesNotContain("reproduced and equal", text);
             using var s2 = new SqliteGraphStore(path);
             using var verified = SpaceHost.OpenDurable(s2, null, Options with { VerifyJournal = true });
@@ -106,7 +106,7 @@ public class RestartSmokeTests
     }
 
     [Fact]
-    public void An_entry_deleted_from_the_journal_before_the_seal_is_not_seen_by_a_seal_restart_and_is_found_by_the_verifying_one()
+    public void Both_restart_modes_detect_an_entry_deleted_before_the_seal()
     {
         var (path, _) = SealedSqlite();
         try
@@ -116,7 +116,8 @@ public class RestartSmokeTests
                 c.Open();
                 using var cmd = c.CreateCommand(); cmd.CommandText = "DELETE FROM journal WHERE n = (SELECT MIN(n) FROM journal WHERE n > 2 AND body LIKE '{\"k\":\"r\"%')"; Assert.Equal(1, cmd.ExecuteNonQuery());
             }
-            using (var s1 = new SqliteGraphStore(path)) using (var seal = SpaceHost.OpenDurable(s1, null, Options)) Assert.True(seal.Restart!.FromSeal);          // the seal and the tail are intact: it starts, and says it did not read the earlier entries
+            using (var s1 = new SqliteGraphStore(path))
+                Assert.Throws<InvalidOperationException>(() => SpaceHost.OpenDurable(s1, null, Options));
             using var s2 = new SqliteGraphStore(path);
             Assert.ThrowsAny<Exception>(() => SpaceHost.OpenDurable(s2, null, Options with { VerifyJournal = true }));
         }

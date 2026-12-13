@@ -22,7 +22,8 @@ public class FlowDiscoveryTests
         {
             var line = JsonSerializer.Serialize(new { v = 1, source = "records:" + row, seq = ++seq, key,
                 capturedAt = $"2026-11-01T12:{minute:D2}:30Z", payload = new { key, values, deleted } });
-            Host.LiveEnvelope("local", line, JsonSerializer.Serialize(new { seq }));
+            var status = Host.LiveEnvelope("local", line, JsonSerializer.Serialize(new { seq }));
+            Assert.NotEqual(SpaceHost.LiveResult.Rejected, status);
             Host.LiveFlush();
         }
 
@@ -96,8 +97,8 @@ public class FlowDiscoveryTests
 
         space.Span("submit-42", "web", "submit", minute: 7);
         Assert.True(long.Parse(space.Host.Liveness()["counters"]!["lateRows"]!.GetValue<string>()) > 0);
-        Assert.Empty(space.Host.Relationships("flows", "Handoff"));
-        Assert.Equal("unresolved", Child().Prop("parentStatus"));
+        Assert.Single(space.Host.Relationships("flows", "Handoff"));
+        Assert.Equal("resolved", Child().Prop("parentStatus"));
     }
 
     [Fact]

@@ -143,10 +143,13 @@ public class StoreConformanceTests
     {
         using var s = Make(kind);
         var f = Frontier.Empty with { Pos = ImmutableSortedDictionary<string, long>.Empty.Add("src", 7), Cfg = 3 };
-        s.Commit(new CommitBatch(G, 0, [P(0, Edit.Create(E("a"))), P(1, Edit.Create(E("b")))], [Frontier.Empty, f], []));
+        var cause = new Cause(["m#1", "a\nb"], "42");
+        s.Commit(new CommitBatch(G, 0, [new Patch(G.GraphId, 0, 1, [Edit.Create(E("a"))], cause), P(1, Edit.Create(E("b")))], [Frontier.Empty, f], []));
         var got = s.Follow(G, 0).ToList();
         Assert.Equal([1L, 2L], got.Select(c => c.Patch.To));
         Assert.Equal(f, got[1].Frontier);
+        Assert.Equal(cause.Configuration, got[0].Patch.Cause.Configuration);
+        Assert.Equal(cause.Inputs.ToArray(), got[0].Patch.Cause.Inputs.ToArray());
         Assert.Single(s.Follow(G, 1));
         Assert.Empty(s.Follow(G, 2));
     }
@@ -309,6 +312,24 @@ public class StoreConformanceTests
 /// <summary>The window port: Append, ReadWindow, ClosedWindows (in-memory ring).</summary>
 public class WindowStoreTests
 {
+    [Theory]
+    [InlineData(0, "Partial(sourceLoss)")]
+    [InlineData(1, "Partial(sourceLoss)")]
+    [InlineData(2, "Complete")]
+    [InlineData(-2, "Complete", 0)]
+    [InlineData(-2, "Partial(sourceLoss)", 1)]
+    public void Loss_in_an_empty_window_counts_for_the_full_interval(int minute, string expected, int? until = null)
+    {
+        var store = new InMemoryWindowStore();
+        store.Append(G, [new Sample(1, 1, 0, W, 42, 1)]);
+        store.MarkPartial(G, minute * W, "sourceLoss", 5, until * W);
+        if (until is not null) store.MarkPartial(G, minute * W, "sourceLoss", 0);
+        Assert.Equal(until is null ? 5 : 0, store.PartialWindows(G)[minute * W].Count);
+        var actual = Assert.Single(store.ReadWindow(G, [1], [1], 0, 2 * W));
+        Assert.Single(actual.Points);
+        Assert.Equal(expected, actual.Completeness);
+    }
+
     static readonly GraphKey G = new("t", "g");
     const long W = 60_000_000_000;
 

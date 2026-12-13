@@ -26,7 +26,7 @@ public class ProcessKillTests
         catch (SqliteException) { return 0; }
     }
     static HostOptions Options => new() { Projections = Repo.Projections};
-    static (string Digest, long Seq, string Space) Of(SpaceHost h) => (h.StateDigest(), h.Seq, h.SpaceInfo().ToJsonString());
+    static (string Digest, long Seq, string Space) Of(SpaceHost h) => (h.StateDigest(), h.Seq, RestartTests.Space(h));
 
     [Theory]
     [InlineData(1, 0)] [InlineData(2, 25)] [InlineData(3, 7)] [InlineData(4, 0)]

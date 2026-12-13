@@ -284,7 +284,7 @@ public sealed class CosmosGraphStore : IDurableStore
         var doc = new JObject
         {
             ["id"] = "c:" + R20(p.To), ["t"] = g.Tenant, ["g"] = g.GraphId, ["s"] = Seg(p.To), ["kind"] = "commit", ["rev"] = p.To, ["graph"] = p.GraphId,
-            ["cause"] = new JArray(p.Cause.Inputs.Select(x => (object)x)), ["frontier"] = ElementJson.EncodeFrontier(f),
+            ["configuration"] = p.Cause.Configuration, ["cause"] = new JArray(p.Cause.Inputs.Select(x => (object)x)), ["frontier"] = ElementJson.EncodeFrontier(f),
         };
         if (edits.Length <= InlineLimit) { doc["edits"] = edits; return doc; }
         doc["chunks"] = (edits.Length + ChunkChars - 1) / ChunkChars;
@@ -439,7 +439,7 @@ public sealed class CosmosGraphStore : IDurableStore
             foreach (var d in page)
             {
                 var rev = (long)d["rev"]!;
-                res.Add(new CommittedPatch(new Patch((string)d["graph"]!, rev - 1, rev, ElementJson.DecodeEdits(EditsOf(g, d)), new Cause([.. ((JArray)d["cause"]!).Select(x => (string)x!)], "0")), ElementJson.DecodeFrontier((string)d["frontier"]!)));
+                res.Add(new CommittedPatch(new Patch((string)d["graph"]!, rev - 1, rev, ElementJson.DecodeEdits(EditsOf(g, d)), new Cause([.. ((JArray)d["cause"]!).Select(x => (string)x!)], (string?)d["configuration"] ?? "0")), ElementJson.DecodeFrontier((string)d["frontier"]!)));
             }
         }
         return res;

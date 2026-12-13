@@ -102,7 +102,7 @@ public class TypeSoundnessTests
     }
 
     /// <summary>The definitions of a chain: two sinks make `Out` from its last relation under one key, so a row may give two values for `s`.</summary>
-    static SourceFile[] Module(List<string> chain, List<string> wires, Rel last)
+    static SourceFile[] Module(List<string> chain, List<string> wires, Rel last, bool conflict = true)
     {
         var sets = new List<(string, string)> { ("k", Ref("k")), ("s", Ref("g")) };
         if (last.Cols.FirstOrDefault(c => c.Value.Kind == "Decimal").Key is { } v) sets.Add(("v", Ref(v)));
@@ -111,7 +111,7 @@ public class TypeSoundnessTests
             Verb(id, "nodes", $$"""
                 "target": {"nodes": [{"var": "o", "label": "Out", "id": {"identity": "out", "args": [{"ref": "k"}]}, "props": {{Object(props)}}}]}, "rule": "observed"
                 """);
-        List<string> verbs = [.. chain, Sink("out1", sets), Sink("out2", [("k", Ref("k")), ("s", Fn("concat", Ref("g"), Lit("\"!\"")))])];
+        List<string> verbs = [.. chain, Sink("out1", sets), Sink("out2", [("k", Ref("k")), ("s", conflict ? Fn("concat", Ref("g"), Lit("\"!\"")) : Ref("g"))])];
         List<string> all = [.. wires, Wire(last.Name, "out1"), Wire(last.Name, "out2")];
         return
         [
@@ -174,7 +174,7 @@ public class TypeSoundnessTests
     [Fact]
     public void A_fault_is_counted_and_leaves_only_its_own_value_absent()
     {
-        var catalog = EngineRun.Load(Module([Verb("a", "rows", "\"source\": \"a\""), Verb("x0", "project", $"\"columns\": {Object([("k", Ref("k")), ("g", Ref("g")), ("n", Fn("*", Ref("n"), Lit("4611686018427387904")))])}")], [Wire("a", "x0")], new Rel("x0", new() { ["k"] = ("Text", true), ["g"] = ("Text", true), ["n"] = ("Integer", true) })));
+        var catalog = EngineRun.Load(Module([Verb("a", "rows", "\"source\": \"a\""), Verb("x0", "project", $"\"columns\": {Object([("k", Ref("k")), ("g", Ref("g")), ("n", Fn("*", Ref("n"), Lit("4611686018427387904")))])}")], [Wire("a", "x0")], new Rel("x0", new() { ["k"] = ("Text", true), ["g"] = ("Text", true), ["n"] = ("Integer", true) }), conflict: false));
         using var e = new Engine(catalog, catalog.Spaces.Keys.Single());
         Sattle.Reference.RowInput Row_(string k, long n) => new("a", Row(("k", Value.Text(k)), ("g", Value.Text("g")), ("n", Value.Integer(n)), ("d", Value.Null), ("t", Value.Instant(Origin))), 1);
         EngineRun.Ingest(e, [Row_("k0", 1), Row_("k1", 3), Row_("k2", 0)], 1);
@@ -208,5 +208,43 @@ public class TypeSoundnessTests
             foreach (var batch in batches) EngineRun.Ingest(e, [.. batch], ++seq);
             Assert.True(e.Counters().DivisionByZero == divisions, $"{batches.Length} batch(es): {e.Counters().DivisionByZero} divisions by zero, expected {divisions}");
         }
+    }
+
+    [Theory]
+    [InlineData("a dropped row with n 0 beside a kept row", "k0:skip:0 k1:keep:3", 0)]
+    [InlineData("a kept row with n 0", "k0:keep:0 k1:keep:3", 1)]
+    [InlineData("a kept row and two dropped rows with n 0", "k0:skip:0 k1:keep:0 k2:skip:0", 1)]
+    [InlineData("every row dropped", "k0:skip:0 k1:skip:0", 0)]
+    public void A_row_skipped_in_a_branch_has_no_arithmetic_fault(string name, string rows, long divisions)
+    {
+        Assert.NotEmpty(name);
+        var divide = Fn("/", Lit("12"), Ref("n"));
+        var choose = Fn("iff", Fn("==", Ref("g"), Lit("\"skip\"")), Lit("0.0"), divide);
+        var columns = Object([("k", Ref("k")), ("g", Ref("g")), ("d", choose)]);
+        var catalog = EngineRun.Load(Module([Verb("a", "rows", "\"source\": \"a\""), Verb("x1", "project", $"\"columns\": {columns}")],
+            [Wire("a", "x1")], new Rel("x1", new() { ["k"] = ("Text", true), ["g"] = ("Text", true), ["d"] = ("Decimal", false) })));
+        Sattle.Reference.RowInput[] log = [.. rows.Split(' ').Select(r => r.Split(':') is [var k, var g, var n]
+            ? new Sattle.Reference.RowInput("a", Row(("k", Value.Text(k)), ("g", Value.Text(g)), ("n", Value.Integer(long.Parse(n, System.Globalization.CultureInfo.InvariantCulture))), ("d", Value.Null), ("t", Value.Instant(Origin))), 1)
+            : throw new ArgumentException(r))];
+        Sattle.Reference.RowInput[][][] cuts = [[log], [.. log.Select(r => new[] { r })]];
+        foreach (var batches in cuts)
+        {
+            using var e = new Engine(catalog, catalog.Spaces.Keys.Single());
+            var seq = 0L;
+            foreach (var batch in batches) EngineRun.Ingest(e, [.. batch], ++seq);
+            Assert.True(e.Counters().DivisionByZero == divisions, $"{batches.Length} batch(es): {e.Counters().DivisionByZero} divisions by zero, expected {divisions}");
+        }
+    }
+
+    [Fact]
+    public void A_disputed_required_property_withholds_the_element()
+    {
+        var catalog = EngineRun.Load(Module([Verb("a", "rows", "\"source\": \"a\"")], [], new Rel("a", new() { ["k"] = ("Text", true), ["g"] = ("Text", true) })));
+        using var e = new Engine(catalog, catalog.Spaces.Keys.Single());
+        Sattle.Reference.RowInput item = new("a", Row(("k", Value.Text("k0")), ("g", Value.Text("g0")), ("n", Value.Integer(1)), ("d", Value.Null), ("t", Value.Instant(Origin))), 1);
+        EngineRun.Ingest(e, [item], 1);
+        Assert.Equal(1, e.Master.Out.Counts.PropertyConflicts);
+        Assert.Empty(e.Master.State.Entities);
+        Assert.Empty(Sattle.Reference.ReferenceEvaluator.Evaluate(catalog, catalog.Spaces.Keys.Single(), [item]).Graphs["master"].Entities);
     }
 }
