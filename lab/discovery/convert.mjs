@@ -1,4 +1,6 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { closeSync, fstatSync, readFileSync } from 'node:fs';
+import { opaqueId } from '../fixtures/scrub/opaque.mjs';
 import { isIP } from 'node:net';
 import { createInterface } from 'node:readline';
 import { createAzure } from './azure/convert.mjs';
@@ -22,12 +24,12 @@ const time = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{
 const ticks = (v) => BigInt(Date.parse(v)) * 1_000_000n + BigInt((v.split('.')[1]?.slice(0, -1) ?? '').padEnd(9, '0').slice(3));
 const order = (a, b) => a.subject < b.subject ? -1 : a.subject > b.subject ? 1 : 0;
 
-export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted = false, secret = randomBytes(32) } = {}) {
+export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted = false, secret = randomBytes(32), observer } = {}) {
   if (!/^[IPKNMLQ]*$/.test(families) || !Buffer.isBuffer(secret) || secret.length < 32) throw new Error('Invalid discovery configuration.');
   const aliases = new Map();
   const opaque = (...parts) => {
     const id = JSON.stringify(parts);
-    const token = createHmac('sha256', secret).update(id).digest('hex');
+    const token = opaqueId(secret, id);
     if (aliases.has(token) && aliases.get(token) !== id) throw new Error('Identity conflict.');
     aliases.set(token, id);
     return token;
@@ -35,7 +37,7 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
 
   const azure = createAzure({ opaque, families, assisted, measures, broker });
   let epoch, generation = 0, sequence = 0, introduced = false;
-  const objects = new Map(), lists = new Map(), packets = new Map(), blocked = new Set();
+  const objects = new Map(), lists = new Map(), packets = new Map(), pending = new Map(), blocked = new Set();
   const retired = new Set(), latestLists = new Map();
   const uid = (cluster, value) => nonempty(cluster) && nonempty(value) ? opaque('uid', cluster, value) : undefined;
 
@@ -72,6 +74,9 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
     };
     const interrupt = (cluster, kind) => {
       const scope = nonempty(cluster) ? opaque('cluster', cluster) : undefined;
+      if (!kind || kind === 'Pod') {
+        for (const [id, packet] of pending) if (!scope || packet.scope === scope) pending.delete(id);
+      }
       for (const [key, list] of lists) {
         if ((!scope || list.scope === scope) && (!kind || kind === list.kind)) {
           lists.delete(key);
@@ -91,12 +96,17 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
       objects.clear();
       lists.clear();
       packets.clear();
+      pending.clear();
       blocked.clear();
       retired.clear();
       latestLists.clear();
-      epoch = opaque('epoch', generation++);
+      epoch = observer ? opaque('epoch', observer.process, generation++) : opaque('epoch', generation++);
       introduced = marker === 'start';
       if (introduced) emit('EpochRow', { key: 'active', values: { active: epoch } }, 'epoch', epoch);
+      if (observer?.restart || observer && generation > 1) {
+        emit('EvidenceRow', { lost: 0, time: capturedAt, reason: 'collectorRestart' }, 'epoch', opaque('restart', epoch), epoch);
+        rows.at(-1).meta.countKnown = false;
+      }
     }
 
     const inventory = (cluster, kind, obj, deleting, batch) => {
@@ -168,7 +178,7 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
         if (['watch-error', 'watch-expired', 'relist-failed'].includes(marker)) interrupt(cluster, kind);
         if (marker === 'relist-start') {
           if (!scope || !kind || lists.has(key)) interrupt(cluster, kind);
-          if (scope && kind) lists.set(key, { kind, scope, members: new Map() });
+          if (scope && kind) lists.set(key, { kind, scope, start: ticks(capturedAt), members: new Map() });
         }
         if (marker === 'relist-end') {
           const list = lists.get(key);
@@ -189,6 +199,28 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
             }
             for (const entry of [...list.members.values()].sort((a, b) => order(a.record, b.record))) commit(entry);
             const version = opaque('listVersion', scope, kind, p.resourceVersion);
+            if (kind === 'Pod' && !blocked.has(key)) {
+              const byAddress = new Map();
+              for (const { record, ips } of list.members.values()) {
+                for (const ip of ips) byAddress.set(ip, byAddress.has(ip) ? null : record.subject);
+              }
+              for (const [id, packet] of pending) {
+                if (packet.scope !== scope || packet.arrived >= list.start) continue;
+                pending.delete(id);
+                const { record } = packet;
+                if (ticks(record.at) + 60000000000n <= ticks(capturedAt)) continue;
+                const stable = (uid, address, binding, stamp) => {
+                  const pod = objects.get(uid);
+                  return byAddress.get(address) === uid && pod?.binding === binding && pod.version === stamp
+                    && list.members.get(uid)?.record.version === stamp;
+                };
+                if (stable(record.src, record.srcAddress, record.srcBinding, record.srcVersion)
+                    && stable(record.dst, record.dstAddress, record.dstBinding, record.dstVersion)) {
+                  write({ ...record, version: opaque('confirmation', id, version), reason: 'consistentBindings' });
+                  rows.at(-1).meta.listVersion = version;
+                } else gap('N', 'bindingChanged', 0, record.at);
+              }
+            }
             if (rows.length === first) emit('EvidenceRow', {}, 'K', opaque('listReceipt', version, capturedAt), version);
             for (const row of rows.slice(first)) if (row.meta.source === 'K') row.meta.listVersion = version;
           }
@@ -222,22 +254,30 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
             if (blocked.has(listing) || lists.has(listing) || ticks(f.time) > ticks(capturedAt)) return { address };
             const candidates = [...objects.values()].filter(o => o.kind === 'Pod' && o.scope === scope && o.ips.includes(address));
             const id = candidates.length === 1 && candidates[0].since <= ticks(f.time) ? candidates[0].subject : undefined;
-            return { address, id, binding: id ? candidates[0].binding : undefined };
+            return { address, id, scope, binding: id ? candidates[0].binding : undefined,
+              version: id ? candidates[0].version : undefined };
           };
           const src = resolve(f.source, f.IP?.source), dst = resolve(f.destination, f.IP?.destination);
           const tcp = f.l4?.TCP;
           const port = v => Number.isInteger(v) && v >= 0 && v <= 65535 ? opaque('port', 'TCP', v) : undefined;
-          const record = { family: 'N', subject, kind: 'Transport', at: f.time, src: src.id, dst: dst.id,
-            srcBinding: src.binding, dstBinding: dst.binding, srcAddress: src.address, dstAddress: dst.address, srcPort: port(tcp?.source_port), dstPort: port(tcp?.destination_port),
+          const record = { family: 'N', subject, kind: 'Transport', at: f.time,
+            srcAddress: src.address, dstAddress: dst.address, srcPort: port(tcp?.source_port), dstPort: port(tcp?.destination_port),
             verdict: choice(f.verdict, ['FORWARDED', 'DROPPED']), reply: boolean(f.is_reply),
             syn: boolean(tcp?.flags?.SYN), ack: boolean(tcp?.flags?.ACK),
             direction: choice(f.traffic_direction, ['EGRESS', 'INGRESS']),
             point: choice(f.trace_observation_point, ['FROM_ENDPOINT', 'TO_ENDPOINT', 'FROM_HOST', 'TO_HOST']) };
-          const hash = JSON.stringify({ ...record, src: undefined, dst: undefined, srcBinding: undefined, dstBinding: undefined });
+          const hash = JSON.stringify(record);
           if (!packets.has(subject)) {
             packets.set(subject, hash);
-            write(record);
+            write({ ...record, reason: 'unverifiedBinding' });
+            if (src.id && dst.id && src.scope === dst.scope) {
+              pending.set(subject, { scope: src.scope, arrived: ticks(capturedAt), record: {
+                ...record, src: src.id, dst: dst.id, srcBinding: src.binding, dstBinding: dst.binding,
+                srcVersion: src.version, dstVersion: dst.version,
+              } });
+            }
           } else if (packets.get(subject) !== hash && packets.get(subject) !== null) {
+            pending.delete(subject);
             packets.set(subject, null);
             write(record, true);
             gap('N', 'flowConflict');
@@ -266,16 +306,20 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
         const unit = measures.get(metric);
         const family = broker.has(metric) ? 'Q' : 'M';
         if (!unit || !families.includes(family)) return;
-        if (!nonempty(id) || !time(at) || !/^PT[1-9]\d*[SMH]$/.test(grain) || !Array.isArray(dimensions) || dimensions.length) {
+        const axes = Array.isArray(dimensions) ? dimensions.map(d => [d?.name?.value ?? d?.name, d?.value]) : [];
+        if (!nonempty(id) || !time(at) || !/^PT[1-9]\d*[SMH]$/.test(grain) || !Array.isArray(dimensions)
+            || axes.some(([k, v]) => !nonempty(k) || !nonempty(v)) || new Set(axes.map(([k]) => k)).size !== axes.length) {
           gap(family, 'incompleteMeasurement');
           return;
         }
         const scope = opaque('resource', id.toLowerCase());
+        const partition = axes.length ? opaque('dimensions', scope, axes.sort(([a], [b]) => a < b ? -1 : 1)) : undefined;
         for (const aggregate of ['total', 'average', 'minimum', 'maximum', 'count']) {
           if (!Number.isFinite(values[aggregate])) continue;
-          const subject = opaque('metric', scope, metric, at, grain, aggregate);
-          write({ family, subject, kind: 'Measurement', at, metric, scope, aggregate, grain,
-            unit: aggregate === 'count' ? 'count' : unit, value: values[aggregate] });
+          const subject = opaque('metric', scope, metric, at, grain, aggregate, partition);
+          const value = values[aggregate];
+          write({ family, subject, kind: 'Measurement', at, metric, scope, aggregate, grain, dimensions: partition,
+            unit: aggregate === 'count' ? 'count' : unit, value, version: opaque('metricVersion', subject, value) });
         }
       };
       for (const m of p.value ?? []) for (const series of m.timeseries ?? []) for (const d of series.data ?? []) {
@@ -300,12 +344,36 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
 }
 
 if (import.meta.main) {
-  if (process.argv.slice(2).some(x => x !== '--assisted')) throw new Error('Unknown option.');
-  const convert = createDiscovery({ assisted: process.argv.includes('--assisted') });
+  const args = process.argv.slice(2);
+  const options = { assisted: args.includes('--assisted') };
+  if (args.includes('--observer')) {
+    try {
+      const run = process.env.SATTLE_RUN;
+      const file = fstatSync(3);
+      if (!/^sattle-[a-z0-9]{6,16}$/.test(run) || !file.isFile() || file.size !== 32 || (file.mode & 0o137)
+          || args.some(arg => !['--observer', '--restart'].includes(arg))) throw new Error();
+      const material = readFileSync(3);
+      closeSync(3);
+      if (material.length !== 32) throw new Error();
+      options.secret = Buffer.from(opaqueId(material, JSON.stringify(['observer', run])), 'hex');
+      material.fill(0);
+      options.observer = { process: randomBytes(32).toString('hex'), restart: args.includes('--restart') };
+    } catch {
+      console.error('Check the observer run and its private key file.');
+      process.exit(1);
+    }
+  } else if (args.some(arg => arg !== '--assisted')) throw new Error('Unknown option.');
+  const convert = createDiscovery(options);
+  let first = true;
   for await (const line of createInterface({ input: process.stdin })) {
     if (!line.trim()) continue;
     try {
-      for (const row of convert(JSON.parse(line))) console.log(JSON.stringify(row));
+      const native = JSON.parse(line);
+      if (first && options.observer && (native.source !== 'sattle-forwarder' || native.payload?.event !== 'start')) {
+        throw new Error('Missing start record.');
+      }
+      first = false;
+      for (const row of convert(native)) console.log(JSON.stringify(row));
     } catch {
       console.error('Rejected native envelope.');
       process.exitCode = 1;

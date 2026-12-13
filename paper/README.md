@@ -8,6 +8,14 @@
 
 [3] Follow the [conversion, two projections and inspector](../research/phase-3/README.md#from-the-source-to-the-signal). The first graph relates a Resource to its Reading. The next graph compares the mean with a test threshold of 1,200,000. The result is Unhealthy for that test. The investigator supplied the threshold. No field identifies a caller or a receiver. Keep the service dependency and user outcome unknown. The changed totals and withdrawals in the [controls](../research/phase-3/controls.md) are test inputs.
 
+[1] The [independent local comparison](../research/release/evaluation/projection/README.md) used synthetic inputs.
+A virtual network tuple did not identify the receiving controller.
+The inventory and connection evidence together supported one transport link.
+In separate Application Insights and OpenTelemetry runs, a matching server span supported one receiver.
+After withdrawal, the deadline answer was unknown. Changing only the independent receiver label produced an incorrect answer.
+The [queue control](../research/release/evaluation/queue/README.md#two-possible-insertion-histories) gives a second limit.
+Two histories have identical final documents and broker events. The document associated with the failed acknowledgement differs.
+
 ## What is established
 
 [3] Let O map a possible workload history to the permitted observations at a cut. Let q give the true answer for a specified subject and time interval. A deterministic calculation f can give the correct answer for every history only if

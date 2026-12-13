@@ -22,3 +22,10 @@ metrics:
   identityAddress: ""
   tenantId: ""
   clientId: ""
+monitor:
+  enabled: false
+  workspace: ""
+  address: ""
+  identityAddress: ""
+  tenantId: ""
+  clientId: ""

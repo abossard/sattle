@@ -164,7 +164,7 @@ def check_cut(get, name, n, prior, current, history, ids, state, cause):
         changed = active != prior if g == "master" else active.replace("D", "") != prior.replace("D", "")
         assert patches[:len(before)] == before and len(patches) == len(before) + int(changed), (name, n, g)
         if changed:
-            assert patches[-1]["cause"]["inputs"] == [{"value": cause}]
+            assert patches[-1]["cause"]["inputs"] == [{"value": cause}], (name, n, g, cause, patches[-1]["cause"])
             assert get(f"graphs/{g}/revisions?after={len(before)}", True) == [
                 {"revision": str(len(patches)), "time": when}]
         replica = {}
@@ -179,6 +179,9 @@ def check_cut(get, name, n, prior, current, history, ids, state, cause):
     evidence = get("evidence")
     assert info["run"] == evidence["run"]
     cut = evidence["cuts"][-1]
+    if name == "revision" and n > 1 or name == "late_revision" and n == 2:
+        assert cut["input"] == "Group" and cut["sources"] == ["metrics"]
+        assert not any(c["input"] == "Advance" and c["logicalTime"] == when for c in evidence["cuts"])
     assert (cut["logicalTime"], int(cut["lateRows"]), int(cut["rows"])) == (when, late, rows)
     assert all(int(cut["revisions"][g]) == len(history[g]) for g in GRAPHS)
     lost = name == "lost" or name == "marked" and n == 2
@@ -232,10 +235,10 @@ def run(work, pictures):
             capture = prefix / "rows.ndjson"
             capture.write_bytes(b"".join(lines[:n]))
             payload = json.loads(line)["payload"]
-            seq += int(last_clock != current[1])
-            last_clock = current[1]
+            replacement = name in {"revision", "late_revision"} and n > 1 and "values" in payload
             write = "key" in payload and not (name == "duplicate" and n == 2)
-            seq += int(write)
+            seq += int(last_clock != current[1] and not replacement) + int(write)
+            last_clock = current[1]
             cause = ("metrics" if write else "advance") + "#" + str(seq)
             state = replay(case, prefix, n, int(name == "conflict" and n == 2))
             with host(case, n) as (get, port):

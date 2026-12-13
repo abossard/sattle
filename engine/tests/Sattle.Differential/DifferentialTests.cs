@@ -888,6 +888,40 @@ public class DifferentialTests
         Assert.Equal(1, engine.Counters().LateRows);
     }
 
+    [Theory]
+    [InlineData(-120, false)]
+    [InlineData(0, false)]
+    [InlineData(120, false)]
+    [InlineData(120, true)]
+    [InlineData(-120, true)]
+    public void Expiry_and_replacement_use_the_same_cut_on_either_side_of_the_epoch(int start, bool replace)
+    {
+        var catalog = EngineRun.Load(Worlds.Files("retain").Select(f =>
+        {
+            if (f.Path != "w.space.module.gkql.json") return f;
+            var doc = System.Text.Json.Nodes.JsonNode.Parse(f.Text)!;
+            doc["space"]!["sources"]!.AsArray().RemoveAt(1);
+            doc["space"]!["graphs"]![0]!["inputs"]!["b"] = "a";
+            return f with { Text = doc.ToJsonString() };
+        }));
+        var (id, space) = catalog.Spaces.Single();
+        using var engine = new Engine(catalog, id);
+        var replay = new Replay(engine, space, [new RecordAdapter(catalog, space)],
+            new ReplayOptions { ChunkRows = 1, LatenessNs = 0, AdvanceEveryNs = Logs.Minute });
+        foreach (var age in new[] { 0, 119, 120 })
+        {
+            var time = Norm.Instant((start + age) * Logs.Second);
+            var body = age == 0 || replace && age == 120
+                ? $$$"""{"key":"K","values":{"k":"K","g":"G","n":{{{(age == 0 ? 1 : 2)}}},"t":"{{{time}}}"}}""" : "{}";
+            using var env = CaptureReader.Parse($$"""{"source":"records:R","capturedAt":"{{time}}","payload":{{body}}}""", "synthetic", age)!;
+            Assert.True(replay.Process(env));
+            replay.FlushPending();
+            Assert.Equal(age < 120 ? 1 : 2, engine.Master.Head);
+            if (age == 120 && !replace) Assert.Empty(engine.Master.State.Entities);
+            else Assert.Equal(age < 120 ? "1" : "2", Norm.Text(Assert.Single(engine.Master.State.Entities).Props.Items.Single(kv => kv.Key == "d:w/prop:s").Value));
+        }
+    }
+
     static Sattle.Language.Catalog FillCatalog()
     {
         var files = Worlds.Files("fill-and-no-data").Select(f =>
@@ -908,8 +942,9 @@ public class DifferentialTests
     }
 
     [Theory]
-    [InlineData(1)] [InlineData(50)] [InlineData(2000)]
-    public void A_loss_applies_only_to_the_source_and_windows_that_feed_a_fill(int chunk)
+    [InlineData(1, false)] [InlineData(50, false)] [InlineData(2000, false)]
+    [InlineData(1, true)] [InlineData(50, true)] [InlineData(2000, true)]
+    public void A_loss_applies_only_to_the_source_and_windows_that_feed_a_fill(int chunk, bool rejected)
     {
         var catalog = FillCatalog();
         var (id, space) = catalog.Spaces.Single();
@@ -937,11 +972,14 @@ public class DifferentialTests
         Assert.Equal("off", Assert.Single(engine.Graph("view").State.Entities).Props.Text("d:w.view/prop:state"));
         Send("05:02", "R", """{"lost":1,"time":"2026-01-01T00:02:00Z"}""");
         Assert.Equal("off", Assert.Single(engine.Graph("view").State.Entities).Props.Text("d:w.view/prop:state"));
-        Send("05:03", "R", loss);
+        const string hit = """{"key":"H","values":{"k":"K","g":"G","n":5,"t":"2026-01-01T00:01:30Z"}}""";
+        Send("05:03", "R", rejected ? hit.Replace(":5,", ":false,") : loss);
         Assert.Empty(engine.Graph("view").State.Entities);
-        Assert.Equal(0, replay.Stats.Rejected);
-        Assert.Equal(3, replay.Stats.LostEvents);
+        Assert.Equal(rejected ? 1 : 0, replay.Stats.Rejected);
+        Assert.Equal(rejected ? 2 : 3, replay.Stats.LostEvents);
         Assert.All(engine.Graphs, graph => Assert.Equal(2, engine.Windows.PartialWindows(graph.Key).Count));
+        Send("05:04", "R", hit);
+        Assert.Equal("on", Assert.Single(engine.Graph("view").State.Entities).Props.Text("d:w.view/prop:state"));
     }
 
     [Theory]

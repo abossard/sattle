@@ -46,6 +46,7 @@
               "point": {"ref": "point"},
               "direction": {"ref": "direction"},
               "metric": {"ref": "metric"},
+              "dimensions": {"ref": "dimensions"},
               "unit": {"ref": "unit"},
               "aggregate": {"ref": "aggregate"},
               "grain": {"ref": "grain"},
@@ -83,7 +84,11 @@
     {
       "id": "podIds",
       "verb": "project",
-      "columns": {"podId": {"ref": "subject"}, "podBinding": {"fn": "coalesce", "args": [{"ref": "binding"}, {"lit": ""}]}}
+      "columns": {
+        "podId": {"ref": "subject"},
+        "podBinding": {"fn": "coalesce", "args": [{"ref": "binding"}, {"lit": ""}]},
+        "podVersion": {"fn": "coalesce", "args": [{"ref": "version"}, {"lit": ""}]}
+      }
     },
     {
       "id": "parents",
@@ -127,7 +132,7 @@
       }
     },
     {
-      "id": "activeAttempts",
+      "id": "forwardedPackets",
       "verb": "where",
       "condition": {
         "fn": "and",
@@ -136,10 +141,7 @@
           {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "kind"}, {"lit": ""}]}, {"lit": "Transport"}]},
           {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "direction"}, {"lit": ""}]}, {"lit": "EGRESS"}]},
           {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "point"}, {"lit": ""}]}, {"lit": "FROM_ENDPOINT"}]},
-          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "verdict"}, {"lit": ""}]}, {"lit": "FORWARDED"}]},
-          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "syn"}, {"lit": false}]}, {"lit": true}]},
-          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "ack"}, {"lit": true}]}, {"lit": false}]},
-          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "reply"}, {"lit": true}]}, {"lit": false}]}
+          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "verdict"}, {"lit": ""}]}, {"lit": "FORWARDED"}]}
         ]
       }
     },
@@ -148,6 +150,14 @@
       "id": "packet",
       "verb": "project",
       "columns": {
+        "attempt": {"fn": "and", "args": [
+          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "syn"}, {"lit": false}]}, {"lit": true}]},
+          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "ack"}, {"lit": true}]}, {"lit": false}]},
+          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "reply"}, {"lit": true}]}, {"lit": false}]}
+        ]},
+        "verified": {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "reason"}, {"lit": ""}]}, {"lit": "consistentBindings"}]},
+        "fromVersion": {"fn": "coalesce", "args": [{"ref": "srcVersion"}, {"lit": ""}]},
+        "toVersion": {"fn": "coalesce", "args": [{"ref": "dstVersion"}, {"lit": ""}]},
         "packetId": {"ref": "subject"},
         "fromUid": {"fn": "coalesce", "args": [{"ref": "src"}, {"lit": ""}]},
         "toUid": {"fn": "coalesce", "args": [{"ref": "dst"}, {"lit": ""}]},
@@ -167,6 +177,29 @@
       "kind": "inner",
       "on": [{"left": "toUid", "right": "podId"}, {"left": "toBinding", "right": "podBinding"}]
     },
+    {"id": "attemptSource", "verb": "where", "condition": {"ref": "attempt"}},
+    {
+      "id": "verifiedSource",
+      "verb": "where",
+      "condition": {"fn": "and", "args": [
+        {"ref": "verified"},
+        {"fn": "!=", "args": [{"ref": "podBinding"}, {"lit": ""}]},
+        {"fn": "!=", "args": [{"ref": "podVersion"}, {"lit": ""}]},
+        {"fn": "==", "args": [{"ref": "podVersion"}, {"ref": "fromVersion"}]}
+      ]}
+    },
+    {
+      "id": "packetSource",
+      "verb": "edges",
+      "rule": "packetSource",
+      "target": {
+        "nodes": [
+          {"var": "l", "label": "Observation", "id": {"identity": "observation", "args": [{"ref": "packetId"}]}},
+          {"var": "r", "label": "Observation", "id": {"identity": "observation", "args": [{"ref": "podId"}]}}
+        ],
+        "edges": [{"var": "e", "label": "PacketSource", "from": "l", "to": "r"}]
+      }
+    },
     {
       "id": "sender",
       "verb": "edges",
@@ -177,6 +210,29 @@
           {"var": "r", "label": "Observation", "id": {"identity": "observation", "args": [{"ref": "podId"}]}}
         ],
         "edges": [{"var": "e", "label": "Sender", "from": "l", "to": "r"}]
+      }
+    },
+    {"id": "attemptTarget", "verb": "where", "condition": {"ref": "attempt"}},
+    {
+      "id": "verifiedTarget",
+      "verb": "where",
+      "condition": {"fn": "and", "args": [
+        {"ref": "verified"},
+        {"fn": "!=", "args": [{"ref": "podBinding"}, {"lit": ""}]},
+        {"fn": "!=", "args": [{"ref": "podVersion"}, {"lit": ""}]},
+        {"fn": "==", "args": [{"ref": "podVersion"}, {"ref": "toVersion"}]}
+      ]}
+    },
+    {
+      "id": "packetTarget",
+      "verb": "edges",
+      "rule": "packetTarget",
+      "target": {
+        "nodes": [
+          {"var": "l", "label": "Observation", "id": {"identity": "observation", "args": [{"ref": "packetId"}]}},
+          {"var": "r", "label": "Observation", "id": {"identity": "observation", "args": [{"ref": "podId"}]}}
+        ],
+        "edges": [{"var": "e", "label": "PacketTarget", "from": "l", "to": "r"}]
       }
     },
     {
@@ -244,15 +300,21 @@
     {"from": "children", "to": "validOwners", "port": "left"},
     {"from": "parents", "to": "validOwners", "port": "right"},
     {"from": "validOwners", "to": "ownership"},
-    {"from": "current", "to": "activeAttempts"},
-    {"from": "activeAttempts", "to": "recent"},
+    {"from": "current", "to": "forwardedPackets"},
+    {"from": "forwardedPackets", "to": "recent"},
     {"from": "recent", "to": "packet"},
     {"from": "packet", "to": "boundSender", "port": "left"},
     {"from": "podIds", "to": "boundSender", "port": "right"},
     {"from": "packet", "to": "boundDestination", "port": "left"},
     {"from": "podIds", "to": "boundDestination", "port": "right"},
-    {"from": "boundSender", "to": "sender"},
-    {"from": "boundDestination", "to": "destination"},
+    {"from": "boundSender", "to": "attemptSource"},
+    {"from": "attemptSource", "to": "sender"},
+    {"from": "boundSender", "to": "verifiedSource"},
+    {"from": "verifiedSource", "to": "packetSource"},
+    {"from": "boundDestination", "to": "attemptTarget"},
+    {"from": "attemptTarget", "to": "destination"},
+    {"from": "boundDestination", "to": "verifiedTarget"},
+    {"from": "verifiedTarget", "to": "packetTarget"},
     {"from": "current", "to": "pairs"},
     {"from": "pairs", "to": "srcBinding"},
     {"from": "pairs", "to": "dstBinding"}

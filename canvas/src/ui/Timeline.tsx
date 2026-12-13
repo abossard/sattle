@@ -83,7 +83,7 @@ export function Timeline({ graph, compact = false }: { graph: string; compact?: 
           </Select>
         </Field> : <Text>Cut {cut.cut}</Text>}
         <Text>{cut.logicalTime ?? "No clock advance"} · Input rows {cut.rows} · Late rows {cut.lateRows}</Text>
-        {cut.input && <Text>{cut.input}{cut.source ? " · " + cut.source : ""}{cut.catalogRevision ? " · Catalog revision " + cut.catalogRevision : ""}</Text>}
+        {cut.input && <Text>{cut.input}{cut.source ? " · " + cut.source : cut.sources ? " · " + cut.sources.join(", ") : ""}{cut.catalogRevision ? " · Catalog revision " + cut.catalogRevision : ""}</Text>}
         {cut.from && cut.until && <Text>{cut.from} to {cut.until}</Text>}
         {cut.receipt?.accepted === false && <Badge color="warning">Rejected receipt</Badge>}
         {noChange && <Text>No graph change at this cut.</Text>}
@@ -95,7 +95,8 @@ export function Timeline({ graph, compact = false }: { graph: string; compact?: 
           {JSON.stringify(cut.receipt, null, 2)}
         </pre>
       </details>}
-      {ws.source.evidenceComplete === false && <Text role="alert">The first cuts are unavailable.</Text>}
+      {ws.source.incompleteCapture ? <Text role="alert">Capture interrupted. Replay the original input in a new store.</Text>
+        : ws.source.evidenceComplete === false && <Text role="alert">The first cuts are unavailable.</Text>}
       {ws.missingHistory && <Text role="alert">The graph history for this cut is unavailable.</Text>}
       {referenceError && <Text role="alert">The references are incomplete. {referenceError}</Text>}
       {!compact && !ws.missingHistory && !noChange && (

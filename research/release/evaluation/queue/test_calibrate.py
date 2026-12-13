@@ -3,9 +3,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from decimal import Decimal
 from pathlib import Path
 
-from calibrate import HERE, check
+from calibrate import HERE, check, observe
 
 
 class CalibrationTests(unittest.TestCase):
@@ -26,6 +27,21 @@ class CalibrationTests(unittest.TestCase):
         self.assertIsNone(storage['deliveries'][0]['commits'])
         self.assertIsNone(acceptance['disposition'])
         self.assertIsNone(receiver['deliveries'][0]['receiver'])
+
+    def test_broker_events_and_final_documents_do_not_identify_the_failed_acknowledgement(self):
+        records = [json.loads(row, parse_float=Decimal) for row in self.rows]
+        before = observe(records)['trials']
+        first, second = [row for row in records if row['kind'] == 'commit' and row['customerId'] == 't-01']
+        documents = {row['document']: row['orderId'] for row in [first, second]}
+        for name in ('document', 'orderId'):
+            first[name], second[name] = second[name], first[name]
+        self.assertEqual(documents, {row['document']: row['orderId'] for row in [first, second]})
+        after = observe(records)['trials']
+        self.assertEqual(before['t-02'], after['t-02'])
+        for trial, document in [(before, 'd1'), (after, 'd2')]:
+            deliveries = trial['t-01']['attempts'][-1]['deliveries']
+            failed, = [d for d in deliveries if d['settlement'] == 'failed']
+            self.assertEqual(failed['commits'][0][0], document)
 
     def test_contradictions(self):
         for n, change in [

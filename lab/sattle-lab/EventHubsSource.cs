@@ -19,9 +19,17 @@ public sealed class EventHubsSource(string group, string fqns, string hub, Azure
 
     static string Discover(string rg)
     {
-        var psi = new ProcessStartInfo("az", $"eventhubs namespace list -g {rg} --query [0].name -o tsv") { RedirectStandardOutput = true, RedirectStandardError = true };
+        var psi = new ProcessStartInfo("az")
+        {
+            ArgumentList = { "eventhubs", "namespace", "list", "-g", rg, "--query", "[0].name", "-o", "tsv" },
+            RedirectStandardOutput = true, RedirectStandardError = true,
+        };
         using var p = Process.Start(psi)!;
-        var name = p.StandardOutput.ReadToEnd().Trim(); p.WaitForExit();
+        var error = p.StandardError.ReadToEndAsync();
+        var name = p.StandardOutput.ReadToEnd().Trim();
+        p.WaitForExit();
+        error.GetAwaiter().GetResult();
+        if (p.ExitCode != 0) throw new ArgumentException("The Event Hubs namespace query failed.");
         return name.Length > 0 ? name : throw new ArgumentException($"no Event Hubs namespace found in resource group {rg}; pass --eh-namespace");
     }
 

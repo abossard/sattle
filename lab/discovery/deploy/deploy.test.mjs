@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { watchPaths } from '../../capture/lib/watch.mjs';
+import { poll } from '../monitor/query.mjs';
+import { createDiscovery } from '../convert.mjs';
 import { reviewSettings } from './restoration.mjs';
 
 const run = 'control';
@@ -15,6 +20,7 @@ const settings = {
 };
 const relay = { enabled: true, address: '192.0.2.2', tlsName: 'relay.invalid', clusterName: 'opaque' };
 const metrics = { enabled: true, namespace: namespace + '-example', hubAddress: '192.0.2.3', identityAddress: '192.0.2.4', clientId: id, tenantId: id };
+const monitor = { enabled: true, workspace: id, address: '192.0.2.5', identityAddress: '192.0.2.4', clientId: id, tenantId: id };
 const command = (executable, args, input) => spawnSync(executable, args, { cwd: import.meta.dirname, input, encoding: 'utf8' });
 const render = (values, ns = namespace) => command('helm', ['template', namespace, 'chart', '--namespace', ns, '-f', '-'], JSON.stringify(values));
 const manifests = values => {
@@ -60,7 +66,7 @@ test('the target has only the read permissions for the watched kinds', () => {
 });
 
 test('the engine cannot mount credentials, write observations or use the collector network policy', () => {
-  for (const inputs of [{}, { relay }, { metrics }, { relay, metrics }]) {
+  for (const inputs of [{}, { relay }, { metrics }, { relay, metrics }, { monitor }, { monitor, apiAddress: "" }]) {
     const objects = manifests({ ...settings, ...inputs });
     assert.equal(objects.length, 8);
     assert.ok(objects.every(o => o.metadata.namespace === namespace));
@@ -71,7 +77,8 @@ test('the engine cannot mount credentials, write observations or use the collect
     const sources = find('NetworkPolicy', 'sources');
     assert.deepEqual(sources.podSelector.matchLabels, { app: 'collector' });
     const egress = sources.egress.flatMap(r => r.to.map(p => p.ipBlock?.cidr).filter(Boolean));
-    const expected = [settings.apiAddress, inputs.relay?.address, inputs.metrics?.hubAddress, inputs.metrics?.identityAddress];
+    const expected = [inputs.apiAddress ?? settings.apiAddress, inputs.relay?.address, inputs.metrics?.hubAddress,
+      inputs.monitor?.address, inputs.metrics?.identityAddress ?? inputs.monitor?.identityAddress];
     assert.deepEqual(egress, expected.filter(Boolean).map(ip => ip + '/32'));
     const observer = find('Deployment', 'engine').template.spec;
     const reader = find('Deployment', 'collector').template.spec;
@@ -89,18 +96,70 @@ test('the engine cannot mount credentials, write observations or use the collect
     assert.equal(observer.volumes.find(v => v.name === 'rows').persistentVolumeClaim.readOnly, true);
     assert.equal(observer.containers[0].volumeMounts.find(v => v.name === 'rows').readOnly, true);
     assert.equal(reader.volumes.some(v => v.name === 'relay'), !!inputs.relay);
-    assert.equal(reader.volumes.some(v => v.name === 'identity'), !!inputs.metrics);
+    assert.equal(reader.volumes.some(v => v.name === 'identity'), !!(inputs.metrics || inputs.monitor));
+    assert.equal(reader.volumes.some(v => v.name === 'target'), inputs.apiAddress !== '');
+    assert.equal(reader.containers[0].env.find(e => e.name === 'MONITOR_WORKSPACE')?.value, inputs.monitor?.workspace);
     assert.ok(reader.volumes.every(v => v.name !== 'state'));
-    assert.match(reader.containers[0].args[0], /\| node \/app\/lab\/discovery\/convert.mjs >> \/rows\/input.ndjson/);
+    const container = reader.containers[0];
+    const aliases = reader.volumes.find(v => v.name === 'aliases');
+    assert.equal(aliases.secret.secretName, namespace + '-aliases');
+    assert.equal(aliases.secret.defaultMode, 0o440);
+    assert.deepEqual(aliases.secret.items, [{ key: 'key', path: 'key' }]);
+    assert.deepEqual(container.volumeMounts.find(v => v.name === 'aliases'),
+      { name: 'aliases', mountPath: '/aliases', readOnly: true });
+    assert.equal(container.env.find(e => e.name === 'SATTLE_RUN').value, namespace);
+    assert.ok(!container.env.some(e => /key|secret/i.test(e.name)));
+    assert.doesNotMatch(JSON.stringify(observer), /aliases|SATTLE_RUN/);
+    assert.match(container.args[0], /\| node \/app\/lab\/discovery\/convert.mjs --observer .*3<\/aliases\/key >> \/rows\/input.ndjson/);
+    assert.match(container.args[0], /-s \/rows\/input.ndjson.*--restart/);
+    assert.equal(command('bash', ['-n'], container.args[0]).status, 0);
     assert.ok(observer.containers[0].args.includes('/rows/input.ndjson'));
     assert.ok(observer.containers[0].args.includes('--read-only'));
   }
-  for (const invalid of [{ plane: 'target' }, { apiAddress: '0.0.0.0/0' }, { apiAddress: '192.0.2.256' },
+  for (const invalid of [{ monitor: { ...monitor, workspace: 'https://unapproved.invalid' } }, { monitor, metrics },
+                          { monitor, relay, apiAddress: '' }, { plane: 'target' }, { apiAddress: '0.0.0.0/0' }, { apiAddress: '192.0.2.256' },
                           { images: { ...settings.images, engine: 'local:latest' } }, { relay: { enabled: true } },
                           { metrics: { ...metrics, namespace: 'sattle-other-run' } }]) {
     assert.notEqual(render({ ...settings, ...invalid }).status, 0);
   }
   assert.notEqual(render(settings, 'default').status, 0);
+});
+
+test('the Azure Monitor reader reports incomplete queries without exposing the private input', async () => {
+  const requests = [], records = [];
+  const credentials = { getToken: async scope => {
+    requests.push(scope);
+    return { token: 'test-private' };
+  } };
+  const at = '2026-01-01T00:00:00.000Z', end = '2026-01-01T00:01:00.000Z';
+  const request = async (url, options) => {
+    const { query, timespan } = JSON.parse(options.body);
+    requests.push({ url, query, timespan, redirect: options.redirect });
+    if (query.startsWith('AzureActivity ')) return { ok: false };
+    const sample = { TimeGenerated: at, _ResourceId: 'private', _ItemId: 'item-private',
+      OperationName: 'operation-private', Category: 'category-private', DurationMs: 0, ResultType: 'Success' };
+    const columns = Object.keys(sample).map(name => ({ name }));
+    const rows = query.startsWith('AzureMetrics ') ? new Array(10001).fill([]) : [Object.values(sample)];
+    return { ok: true, json: async () => ({ tables: [{ name: 'PrimaryResult', columns, rows }] }) };
+  };
+  await poll({ workspace: id, credentials, request, start: Date.parse(at), end: Date.parse(end),
+    emit: (source, payload, meta) => records.push({ source, payload, meta, v: 1, capturedAt: end }) });
+  assert.deepEqual(records.map(x => x.source), ['AzureActivity', 'AzureDiagnostics', 'AzureMetrics']);
+  assert.equal(requests.length, 6);
+  for (let i = 0; i < requests.length; i += 2) {
+    const { url, query, timespan, redirect } = requests[i + 1];
+    assert.equal(requests[i], 'https://api.loganalytics.azure.com/.default');
+    assert.equal(url, 'https://api.loganalytics.azure.com/v1/workspaces/' + id + '/query');
+    assert.equal(timespan, at + '/' + end);
+    assert.equal(redirect, 'error');
+    assert.doesNotMatch(query, /AppDependencies|AppRequests|Target|Properties/);
+  }
+  const result = records.flatMap(createDiscovery());
+  assert.doesNotMatch(JSON.stringify(result), /private/);
+  const rows = result.map(r => r.payload.values).filter(r => r?.kind);
+  assert.deepEqual(rows.map(r => r.kind), ['Gap', 'Diagnostic', 'Gap', 'Gap']);
+  assert.equal(rows[1].value, 0);
+  assert.equal(rows[1].unit, 'milliseconds');
 });
 
 test('the compiled templates separate hub reception from diagnostic setup', () => {
@@ -148,4 +207,76 @@ test('restoration requires the original inventory and one exact additional setti
   assert.throws(() => reviewSettings(before, [setting]), /Other/);
   assert.throws(() => reviewSettings(before, [original, original]), /duplicate/);
   assert.throws(() => reviewSettings(before, [original, { ...setting, properties: { ...setting.properties, workspaceId: 'wrong' } }]), /match/);
+});
+
+test('a run keeps opaque identities across processes and detaches old evidence after restart', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'sattle-key-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cli = resolve(process.env.SATTLE_TEST_CLI ?? join(import.meta.dirname,
+    '../../../engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll'));
+  const cluster = 'scope', path = '/api/v1/pods';
+  const stamp = n => new Date(Date.UTC(2026, 0, 1, 0, 0, n)).toISOString();
+  const input = (source, payload, n, meta = {}) => ({ v: 1, source, payload, capturedAt: stamp(n), meta: { cluster, ...meta } });
+  const pods = [1, 2].map(i => ({ kind: 'Pod', metadata: { uid: 'p' + i, resourceVersion: '1',
+    ownerReferences: [{ controller: true, kind: 'Deployment', uid: 'c' + i }] }, status: { podIP: '192.0.2.' + i } }));
+  const inventory = n => [input('sattle-forwarder', { event: 'start' }, n),
+    ...[1, 2].map(i => input('kubernetes-list', { metadata: { uid: 'c' + i, resourceVersion: '1' } }, n,
+      { list: { kind: 'DeploymentList' } })),
+    ...pods.map(p => input('kubernetes-list', p, n, { list: { kind: 'PodList' } }))];
+  const initial = [...inventory(0), input('hubble', { flow: {
+    uuid: 'packet', time: stamp(1), verdict: 'FORWARDED', traffic_direction: 'EGRESS', is_reply: false,
+    trace_observation_point: 'FROM_ENDPOINT', source: { cluster_name: cluster }, destination: { cluster_name: cluster },
+    IP: { source: '192.0.2.1', destination: '192.0.2.2' }, l4: { TCP: { flags: { SYN: true, ACK: false } } },
+  } }, 1), input('sattle-forwarder', { event: 'relist-start', path }, 2),
+  ...pods.map(p => input('kubernetes-list', p, 2, { path, relist: 'confirm', list: { kind: 'PodList', resourceVersion: '2' } })),
+  input('sattle-forwarder', { event: 'relist-end', path, resourceVersion: '2', count: 2 }, 3)];
+  const key = randomBytes(32);
+  const invoke = (records, name, args, material) => {
+    const file = join(dir, 'temporary');
+    const fd = openSync(file, 'wx+', 0o400);
+    unlinkSync(file);
+    try {
+      if (material) writeSync(fd, material, 0, material.length, 0);
+      const result = spawnSync(process.execPath, [join(import.meta.dirname, '../convert.mjs'), ...args], {
+        env: { SATTLE_RUN: name }, input: records.map(r => JSON.stringify(r)).join('\n') + '\n',
+        stdio: ['pipe', 'pipe', 'pipe', fd], encoding: 'utf8',
+      });
+      for (const output of [result.stdout, result.stderr]) {
+        assert.ok(!output.includes(key.toString('hex')) && !output.includes(key.toString('base64')));
+      }
+      if (result.status !== 0) {
+        assert.equal(result.stdout, '');
+        return null;
+      }
+      return result.stdout.trim().split('\n').map(s => JSON.parse(s));
+    } finally { closeSync(fd); }
+  };
+  const first = invoke(initial, namespace, ['--observer'], key);
+  const second = invoke(inventory(4), namespace, ['--observer', '--restart'], key);
+  const subjects = rows => rows.filter(r => r.payload.values?.family === 'K').map(r => r.payload.values.subject).sort();
+  assert.ok(first && second);
+  assert.equal(subjects(first).length, 4);
+  assert.deepEqual(subjects(first), subjects(second));
+  assert.notEqual(first[0].payload.values.active, second[0].payload.values.active);
+  assert.ok(second.some(r => r.payload.reason === 'collectorRestart' && r.payload.lost === 0));
+  assert.notDeepEqual(subjects(first), subjects(invoke(inventory(4), 'sattle-other01', ['--observer'], key)));
+  assert.notDeepEqual(subjects(first), subjects(invoke(inventory(4), namespace, ['--observer'], randomBytes(32))));
+  assert.notDeepEqual(subjects(invoke(inventory(0), namespace, [], key)), subjects(invoke(inventory(0), namespace, [], key)));
+  assert.equal(invoke(initial, namespace, ['--observer'], randomBytes(31)), null);
+  assert.equal(invoke(initial, '', ['--observer'], key), null);
+  assert.equal(invoke(initial.slice(1), namespace, ['--observer', '--restart'], key), null);
+  assert.equal(invoke(initial, namespace, ['--observer', '--assisted'], key), null);
+  const capture = join(dir, 'input');
+  mkdirSync(capture);
+  for (const [rows, count] of [[first, 1], [[...first, ...second], 0]]) {
+    const out = join(dir, 'out-' + count);
+    writeFileSync(join(capture, 'rows.ndjson'), rows.map(r => JSON.stringify(r)).join('\n') + '\n');
+    const replay = spawnSync('dotnet', [cli, 'replay', capture, '--defs', join(import.meta.dirname, '../definitions'),
+      '--space', 'discovery', '--chunk', '1', '--no-flush', '--out', out], { cwd: dir, encoding: 'utf8' });
+    assert.equal(replay.status, 0, replay.stderr);
+    assert.match(replay.stdout, /rejected records: 0 /);
+    const graph = JSON.parse(readFileSync(join(out, 'connections.final.snapshot.json'))).extent;
+    assert.equal(graph.entities.length, 2);
+    assert.equal(graph.relationships.length, count);
+  }
 });

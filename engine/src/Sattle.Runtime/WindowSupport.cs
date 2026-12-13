@@ -81,7 +81,7 @@ sealed class WindowSupport(Interner it, ConflictSet conflicts)
                 foreach (var o in leave)
                 {
                     if (!into.TryGetValue(o, out var sup)) into[o] = sup = [];
-                    foreach (var (v, w) in owns[o]) { var n = sup.GetValueOrDefault(v) + w; if (n == 0) sup.Remove(v); else sup[v] = n; }
+                    foreach (var (v, w) in owns[o]) { var n = checked(sup.GetValueOrDefault(v) + w); if (n == 0) sup.Remove(v); else sup[v] = n; }
                     owns.Remove(o);
                 }
                 touched.Add(k); touched.Add(nk);
@@ -117,7 +117,7 @@ sealed class WindowSupport(Interner it, ConflictSet conflicts)
                 foreach (var (k, owns) in fromSupports)
                 {
                     var support = owns.Values.Single(); var nk = k with { Element = to };
-                    if (sharedWindows.TryGetValue(nk, out var there) || StoredOf(store, g, nk) is { } _) { var into = there ?? (StoredOf(store, g, nk) is { } sv ? new() { [sv] = 1 } : []); foreach (var (v, w) in support) into[v] = into.GetValueOrDefault(v) + w; sharedWindows[nk] = into; }
+                    if (sharedWindows.TryGetValue(nk, out var there) || StoredOf(store, g, nk) is { } _) { var into = there ?? (StoredOf(store, g, nk) is { } sv ? new() { [sv] = 1 } : []); foreach (var (v, w) in support) into[v] = checked(into.GetValueOrDefault(v) + w); sharedWindows[nk] = into; }
                     else if (!(support.Count == 1 && support.Values.First() == 1)) sharedWindows[nk] = support;
                 }
             }
@@ -131,7 +131,7 @@ sealed class WindowSupport(Interner it, ConflictSet conflicts)
                     foreach (var (o, support) in owns)
                     {
                         if (!into.TryGetValue(o, out var sup)) into[o] = sup = [];
-                        foreach (var (v, w) in support) { var n = sup.GetValueOrDefault(v) + w; if (n == 0) sup.Remove(v); else sup[v] = n; }
+                        foreach (var (v, w) in support) { var n = checked(sup.GetValueOrDefault(v) + w); if (n == 0) sup.Remove(v); else sup[v] = n; }
                     }
                 }
             }
@@ -188,8 +188,12 @@ sealed class WindowSupport(Interner it, ConflictSet conflicts)
                     var at = -1;
                     for (var k = 0; k < byRow.Count && at < 0; k++) if (byRow[k].Own == own && byRow[k].Value == value) at = k;
                     if (at < 0) byRow.Add((own, value, weight));
-                    else if (byRow[at].Weight + weight == 0) byRow.RemoveAt(at);
-                    else byRow[at] = byRow[at] with { Weight = byRow[at].Weight + weight };
+                    else
+                    {
+                        var sum = checked(byRow[at].Weight + weight);
+                        if (sum == 0) byRow.RemoveAt(at);
+                        else byRow[at] = byRow[at] with { Weight = sum };
+                    }
                 }
                 Settle(store, g, key, byRow, period, inputId, res, moved: false, scratch);
                 if (res.Count > 0) { store.Append(g, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(res)); res.Clear(); }
@@ -206,7 +210,8 @@ sealed class WindowSupport(Interner it, ConflictSet conflicts)
         for (var i = 0; i < to.Count; i++)
             if (to[i].Value == value)
             {
-                if (to[i].Weight + weight == 0) to.RemoveAt(i); else to[i] = (value, to[i].Weight + weight);
+                var sum = checked(to[i].Weight + weight);
+                if (sum == 0) to.RemoveAt(i); else to[i] = (value, sum);
                 return;
             }
         if (weight != 0) to.Add((value, weight));
@@ -234,12 +239,12 @@ sealed class WindowSupport(Interner it, ConflictSet conflicts)
         if (net.Count == 0 && !moved) return;
         var shared = sharedWindows.TryGetValue(key, out var support);
         // one row out and one row in: the revision of a window that one row writes
-        if (!shared && net.Count == 2 && net[0].Weight + net[1].Weight == 0 && Math.Max(net[0].Weight, net[1].Weight) == 1) { Set(res, key, per, inputId, net[0].Weight == 1 ? net[0].Value : net[1].Value); return; }
+        if (!shared && net.Count == 2 && (Int128)net[0].Weight + net[1].Weight == 0 && Math.Max(net[0].Weight, net[1].Weight) == 1) { Set(res, key, per, inputId, net[0].Weight == 1 ? net[0].Value : net[1].Value); return; }
         // one row in, and the store does not hold the window: the row is its whole support (a window that closes, the steady case), written in the same lookup
         if (!shared && !moved && net.Count == 1 && net[0].Weight == 1 && store.AppendNew(g, SampleOf(key, per, inputId, net[0].Value))) return;
         var stored = StoredOf(store, g, key);
         // the support after the step: what is kept here, else the stored value as one row; plus the step
-        if (support is not null) { foreach (var (v, w) in net) { var n = support.GetValueOrDefault(v) + w; if (n == 0) support.Remove(v); else support[v] = n; } net.Clear(); foreach (var (v, w) in support) net.Add((v, w)); }
+        if (support is not null) { foreach (var (v, w) in net) { var n = checked(support.GetValueOrDefault(v) + w); if (n == 0) support.Remove(v); else support[v] = n; } net.Clear(); foreach (var (v, w) in support) net.Add((v, w)); }
         else if (stored is { } one) AddWeight(net, one, 1);
         TVal? value = null; var values = 0;
         foreach (var (v, w) in net) if (w > 0) { values++; value = v; }
@@ -259,7 +264,7 @@ sealed class WindowSupport(Interner it, ConflictSet conflicts)
         foreach (var ((o, v), w) in byRow)
         {
             if (!owns.TryGetValue(o, out var sup)) owns[o] = sup = [];
-            var n = sup.GetValueOrDefault(v) + w; if (n == 0) sup.Remove(v); else sup[v] = n;
+            var n = checked(sup.GetValueOrDefault(v) + w); if (n == 0) sup.Remove(v); else sup[v] = n;
         }
         foreach (var o in owns.Where(x => x.Value.Count == 0).Select(x => x.Key).ToList()) owns.Remove(o);
         if (owns.Count == 0) byOwn.Remove(key);

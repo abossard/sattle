@@ -60,12 +60,19 @@ def main():
     if args.command == "prepare":
         prepare(args.directory)
         return
+    subprocess.run(["dotnet", "build", "src/Sattle.Cli", "-c", "Release", "-m:1"], cwd=ENGINE, check=True)
+    dll = ENGINE / "src/Sattle.Cli/bin/Release/net11.0/sattle.dll"
     with tempfile.TemporaryDirectory(prefix="sattle-flow-review-") as work:
         path = Path(work)
+        definitions = COVERAGE
+        if args.command == "serve":
+            prepare(path)
+            definitions = path / "definitions"
+        subprocess.run(["dotnet", dll, "check", "--defs", definitions, "--plan"], cwd=ENGINE,
+                       check=True, stdout=subprocess.DEVNULL)
         if args.command == "empty":
             replay = subprocess.run([
-                "dotnet", "run", "--project", str(ENGINE / "src/Sattle.Cli"), "--",
-                "replay", str(EXAMPLE / "capture"), "--defs", str(COVERAGE),
+                "dotnet", dll, "replay", EXAMPLE / "capture", "--defs", definitions,
                 "--space", "coverageReview", "--out", work,
             ], cwd=ENGINE, stdout=subprocess.PIPE, text=True)
             if replay.returncode:
@@ -78,10 +85,8 @@ def main():
                     print(f"{fields['source']} / {fields['role']} · {fields['eligible']} eligible · "
                           f"{fields['unmapped']} unmapped · {fields['supportedBindings']} supported · {fields['availability']}")
             return
-        prepare(path)
         command = [
-            "dotnet", "run", "--project", str(ENGINE / "src/Sattle.Cli"), "--",
-            "serve", str(path / "capture"), "--defs", str(path / "definitions"),
+            "dotnet", dll, "serve", path / "capture", "--defs", definitions,
             "--space", "flowReview", "--write-definitions", "--port", str(args.port),
         ]
         try:

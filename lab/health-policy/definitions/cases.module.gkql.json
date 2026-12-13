@@ -6,7 +6,7 @@
    "module": "policy",
    "alias": "policy",
    "version": "1.0.0",
-   "digest": null
+   "digest": "sha256:00d4e9e06e27b50b55403d8527de6efae30d39bed1d368565270237c7c2c4a64"
   }
  ],
  "space": {

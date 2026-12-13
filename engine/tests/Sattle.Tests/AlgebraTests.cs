@@ -173,17 +173,34 @@ public class AlgebraTests
         Assert.Null(g.Entity("zz"));
     }
 
-    [Fact]
-    public void A_combined_patch_rejects_an_illegal_intermediate_relationship()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_combined_patch_rejects_an_illegal_intermediate_relationship(bool cancel)
     {
         var g = new Graph();
         var a = new Rel("old", "s", "t", "Edge", Props.Empty);
         var b = new Rel("new", "s", "t", "Edge", Props.Empty);
         Assert.Null(g.Apply([Edit.Create(a)]));
         var add = new Patch("g", 0, 1, [Edit.Create(b)]);
-        var remove = new Patch("g", 1, 2, [Edit.Remove(a)]);
+        var remove = new Patch("g", 1, 2, [Edit.Remove(cancel ? b : a)]);
         Assert.Null(add.ApplyTo(g));
         Assert.Null(add.Then(remove)?.ApplyTo(g));
+        Assert.Null(Delta.Squash([add, remove])?.Net.ApplyTo(g));
+        if (cancel)
+        {
+            var composed = add.ThenOrThrow(remove);
+            Assert.NotNull(composed.ApplyTo(new Graph()));
+            Assert.Null(composed.Inverse().ApplyTo(g));
+            Assert.Null(composed.Epsilon().ApplyTo(g));
+            Assert.Equal(composed.Epsilon(), composed.ThenOrThrow(composed.Inverse()));
+            Assert.NotEqual(composed, new Patch("g", 0, 2, composed.Edits));
+            var rebuilt = new Patch("g", 0, 2, composed.Edits) { RequiredVacancies = composed.RequiredVacancies };
+            Assert.Equal(composed, rebuilt);
+            Assert.Null(rebuilt.ApplyTo(g));
+            Assert.Null(composed.Then(new Patch("g", 2, 3, [Edit.Remove(a)])));
+            Assert.Null(new Patch("g", -1, 0, [Edit.Create(a)]).Then(composed));
+        }
         Assert.NotNull(new Patch("g", 0, 1, [Edit.Remove(a)]).ThenOrThrow(new Patch("g", 1, 2, [Edit.Create(b)])).ApplyTo(g));
     }
 

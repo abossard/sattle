@@ -45,6 +45,17 @@ static partial class Bench
             e.Ingest(source, rows, seq);
             if (master.Head != h) IngestCommitted = true;
         }
+        public void IngestGroup(EngineInput.Group group)
+        {
+            var head = e.Master.Head;
+            var start = Stopwatch.GetTimestamp();
+            e.IngestGroup(group);
+            if (e.Master.Head != head) IngestCommitted = true;
+            if (group.Clock is null) return;
+            var elapsed = Stopwatch.GetTimestamp() - start;
+            AdvTicks += elapsed;
+            Closes.Add(Ms(elapsed));
+        }
         public void Advance(long lambdaNs, long seq)
         {
             var t = Stopwatch.GetTimestamp();

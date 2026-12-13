@@ -4,7 +4,7 @@ import {
   ToggleButton, Toolbar, ToolbarButton, makeStyles, tokens,
 } from "@fluentui/react-components";
 import { Keyboard20Regular, WeatherMoon20Regular } from "@fluentui/react-icons";
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { runtime } from "../state/runtime";
 import { Timeline } from "./Timeline";
 import { SOURCES } from "../state/sources";
@@ -30,7 +30,7 @@ const useStyles = makeStyles({
   brand: { display: "flex", alignItems: "center", columnGap: tokens.spacingHorizontalS, margin: 0, fontSize: tokens.fontSizeBase300, fontWeight: tokens.fontWeightSemibold, letterSpacing: "0.01em" },
   grow: { flexGrow: 1 },
   views: { minWidth: 0, maxWidth: "100%", overflowX: "auto", scrollbarWidth: "thin", "@media (max-width: 700px)": { maskImage: "linear-gradient(to right, #000 calc(100% - 32px), transparent)" } },
-  main: { minHeight: 0, overflow: "hidden", "&:focus": { outline: "none" } },
+  main: { minHeight: 0, overflow: "hidden", "&:focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "-2px" } },
   guideMain: { display: "grid", gridTemplateColumns: "minmax(250px, 300px) minmax(0, 1fr)", "@media (max-width: 860px)": { gridTemplateColumns: "minmax(0, 1fr)", gridTemplateRows: "minmax(230px, 42%) minmax(360px, 1fr)", overflow: "auto" } },
   guideOffline: { display: "grid", gridTemplateColumns: "minmax(0, 600px)", gridTemplateRows: "minmax(0, 1fr)", justifyContent: "center", backgroundColor: tokens.colorNeutralBackground3, "& > aside": { borderLeft: `1px solid ${tokens.colorNeutralStroke2}` } },
   workspace: { minWidth: 0, minHeight: 0, overflow: "auto" },
@@ -93,6 +93,10 @@ function Banners({ guideEngine }: { guideEngine: boolean }) {
 
 export function App() {
   const s = useStyles();
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (document.activeElement === document.body) root.current?.focus({ preventScroll: true });
+  }, []);
   const theme = useStore((x) => x.theme);
   const view = useStore((x) => x.view);
   const source = useStore((x) => x.sourceId);
@@ -122,7 +126,7 @@ export function App() {
   }, [view]);
   return (
     <FluentProvider theme={THEMES[theme]}>
-      <div className={s.root}>
+      <div className={s.root} tabIndex={-1} ref={root}>
       <a className={s.skip} href="#main" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to the main view</a>
       <header className={s.head}>
         <h1 className={s.brand}><Mark />Sattle canvas</h1>

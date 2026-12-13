@@ -143,9 +143,18 @@ export function verify(group, before, policy, current, stage) {
   const original = inventory(group, before);
   const now = inventory(group, current);
   requireValue(original.size === now.size && current.observer.group === policy.observerGroup, 'Inventory changed.');
+  if (before.deployments) {
+    const id = d => d.group + '/' + d.name;
+    const previous = unique(before.deployments, id);
+    const active = unique(current.deployments, id);
+    for (const [name, record] of previous) {
+      requireValue(isDeepStrictEqual(active.get(name), record), 'An existing deployment changed.');
+    }
+  }
   for (const [key, r] of original) {
     const next = now.get(key);
-    requireValue(next && next.type === r.type && next.name === r.name && next.region === r.region, 'Resource changed.');
+    requireValue(next && next.type === r.type && next.name === r.name && next.region === r.region &&
+      next.run === r.run && next.digest === r.digest, 'Resource changed.');
     const settings = [...r.settings];
     const choice = plan.parameters.settings.find(s => s.path === resourcePath(r));
     if (present && choice) settings.push({ name: plan.workspace, workspace: plan.workspace, workspaceGroup: policy.observerGroup,

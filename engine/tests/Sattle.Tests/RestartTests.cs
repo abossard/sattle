@@ -275,7 +275,7 @@ public class RestartTests
                 Assert.Equal(stored, Entry.Parse(stored, h.RowLayout, h.Interner).Text(h.Interner));
             }
         }
-        Assert.Equal("FLacefghipr", new string([.. kinds.Order()]));                 // every kind but a draft's sequence step and a refused commit, which the theory above covers
+        Assert.Equal("CFLabcefghipr", new string([.. kinds.Order()]));                 // every kind but a draft's sequence step and a refused commit, which the theory above covers
     }
 
     [Fact]

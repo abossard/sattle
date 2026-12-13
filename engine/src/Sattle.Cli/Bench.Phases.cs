@@ -63,12 +63,20 @@ static partial class Bench
             e.Ingest(source, rows, seq);
             Ticks += Stopwatch.GetTimestamp() - t; Alloc += GC.GetAllocatedBytesForCurrentThread() - a; Cpu += ThreadCpuNs() - c;
         }
+        public void IngestGroup(EngineInput.Group group)
+        {
+            Calls++;
+            IngestRows += group.RowCount;
+            if (group.Clock is { } at) Advance(at, group.Members[0].Seq, false, group);
+            else e.IngestGroup(group);
+        }
         public void Advance(long lambdaNs, long seq) => Advance(lambdaNs, seq, endOfCapture: false);
 
-        public void Advance(long lambdaNs, long seq, bool endOfCapture)
+        public void Advance(long lambdaNs, long seq, bool endOfCapture, EngineInput.Group? group = null)
         {
             BeginClose();
-            e.Advance(lambdaNs, seq);
+            if (group is null) e.Advance(lambdaNs, seq);
+            else e.IngestGroup(group);
             long dt = Stopwatch.GetTimestamp() - startTicks, dc = ThreadCpuNs() - startCpu, da = GC.GetAllocatedBytesForCurrentThread() - startAlloc;
             var pause = GC.GetTotalPauseDuration() - startPause;
             var allocated = GC.GetTotalAllocatedBytes(precise: true) - startTotalAlloc;

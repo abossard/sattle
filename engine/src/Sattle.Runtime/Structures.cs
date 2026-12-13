@@ -369,7 +369,7 @@ public sealed class Table
     /// <summary>Adds `w` to the weight of a live row. Returns the row, or -1 when its weight became zero and it was removed.</summary>
     public int AddAt(int row, long w)
     {
-        var n = Get(row, weight) + w;
+        var n = checked(Get(row, weight) + w);
         if (n != 0) { Put(row, weight, n); return row; }
         Remove(row);
         return -1;

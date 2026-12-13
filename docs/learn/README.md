@@ -1,9 +1,11 @@
 # Two graph walkthroughs
 
+[3] Start with the [current playground](../../README.md#run-the-playground) for the six operations graphs. The recordings below use earlier versions. See the [version map](../../research/release/README.md#version-map).
+
 1. [Follow an observed call](index.html). Read the source and destination in two flow records. Follow their arrows from three pods to two workloads. [Opening exchange](graph/calls-opening.m4a) · [Captioned MP4](graph/calls.mp4)
 2. [What changed at 10:03?](pg-shop.html). Compare the database pod before and after one change. Look for the same link ID under two different states. [Opening exchange](graph/ready-opening.m4a) · [Captioned MP4](graph/ready.mp4)
 
-Each page has caption controls, buttons to seek to a figure, and a timed transcript. The figures illustrate rows from the public [deploy-health fixture](../../engine/tests/Sattle.Tests/fixtures/deploy-health/records/records.ndjson). Workload counts, states and identity come from the [recorded X12 result](foundry/gkql-example.js), not from a live cluster. The [ingest rule](../../engine/definitions/acme.ops.ingest.gkql.json) shows the endpoint match.
+Each page has caption controls, buttons to seek to a figure, and a timed transcript. The figures illustrate rows from the public [deploy-health fixture](../../engine/tests/Sattle.Tests/fixtures/deploy-health/records/records.ndjson). Workload counts, states and identity come from the [recorded X12 result](foundry/gkql-example.js), not from a live cluster. The [ingest rule](https://github.com/abossard/sattle/blob/bb76825/engine/definitions/acme.ops.ingest.gkql.json) shows the endpoint match.
 
 ## What to check during playback
 
@@ -33,6 +35,21 @@ This records a listener and a guide for each exchange. It takes caption times fr
 ## Earlier recordings
 
 The [earlier walkthrough](foundry/shop.mp4) and [recorded estate replay](sattle.mp4) remain available for reference. For their chapters, scripts, source links, and reproduction steps, see the [guide at its previous revision](https://github.com/abossard/sattle/blob/bb76825/docs/learn/README.md). For the local Canvas demo, see the [repository guide](../../README.md).
+
+[3] The shop recordings use the historical 13-graph export. To check their inputs, use an empty directory and a full Git checkout. Run these commands from the repository root. Keep the historical export separate from the playground.
+
+```sh
+example=$(mktemp -d)
+git archive fcf7725ff6f0292614b7e5928e9a5d3b4a1a9c2e engine docs/learn canvas/public/demo/estate | tar -C "$example" -xf -
+(
+  cd "$example" || exit 1
+  dotnet build engine/src/Sattle.Cli -c Release
+  python3 -B docs/learn/build_evidence.py
+  python3 -B docs/learn/film/extract_master.py
+  python3 -B docs/learn/replay_change.py
+  python3 -B docs/learn/build_graph_cases.py
+)
+```
 
 ## Try the GQL replay
 

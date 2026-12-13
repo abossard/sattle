@@ -108,6 +108,7 @@ export interface EvidenceCut {
   catalogRevision?: string;
   receipt?: Record<string, unknown>;
   input?: string;
+  sources?: string[];
   source?: string | null;
   from?: string;
   until?: string;
@@ -179,6 +180,7 @@ export interface GraphSource {
   reverseLineage?(graph: string, element: string, cut?: string): Promise<ReverseLineage | null>;
   readonly evidence?: readonly EvidenceCut[];
   readonly evidenceComplete?: boolean;
+  readonly incompleteCapture?: boolean;
   references?(graph: string, revision?: string, cut?: string): Promise<Reference[]>;
 }
 

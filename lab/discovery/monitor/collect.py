@@ -11,27 +11,22 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "collector"))
 import sources
 
-PLATFORM = {
-    "AzureActivity": ["OperationId", "ActivityStatusValue", "CategoryValue", "OperationNameValue"],
-    "AzureDiagnostics": ["Category", "OperationName", "ResultType", "DurationMs"],
-    "AzureMetrics": ["MetricName", "UnitName", "TimeGrain", "Count", "Total", "Average", "Minimum", "Maximum"],
-}
+PLATFORM = json.loads((HERE / "platform.json").read_text())
+ENDPOINT = "https://api.loganalytics.azure.com"
 SPANS = ["AppRoleName", "AppRoleInstance", "Id", "OperationId", "ParentId", "DurationMs", "Success", "ItemCount"]
-TRACES = {"AppDependencies": SPANS, "AppRequests": SPANS}
+TRACES = {name: ", ".join(["TimeGenerated", "_ResourceId", "_ItemId=tostring(column_ifexists('_ItemId', ''))", *SPANS])
+          for name in ("AppDependencies", "AppRequests")}
 
 
 def read(workspace, start, end, assisted):
     tables = PLATFORM | TRACES if assisted else PLATFORM
     for seq, (table, fields) in enumerate(tables.items()):
-        columns = ["TimeGenerated", "_ResourceId", "tostring(column_ifexists('_ItemId', ''))"]
-        columns[-1] = "_ItemId=" + columns[-1]
-        columns.extend(f"{k}=column_ifexists('{k}', dynamic(null))" for k in fields)
         query = (f"{table} | where TimeGenerated >= datetime({sources.iso(start)}) "
-                 f"and TimeGenerated < datetime({sources.iso(end)}) | project {', '.join(columns)} "
+                 f"and TimeGenerated < datetime({sources.iso(end)}) | project {fields} "
                  "| order by TimeGenerated asc, _ItemId asc | take 10001")
         try:
-            response = sources.az_rest(sources.LOGS + str(workspace) + "/query",
-                                       audience="https://api.loganalytics.io",
+            response = sources.az_rest(ENDPOINT + "/v1/workspaces/" + str(workspace) + "/query",
+                                       audience=ENDPOINT,
                                        body={"query": query, "timespan": f"{sources.iso(start)}/{sources.iso(end)}"})
             sources.check_query(response)
             result, = [x for x in response["tables"] if x["name"] == "PrimaryResult"]

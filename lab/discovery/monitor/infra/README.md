@@ -66,6 +66,76 @@ node plan.mjs plan "$group" "$before" "$policy" > "$private/plan.json"
 node plan.mjs parameters "$group" "$before" "$policy" > "$private/parameters.json"
 ```
 
+## Offline capacity and cost check
+
+[2] The [preflight](preflight.mjs) compares private files only.
+Use the same working directory as for the offline check.
+Keep the request, evidence and report outside Git.
+
+```sh
+node preflight.mjs "$private/request.json" "$private/evidence.json" > "$private/comparison.json"
+```
+
+[3] The request has a private account reference `scope`, the `run` ID and an ordered array of `options`.
+Each option gives the `region`, `zone`, the monitoring `policy`, the approved `expectedBindings` and `sizes`.
+Give each size the `sku` and the maximum simultaneous instance `count`.
+Include both measurement conditions and all test infrastructure.
+Record all permitted locations in the private file. The report identifies each option by its zero-based index.
+
+* Give `start` and `stop` in whole UTC minutes since the Unix epoch.
+  Bound `setupMinutes`, `executionMinutes` and `teardownMinutes` separately.
+  The stop time includes removal. For `campaign: true`, include the [registered observation intervals](../../../../research/phase-1/protocol.md#population-and-timing).
+* Use integer millionths of a US dollar for `dailyLimitMicros` and all amounts.
+  Set the limit only in the private request.
+  A [budget alert](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/tutorial-acm-create-budgets)
+  cannot stop consumption. A [workspace cap](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/daily-cap)
+  can interrupt measurements and can permit excess charges.
+
+[3] Supply an evidence array. Each entry has the matching `scope`, `region`, `zone`, a `complete` flag,
+the observation minute `asOf` and the last applicable minute `until`.
+Use the [synthetic control](infra.test.mjs) for the field structure.
+
+* `skus` gives `sku`, `cores`, `family`, `hourlyMicros`, `advertised` and the applicable
+  [restrictions](https://learn.microsoft.com/en-us/rest/api/compute/resource-skus/list?view=rest-compute-2025-04-01).
+  `quota` gives `used` and `limit` for `regionalCores`, `machines` and each lower case family key under `families`.
+  The check adds the cores for all requested sizes in each family.
+  [Quota and capacity](https://learn.microsoft.com/en-us/azure/virtual-machines/quotas) require different evidence.
+* Supply separate `reservations` and `allocations`.
+  Each receipt needs the same scope, location, zone and size, a verified `count`, `state` and `receipt` reference.
+  For a [capacity reservation](https://learn.microsoft.com/en-us/azure/virtual-machines/capacity-reservation-overview),
+  use `kind=capacity`, the number of available instances and the expiry minute `until`.
+  A price discount gives no capacity evidence.
+  Only an allocation with `kind=allocation`, the same `run` and `state=Succeeded` gives `allocated=true`.
+  It establishes only the reported allocation. No receipt means unverified capacity.
+* Supply `inventory` in the format above. Add the run of origin and the configuration digest as `run` and `digest` for each target resource.
+  Use independent records of origin. Do not add tags to the workload.
+  Give `inventory.deployments` for all affected groups. Each entry has `group`, `name`, `run` and `digest`.
+  The check rejects an occupied observer group, a different target run and a conflict with a proposed deployment name.
+  The installation and restoration checks compare the original digests again.
+* `isolation` gives `complete`, `scope`, `run`, `evaluatorGroup`, `evaluatorPrincipal`, `workloadPrincipal` and observed `bindings`.
+  Independently verify the setup identity and all effective assignments.
+  Each assignment in both lists has a `principal`, `role` and group-relative `scope` starting with the group name.
+  The two lists must agree exactly. Do not use inherited assignments for this check.
+  Verify the new reader grants separately after installation.
+
+[3] Give `costs` a dated rate reference `source`, `currency=USD`, and `asOf` and `until` minutes through retention.
+Use gross upper estimates before discounts. Include all [logging charges](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/cost-usage).
+Supply each amount even when a verified cost is zero.
+
+| Input | Amounts |
+| --- | --- |
+| `committedPeakMicros` | Other commitments in the most expensive 24 hours |
+| `fixed` | `setup`, `teardown` |
+| `hourly` | `network`, `observer`, `measurement`, `reservation`, `other`. Exclude machines already in `skus`. |
+| `daily` | `ingestion`, `queries`, `export`, `egress`, `flowLogs`, `other` |
+| `retained` | Daily `logRetention` and `storage` |
+
+[3] The estimate charges the full approved interval, with partial hours and days rounded up.
+The peak estimate includes both fixed amounts, up to 24 hours of rates, all daily amounts, retention and other commitments.
+The total estimate excludes other commitments and includes the longer retention period after removal.
+Missing time limits give a warning. Missing bounds, rates or spend leave the comparison unverified.
+A `checked` result applies only to the supplied evidence. It does not authorize deployment or prove a final charge.
+
 ## Scope and limits
 
 [3] The generated `activate` value and all activation defaults are false.

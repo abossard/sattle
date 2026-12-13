@@ -55,7 +55,7 @@ public sealed class LineageReader(Engine engine)
                 foreach (var (_, src) in o.Inputs)
                     if (src.IsPort) { if (typed.Port(src.Name).Kind == "rows")
                         {
-                            rowPorts.Add(UpstreamName(rt, src.Name));
+                            if (typed.Port(src.Name).Rows?.Has("$recordKey") == true) rowPorts.Add(UpstreamName(rt, src.Name));
                             inputRows.Add(Ids.Name(typed.Port(src.Name).RowTypeId!));
                         } }
                     else Walk(typed.Ops.First(x => x.Name == src.Name));

@@ -138,6 +138,7 @@ export function parseEvidence(raw: unknown): EvidenceCut {
   const count = (v: unknown) => typeof v === "string" && /^\d+$/.test(v);
   const instant = (v: unknown) => typeof v === "string" && Number.isFinite(instantSeconds(v));
   if (!c || !count(c.cut) || !count(c.rows) || !count(c.lateRows) || (c.logicalTime !== null && !instant(c.logicalTime)) ||
+    (c.sources !== undefined && (!Array.isArray(c.sources) || !c.sources.every(s => typeof s === "string"))) ||
     !Array.isArray(c.partialWindows) || !c.partialWindows.every(p => p && typeof p.graph === "string" && instant(p.windowStart) && count(p.count) && typeof p.reason === "string") ||
     !c.revisions || typeof c.revisions !== "object" || Array.isArray(c.revisions) || !Object.values(c.revisions).every(count))
     throw new Error("Invalid evidence cut.");

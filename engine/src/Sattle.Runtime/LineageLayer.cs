@@ -116,7 +116,7 @@ sealed class LineageLayer(ElementLayer elements)
                 for (var c = 0; c < key.Length; c++) key[c] = s.Rows.Get(r, c);
                 if (!which(key[^1])) continue;
                 var w = s.Rows.Weight(r);
-                s.Rows.Add(key, -w);
+                s.Rows.Add(key, checked(-w));
                 key[0] = to;
                 if (key[^1] == -1) key[^1] = implied;
                 s.Rows.Add(key, w);
@@ -152,13 +152,13 @@ sealed class LineageLayer(ElementLayer elements)
                     records.Add((s.Origin.Sink, (int)keyId, s.Rows.Get(r, s.Rows.Columns - 2)));
                 var any = false;
                 foreach (var x in Sources(s.Origin.Cols, s.Rows, r, 1 + s.KeyWidth)) { sources.Add(x); any = true; }
-                if (any && !s.Origin.Update) rows += s.Rows.Weight(r);
+                if (any && !s.Origin.Update) rows = checked(rows + s.Rows.Weight(r));
                 if (s.Origin.Group is not { } gr || !groups.TryGetValue(gr.Group, out var m)) continue;
                 for (var i = 0; i < key.Length; i++) key[i] = s.Rows.Get(r, 1 + i);
                 if (!s.Origin.Update && !keys.Add((gr.Group, string.Join(',', key.ToArray())))) continue;
                 for (var mr = m.ByKey.First(key); mr >= 0; mr = m.ByKey.Next(mr))
                 {
-                    if (!s.Origin.Update) members += m.Rows.Weight(mr);
+                    if (!s.Origin.Update) members = checked(members + m.Rows.Weight(mr));
                     foreach (var x in Sources(m.Cols, m.Rows, mr, m.KeyWidth)) memberSources.Add(x);
                 }
             }

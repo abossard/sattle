@@ -188,8 +188,10 @@ public class LineageTests
         var dir = Directory.CreateTempSubdirectory();
         try
         {
-            File.WriteAllText(Path.Combine(dir.FullName, "input.ndjson"),
-                """{"source":"records:ItemRow","capturedAt":"2026-01-01T00:00:00Z","payload":{"key":"r1","values":{"key":"a"}}}""");
+            File.WriteAllLines(Path.Combine(dir.FullName, "input.ndjson"), [
+                """{"source":"records:ItemRow","capturedAt":"2026-01-01T00:00:00Z","meta":{"receiptGroup":"pair","index":0,"size":2},"payload":{"key":"r1","values":{"key":"a"}}}""",
+                """{"source":"records:OtherRow","capturedAt":"2026-01-01T00:00:00Z","meta":{"receiptGroup":"pair","index":1,"size":2},"payload":{"key":"r2","values":{"key":"b"}}}"""
+            ]);
             using (var initial = SpaceHost.OpenDurable(durable.Open(), Receipts(), options))
             {
                 initial.RunCapture(dir.FullName, new ReplayOptions { FlushAtEnd = false });
@@ -209,6 +211,8 @@ public class LineageTests
             durable.Close();
             using var again = SpaceHost.OpenDurable(durable.Open(), null, options with { VerifyJournal = true });
             Assert.Equal(0, again.Engine.Master.State.EntityCount);
+            Assert.Equal(1, again.Engine.Graph("mirror").State.EntityCount);
+            Assert.Equal(1, again.Head("rolled"));
         }
         finally { dir.Delete(true); }
     }
@@ -226,16 +230,92 @@ public class LineageTests
         const string add = """{"source":"records:ItemRow","capturedAt":"2026-01-01T00:01:00Z","meta":{"receiptGroup":"batch","index":1,"size":2},"payload":{"key":"r2","values":{"key":"b"}}}""";
         h.LiveEnvelope("test", first, "1");
         h.LiveFlush();
+        foreach (var invalid in new[] { "null", "1", "\" \"" })
+        {
+            Assert.Equal(SpaceHost.LiveResult.Rejected, h.LiveEnvelope("test", remove.Replace("\"batch\"", invalid), "2"));
+            Assert.Equal(1, h.Head("master"));
+        }
         h.LiveEnvelope("test", remove, "2");
+        Assert.Equal(SpaceHost.LiveResult.Duplicate, h.LiveEnvelope("test", remove, "2"));
         h.LiveFlush();
         Assert.Equal(1, h.Head("master"));
         Assert.Equal(1, h.Engine.Master.State.EntityCount);
-        h.LiveEnvelope("test", add, "3");
+        var at = h.Engine.LogicalTime;
+        Assert.Equal(SpaceHost.LiveResult.Rejected, h.LiveEnvelope("test", add.Replace("\"b\"", "false"), "3"));
+        Assert.Equal(at, h.Engine.LogicalTime);
+        Assert.Equal(1, h.Head("master"));
+        Assert.NotEmpty(h.Engine.Windows.PartialWindows(h.Engine.Master.Key));
+        h.LiveEnvelope("test", remove.Replace("batch", "unfinished"), "4");
+        Assert.Equal(SpaceHost.LiveResult.Consumed, h.LiveEnvelope("test", remove.Replace("\"size\":2", "\"size\":3"), "4"));
+        var other = add.Replace("ItemRow", "OtherRow").Replace("\"size\":2", "\"size\":3");
+        h.LiveEnvelope("test", other, "5");
+        h.LiveFlush();
+        Assert.Equal(1, h.Head("master"));
+        Assert.Equal(0, h.Head("mirror"));
+        h.LiveEnvelope("test", add.Replace("\"index\":1,\"size\":2", "\"index\":2,\"size\":3"), "6");
+        Assert.Equal(1, h.Head("mirror"));
         h.LiveFlush();
         Assert.Equal(2, h.Head("master"));
         Assert.Equal(1, h.Engine.Master.State.EntityCount);
         Assert.Equal(1, h.Head("rolled"));
         Assert.Equal(2, h.Patches("master", 1).Single()["edits"]!.AsArray().Count);
+    }
+
+    [Theory]
+    [InlineData("memory", false, "exact")]
+    [InlineData("memory", false, "fresh")]
+    [InlineData("memory", false, "same")]
+    [InlineData("memory", true, "exact")]
+    [InlineData("memory", true, "fresh")]
+    [InlineData("memory", true, "same")]
+    [InlineData("sqlite", false, "exact")]
+    [InlineData("sqlite", false, "fresh")]
+    [InlineData("sqlite", false, "same")]
+    [InlineData("sqlite", true, "exact")]
+    [InlineData("sqlite", true, "fresh")]
+    [InlineData("sqlite", true, "same")]
+    public void A_duplicate_member_preserves_a_dispute_in_the_same_receipt(string kind, bool seal, string mode)
+    {
+        var options = new HostOptions { Projections = Repo.Projections, UseSeal = seal };
+        using var store = new RestartTests.Durable(kind);
+        const string a = """{"source":"records:ItemRow","key":"a","capturedAt":"2026-01-01T00:01:00Z","meta":{"receiptGroup":"pair","index":0,"size":2},"payload":{"key":"first","values":{"key":"A"}}}""";
+        const string b = """{"source":"records:OtherRow","key":"b","capturedAt":"2026-01-01T00:01:00Z","meta":{"receiptGroup":"pair","index":1,"size":2},"payload":{"key":"second","values":{"key":"B"}}}""";
+        const string del = """{"source":"records:OtherRow","key":"delete","capturedAt":"2026-01-01T00:02:00Z","payload":{"key":"second","deleted":true}}""";
+        using (var h = SpaceHost.OpenDurable(store.Open(), Receipts(), options))
+        {
+            h.StartLive(new ReplayOptions { ChunkRows = 1, LatenessNs = 0 });
+            Assert.Equal(SpaceHost.LiveResult.Consumed, h.LiveEnvelope("fixture", a, "1"));
+            Assert.Equal(0, h.Head("master"));
+            Assert.Equal(SpaceHost.LiveResult.Consumed, h.LiveEnvelope("fixture", b, "2"));
+            h.LiveFlush();
+            Assert.Equal(1, h.Head("master"));
+            Assert.Equal(1, h.Head("mirror"));
+            if (seal) h.Seal();
+        }
+        store.Close();
+        using var next = SpaceHost.OpenDurable(store.Open(), null, options);
+        Assert.Equal(seal, next.Restart!.FromSeal);
+        var second = mode == "exact" ? b : b.Replace("\"B\"", "\"changed\"");
+        var ra = next.LiveEnvelope("fixture", mode == "fresh" ? a.Replace("\"a\"", "\"a2\"") : a, "3");
+        var rb = next.LiveEnvelope("fixture", mode == "fresh" ? second.Replace("\"b\"", "\"b2\"") : second, "4");
+        next.LiveFlush();
+        var mirror = next.Engine.Graph("mirror");
+        Assert.Equal(1, next.Engine.Master.State.EntityCount);
+        if (mode == "exact")
+        {
+            Assert.Equal((SpaceHost.LiveResult.Duplicate, SpaceHost.LiveResult.Duplicate), (ra, rb));
+            Assert.Equal(1, mirror.State.EntityCount);
+            Assert.Empty(next.Engine.Windows.PartialWindows(mirror.Key));
+        }
+        else
+        {
+            Assert.Equal(SpaceHost.LiveResult.Rejected, rb);
+            Assert.Empty(mirror.State.Entities);
+            Assert.Equal("recordConflict", Assert.Single(next.Engine.Windows.PartialWindows(mirror.Key)).Value.Reason);
+        }
+        next.LiveEnvelope("fixture", del, "5");
+        next.LiveFlush();
+        Assert.Empty(mirror.State.Entities);
     }
 
     [Fact]

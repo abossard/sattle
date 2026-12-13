@@ -12,10 +12,13 @@
       {"name": "master", "master": true, "projection": "ingest", "inputs": {"epochs": "epochs", "records": "records"}},
       {"name": "connections", "projection": "connections", "inputs": {"master": "master"}},
       {"name": "network", "projection": "network", "inputs": {"master": "master"}},
-      {"name": "operations", "projection": "operations", "inputs": {"master": "master"}}
+      {"name": "operations", "projection": "operations", "inputs": {"master": "master"}},
+      {"name": "signals", "projection": "signals", "inputs": {"master": "master"}},
+      {"name": "activity", "projection": "activity", "inputs": {"master": "master"}}
     ]
   },
   "identities": [
+    {"name": "signal", "type": "PlatformSignal", "components": [{"name": "subject", "type": "Text"}]},
     {"name": "observation", "type": "Observation", "components": [{"name": "subject", "type": "Text"}]},
     {"name": "controller", "type": "Controller", "components": [{"name": "subject", "type": "Text"}]},
     {"name": "networkFlow", "type": "NetworkFlow", "components": [{"name": "subject", "type": "Text"}]},
@@ -24,6 +27,32 @@
     {"name": "party", "type": "Party", "components": [{"name": "subject", "type": "Text"}]}
   ],
   "entities": [
+    {
+      "name": "PlatformSignal",
+      "properties": [
+        {"name": "subject", "type": "Text"},
+        {"name": "kind", "type": "Text", "label": true},
+        {"name": "family", "type": "Text"},
+        {"name": "at", "type": "Instant"},
+        {"name": "scope", "type": "Text", "optional": true},
+        {"name": "receipt", "type": "Text"},
+        {"name": "version", "type": "Text", "optional": true},
+        {"name": "metric", "type": "Text", "optional": true},
+        {"name": "unit", "type": "Text", "optional": true},
+        {"name": "aggregate", "type": "Text", "optional": true},
+        {"name": "grain", "type": "Text", "optional": true},
+        {"name": "dimensions", "type": "Text", "optional": true},
+        {"name": "value", "type": "Decimal", "optional": true},
+        {"name": "category", "type": "Text", "optional": true},
+        {"name": "operation", "type": "Text", "optional": true},
+        {"name": "status", "type": "Text", "optional": true},
+        {"name": "ready", "type": "Boolean", "optional": true},
+        {"name": "basis", "type": "Text"},
+        {"name": "userHealth", "type": "Text"},
+        {"name": "userLatency", "type": "Text"},
+        {"name": "userQuality", "type": "Text"}
+      ]
+    },
     {
       "name": "Observation",
       "properties": [
@@ -53,6 +82,7 @@
         {"name": "point", "type": "Text", "optional": true},
         {"name": "direction", "type": "Text", "optional": true},
         {"name": "metric", "type": "Text", "optional": true},
+        {"name": "dimensions", "type": "Text", "optional": true},
         {"name": "unit", "type": "Text", "optional": true},
         {"name": "aggregate", "type": "Text", "optional": true},
         {"name": "grain", "type": "Text", "optional": true},
@@ -146,6 +176,23 @@
         {"name": "quality", "type": "Text"}
       ]
     },
+    {"name": "PacketSource", "from": "Observation", "to": "Observation", "kind": "support"},
+    {"name": "PacketTarget", "from": "Observation", "to": "Observation", "kind": "support"},
+    {
+      "name": "ObservedActivity",
+      "from": "Controller",
+      "to": "Controller",
+      "kind": "communication",
+      "properties": [
+        {"name": "at", "type": "Instant"},
+        {"name": "expiresAt", "type": "Instant"},
+        {"name": "source", "type": "Text"},
+        {"name": "count", "type": "Integer"},
+        {"name": "unit", "type": "Text"},
+        {"name": "operationReceipt", "type": "Text"},
+        {"name": "userOutcome", "type": "Text"}
+      ]
+    },
     {"name": "ClientRecord", "from": "Observation", "to": "Observation", "kind": "support"},
     {"name": "ServerRecord", "from": "Observation", "to": "Observation", "kind": "support"},
     {"name": "SourceAddress", "from": "NetworkFlow", "to": "Address", "kind": "support"},
@@ -185,6 +232,7 @@
         {"name": "point", "type": "Text", "optional": true},
         {"name": "direction", "type": "Text", "optional": true},
         {"name": "metric", "type": "Text", "optional": true},
+        {"name": "dimensions", "type": "Text", "optional": true},
         {"name": "unit", "type": "Text", "optional": true},
         {"name": "aggregate", "type": "Text", "optional": true},
         {"name": "grain", "type": "Text", "optional": true},

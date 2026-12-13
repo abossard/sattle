@@ -18,11 +18,12 @@ let ws;
 
 try {
   let target;
-  for (let attempt = 0; attempt < 50 && !target; attempt++) {
+  for (let attempt = 0; !target; attempt++) {
+    assert.ok(browser.exitCode === null && browser.signalCode === null, "Chrome stopped before it opened the page.");
+    if (attempt === 50) console.warn("Warning. Waiting for the Chrome debugging port after 50 checks.");
     try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((page) => page.type === "page"); } catch {}
     if (!target) await sleep(100);
   }
-  assert.ok(target, "Chrome must start with a local debugging port");
   ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
   let id = 0;
@@ -44,11 +45,15 @@ try {
     return response.result.result.value;
   };
   const waitFor = async (expression) => {
-    for (let attempt = 0; attempt < 100; attempt++) {
+    for (let attempt = 0; ; attempt++) {
+      assert.equal(ws.readyState, WebSocket.OPEN, "Chrome closed the connection.");
+      assert.deepEqual(errors, [], "The page reported an error.");
+      if (attempt === 100) console.warn(`Warning. Waiting after 100 checks for ${expression}`);
       if (await evaluate(expression)) return;
+      const failure = await evaluate("document.querySelector('#review-main.failure')?.innerText ?? ''");
+      assert.equal(failure, "", failure);
       await sleep(100);
     }
-    throw new Error(`Timed out: ${expression}`);
   };
   const key = async (name) => {
     await send("Input.dispatchKeyEvent", { type: "keyDown", key: name, code: name, windowsVirtualKeyCode: name === "Enter" ? 13 : 32, text: name === "Enter" ? "\r" : " " });

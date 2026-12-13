@@ -24,7 +24,7 @@ export function checkList(path, list) {
   }
 }
 
-export async function watchKind({ path, kubeconfig, emit, marker, isStopping, register, watchSeconds = 300, startRv }) {
+export async function watchKind({ path, kubeconfig, emit, marker, isStopping, register, watchSeconds = 300, refresh = false, startRv }) {
   const env = { ...process.env, KUBECONFIG: kubeconfig };
   let rv = startRv ?? null; // startRv is a test knob: a bogus value provokes the expiry path
   let reason = 'start';
@@ -52,7 +52,7 @@ export async function watchKind({ path, kubeconfig, emit, marker, isStopping, re
     if (isStopping()) return;
     if (expired || EXPIRED.test(stderr)) { rv = null; reason = 'expired'; marker({ event: 'watch-expired', path, lastResourceVersion: startRv0 }); continue; }
     if (code !== 0) { marker({ event: 'watch-error', path, code, stderr: stderr.slice(-200) }); await sleep(backoff); backoff = Math.min(backoff * 2, 30_000); }
-    // exit 0 is the server-side timeout: resume from the latest resourceVersion
+    else if (refresh) { rv = null; reason = 'confirm'; }
   }
 
   // List current state into the stream between markers. Returns the list's resourceVersion, or null on failure.

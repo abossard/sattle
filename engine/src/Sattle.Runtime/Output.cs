@@ -124,7 +124,7 @@ sealed class SeriesOp : PhysOp
     {
         if (!arrangement.TryGetValue(c, out var list)) arrangement[c] = list = [];
         var ex = list.FindIndex(a => SameRow(a, row));
-        if (ex >= 0) { var nw = list[ex].Weight + row.Weight; if (nw == 0) list.RemoveAt(ex); else list[ex] = list[ex] with { Weight = nw }; }
+        if (ex >= 0) { var nw = checked(list[ex].Weight + row.Weight); if (nw == 0) list.RemoveAt(ex); else list[ex] = list[ex] with { Weight = nw }; }
         else if (row.Weight != 0) list.Add(row);
     }
 
@@ -280,7 +280,7 @@ sealed class SeriesOp : PhysOp
         long? want = list is { Count: > 0 } && frontier != long.MinValue && InNoData(elem) ? Floor(SilentFrom(elem) + ttl!.Value) : null;      // where the silence reached the time to live, not a window made from the clock (R8, #159 G7)
         long? old = marker.TryGetValue(elem, out var m) ? m : null;
         if (old == want) return;
-        if (old is { } was && list is not null) foreach (var r in list) WriteRow(bb, r, was, [], -r.Weight, true);
+        if (old is { } was && list is not null) foreach (var r in list) WriteRow(bb, r, was, [], checked(-r.Weight), true);
         if (want is { } now) { foreach (var r in list!) WriteRow(bb, r, now, [], r.Weight, true); marker[elem] = now; } else marker.Remove(elem);
     }
 
@@ -321,7 +321,7 @@ sealed class SeriesOp : PhysOp
                     if (Same(before[j], after)) continue;
                     foreach (var r in list)
                     {
-                        if (before[j] is { } was) WriteRow(bb, r, starts[j], was, -r.Weight);
+                        if (before[j] is { } was) WriteRow(bb, r, starts[j], was, checked(-r.Weight));
                         if (after is not null) WriteRow(bb, r, starts[j], after, r.Weight);
                     }
                 }
@@ -339,7 +339,7 @@ sealed class SeriesOp : PhysOp
             if (Same(before, after)) continue;
             foreach (var r in list)
             {
-                if (before is not null) WriteRow(bb, r, wstart, before, -r.Weight);
+                if (before is not null) WriteRow(bb, r, wstart, before, checked(-r.Weight));
                 if (after is not null) WriteRow(bb, r, wstart, after, r.Weight);
             }
         }
@@ -368,7 +368,7 @@ sealed class SeriesOp : PhysOp
             if (edgeAfter > oldest)
                 foreach (var (elem, list) in arrangement)
                     foreach (var a in Starts(elem, edge, edgeAfter, hi))
-                        if (Record(elem, a, hi, frontier) is { } vals) foreach (var r in list) WriteRow(bb, r, a, vals, -r.Weight);
+                        if (Record(elem, a, hi, frontier) is { } vals) foreach (var r in list) WriteRow(bb, r, a, vals, checked(-r.Weight));
             // presence is sampled at the end of a clock (Def. 7.14): an element without a row loses its `since`, so one that went and came back within a clock keeps it; rows from before the first clock arrived at it
             foreach (var elem in since.Keys.Where(e => !arrangement.TryGetValue(e, out var l) || l.Count == 0).ToList()) since.Remove(elem);
             unknownOnset.RemoveWhere(e => !arrangement.ContainsKey(e));
@@ -397,7 +397,7 @@ sealed class SeriesOp : PhysOp
                         if (Same(before, after)) continue;
                         foreach (var r in list)
                         {
-                            if (before is not null) WriteRow(bb, r, a, before, -r.Weight);
+                            if (before is not null) WriteRow(bb, r, a, before, checked(-r.Weight));
                             if (after is not null) WriteRow(bb, r, a, after, r.Weight);
                         }
                     }
@@ -429,7 +429,7 @@ sealed class SeriesOp : PhysOp
                 var before = Before(after, slot);
                 foreach (var r in list)
                 {
-                    if (Complete(before)) WriteRow(bb, r, wstart, before, -r.Weight);
+                    if (Complete(before)) WriteRow(bb, r, wstart, before, checked(-r.Weight));
                     if (Complete(after)) WriteRow(bb, r, wstart, after, r.Weight);
                 }
             }
@@ -454,7 +454,7 @@ sealed class SeriesOp : PhysOp
                 foreach (var (elem, list) in arrangement)
                     if (Windows(elem, edge, frontier - within) is { } ws)
                         foreach (var (wstart, vals) in ws)
-                            if (Complete(vals)) foreach (var r in list) WriteRow(bb, r, wstart, vals, -r.Weight);
+                            if (Complete(vals)) foreach (var r in list) WriteRow(bb, r, wstart, vals, checked(-r.Weight));
         }
         return bb.Build();
     }

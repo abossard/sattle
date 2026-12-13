@@ -1,0 +1,104 @@
+{
+  "graph": "activity",
+  "ontology": "discovery",
+  "description": "Show forwarded packets between two Deployments during the last 60 seconds. The direction is the direction of the packet.",
+  "history": 120,
+  "inputs": [{"name": "master", "ontology": "discovery"}],
+  "parameters": [],
+  "verbs": [
+    {
+      "id": "paths",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {
+        "nodes": [
+          {"var": "packet", "label": "Observation"},
+          {"var": "sourcePod", "label": "Observation", "props": {"kind": {"lit": "Pod"}}},
+          {"var": "targetPod", "label": "Observation", "props": {"kind": {"lit": "Pod"}}},
+          {"var": "sourceSet", "label": "Observation", "props": {"kind": {"lit": "ReplicaSet"}}},
+          {"var": "targetSet", "label": "Observation", "props": {"kind": {"lit": "ReplicaSet"}}},
+          {"var": "src", "label": "Observation", "props": {"kind": {"lit": "Deployment"}}},
+          {"var": "dst", "label": "Observation", "props": {"kind": {"lit": "Deployment"}}}
+        ],
+        "edges": [
+          {"var": "fromPod", "label": "PacketSource", "from": "packet", "to": "sourcePod"},
+          {"var": "toPod", "label": "PacketTarget", "from": "packet", "to": "targetPod"},
+          {"var": "sourceOwner", "label": "Owner", "from": "sourcePod", "to": "sourceSet"},
+          {"var": "targetOwner", "label": "Owner", "from": "targetPod", "to": "targetSet"},
+          {"var": "sourceParent", "label": "Owner", "from": "sourceSet", "to": "src"},
+          {"var": "targetParent", "label": "Owner", "from": "targetSet", "to": "dst"}
+        ]
+      }
+    },
+    {
+      "id": "knownOwners",
+      "verb": "where",
+      "condition": {"fn": "and", "args": [
+        {"fn": "!=", "args": [{"ref": "src"}, {"ref": "dst"}]},
+        {"fn": "<=", "args": [{"ref": "sourceSet.at"}, {"ref": "packet.at"}]},
+        {"fn": "<=", "args": [{"ref": "targetSet.at"}, {"ref": "packet.at"}]},
+        {"fn": "<=", "args": [{"ref": "src.at"}, {"ref": "packet.at"}]},
+        {"fn": "<=", "args": [{"ref": "dst.at"}, {"ref": "packet.at"}]}
+      ]}
+    },
+    {
+      "id": "recent",
+      "verb": "summarize",
+      "by": {"fromUid": {"ref": "src.subject"}, "toUid": {"ref": "dst.subject"}},
+      "aggregates": {
+        "packets": {"fn": "count"},
+        "lastSeen": {"fn": "arg_max", "args": [{"ref": "packet.at"}, {"ref": "packet.at"}]}
+      }
+    },
+    {
+      "id": "sourceDeployment",
+      "verb": "nodes",
+      "rule": "sourceDeployment",
+      "target": {"nodes": [
+        {"var": "a", "label": "Controller", "id": {"identity": "controller", "args": [{"ref": "fromUid"}]},
+          "props": {"subject": {"ref": "fromUid"}, "kind": {"lit": "Deployment"}}}
+      ]}
+    },
+    {
+      "id": "targetDeployment",
+      "verb": "nodes",
+      "rule": "targetDeployment",
+      "target": {"nodes": [
+        {"var": "b", "label": "Controller", "id": {"identity": "controller", "args": [{"ref": "toUid"}]},
+          "props": {"subject": {"ref": "toUid"}, "kind": {"lit": "Deployment"}}}
+      ]}
+    },
+    {
+      "id": "traffic",
+      "verb": "edges",
+      "rule": "recentPackets",
+      "target": {
+        "nodes": [
+          {"var": "a", "label": "Controller", "id": {"identity": "controller", "args": [{"ref": "fromUid"}]}},
+          {"var": "b", "label": "Controller", "id": {"identity": "controller", "args": [{"ref": "toUid"}]}}
+        ],
+        "edges": [
+          {
+            "var": "edge", "label": "ObservedActivity", "from": "a", "to": "b",
+            "props": {
+              "at": {"ref": "lastSeen"},
+              "expiresAt": {"fn": "shift", "args": [{"ref": "lastSeen"}, {"lit": "60s"}]},
+              "source": {"lit": "Hubble"},
+              "count": {"ref": "packets"},
+              "unit": {"lit": "packet observations"},
+              "operationReceipt": {"lit": "Unknown"},
+              "userOutcome": {"lit": "Unknown"}
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "wires": [
+    {"from": "paths", "to": "knownOwners"},
+    {"from": "knownOwners", "to": "recent"},
+    {"from": "recent", "to": "sourceDeployment"},
+    {"from": "recent", "to": "targetDeployment"},
+    {"from": "recent", "to": "traffic"}
+  ]
+}

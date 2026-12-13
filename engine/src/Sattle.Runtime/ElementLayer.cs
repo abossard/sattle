@@ -89,12 +89,12 @@ sealed class ElementLayer(Interner it, ConflictSet conflicts, OntologyView? onto
         {
             var fragment = values.Bytes(code).ToArray(); var f = Decode(code);
             var (s, t) = (Code(f.Source), Code(f.Target));
-            var implied = total - own.Sum(x => x.W);
+            var implied = checked(total - own.Sum(x => x.W));
             foreach (var (a, b, w, explicitly) in own.Select(x => (x.A, x.B, x.W, true)).Append(isRel ? (s, t, implied, false) : (elem, -1, implied, false)))
             {
                 if (w == 0 || dest(elem, f.Sink, s, t, a, b) is not { } d) continue;
-                if (explicitly) Own(elem, fragment, a, b, -w);
-                AddFragment(elem, fragment, -w, s, t);
+                if (explicitly) Own(elem, fragment, a, b, checked(-w));
+                AddFragment(elem, fragment, checked(-w), s, t);
                 var into = isRel ? CanonicalFragment(f.Sink, f.Update, f.Type, d.S, d.T, f.Props).ToArray() : fragment;
                 if (known.Add(d.Elem) && isRel) rels.Add(d.Elem);
                 AddFragment(d.Elem, into, w, d.S, d.T);
@@ -344,7 +344,7 @@ sealed class ElementLayer(Interner it, ConflictSet conflicts, OntologyView? onto
             if (contested.Count > 0 && rels.Has(elem) && contestedBy.ContainsKey(it.Get(elem))) continue;
             if (conflicts.AnyAboutElements && conflicts.About(it.Get(elem))) continue;            // the graph holds it without its conflicting properties: its one row may equal that and still have a conflict to clear
             if (!FromGraph(g, elem, sink, out _, out _) || !values.Bytes(code).SequenceEqual(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(buffer))) continue;
-            contributions.Add([elem, code], -w);
+            contributions.Add([elem, code], checked(-w));
             values.Release(code);
             ones.Set(ones.Add([elem], w), 1, sink);
         }
@@ -356,7 +356,7 @@ sealed class ElementLayer(Interner it, ConflictSet conflicts, OntologyView? onto
         var row = ones.Find([elem]);
         if (row < 0) return;
         var sink = (int)ones.Get(row, 1); var w = ones.Weight(row);
-        ones.AddAt(row, -w);
+        ones.AddAt(row, checked(-w));
         if (!FromGraph(g, elem, sink, out var source, out var target)) throw new InvalidOperationException($"the graph lost element {it.Get(elem)}, which its sink keeps only there");
         AddFragment(elem, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(buffer), w, source, target);
     }
@@ -435,7 +435,7 @@ sealed class ElementLayer(Interner it, ConflictSet conflicts, OntologyView? onto
     {
         if (flushed is null || ones.Count == 0) return false;
         var row = ones.Find([elem]);
-        if (row < 0 || ones.Weight(row) + weight <= 0) return false;
+        if (row < 0 || checked(ones.Weight(row) + weight) <= 0) return false;
         (buffer, spare) = (spare, buffer);
         if (!FromGraph(flushed, elem, (int)ones.Get(row, 1), out _, out _) || !fragment.SequenceEqual(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(buffer))) return false;
         ones.AddAt(row, weight);

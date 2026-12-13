@@ -348,7 +348,7 @@ public sealed class Engine : IDisposable, IEngineInput
                 cells[c] = !col.Present(row) ? null : col.IsDec ? col.D[row] : layout.Interned?[c] == true ? Interner.Get((int)col.L[row]) : col.L[row];
             }
             var key = System.Text.Json.JsonSerializer.Serialize(cells.Select(x => x switch { null => "\u0000", decimal d => "d" + Norm.Decimal(d), long l => "i" + l.ToString(System.Globalization.CultureInfo.InvariantCulture), var o => "t" + o }));
-            var w = (rows.TryGetValue(key, out var had) ? had.Weight : 0) + b.Weight(row);
+            var w = checked((rows.TryGetValue(key, out var had) ? had.Weight : 0) + b.Weight(row));
             if (w == 0) rows.Remove(key); else rows[key] = (w, cells);
         }
     }
@@ -461,12 +461,36 @@ public sealed class Engine : IDisposable, IEngineInput
     /// <summary>Ingests one batch of source rows (an ordered input). Deterministic: the same ordered inputs give the same graphs.</summary>
     public void Ingest(string source, Batch rows, long seq)
     {
+        var ep = new Epoch { Id = ++epochId };
+        var graph = BindRows(ep.Rows, source, rows);
+        Run(ep, seq, source, graph);
+    }
+
+    public void IngestGroup(EngineInput.Group group)
+    {
+        var ep = new Epoch { Id = ++epochId };
+        if (group.Clock is { } clock && clock > lambda)
+        {
+            ep.HasAdvance = true;
+            ep.Lambda = lambda = clock;
+        }
+        Dictionary<string, Dictionary<string, Batch>> byGraph = [];
+        foreach (var r in group.Members)
+        {
+            var name = sourcePorts[r.Source].Item1;
+            if (!byGraph.TryGetValue(name, out var ports)) byGraph[name] = ports = [];
+            BindRows(ports, r.Source, r.Batch);
+        }
+        Run(ep, group.Members[0].Seq, string.Join("+", group.Members.Select(r => r.Source)), grouped: byGraph);
+    }
+
+    string BindRows(Dictionary<string, Batch> batches, string source, Batch rows)
+    {
         var (gname, ports) = sourcePorts[source];
         var graph = byName[gname];
-        var ep = new Epoch { Id = ++epochId };
         foreach (var port in ports)
         {
-            ep.Rows[port] = rows;
+            batches[port] = rows;
             if (graph.Typed.Port(port) is not { TimeField: { } time, LatenessNs: { } lateness } || lambda == long.MinValue) continue;
             var at = rows.Cols[graph.Plan.PortLayout(port).Index(time)].L;
             for (var k = 0; k < rows.Rows; k++)
@@ -474,7 +498,7 @@ public sealed class Engine : IDisposable, IEngineInput
         }
         InputRows += rows.Rows;
         Interner.Release(rows);
-        Run(ep, seq, source, gname);
+        return gname;
     }
 
     /// <summary>Def. 7.14: the sources that feed a event property of a graph. From every sink that sets it, everything upstream: a rows port gives the source bound to it, a Series gives the sources that feed what it reads, a graph that is only matched gives none.</summary>
@@ -547,10 +571,10 @@ public sealed class Engine : IDisposable, IEngineInput
     public long MostMergesInOneEpoch { get; private set; }
 
     /// <summary>`rowsFor`: the graph that ingests the epoch's rows, null when it carries none.</summary>
-    void Run(Epoch master, long seq, string cause, string? rowsFor = null)
+    void Run(Epoch master, long seq, string cause, string? rowsFor = null, Dictionary<string, Dictionary<string, Batch>>? grouped = null)
     {
         var mergesBefore = Identities.Merges;
-        try { RunEpoch(master, seq, cause, rowsFor); Interner.Collect(); }       // the texts that no stateful step took in this step are freed
+        try { RunEpoch(master, seq, cause, rowsFor, grouped); Interner.Collect(); }       // the texts that no stateful step took in this step are freed
         finally
         {
             var merged = Identities.Merges - mergesBefore;
@@ -558,7 +582,7 @@ public sealed class Engine : IDisposable, IEngineInput
         }
     }
 
-    void RunEpoch(Epoch master, long seq, string cause, string? rowsFor)
+    void RunEpoch(Epoch master, long seq, string cause, string? rowsFor, Dictionary<string, Dictionary<string, Batch>>? grouped)
     {
         var results = new Dictionary<string, GraphResult>();
         var deltas = new Dictionary<string, GraphDelta>();          // one per graph that stepped, shared by every graph that reads it: so is its index of changes
@@ -571,7 +595,8 @@ public sealed class Engine : IDisposable, IEngineInput
             {
                 // every graph that ingests steps with the master, after it: a merge the master's link makes in this step reaches their sinks before the views read them
                 ep = new Epoch { Id = master.Id, HasAdvance = master.HasAdvance, Lambda = master.Lambda, Progress = master.Progress, Coverage = master.Coverage, Loss = master.Loss };
-                if (g.Name == rowsFor) foreach (var (port, b) in master.Rows) ep.Rows[port] = b;
+                var inputs = g.Name == rowsFor ? master.Rows : grouped?.GetValueOrDefault(g.Name);
+                if (inputs is not null) foreach (var (port, b) in inputs) ep.Rows[port] = b;
             }
             else
             {
@@ -625,6 +650,7 @@ public sealed class Engine : IDisposable, IEngineInput
                 outputs[op.Name] = output;
                 Trace(g, op, output);
             }
+            ep.StoreJoins();
         }
         finally
         {

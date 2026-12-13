@@ -21,6 +21,12 @@ For future decisions, record the date, choice, reason, affected work and link to
 
 [3] Use [resource definitions](lab/discovery/monitor/infra/README.md) and independent before and after inventories. Keep private inputs outside Git. Check the actual region, available capacity, costs, permissions, isolation, evaluation evidence and removal before a live run. The [offline results](EVIDENCE.md#second-integration) cannot establish these conditions.
 
+[3] Validate a receipt before applying its rows. Use a single calculation for the different row types and any associated clock movement. A rejected update cannot support a negative result. A capture that lacks its final adapter state cannot receive more records. See [recovery evidence](research/release/reviews/verification-c278dd19.md#additional-checks).
+
+[3] A connection attempt and recent packet activity answer different questions. Check a later complete list before assigning addresses. Keep each opaque ID stable within one observer run. Keep source changes, gaps and unknowns visible after restart. Separate [provider signals](lab/discovery/README.md) and application telemetry from independent user measurements.
+
+[3] Retain the test for a loss in an empty window. The graph interval can have a gap even when all supplied points are complete. Show both scopes. Preserve all intermediate uniqueness conditions when composing patches. See the [third review checks](research/release/reviews/verification-c278dd19.md#disposition).
+
 ## Phase 0 on 2026-12-12
 
 | Decision | Reason and evidence |

@@ -169,7 +169,7 @@ public static class Denotation
             from r in right.Rows
             where Key(j.Keys.Select(k => k.Right), right.Reader(r.Row)) == lk
             let row = l.Row.AddRange(r.Row)
-            select (row, l.Weight * r.Weight);
+            select (row, checked(l.Weight * r.Weight));
         return new Relation(names, ZSet.Of(pairs));
     }
 

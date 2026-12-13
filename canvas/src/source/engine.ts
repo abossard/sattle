@@ -79,12 +79,14 @@ export class EngineSource implements GraphSource {
 
   evidence?: EvidenceCut[];
   evidenceComplete?: boolean;
+  incompleteCapture?: boolean;
 
   private async readEvidence(): Promise<void> {
     const report = JSON.parse(await this.text(ENGINE_ENDPOINTS.evidence));
     if (report.run !== this.doc?.run || !Array.isArray(report.cuts)) throw new Error("The evidence does not match the run.");
     const cuts: EvidenceCut[] = report.cuts.map(parseEvidence);
     this.evidenceComplete = report.complete !== false;
+    this.incompleteCapture = report.incompleteCapture === true;
     const last = cuts.at(-1)?.cut;
     this.evidence = cuts.concat(this.evidence?.filter(c => last === undefined || BigInt(c.cut) > BigInt(last)) ?? []);
   }

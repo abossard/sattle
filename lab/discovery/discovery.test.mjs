@@ -31,6 +31,12 @@ const packet = (n = 1, to = 2) => native('hubble', { flow: {
   } },
 } }, n);
 const marker = (event, n, fields = {}) => native('sattle-forwarder', { event, path, ...fields }, n, { cluster });
+const confirm = (n, list = pods) => [
+  marker('relist-start', n),
+  ...list.map(obj => native('kubernetes-list', obj, n, { path, cluster, relist: 'confirm',
+    list: { kind: 'PodList', resourceVersion: '20' } })),
+  marker('relist-end', n + 1, { resourceVersion: '20', count: list.length }),
+];
 const convert = (events, options = {}) => events.flatMap(createDiscovery({ secret, ...options }));
 const values = rows => rows.map(e => e.payload.values).filter(Boolean);
 
@@ -73,15 +79,18 @@ test('the observed address determines the endpoint, independently of the propose
   for (const alternate of [false, true]) {
     const rows = Array.from({ length: 100 }, (_, i) => {
       const target = 2 + (i + Number(alternate && i < 50)) % 2;
-      const observation = packet(i+1, target);
+      const observation = packet(1, target);
+      observation.payload.flow.uuid = 'wire-' + i;
       observation.payload.flow.receiver = 'p' + (5-target);
       return observation;
     });
-    const packets = values(convert([...state, ...rows])).filter(v => v.family === 'N');
+    const observed = values(convert([...state, ...rows, ...confirm(2)])).filter(v => v.family === 'N');
+    assert.ok(observed.slice(0, 100).every(v => v.reason === 'unverifiedBinding' && !v.src && !v.dst));
+    const packets = observed.slice(100);
     assert.equal(packets.length, 100);
     packets.forEach((p, i) => assert.equal(p.dst, ids[1 + (i + Number(alternate && i < 50)) % 2]));
     for (const row of rows) delete row.payload.flow.IP.destination;
-    assert.ok(values(convert([...state, ...rows])).filter(v => v.family === 'N').every(p => !p.dst));
+    assert.ok(values(convert([...state, ...rows, ...confirm(2)])).filter(v => v.family === 'N').every(p => !p.dst));
   }
   const ambiguous = listed(object('Pod', 'other', '192.0.2.2', 'c3'));
   assert.equal(values(convert([...state, ambiguous, packet()])).at(-1).dst, undefined);
@@ -106,9 +115,9 @@ test('an interrupted list, watch loss or withdrawal cannot leave an active endpo
     assert.equal(values(lost).at(-1).dst, undefined);
     assert.ok(lost.some(e => e.payload.reason === 'inventoryGap'));
   }
-  const recovered = convert([...prefix, ...items, end, packet(5)]);
+  const recovered = convert([...prefix, ...items, end, packet(5), ...confirm(6)]);
   assert.ok(values(recovered).at(-1).dst);
-  assert.equal(JSON.stringify(recovered), JSON.stringify(convert([...prefix, ...items.reverse(), end, packet(5)])));
+  assert.equal(JSON.stringify(recovered), JSON.stringify(convert([...prefix, ...items.reverse(), end, packet(5), ...confirm(6)])));
 });
 
 test('inventory, permission, platform records, queue metrics and processor use stay separate', () => {
@@ -129,6 +138,18 @@ test('inventory, permission, platform records, queue metrics and processor use s
   assert.equal(usage.unit, 'nanocores');
   assert.equal(usage.grain, 'PT1M');
   assert.doesNotMatch(JSON.stringify(items), /private|SUBSCRIPTIONS/);
+  const metric = dimensions => values(convert([native('eventhub:metrics', { records: [{
+    resourceId: 'private', metricName: 'ActiveMessages', time: time(0), timeGrain: 'PT1M', dimensions,
+    total: 5, count: 1,
+  }] })])).filter(v => v.family === 'Q');
+  const axes = [{ name: 'EntityName', value: 'private' }, { name: 'Instance', value: 'second-private' }];
+  const first = metric(axes);
+  assert.deepEqual(first.map(v => v.value), [5, 1]);
+  assert.doesNotMatch(JSON.stringify(first), /private|EntityName|Instance/);
+  assert.deepEqual(metric([...axes].reverse()), first);
+  assert.notEqual(metric([axes[0]])[0].subject, first[0].subject);
+  assert.notEqual(metric([])[0].subject, first[0].subject);
+  assert.equal(metric([axes[0], axes[0]])[0].kind, 'Gap');
 });
 
 test('the lab producer and the release engine show only supported transport', async t => {
@@ -142,7 +163,7 @@ test('the lab producer and the release engine show only supported transport', as
     return run.stdout;
   };
   assert.match(command('check', '--plan'), /plan connections/);
-  const events = [...state, packet()];
+  const events = [...state, packet(), ...confirm(2)];
   const received = [];
   const producer = sink({
     async createBatch() {
@@ -153,7 +174,8 @@ test('the lab producer and the release engine show only supported transport', as
   const send = createDiscovery({ secret });
   for (const e of events.flatMap(send)) producer.add({ body: JSON.stringify(e), seq: e.seq, at: e.capturedAt });
   await producer.flush();
-  assert.equal(received.length, 8);
+  const original = received.slice();
+  assert.ok(received.at(-1).payload.values.dst);
   const input = join(folder, 'input');
   mkdirSync(input);
   const replay = name => {
@@ -162,27 +184,65 @@ test('the lab producer and the release engine show only supported transport', as
     assert.match(command('replay', input, '--out', output, '--chunk', '1', '--no-flush', '--lateness', '0s'), /rejected records: 0 /);
     return JSON.parse(readFileSync(join(output, 'connections.final.snapshot.json'))).extent;
   };
+  received.splice(0, received.length, ...convert([...state, packet()]));
+  assert.equal(replay('pending').relationships.length, 0);
+  const newPod = object('Pod', 'replacement', '192.0.2.2', 'c3');
+  newPod.metadata.resourceVersion = '12';
+  received.push(...convert([...state, packet(), ...confirm(2, [pods[0], newPod, pods[2]])]).slice(received.length));
+  assert.equal(replay('reused-address').relationships.length, 0);
+  received.splice(0, received.length, ...original);
   const initial = replay('first');
   assert.equal(initial.relationships.length, 1);
   assert.equal(initial.relationships[0].type.value, 'ObservedTransport');
   assert.deepEqual(initial.relationships[0].properties.map(x => x.value.value), Array(4).fill('Unknown'));
-  received.push(...send(marker('watch-expired', 2)));
+  received.push(...send(marker('watch-expired', 4)));
   assert.equal(replay('gap').relationships.length, 0);
-  received.length = 8;
+  received.length = original.length;
   const fresh = createDiscovery({ secret: Buffer.alloc(32, 2) });
-  received.push(...fresh(marker('start', 3)));
+  received.push(...fresh(marker('start', 4)));
   const after = replay('restart');
   assert.equal(after.relationships.length, 0);
   assert.equal(after.entities.length, 0);
-  received.length = 8;
+  received.length = original.length;
   const reassigned = object('Pod', 'p2', '192.0.2.2', 'c3');
-  reassigned.metadata.resourceVersion = '11';
-  received.push(...convert([...events, native('kubernetes-watch', { type: 'MODIFIED', object: reassigned }, 2, { cluster, path })]).slice(8));
+  reassigned.metadata.resourceVersion = '21';
+  received.push(...convert([...events, native('kubernetes-watch', { type: 'MODIFIED', object: reassigned }, 4, { cluster, path })]).slice(original.length));
   assert.equal(replay('reassigned').relationships.length, 0);
   const reply = packet();
   reply.payload.flow.is_reply = true;
-  received.splice(0, received.length, ...convert([...state, reply]));
+  received.splice(0, received.length, ...convert([...state, reply, ...confirm(2)]));
   assert.equal(replay('reply').relationships.length, 0);
   received.splice(0, received.length, ...convert(events, { families: 'N' }));
   assert.equal(replay('network').relationships.length, 0);
+
+  const nativeMetric = JSON.parse(readFileSync(join(root, 'lab/collector/recordings/app-metrics.ndjson'), 'utf8').split('\n')[0]).response[0];
+  const separate = native('eventhub:metrics', { records: [{
+    resourceId: 'private', metricName: 'ServerSendLatency', time: time(0), timeGrain: 'PT1M',
+    dimensions: [{ name: 'EntityName', value: 'private' }], average: 18.25,
+  }] }, 1);
+  const diagnostic = native('AzureDiagnostics', { TimeGenerated: time(2), _ResourceId: 'private', _ItemId: 'log',
+    Category: 'private', OperationName: 'private', DurationMs: 0, ResultType: 'Failed' }, 3);
+  received.splice(0, received.length, ...convert([...state, separate, diagnostic, nativeMetric]));
+  assert.equal(replay('provider').relationships.length, 0);
+  const snapshot = JSON.parse(readFileSync(join(folder, 'provider/signals.final.snapshot.json'))).extent;
+  const signals = snapshot.entities.map(e => Object.fromEntries(
+    e.properties.map(p => [p.property.value.split('.').at(-1), p.value.value])));
+  assert.equal(signals.filter(p => p.ready === true).length, 3);
+  const minutes = signals.filter(p => p.metric === 'UsageNanoCores' && p.aggregate === 'total')
+    .map(p => [p.at, p.value, p.unit]).sort();
+  assert.deepEqual(minutes, [
+    ['2026-11-25T09:39:00Z', '2401268', 'nanocores'],
+    ['2026-11-25T09:40:00Z', '2451864', 'nanocores'],
+    ['2026-11-25T09:41:00Z', '2466765', 'nanocores'],
+  ]);
+  const latency = signals.find(p => p.metric === 'ServerSendLatency');
+  assert.match(latency.dimensions, /^[a-f0-9]{64}$/);
+  assert.deepEqual([latency.value, latency.unit, latency.grain], ['18.25', 'milliseconds', 'PT1M']);
+  const log = signals.find(p => p.kind === 'Diagnostic');
+  assert.deepEqual([log.status, log.value, log.unit], ['Failed', '0', 'milliseconds']);
+  for (const signal of signals)
+    assert.deepEqual([signal.userHealth, signal.userLatency, signal.userQuality], Array(3).fill('Unknown'));
+  const lineage = readFileSync(join(folder, 'provider/signals.lineage.ndjson'), 'utf8').trim().split('\n').map(s => JSON.parse(s));
+  assert.equal(lineage.length, signals.length);
+  assert.ok(lineage.every(r => r.complete && r.sources.length === 1 && r.sources[0].graph === 'master'));
 });

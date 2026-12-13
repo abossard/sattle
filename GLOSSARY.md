@@ -394,3 +394,12 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Opaque ID | An ID that a reader can compare without access to the original name. |
 | DNS | Domain Name System. A system that relates names to network addresses and other records. |
 | HMAC | A code that uses a secret key and a hash function to identify data. |
+| TCP | Transmission Control Protocol. A network protocol that transfers an ordered stream of bytes between two endpoints. |
+| SYN | A TCP flag that requests the synchronization of sequence numbers at the start of a connection. |
+| ACK | A TCP flag that indicates that the acknowledgement number is valid. |
+| ReplicaSet | A Kubernetes controller that keeps a specified number of pod replicas. |
+| Tabster | Software that controls keyboard focus in a web application. |
+| Focus guard | An element that moves keyboard focus into or out of a group of controls. |
+| AMQP | Advanced Message Queuing Protocol. A protocol for message transfer and settlement. |
+| Workload identity | An identity that software uses to obtain access to a service. |
+| Fixpoint | A state that does not change when the same rule is applied again. |

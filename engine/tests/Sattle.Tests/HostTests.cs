@@ -286,6 +286,8 @@ public class HostTests
         Assert.Single(series);
         var pts = series[0]!["points"]!.AsArray();
         Assert.Equal(3, pts.Count);
+        Assert.Equal("graphInterval", series[0]!["coverageScope"]!.ToString());
+        Assert.All(pts, point => Assert.Equal("Complete", point!["completeness"]!.ToString()));
         Assert.Equal(Norm.Instant(T0), pts[0]!["windowStart"]!.GetValue<string>());
         Assert.Equal(60, series[0]!["periodSeconds"]!.GetValue<long>());
         var meters = h.Meters("serviceTree");

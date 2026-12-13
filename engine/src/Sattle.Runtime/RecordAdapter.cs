@@ -13,7 +13,7 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
     readonly Dictionary<string, RowContract> rows = new(StringComparer.Ordinal);
     /// <summary>Per record its capture time and the values of its row as text (`Encode`): plain data, so a seal holds it as it holds any text.</summary>
     readonly Dictionary<(string Type, string Key), (long At, string? Values)> current = [];
-    readonly HashSet<(string Type, string Key)> disputed = [];
+    readonly Dictionary<(string Type, string Key), List<string?>> disputed = [];
     readonly Dictionary<string, int[]> eventColumns = new(StringComparer.Ordinal);
     public string Id => AdapterId;
     public IReadOnlyList<RowContract> Contracts { get; }
@@ -41,7 +41,8 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
     {
         foreach (var part in current.Chunk(1024))
             yield return new JsonArray([.. part.Select(pair => (JsonNode)new JsonArray(pair.Key.Type, pair.Key.Key,
-                pair.Value.At, pair.Value.Values, disputed.Contains(pair.Key)))]).ToJsonString();
+                pair.Value.At, pair.Value.Values, disputed.TryGetValue(pair.Key, out var alternatives)
+                    ? new JsonArray([.. alternatives.Select(value => (JsonNode?)value)]) : null))]).ToJsonString();
     }
 
     internal void Restore(string records)
@@ -50,7 +51,8 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
         {
             var id = (item![0]!.GetValue<string>(), item[1]!.GetValue<string>());
             current[id] = (item[2]!.GetValue<long>(), item[3]?.GetValue<string>());
-            if (item[4]!.GetValue<bool>()) disputed.Add(id);
+            if (item[4] is JsonArray alternatives) disputed[id] = [.. alternatives.Select(value => value?.GetValue<string>())];
+            else if (item[4]?.GetValue<bool>() == true) disputed[id] = [];
             else disputed.Remove(id);
         }
     }
@@ -62,11 +64,17 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
         if (envelope.Payload.S("key") is not { } key) return false;
         var id = (envelope.Source, key);
         if (!current.TryGetValue(id, out var old) || envelope.CapturedNs > old.At) return true;
-        if (old.At > envelope.CapturedNs || disputed.Contains(id)) return false;
-        if (envelope.Payload.P("deleted") is { ValueKind: JsonValueKind.True }) return old.Values is not null;
-        if (old.Values is null || !rows.TryGetValue(envelope.Source[Prefix.Length..], out var row)) return true;
-        return !TryValues(envelope, key, row, out var values, out _) || !SameValues(row, Decode(old.Values, row), values);
+        if (old.At > envelope.CapturedNs) return false;
+        if (!rows.TryGetValue(envelope.Source[Prefix.Length..], out var row)) return true;
+        object?[]? values = null;
+        if (envelope.Payload.P("deleted") is not { ValueKind: JsonValueKind.True }
+            && !TryValues(envelope, key, row, out values, out _)) return true;
+        if (disputed.TryGetValue(id, out var alternatives)) return !Seen(alternatives, row, values);
+        return old.Values is null ? values is not null : values is null || !SameValues(row, Decode(old.Values, row), values);
     }
+
+    static bool Seen(List<string?> alternatives, RowContract row, object?[]? values)
+        => alternatives.Any(prior => prior is null ? values is null : values is not null && SameValues(row, Decode(prior, row), values));
 
     static bool SameValues(RowContract row, object?[] a, object?[] b)
     {
@@ -98,13 +106,37 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
         return true;
     }
 
-    public void Consume(Envelope envelope, IRowSink sink)
+    internal IEnumerable<long> AffectedTimes(Envelope envelope)
     {
+        var type = envelope.Source[Prefix.Length..];
+        if (!rows.TryGetValue(type, out var row)) yield break;
+        var old = envelope.Payload.S("key") is { } key && current.TryGetValue((envelope.Source, key), out var previous)
+            && previous.Values is { } saved ? Decode(saved, row) : null;
+        foreach (var i in eventColumns[type])
+        {
+            if (old?[i] is long at) yield return at;
+            if (envelope.Payload.P("values") is { ValueKind: JsonValueKind.Object } values
+                && values.S(row.Fields[i].Name) is { } text && Norm.TryParseInstant(text, out var ns)) yield return ns;
+        }
+    }
+
+    public void Consume(Envelope envelope, IRowSink sink) => ReadRecord(envelope, sink);
+
+    internal bool ReadRecord(Envelope envelope, IRowSink? sink)
+    {
+        bool Reject(string reason)
+        {
+            if (sink is null) return false;
+            sink.Rejected(Id, reason);
+            var affected = AffectedTimes(envelope).Distinct();
+            if (envelope.Payload.S("key") is { Length: > 0 }) affected = affected.DefaultIfEmpty(envelope.CapturedNs);
+            foreach (var at in affected) sink.SourceLoss(at, 0, "recordRejected");
+            return false;
+        }
         var type = envelope.Source[Prefix.Length..];
         if (!rows.TryGetValue(type, out var row) || envelope.Payload.ValueKind != JsonValueKind.Object)
         {
-            sink.Rejected(Id, $"Expected a declared row type and an object for {type}");
-            return;
+            return Reject($"Expected a declared row type and an object for {type}");
         }
         if (envelope.Payload.P("key") is null)
         {
@@ -117,41 +149,51 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
                         _ => true,
                     }))
                 {
-                    sink.Rejected(Id, $"Invalid loss fields for {type}");
-                    return;
+                    return Reject($"Invalid loss fields for {type}");
                 }
-                if (lost.ValueKind != JsonValueKind.Number || !lost.TryGetInt64(out var count) || count < 0) { sink.Rejected(Id, $"Expected a count of lost records for {type}"); return; }
+                if (lost.ValueKind != JsonValueKind.Number || !lost.TryGetInt64(out var count) || count < 0) { return Reject($"Expected a count of lost records for {type}"); }
                 var at = envelope.Payload.S("time") is { } time ? Norm.TryParseInstant(time, out var ns) ? ns : (long?)null : envelope.CapturedNs;
-                if (at is null) { sink.Rejected(Id, $"Expected an instant as the time of a loss for {type}"); return; }
-                sink.Accepted();
-                sink.SourceLoss(at.Value, count, envelope.Payload.S("reason") ?? "sourceLoss");
+                if (at is null) { return Reject($"Expected an instant as the time of a loss for {type}"); }
+                sink?.Accepted();
+                sink?.SourceLoss(at.Value, count, envelope.Payload.S("reason") ?? "sourceLoss");
             }
             else if (envelope.Payload.P("coverage") is { ValueKind: JsonValueKind.Object } interval
                 && interval.S("from") is { } start && Norm.TryParseInstant(start, out var from)
                 && interval.S("until") is { } end && Norm.TryParseInstant(end, out var until)
                 && from < until && until <= envelope.CapturedNs && envelope.Payload.EnumerateObject().Count() == 1)
             {
-                sink.Coverage(from, until);
-                sink.Accepted();
+                sink?.Coverage(from, until);
+                sink?.Accepted();
             }
-            else if (envelope.Payload.EnumerateObject().Any()) sink.Rejected(Id, $"Expected a key, a count of lost records, a coverage interval or an empty heartbeat for {type}");
-            else sink.Accepted();
-            return;
+            else if (envelope.Payload.EnumerateObject().Any()) return Reject($"Expected a key, a count of lost records, a coverage interval or an empty heartbeat for {type}");
+            else sink?.Accepted();
+            return true;
         }
         if (envelope.Payload.S("key") is not { Length: > 0 } key)
         {
-            sink.Rejected(Id, $"Expected a declared row type and a nonempty key for {type}");
-            return;
+            return Reject($"Expected a declared row type and a nonempty key for {type}");
         }
-        var id = (envelope.Source, key);
-        var exists = current.TryGetValue(id, out var previous);
-        if (exists && (previous.At > envelope.CapturedNs || previous.At == envelope.CapturedNs && disputed.Contains(id))) return;
+        if (envelope.Payload.P("deleted") is { } deleted && deleted.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
+            || envelope.Payload.P("lost") is not null || envelope.Payload.P("coverage") is not null)
+            return Reject($"Invalid update fields for {type}");
         object?[]? next = null;
         if (envelope.Payload.P("deleted") is not { ValueKind: JsonValueKind.True }
             && !TryValues(envelope, key, row, out next, out var error))
         {
-            sink.Rejected(Id, error!);
-            return;
+            return Reject(error!);
+        }
+        if (sink is null) return true;
+        var id = (envelope.Source, key);
+        var exists = current.TryGetValue(id, out var previous);
+        if (exists && previous.At > envelope.CapturedNs) return true;
+        if (exists && previous.At == envelope.CapturedNs && disputed.TryGetValue(id, out var alternatives))
+        {
+            if (Seen(alternatives, row, next)) return true;
+            alternatives.Add(next is null ? null : Encode(next));
+            sink.Rejected(Id, $"Conflicting values for {type}/{key} at one checkpoint");
+            foreach (var at in AffectedTimes(envelope).Distinct().DefaultIfEmpty(envelope.CapturedNs))
+                sink.SourceLoss(at, 0, "recordConflict");
+            return false;
         }
         var old = previous.Values is { } text ? Decode(text, row) : null;
         var same = old is null ? next is null : next is not null && SameValues(row, old, next);
@@ -160,12 +202,13 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
             sink.Rejected(Id, $"Conflicting values for {type}/{key} at one checkpoint");
             if (old is not null) Write(sink, row, old, -1);
             current[id] = (previous.At, null);
-            disputed.Add(id);
+            disputed[id] = [previous.Values, next is null ? null : Encode(next)];
             var times = eventColumns[type].SelectMany(i => new[] { old?[i], next?[i] }).OfType<long>().Distinct();
             foreach (var time in times.DefaultIfEmpty(envelope.CapturedNs)) sink.SourceLoss(time, 0, "recordConflict");
-            return;
+            return false;
         }
-        sink.Accepted();
+        if (old is not null && next is not null && !same) sink.Replacement();
+        else sink.Accepted();
         if (!same)
         {
             if (old is not null) Write(sink, row, old, -1);
@@ -173,6 +216,7 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
         }
         disputed.Remove(id);
         current[id] = (envelope.CapturedNs, same ? previous.Values : next is null ? null : Encode(next));
+        return true;
     }
 
     /// <summary>The values of a row as one text: per field a tag and the value (`-` absent, `s` text, `b` boolean, `i` integer or instant, `d` decimal with its digits), separated by U+001F. A U+001F inside a text is written twice; a tag is never U+001F, so `Decode` reads back exactly the values written, and a text without U+001F is written as before.</summary>

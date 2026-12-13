@@ -1,0 +1,188 @@
+{
+  "graph": "signals",
+  "ontology": "discovery",
+  "description": "Show resource measurements, diagnostic results and readiness at the time of observation. User results require separate evidence.",
+  "history": 120,
+  "inputs": [{"name": "master", "ontology": "discovery"}],
+  "parameters": [],
+  "verbs": [
+    {
+      "id": "measurement",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {"nodes": [{"var": "r", "label": "Observation", "props": {"kind": {"lit": "Measurement"}}}]}
+    },
+    {
+      "id": "showMeasurement",
+      "verb": "nodes",
+      "rule": "observedMeasurement",
+      "target": {
+        "nodes": [
+          {
+            "var": "s",
+            "label": "PlatformSignal",
+            "id": {"identity": "signal", "args": [{"ref": "r.subject"}]},
+            "props": {
+              "subject": {"ref": "r.subject"},
+              "kind": {"ref": "r.kind"},
+              "family": {"ref": "r.family"},
+              "at": {"ref": "r.at"},
+              "scope": {"ref": "r.scope"},
+              "receipt": {"ref": "r.receipt"},
+              "version": {"ref": "r.version"},
+              "metric": {"ref": "r.metric"},
+              "unit": {"ref": "r.unit"},
+              "aggregate": {"ref": "r.aggregate"},
+              "grain": {"ref": "r.grain"},
+              "dimensions": {"ref": "r.dimensions"},
+              "value": {"ref": "r.value"},
+              "category": {"ref": "r.category"},
+              "operation": {"ref": "r.operation"},
+              "status": {"ref": "r.status"},
+              "ready": {"ref": "r.ready"},
+              "basis": {"lit": "Provider aggregate"},
+              "userHealth": {"lit": "Unknown"},
+              "userLatency": {"lit": "Unknown"},
+              "userQuality": {"lit": "Unknown"}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "diagnostic",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {"nodes": [{"var": "r", "label": "Observation", "props": {"kind": {"lit": "Diagnostic"}}}]}
+    },
+    {
+      "id": "showDiagnostic",
+      "verb": "nodes",
+      "rule": "observedDiagnostic",
+      "target": {
+        "nodes": [
+          {
+            "var": "s",
+            "label": "PlatformSignal",
+            "id": {"identity": "signal", "args": [{"ref": "r.subject"}]},
+            "props": {
+              "subject": {"ref": "r.subject"},
+              "kind": {"ref": "r.kind"},
+              "family": {"ref": "r.family"},
+              "at": {"ref": "r.at"},
+              "scope": {"ref": "r.scope"},
+              "receipt": {"ref": "r.receipt"},
+              "version": {"ref": "r.version"},
+              "metric": {"ref": "r.metric"},
+              "unit": {"ref": "r.unit"},
+              "aggregate": {"ref": "r.aggregate"},
+              "grain": {"ref": "r.grain"},
+              "dimensions": {"ref": "r.dimensions"},
+              "value": {"ref": "r.value"},
+              "category": {"ref": "r.category"},
+              "operation": {"ref": "r.operation"},
+              "status": {"ref": "r.status"},
+              "ready": {"ref": "r.ready"},
+              "basis": {"lit": "Diagnostic operation"},
+              "userHealth": {"lit": "Unknown"},
+              "userLatency": {"lit": "Unknown"},
+              "userQuality": {"lit": "Unknown"}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "activity",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {"nodes": [{"var": "r", "label": "Observation", "props": {"kind": {"lit": "Activity"}}}]}
+    },
+    {
+      "id": "showActivity",
+      "verb": "nodes",
+      "rule": "observedActivity",
+      "target": {
+        "nodes": [
+          {
+            "var": "s",
+            "label": "PlatformSignal",
+            "id": {"identity": "signal", "args": [{"ref": "r.subject"}]},
+            "props": {
+              "subject": {"ref": "r.subject"},
+              "kind": {"ref": "r.kind"},
+              "family": {"ref": "r.family"},
+              "at": {"ref": "r.at"},
+              "scope": {"ref": "r.scope"},
+              "receipt": {"ref": "r.receipt"},
+              "version": {"ref": "r.version"},
+              "metric": {"ref": "r.metric"},
+              "unit": {"ref": "r.unit"},
+              "aggregate": {"ref": "r.aggregate"},
+              "grain": {"ref": "r.grain"},
+              "dimensions": {"ref": "r.dimensions"},
+              "value": {"ref": "r.value"},
+              "category": {"ref": "r.category"},
+              "operation": {"ref": "r.operation"},
+              "status": {"ref": "r.status"},
+              "ready": {"ref": "r.ready"},
+              "basis": {"lit": "Control plane operation"},
+              "userHealth": {"lit": "Unknown"},
+              "userLatency": {"lit": "Unknown"},
+              "userQuality": {"lit": "Unknown"}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pod",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {"nodes": [{"var": "r", "label": "Observation", "props": {"kind": {"lit": "Pod"}}}]}
+    },
+    {
+      "id": "showPod",
+      "verb": "nodes",
+      "rule": "observedPod",
+      "target": {
+        "nodes": [
+          {
+            "var": "s",
+            "label": "PlatformSignal",
+            "id": {"identity": "signal", "args": [{"ref": "r.subject"}]},
+            "props": {
+              "subject": {"ref": "r.subject"},
+              "kind": {"ref": "r.kind"},
+              "family": {"ref": "r.family"},
+              "at": {"ref": "r.at"},
+              "scope": {"ref": "r.scope"},
+              "receipt": {"ref": "r.receipt"},
+              "version": {"ref": "r.version"},
+              "metric": {"ref": "r.metric"},
+              "unit": {"ref": "r.unit"},
+              "aggregate": {"ref": "r.aggregate"},
+              "grain": {"ref": "r.grain"},
+              "dimensions": {"ref": "r.dimensions"},
+              "value": {"ref": "r.value"},
+              "category": {"ref": "r.category"},
+              "operation": {"ref": "r.operation"},
+              "status": {"ref": "r.status"},
+              "ready": {"ref": "r.ready"},
+              "basis": {"lit": "Pod readiness"},
+              "userHealth": {"lit": "Unknown"},
+              "userLatency": {"lit": "Unknown"},
+              "userQuality": {"lit": "Unknown"}
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "wires": [
+    {"from": "measurement", "to": "showMeasurement"},
+    {"from": "diagnostic", "to": "showDiagnostic"},
+    {"from": "activity", "to": "showActivity"},
+    {"from": "pod", "to": "showPod"}
+  ]
+}

@@ -1,0 +1,205 @@
+import datetime
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from time import sleep, time_ns
+import unittest
+
+from project import local_reader, project
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from ledger import NS, graph_roster
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[3]
+CLI = Path(os.environ.get('SATTLE_TEST_CLI', ROOT/'engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll')).resolve()
+DEFS = ROOT/'lab/discovery/definitions'
+
+
+def alias(*parts):
+    return hmac.new(bytes([1])*32, json.dumps(parts, separators=(',', ':')).encode(), hashlib.sha256).hexdigest()
+
+
+def native(second, arm):
+    when = datetime.datetime.fromtimestamp(second, datetime.UTC).strftime('%Y-%m-%dT%H:%M:%S')
+    records = []
+
+    def add(source, payload, **meta):
+        records.append(dict(v=1, source=source, capturedAt=when+f'.{len(records):03d}Z', meta=meta, payload=payload))
+
+    for i in (1, 2):
+        parent = dict(controller=True, kind='Deployment', uid=f'c{i}')
+        add('kubernetes-list', dict(metadata=dict(uid=f'c{i}', resourceVersion='4')),
+            cluster='cluster', list={'kind': 'DeploymentList'})
+        add('kubernetes-list', dict(metadata=dict(uid=f'p{i}', resourceVersion='5', ownerReferences=[parent]),
+                                    status={'podIP': f'192.0.2.{i}'}), cluster='cluster', list={'kind': 'PodList'})
+    wire = f'{second}004,192.0.2.1,192.0.2.2,40000,443,6,O,B,NX,,,,'
+    add('vnet-flow-log', dict(time=when+'.004Z', flowLogVersion=4, category='FlowLogFlowEvent',
+                             macAddress='001122334455', targetResourceID='network',
+                             flowRecords={'flows': [{'flowGroups': [{'flowTuples': [wire]}]}]}))
+    if arm != 'vnet':
+        add('hubble', dict(flow=dict(uuid='n1', time=when+'.005Z', verdict='FORWARDED', is_reply=False,
+            traffic_direction='EGRESS', trace_observation_point='FROM_ENDPOINT',
+            source={'cluster_name':'cluster'}, destination={'cluster_name':'cluster'},
+            IP=dict(source='192.0.2.1', destination='192.0.2.2'), l4=dict(TCP=dict(flags=dict(SYN=True, ACK=False))))))
+        path = '/api/v1/pods'
+        add('sattle-forwarder', dict(event='relist-start', path=path), cluster='cluster')
+        for pod in (records[1], records[3]):
+            add('kubernetes-list', pod['payload'], path=path, cluster='cluster',
+                relist='confirm', list=dict(kind='PodList', resourceVersion='6'))
+        add('sattle-forwarder', dict(event='relist-end', path=path, resourceVersion='6', count=2), cluster='cluster')
+    if arm == 'assisted':
+        client = dict(_ResourceId='resource', AppRoleName='component-1', AppRoleInstance='a', OperationId='trace',
+                      Id='call', _ItemId='event1', TimeGenerated=when+'.003Z', DurationMs=2, ItemCount=1, Success=True)
+        server = client | dict(AppRoleName='component-2', AppRoleInstance='b', Id='child', ParentId='call',
+                               _ItemId='event2', TimeGenerated=when+'.004Z')
+        add('AppDependencies', client)
+        add('AppRequests', server)
+        add('AppRequests', server, deleted=True)
+    if arm == 'otel':
+        for i, instance in [(1, 'a'), (2, 'b')]:
+            attrs = [{'key': k, 'value': {'stringValue': v}} for k, v in [
+                ('service.namespace', 'group'), ('service.name', f'component-{i}'), ('service.instance.id', instance)]]
+            span = dict(traceId='01'*16, spanId='02'*8 if i == 1 else '03'*8, kind=3 if i == 1 else 2,
+                        startTimeUnixNano=str(second*NS+(i+2)*1_000_000), endTimeUnixNano=str(second*NS+5_000_000), flags=1)
+            if i == 2:
+                span['parentSpanId'] = '02'*8
+            export = {'resourceSpans': [{'resource': {'attributes': attrs}, 'scopeSpans': [{'spans': [span]}]}]}
+            add('otlp-traces', export)
+        add('otlp-traces', export, deleted=True)
+    return records
+
+
+class ProjectionTests(unittest.TestCase):
+    def test_publications(self):
+        plan = subprocess.check_output(['dotnet', CLI, 'check', '--plan', '--defs', DEFS, '--space', 'discovery'], text=True)
+        digest = re.search(r'discovery @ 1\.0\.0 (sha256:[a-f0-9]{64})', plan)[1]
+        print('CLI', hashlib.sha256(CLI.read_bytes()).hexdigest(), 'definitions', digest)
+        work = HERE/'.work'
+        work.mkdir(exist_ok=True)
+        for arm in ('vnet', 'generic', 'assisted', 'otel'):
+            assisted = arm in ('assisted', 'otel')
+            with self.subTest(arm=arm), tempfile.TemporaryDirectory(dir=work) as tmp:
+                folder = Path(tmp)
+                capture = folder/'records'
+                capture.mkdir()
+                start = (time_ns()//NS-2)*NS
+                minute = start//(60*NS)*(60*NS)
+                program = """
+import { readFileSync } from 'node:fs';
+import { createDiscovery } from './lab/discovery/convert.mjs';
+const convert = createDiscovery({secret: Buffer.alloc(32, 1), assisted: process.argv[1] === 'yes'});
+for (const row of JSON.parse(readFileSync(0, 'utf8')).flatMap(convert)) console.log(JSON.stringify(row));
+"""
+                records = subprocess.check_output(['node', '--input-type=module', '-e', program,
+                                                   'yes' if assisted else 'no'],
+                    cwd=ROOT, input=json.dumps(native(start//NS, arm)), text=True)
+                self.assertNotIn('192.0.2.', records)
+                (capture/'events.ndjson').write_text(records)
+                command = ['dotnet', CLI, 'serve', capture, '--defs', DEFS, '--space', 'discovery', '--read-only',
+                           '--port', '0', '--chunk', '1', '--lateness', '0s', '--no-flush']
+                with subprocess.Popen(command, cwd=folder, stdout=subprocess.PIPE, text=True) as host:
+                    try:
+                        port = int(re.search(r'127.0.0.1:(\d+)', host.stdout.readline())[1])
+                        get = local_reader(port)
+                        checks = 0
+                        while not get('health')['done']:
+                            self.assertIsNone(host.poll())
+                            checks += 1
+                            if checks == 200:
+                                print('Warning. The host still processes the replay after 200 checks.', file=sys.stderr)
+                            sleep(.03)
+                        run = get('space')['run']
+                        first_read = time_ns()
+                        self.assertTrue(get('graphs/network/snapshot')['extent']['entities'])
+                        if arm == 'generic':
+                            evidence = get('evidence')
+                            for changed in (dict(run='different'), dict(complete=False), dict(cuts=evidence['cuts'][1:]),
+                                            dict(cuts=evidence['cuts'][:-1])):
+                                with self.assertRaises(ValueError):
+                                    project(lambda path: evidence | changed if path == 'evidence' else get(path), digest)
+                        a, b = [alias('uid', 'cluster', f'c{i}') for i in (1, 2)]
+                        source = ('otel', 'group') if arm == 'otel' else ('insights', 'resource')
+                        parties = [dict(party=alias('party', *source, role, instance),
+                                        uid=uid, controller=controller, start=start, end=start+NS)
+                                   for role, instance, uid, controller in [('component-1', 'a', 'initiator', a),
+                                                                         ('component-2', 'b', 'incarnation', b)]]
+                        options = []
+                        if assisted:
+                            bindings = dict(version=2, run=run, parties=parties)
+                            (folder/'identities.json').write_text(json.dumps(bindings))
+                            options = ['--assisted', folder/'identities.json']
+                            with self.assertRaisesRegex(ValueError, 'Application evidence'):
+                                project(get, digest)
+                            with self.assertRaisesRegex(ValueError, 'another run'):
+                                project(get, digest, bindings | {'run':'different'})
+                            for table in [parties[:1], parties + [parties[-1]],
+                                          [parties[0], parties[1] | {'end': start+4_000_000}]]:
+                                unknown = project(get, digest, bindings | {'parties':table})
+                                self.assertFalse(any(p['target'] == 'receiver' for p in unknown['publications']))
+                        raw = subprocess.check_output([sys.executable, '-B', HERE/'project.py', str(port),
+                                                       digest, *options], text=True)
+                        with self.assertRaisesRegex(ValueError, 'Wrong graph'):
+                            project(get, 'wrong')
+                    finally:
+                        host.terminate()
+                        try:
+                            host.wait(timeout=10)
+                        except subprocess.TimeoutExpired:
+                            print('Warning. The host still runs 10 s after shutdown.', file=sys.stderr)
+                            host.wait()
+                answers = json.loads(raw)
+                self.assertEqual(answers['run'], run)
+                self.assertTrue(all(p['at'] >= first_read for p in answers['publications']))
+                (folder/'answers.json').write_text(raw)
+                lives = [dict(kind=kind, uid=alias('uid', 'cluster', tag + str(i)), scope=alias('cluster','cluster'),
+                              start=minute, end=minute+60*NS)
+                         for kind, tag in [('controller', 'c'), ('pod', 'p')] for i in (1,2)]
+                witnesses = [dict(source=a, destination=b, target=kind, at=start+5_000_000)
+                             for kind in ['transport', 'received']]
+                roster = list(graph_roster([minute], lives, witnesses, {(k,b,a,minute) for k in ('transport','received')}))
+                trace = alias('trace', 'otel', '01'*16) if arm == 'otel' else alias('trace', 'insights', 'trace')
+                receipt = alias('span', trace, '02'*8 if arm == 'otel' else 'call')
+                roster.append(dict(id='hop', source='initiator', target='receiver', start=start,
+                                   receipt=receipt, value='incarnation'))
+                for target in ('latency', 'health', 'quality', 'objective'):
+                    roster.append(dict(id=target, source='initiator', target=target, start=start,
+                                       value=None, reason='no client observation'))
+
+                def score():
+                    (folder/'truth.json').write_text(json.dumps(dict(version=2, run=run, roster=roster)))
+                    return json.loads(subprocess.check_output([sys.executable, '-B', HERE.parent/'score.py',
+                        folder/'truth.json', folder/'answers.json'], text=True))
+
+                result = score()
+                self.assertIsNone(result['field_result'])
+                self.assertEqual(result['extras'], 0)
+                for cut in ('first', 'deadline'):
+                    self.assertEqual(result[cut]['inventory']['correct'], 4)
+                    self.assertEqual(result[cut]['transport']['true_positive'], int(arm != 'vnet'))
+                    self.assertEqual(result[cut]['transport']['true_negative'], 0)
+                    for target in ('received','receiver'):
+                        self.assertEqual(result[cut][target]['correct'], int(cut == 'first' and assisted))
+                    for target in ('latency', 'health', 'quality', 'objective'):
+                        self.assertEqual(result[cut][target]['issued'], 0)
+                if assisted:
+                    hop = next(r for r in roster if r['id'] == 'hop')
+                    hop['value'] = 'different'
+                    self.assertEqual(score()['first']['receiver']['wrong'], 1)
+                    hop['start'] -= 31*NS
+                    self.assertEqual(score()['first']['receiver']['issued'], 0)
+                print(arm, 'inventory', result['first']['inventory']['correct'],
+                      'transport', result['first']['transport']['true_positive'],
+                      'received', result['first']['received']['true_positive'],
+                      'receiver first and deadline', result['first']['receiver']['correct'],
+                      result['deadline']['receiver']['correct'])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -252,12 +252,13 @@ export function createAzure({ opaque, families, assisted, measures, broker }) {
       for (const client of rows.filter(r => r.kind === 'Dependency' && r.binding && r.scope && r.grain === 'span')) {
         const children = rows.filter(r => r.kind === 'Request' && r.owner === client.binding);
         const [server] = children;
-        if (!server || !server.binding || !server.scope || server.grain !== 'span') continue;
-        if (children.length !== 1 || server.binding === client.binding ||
+        if (!server) continue;
+        if (children.length !== 1 || server.binding === client.binding || server.binding &&
             rows.filter(r => r.binding === client.binding || r.binding === server.binding).length !== 2) {
           report('ambiguousReceiver', 0, server.at);
           continue;
         }
+        if (!server.binding || !server.scope || server.grain !== 'span') continue;
         const subject = opaque('pair', client.subject, server.subject);
         const version = opaque('pairVersion', client.version, server.version);
         const pair = { family: 'A', kind: 'OperationReceipt', category: client.category === 'OpenTelemetry' ? 'OpenTelemetry' : 'ApplicationInsights',

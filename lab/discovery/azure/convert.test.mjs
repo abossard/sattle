@@ -69,6 +69,9 @@ test('assisted correlation uses only a unique direct child, never the declared t
     assert.ok(!values([app, request(alternate)]).some(r => r.kind === 'OperationReceipt'));
   }
   const wrong = request({ AppRoleInstance: 'wrong-private', _ItemId: 'second-private', Id: 'other' }, 3);
+  for (const children of [[request({ AppRoleName: '' }), wrong], [wrong, request({ AppRoleName: '' })]]) {
+    assert.equal(convert([app, ...children]).filter(r => r.payload.reason === 'ambiguousReceiver').length, 1);
+  }
   const changes = convert([app, request(), wrong]);
   const original = changes.find(r => r.payload.values?.kind === 'OperationReceipt');
   assert.ok(changes.some(r => r.payload.deleted && r.payload.key === original.payload.key));
@@ -132,6 +135,12 @@ test('the engine checks both receipts and versions after corrections, ambiguity 
     const operations = graph('operations');
     const links = id => readFileSync(join(out, id + '.ndjson'), 'utf8').split('\n').filter(Boolean).map(s => JSON.parse(s));
     const forward = links('operations.lineage');
+    const sources = links('master.lineage').flatMap(row => row.records);
+    assert.ok(sources.length > 0);
+    for (const record of sources) {
+      assert.equal(record.source, 'records');
+      assert.ok(rows.some(row => row.payload.key === record.key && Date.parse(row.capturedAt) === Date.parse(record.version)));
+    }
     const reverse = links('master.lineage.reverse').flatMap(r => r.partOf.filter(p => p.graph === 'operations')
       .map(p => [r.element, p.role, p.element]));
     if (present) {

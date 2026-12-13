@@ -28,6 +28,14 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [2] The [scale check](research/release/scale/operations/README.md) used a separate working build. The [observer](lab/discovery/README.md) test selection passed 59 cases including the two local streams, deployment templates, application traces, Network Watcher and shell controls. Three [monitor tests](lab/discovery/monitor/test_collect_monitor.py) used simulated responses. The [queue controls](research/release/evaluation/queue/README.md) use synthetic data. No test proves live calibration or capacity.
 
+### Third integration
+
+[2] The [third full review](research/release/reviews/c278dd19.md) and [13 checks](research/release/reviews/verification-c278dd19.md) used `c278dd198caab3b3025c04f9c9237c11a504bb40`. See the [versions and clean results](research/release/reviews/verification-c278dd19.md#separate-clean-checkout). The original lab failure and the two stale import pins needed corrections. The [current procedure](research/release/README.md) includes the full definition selection.
+
+[1] On working builds the [four local input comparisons](research/release/evaluation/projection/README.md) found one confirmed connection attempt with inventory and packet data. Neither virtual network data alone nor a confirmed connection identified an application receiver. In the two assisted tests, one receiver was supported initially and none after withdrawal. The [queue comparison](research/release/evaluation/queue/README.md#two-possible-insertion-histories) gives two distinct histories with the same final documents.
+
+[2] The third integration changed the sequence of causes for replacements. The receipt precedes one group input with its new logical time. The 35 expected cuts passed after checking this cause. The original 17 input digests did not change. The earlier Chrome test waited for a receipt at the new time. Its recorded cut was at the previous time. The corrected retained-history test passed. Rerun all checks together.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.

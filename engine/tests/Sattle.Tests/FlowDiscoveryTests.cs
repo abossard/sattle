@@ -22,7 +22,8 @@ public class FlowDiscoveryTests
         {
             var line = JsonSerializer.Serialize(new { v = 1, source = "records:" + row, seq = ++seq, key,
                 capturedAt = $"2026-11-01T12:{minute:D2}:30Z", payload = new { key, values, deleted } });
-            Host.LiveEnvelope("local", line, JsonSerializer.Serialize(new { seq }));
+            var status = Host.LiveEnvelope("local", line, JsonSerializer.Serialize(new { seq }));
+            Assert.NotEqual(SpaceHost.LiveResult.Rejected, status);
             Host.LiveFlush();
         }
 

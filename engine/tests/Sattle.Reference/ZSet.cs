@@ -55,12 +55,12 @@ public sealed class ZSet : IEnumerable<(ImmutableArray<Value> Row, long Weight)>
     public ZSet Add(ImmutableArray<Value> row, long weight)
     {
         var key = Canon.Of(row);
-        var sum = (items.TryGetValue(key, out var cur) ? cur.Weight : 0) + weight;
+        var sum = checked((items.TryGetValue(key, out var cur) ? cur.Weight : 0) + weight);
         return new(sum == 0 ? items.Remove(key) : items.SetItem(key, (row, sum)));
     }
 
     public ZSet Plus(ZSet other) => other.Aggregate(this, (z, r) => z.Add(r.Row, r.Weight));
-    public ZSet Minus(ZSet other) => other.Aggregate(this, (z, r) => z.Add(r.Row, -r.Weight));
+    public ZSet Minus(ZSet other) => other.Aggregate(this, (z, r) => z.Add(r.Row, checked(-r.Weight)));
     public int Count => items.Count;
 
     public IEnumerator<(ImmutableArray<Value> Row, long Weight)> GetEnumerator() => items.Values.GetEnumerator();

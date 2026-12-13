@@ -69,6 +69,37 @@ public class RecordEnvelopeTests
         Assert.Equal(count, host.Engine.Master.State.EntityCount);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Each_distinct_event_time_in_a_dispute_marks_a_gap_after_restart(bool seal)
+    {
+        var defs = Catalog.ReadDirectory(Path.Combine(Repo.Root, "research", "release", "definitions"));
+        var options = new HostOptions { Projections = Repo.Projections, UseSeal = seal };
+        using var store = new InMemoryGraphStore();
+        static string Metric(int minute, int total) => $$$$"""
+            {"source":"records:MetricRow","key":"delivery","capturedAt":"2026-11-25T09:59:00Z","payload":{"key":"m1",
+            "values":{"resourceId":"/r","metric":"UsageNanoCores","at":"2026-11-25T09:{{{{minute}}}}:00Z","grain":60,"total":{{{{total}}}},"count":2}}}
+            """;
+        using (var first = SpaceHost.OpenDurable(store, defs, options))
+        {
+            first.StartLive(new ReplayOptions { ChunkRows = 1 });
+            Assert.Equal(SpaceHost.LiveResult.Consumed, first.LiveEnvelope("test", Metric(39, 2401268), "1"));
+            Assert.Equal(SpaceHost.LiveResult.Rejected, first.LiveEnvelope("test", Metric(39, 2000000), "2"));
+            if (seal) first.Seal();
+        }
+        using var next = SpaceHost.OpenDurable(store, null, options);
+        Assert.Equal(seal, next.Restart!.FromSeal);
+        Assert.Equal(SpaceHost.LiveResult.Rejected, next.LiveEnvelope("test", Metric(40, 3000000), "3"));
+        Assert.Equal(SpaceHost.LiveResult.Duplicate, next.LiveEnvelope("test", Metric(40, 3000000), "4"));
+        foreach (var graph in next.Engine.Graphs)
+        {
+            Assert.Empty(graph.State.Entities);
+            Assert.Equal(new[] { "09:39", "09:40" }, next.Engine.Windows.PartialWindows(graph.Key).Keys
+                .Order().Select(at => Sattle.Core.Norm.Instant(at).Substring(11, 5)));
+        }
+    }
+
     static string CaptureDirectory()
     {
         var dir = Path.Combine(AppContext.BaseDirectory, "capture-lines-" + Guid.NewGuid().ToString("N"));
@@ -106,14 +137,24 @@ public class RecordEnvelopeTests
     }
 
     /// <summary>A loss mark delivered twice is one loss: it has no record key that a newer delivery could replace.</summary>
-    [Fact]
-    public void A_loss_mark_delivered_again_is_a_duplicate()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void A_loss_mark_delivered_again_is_a_duplicate(int size)
     {
         using var host = new SpaceHost(Catalog.ReadDirectory(Kiln), KilnOptions);
         host.StartLive(new ReplayOptions { LatenessNs = 0 });
         var line = $$$"""{"v":1,"source":"records:Reading","capturedAt":"{{{At}}}","seq":1,"key":"loss-1","payload":{"lost":3}}""";
-        Assert.Equal(SpaceHost.LiveResult.Consumed, host.LiveEnvelope("feed", line, "1"));
-        Assert.Equal(SpaceHost.LiveResult.Duplicate, host.LiveEnvelope("feed", line, "2"));
+        if (size > 0) line = line.Replace("\"payload\":", """ "meta":{"receiptGroup":"loss","index":0,"size":SIZE},"payload":""".Replace("SIZE", size.ToString()));
+        var other = line.Replace("loss-1", "clock").Replace("\"index\":0", "\"index\":1").Replace("\"lost\":3", "");
+        for (int pass = 0; pass < 2; pass++)
+        {
+            var expected = pass == 0 ? SpaceHost.LiveResult.Consumed : SpaceHost.LiveResult.Duplicate;
+            Assert.Equal(expected, host.LiveEnvelope("feed", line, "1"));
+            if (size == 2) Assert.Equal(expected, host.LiveEnvelope("feed", other, "2"));
+            Assert.Equal(3, Assert.Single(host.Engine.Windows.PartialWindows(host.Engine.Master.Key)).Value.Count);
+        }
     }
 
     /// <summary>Envelopes of a source no adapter reads (an `authoring` record of the old capture format) are counted as skipped; a capture of nothing else is refused, not replayed to an empty graph.</summary>

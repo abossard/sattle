@@ -11,12 +11,18 @@
 {{- $run := .Release.Name }}
 {{- $relay := .Values.relay }}
 {{- $metrics := .Values.metrics }}
+{{- $monitor := .Values.monitor }}
+{{- $cluster := ne .Values.apiAddress "" }}
+{{- if and (not $cluster) (or $relay.enabled (not $monitor.enabled)) }}{{ fail "Supply the target API address or select Azure Monitor only." }}{{ end }}
+{{- if and $metrics.enabled $monitor.enabled }}{{ fail "Use one approved reader identity and source configuration." }}{{ end }}
+{{- $identity := ternary $monitor $metrics $monitor.enabled }}
 {{- range $key := list "collector" "engine" "canvas" }}
 {{- if not (regexMatch "^[a-z0-9._/-]+@sha256:[a-f0-9]{64}$" (index $.Values.images $key)) }}
 {{- fail "Supply the image digests for this release." }}
 {{- end }}
 {{- end }}
-{{- $addresses := list .Values.apiAddress }}
+{{- $addresses := list }}
+{{- if $cluster }}{{ $addresses = append $addresses .Values.apiAddress }}{{ end }}
 {{- if $relay.enabled }}
 {{- $addresses = append $addresses $relay.address }}
 {{- if not (regexMatch "^[a-z0-9.-]+$" $relay.tlsName) }}{{ fail "Supply the relay certificate name." }}{{ end }}
@@ -24,7 +30,13 @@
 {{- if $metrics.enabled }}
 {{- $addresses = append (append $addresses $metrics.hubAddress) $metrics.identityAddress }}
 {{- if not (regexMatch (printf "^%s-[a-z0-9]+$" $run) $metrics.namespace) }}{{ fail "Supply the new Event Hubs namespace." }}{{ end }}
-{{- range $id := list $metrics.clientId $metrics.tenantId }}
+{{- end }}
+{{- if $monitor.enabled }}
+{{- $addresses = append (append $addresses $monitor.address) $monitor.identityAddress }}
+{{- if not (regexMatch "^[a-fA-F0-9]{8}-([a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}$" $monitor.workspace) }}{{ fail "Supply the workspace ID." }}{{ end }}
+{{- end }}
+{{- if $identity.enabled }}
+{{- range $id := list $identity.clientId $identity.tenantId }}
 {{- if not (regexMatch "^[a-fA-F0-9]{8}-([a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}$" $id) }}{{ fail "Supply the two identity IDs." }}{{ end }}
 {{- end }}
 {{- end }}
@@ -81,9 +93,11 @@ spec:
     matchLabels: {app: collector}
   policyTypes: [Egress]
   egress:
+    {{- if $cluster }}
     - to:
         - ipBlock: {cidr: {{ .Values.apiAddress }}/32}
       ports: [{protocol: TCP, port: 443}]
+    {{- end }}
     {{- if $relay.enabled }}
     - to:
         - ipBlock: {cidr: {{ $relay.address }}/32}
@@ -93,8 +107,15 @@ spec:
     - to:
         - ipBlock: {cidr: {{ $metrics.hubAddress }}/32}
       ports: [{protocol: TCP, port: 5671}]
+    {{- end }}
+    {{- if $monitor.enabled }}
     - to:
-        - ipBlock: {cidr: {{ $metrics.identityAddress }}/32}
+        - ipBlock: {cidr: {{ $monitor.address }}/32}
+      ports: [{protocol: TCP, port: 443}]
+    {{- end }}
+    {{- if $identity.enabled }}
+    - to:
+        - ipBlock: {cidr: {{ $identity.identityAddress }}/32}
       ports: [{protocol: TCP, port: 443}]
     {{- end }}
     - to:
@@ -147,29 +168,42 @@ spec:
                 echo "Incomplete observation file." >&2
                 exit 1
               fi
-              node /app/lab/discovery/deploy/observe.mjs | node /app/lab/discovery/convert.mjs >> /rows/input.ndjson
+              restart=()
+              if [[ -s /rows/input.ndjson ]]; then restart=(--restart); fi
+              node /app/lab/discovery/deploy/observe.mjs | node /app/lab/discovery/convert.mjs --observer "${restart[@]}" 3</aliases/key >> /rows/input.ndjson
           env:
             - {name: HOME, value: /tmp}
+            - {name: SATTLE_RUN, value: {{ $run | quote }}}
+            {{- if $cluster }}
             - {name: KUBECONFIG, value: /target/config}
             - {name: TARGET_CLUSTER, value: {{ if $relay.enabled }}{{ required "Supply the observed relay cluster ID." $relay.clusterName | quote }}{{ else }}{{ $run | quote }}{{ end }}}
+            {{- end }}
             {{- if $relay.enabled }}
             - {name: RELAY_ADDRESS, value: {{ $relay.address | quote }}}
             - {name: RELAY_TLS_NAME, value: {{ $relay.tlsName | quote }}}
             {{- end }}
             {{- if $metrics.enabled }}
             - {name: METRICS_NAMESPACE, value: {{ $metrics.namespace | quote }}}
-            - {name: AZURE_CLIENT_ID, value: {{ $metrics.clientId | quote }}}
-            - {name: AZURE_TENANT_ID, value: {{ $metrics.tenantId | quote }}}
+            {{- end }}
+            {{- if $monitor.enabled }}
+            - {name: MONITOR_WORKSPACE, value: {{ $monitor.workspace | quote }}}
+            {{- end }}
+            {{- if $identity.enabled }}
+            - {name: AZURE_CLIENT_ID, value: {{ $identity.clientId | quote }}}
+            - {name: AZURE_TENANT_ID, value: {{ $identity.tenantId | quote }}}
             - {name: AZURE_FEDERATED_TOKEN_FILE, value: /identity/token}
             {{- end }}
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
             - {name: rows, mountPath: /rows}
+            - {name: aliases, mountPath: /aliases, readOnly: true}
+            {{- if $cluster }}
             - {name: target, mountPath: /target, readOnly: true}
+            {{- end }}
             {{- if $relay.enabled }}
             - {name: relay, mountPath: /relay, readOnly: true}
             {{- end }}
-            {{- if $metrics.enabled }}
+            {{- if $identity.enabled }}
             - {name: identity, mountPath: /identity, readOnly: true}
             {{- end }}
           {{- else }}
@@ -202,13 +236,20 @@ spec:
         - name: state
           persistentVolumeClaim: {claimName: state}
         {{- else }}
+        - name: aliases
+          secret:
+            secretName: {{ $run }}-aliases
+            defaultMode: 288
+            items: [{key: key, path: key}]
+        {{- if $cluster }}
         - name: target
           secret: {secretName: target-reader, defaultMode: 288}
+        {{- end }}
         {{- if $relay.enabled }}
         - name: relay
           secret: {secretName: relay-client, defaultMode: 288}
         {{- end }}
-        {{- if $metrics.enabled }}
+        {{- if $identity.enabled }}
         - name: identity
           projected:
             defaultMode: 288

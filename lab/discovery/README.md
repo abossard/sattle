@@ -15,7 +15,7 @@ Keep the raw inputs and all private results outside Git.
 dotnet build engine/src/Sattle.Cli -c Release
 export SATTLE_TEST_CLI="$PWD/engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll"
 dotnet "$SATTLE_TEST_CLI" check --plan --defs lab/discovery/definitions --space discovery
-node --test lab/discovery/discovery.test.mjs
+node --test lab/discovery/discovery.test.mjs lab/discovery/activity.test.mjs lab/discovery/azure/convert.test.mjs
 ```
 
 [2] The [test](discovery.test.mjs) uses the envelope writer, a local test destination for the sender and the release CLI.
@@ -37,16 +37,25 @@ dotnet "$SATTLE_TEST_CLI" replay "$records" --defs lab/discovery/definitions --s
 ## Meaning of the result
 
 [3] The [input rules](definitions/discovery.ingest.gkql.json) show evidence for the active run.
-A new run uses new IDs. The collector must receive the start and all subsequent changes in delivery order.
-A current pod needs one address binding in the cluster at the event time.
-The [connection rules](definitions/discovery.connections.gkql.json) require two current pod generations and their controller UIDs.
-A forwarded TCP SYN at the source with explicit negative reply and ACK flags supports the transport edge for 60 seconds.
+A new run uses new IDs. An observer restart with the same run key keeps the subject IDs.
+It changes the epoch, removes old support and records a gap. The collector needs the start and all subsequent changes in order.
+The first packet supplies two addresses. The collector withholds the link until a complete pod list starts after the packet arrives.
+The addresses must each map to one pod in the same cluster. Both pod IDs, versions and bindings must agree with the earlier observations.
+A missing or changed binding prevents the claim. The observer requests a fresh list after a 15 s pod watch.
+An incomplete interval cannot establish that there was no traffic.
+
+[3] The [connection rules](definitions/discovery.connections.gkql.json) require two current pod generations and their direct controller UIDs.
+A forwarded TCP SYN at the source with negative reply and ACK flags supports a transport attempt for 60 seconds.
+The [activity rules](definitions/discovery.activity.gkql.json) use both ownership paths through ReplicaSets to Deployments.
+Recent packets can support activity after an earlier attempt expires.
+An ACK alone cannot establish a new initiation.
 An address, a grant or a readiness state alone cannot support this edge.
 Receipt of an application operation, user outcome, quality and latency stay unknown.
 
 [3] The collector accepts a subset of the [permitted data](../../research/phase-1/experiment.md#permitted-rule-inputs).
 It uses Kubernetes list and watch records, Hubble, Azure Resource Graph, selected Azure metrics and activity records.
-It withholds metrics with unresolved dimensions. It does not use application logs, raw AKS audit records or Prometheus responses.
+It uses an opaque ID for the ordered set of dimension names and values. It withholds metrics with missing or repeated dimensions.
+It does not use application logs, raw AKS audit records or Prometheus responses.
 A Service Bus measurement gives evidence only for its aggregate. The first workload uses RabbitMQ.
 The optional `families` setting selects sources. The `owners` setting can remove owner references.
 Use a new collector and empty state for each test.
@@ -55,3 +64,11 @@ Use a new collector and empty state for each test.
 A loss indication can withdraw support. Silence cannot establish complete coverage.
 An ID for an Azure resource path cannot establish continuity after replacement.
 The tests do not verify access control, clock calibration, independent receipt of messages, live isolation or the [field study](../../research/phase-1/protocol.md).
+
+[3] The [signals graph](definitions/discovery.signals.gkql.json) separates pod readiness, control plane operations,
+diagnostic operations and measurements. Inspect the basis, subject, event time, receipt, value, aggregate, unit and interval.
+A resource measurement does not specify a user objective. A server duration does not measure the time to a client result.
+
+[1] The [independent comparison](../../research/release/evaluation/projection/README.md) reads published cuts from a running host.
+The [browser check](deploy/README.md#offline-check) follows the sources of a transport attempt and an assisted operation.
+The endpoint checks use synthetic records. The CPU totals come from a [recorded response](../collector/recordings/app-metrics.ndjson).

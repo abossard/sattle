@@ -9,7 +9,7 @@ namespace Sattle.Reference;
 /// <summary>An identity key: a domain and its canonical components (Def. 1.9).</summary>
 public sealed record IdentityKey(string Domain, ImmutableArray<string> Components)
 {
-    public string Text => Domain + "\u001f" + string.Join('\u001f', Components);
+    public string Text => System.Text.Json.JsonSerializer.Serialize(new { Domain, Components });
 }
 
 /// <summary>An asserted equivalence of two keys: a `Link` row that is present now. When every row of the link is retracted, the link is withdrawn (Ch. 2, Def. 2.5).</summary>

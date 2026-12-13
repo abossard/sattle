@@ -21,7 +21,7 @@ RUN test "$(node -p process.arch)" = x64
 FROM node AS canvas
 WORKDIR /app/canvas
 COPY canvas/package.json canvas/package-lock.json ./
-RUN sed -i 's|https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/|https://registry.npmjs.org/|g' package-lock.json && npm ci --ignore-scripts --no-audit --no-fund
+RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY canvas/index.html canvas/tsconfig.json canvas/vite.config.ts canvas/connections.json ./
 COPY brainstorm/contracts/schemas/GraphPatch.schema.json /app/brainstorm/contracts/schemas/
 COPY brainstorm/contracts/schemas/GraphDescriptor.schema.json /app/brainstorm/contracts/schemas/
@@ -44,10 +44,12 @@ FROM node AS collector
 WORKDIR /app/lab/capture
 COPY --from=tools /tmp/kubectl /tmp/hubble /usr/local/bin/
 COPY lab/capture/package.json lab/capture/package-lock.json ./
-RUN sed -i 's|https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/|https://registry.npmjs.org/|g' package-lock.json && npm ci --ignore-scripts --omit=dev --no-audit --no-fund
+RUN npm ci --ignore-scripts --omit=dev --no-audit --no-fund
+COPY lab/fixtures/scrub/opaque.mjs /app/lab/fixtures/scrub/opaque.mjs
 COPY lab/capture/lib/envelope.mjs lab/capture/lib/watch.mjs lab/capture/lib/supervise.mjs lib/
 COPY lab/discovery/convert.mjs /app/lab/discovery/convert.mjs
 COPY lab/discovery/azure/convert.mjs /app/lab/discovery/azure/convert.mjs
+COPY lab/discovery/monitor/platform.json lab/discovery/monitor/query.mjs /app/lab/discovery/monitor/
 COPY lab/discovery/deploy/observe.mjs /app/lab/discovery/deploy/observe.mjs
 RUN command -v bash && command -v tail && node --check ../discovery/deploy/observe.mjs
 RUN node --input-type=module -e 'import "../discovery/convert.mjs"; import "../discovery/azure/convert.mjs"; import { WorkloadIdentityCredential } from "@azure/identity"; import { EventHubConsumerClient } from "@azure/event-hubs"'

@@ -698,7 +698,7 @@ describe("the engine source opens a space, delivers its history and stream in or
     const cuts = [{ cut: "3", logicalTime: null, rows: "1", lateRows: "0", partialWindows: [], revisions: { master: "1" } }];
     const routes = makeFetch(baseRoutes({
       "GET /space": () => ({ body: space({ run: "same" }) }),
-      "GET /evidence": () => ({ body: { run: "same", cuts } }),
+      "GET /evidence": () => ({ body: { run: "same", cuts, complete: cuts.length === 1, incompleteCapture: cuts.length > 1 } }),
     }));
     it.each(["none", "large", "http", "different cut", "short", "repeat"])("reads all the pages or rejects the result (%s)", async fault => {
       const count = fault === "large" ? limit * (references ? 100 : 20) + 1 : limit + 1;
@@ -770,7 +770,7 @@ describe("the engine source opens a space, delivers its history and stream in or
     const cuts: EvidenceCut[] = [first];
     const { src, ws, events } = await open({
       "GET /space": () => ({ body: space({ run: "same" }) }),
-      "GET /evidence": () => ({ body: { run: "same", cuts } }),
+      "GET /evidence": () => ({ body: { run: "same", cuts, complete: cuts.length === 1, incompleteCapture: cuts.length > 1 } }),
       "GET /graphs/master/patches?after=1": () => ({ body: "" }),
     });
     try {
@@ -782,6 +782,8 @@ describe("the engine source opens a space, delivers its history and stream in or
       await vi.waitFor(() => expect(FakeSocket.instances).toHaveLength(2));
       FakeSocket.instances[1].push({ type: "hello", space: space({ run: "same" }) });
       await vi.waitFor(() => expect(src.evidence).toEqual(cuts));
+      expect(src.incompleteCapture).toBe(true);
+      expect(src.evidenceComplete).toBe(false);
       expect(events.filter(e => e.type === "patch")).toHaveLength(1);
       expect(events.some(e => e.type === "evidence")).toBe(true);
     } finally { src.dispose(); }

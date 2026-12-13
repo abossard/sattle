@@ -17,7 +17,10 @@ const proc = spawn(chrome, ["--headless=new", `--remote-debugging-port=${port}`,
 const stop = () => { try { process.kill(-proc.pid); } catch { proc.kill(); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let targets;
-for (let i = 0; i < 50; i++) { try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.length) break; } catch {} await sleep(200); }
+for (let i = 0; ; i++) {
+  if (proc.exitCode !== null || proc.signalCode !== null) throw new Error("Chrome stopped before the test.");
+  if (i === 50) console.warn("Warning. Waiting for the debugging port after 50 checks.");
+  try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.length) break; } catch {} await sleep(200); }
 const ws = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let id = 0; const pending = new Map();
@@ -72,15 +75,20 @@ const open = async (source, view, theme) => {
   await sleep(800);
   await evaluate("location.reload()");
   await sleep(1500);
-  const booted = await evaluate(`typeof window.__sattle !== "undefined"`).catch(() => false);
-  if (!booted) {
-    for (let i = 0; i < 25 && !(await evaluate(`typeof window.__sattle !== "undefined"`).catch(() => false)); i++) await sleep(200);
-    if (!(await evaluate(`typeof window.__sattle !== "undefined"`).catch(() => false))) die(`the app did not start at ${base} (is the dev server or vite preview running there? the title is "${await evaluate("document.title").catch(() => "?")}")`);
+  for (let i = 0; !(await evaluate(`typeof window.__sattle !== "undefined"`).catch(() => false)); i++) {
+    if (i === 25) console.warn("Warning. Waiting for Canvas after 25 checks.");
+    if (ws.readyState !== WebSocket.OPEN) die("Chrome closed the connection.");
+    await sleep(200);
   }
-  let ready = false;
-  for (let i = 0; i < 150 && !ready; i++) { ready = (await evaluate(`window.__sattle.store.getState().load.status`)) === "ready"; if (!ready) await sleep(200); }
-  if (!ready) die(`source "${source}" did not load: ${await evaluate(`window.__sattle.store.getState().load.message`)}`);
+  for (let i = 0; ; i++) {
+    const load = await state("load");
+    if (load.status === "ready") break;
+    if (load.status === "failed" || load.status === "error") die(load.message);
+    if (i === 150) console.warn(`Warning. Waiting for ${source} after 150 checks.`);
+    await sleep(200);
+  }
   if (view === "editor") for (let i = 0; i < 50; i++) { if (await evaluate(`window.__sattle.store.getState().editor.phase.t`) === "ready") break; await sleep(200); }
+  await send("Page.bringToFront");
   await dispatch({ type: "ui/theme", theme });
   await settle();
 };
@@ -88,7 +96,7 @@ const open = async (source, view, theme) => {
 const settle = async () => { await sleep(300); await evaluate(`Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))`); await sleep(300); };
 const runAxe = async (name) => {
   await evaluate(axeSource);
-  const v = await evaluate(`axe.run({include:[['body']],exclude:[['[data-tabster-dummy]']]},{rules:{region:{enabled:false}}}).then(r=>r.violations.map(v=>({id:v.id,help:v.help,impact:v.impact,nodes:v.nodes.slice(0,3).map(n=>n.target.join(' ')+' :: '+(n.any[0]?.message||n.all[0]?.message||''))})))`);
+  const v = await evaluate(`axe.run(document).then(r=>r.violations.map(v=>({id:v.id,help:v.help,impact:v.impact,nodes:v.nodes.slice(0,3).map(n=>n.target.join(' ')+' :: '+(n.any[0]?.message||n.all[0]?.message||''))})))`);
   results.axe.push({ name, violations: v.length, detail: v });
   if (v.length) fail.push(`axe ${name}: ${v.map((x) => x.id).join(", ")}`);
 };
@@ -259,6 +267,17 @@ for (const theme of ["light", "dark", "contrast"]) {
 await open(SOURCE, "data", "light");
 for (const dialog of ["shortcuts", "rejections"]) { await dispatch({ type: "ui/dialog", dialog }); await settle(); await runAxe(`dialog ${dialog}`); await dispatch({ type: "ui/dialog", dialog: null }); await sleep(300); }
 
+await open(SOURCE, "data", "light");
+await key("Tab");
+await key("Tab", { shift: true });
+const outside = await evaluate("!document.hasFocus() || document.activeElement === document.body");
+await key("Tab");
+const entry = await who();
+await key("Enter");
+const skippedHeader = await evaluate('document.activeElement.id === "main"') && await focusVisible();
+const entered = outside && entry === "Skip to the main view" && skippedHeader;
+results.keyboard.push({ name: "keyboard entry and skip link", outside, entry, skippedHeader, ok: entered });
+if (!entered) fail.push("The keyboard could not leave Canvas, return to the skip link and focus the main view.");
 // keyboard: tab order of the header
 await open(SOURCE, "data", "light");
 const order = [];

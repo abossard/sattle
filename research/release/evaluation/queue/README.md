@@ -13,7 +13,7 @@ python3 -B "$q/test_calibrate.py" -v
 python3 -B "$q/calibrate.py" | shasum -a 256
 ```
 
-[2] The four tests passed. The output digest was `e8fb5f6187d0072317f2dc454e92e2a1e1164258c83c087598e0f714a7f21cd5`.
+[2] The initial four tests passed. The output digest was `e8fb5f6187d0072317f2dc454e92e2a1e1164258c83c087598e0f714a7f21cd5`.
 Run the last command without the pipe to see the result.
 `offline_result` is `matched`. The complete `observed` object must equal [ledger.json](ledger.json).
 The [controls](test_calibrate.py) refused 25 changes, each of 35 separate record removals and a queue count alone.
@@ -62,3 +62,21 @@ two consumer incarnations, each delivery and settlement, each database insertion
 It needs complete change history and verified clocks. Keep these records separate from Sattle.
 If those connections cannot be measured with the sample unchanged, the affected result stays unknown.
 See the [independent evidence requirements](../../../phase-1/experiment.md#independent-truth-ledger).
+
+## Two possible insertion histories
+
+[2] The [fifth control](test_calibrate.py) keeps the broker records and final documents unchanged.
+It exchanges the two document IDs and order IDs between the two insertion events for `t-01`.
+The failed acknowledgement now follows the insertion of `d2` instead of `d1`.
+The separate trial `t-02` stays the same. A final document list cannot distinguish these histories.
+
+[3] The [client](https://github.com/coders51/rabbitmq-amqp-js-client/blob/v0.2.0/src/message.ts) adds a message ID.
+The [consumer](https://github.com/Azure-Samples/aks-store-demo/blob/fca8fe76b1763e1375f739d345f38c102bb39b96/src/makeline-service/consumer.go#L183-L201)
+passes the message body to the decoder. The stored order has no field for this message ID.
+The [broker session](https://github.com/rabbitmq/rabbitmq-server/blob/v4.3.2/deps/rabbit/src/rabbit_amqp_session.erl)
+can report an incoming transfer before the queue decision.
+[Queue settlement](https://github.com/rabbitmq/rabbitmq-server/blob/v4.3.2/deps/rabbit/src/rabbit_classic_queue.erl)
+can occur asynchronously. Verify the broker decision at the queue.
+Identify each attempt by the connection, session, link and transfer within one process incarnation.
+Check the writer and committed document independently. A client response or an arrival time cannot replace this evidence.
+The check does not establish the runtime behavior of the pinned images.

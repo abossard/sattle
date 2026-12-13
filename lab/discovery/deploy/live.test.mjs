@@ -18,6 +18,7 @@ const { build } = await import(createRequire(join(root, 'canvas/package.json')).
 
 for (const [source, script] of [
   ['collector', ['lab/discovery/convert.mjs']],
+  ['assisted', ['lab/discovery/convert.mjs', '--assisted']],
   ['forwarder', ['lab/capture/eh-forward.mjs', '--discovery', '--stdin']],
 ]) test(`${source} observations reach the live graph, the browser and the inspector`, async t => {
   const warning = setTimeout(() => t.diagnostic('Warning. The browser check still runs after 180 s.'), 180000);
@@ -72,31 +73,48 @@ for (const [source, script] of [
   const emit = (source, payload, seq, meta = {}) => collector.stdin.write(JSON.stringify(envelope({
     source, payload, seq, meta: { cluster, ...meta }, capturedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, seq)).toISOString(),
   })) + '\n');
+  const assisted = source === 'assisted';
+  const graph = assisted ? 'operations' : 'connections';
+  const common = { TimeGenerated: '2026-01-01T00:00:01.1234567Z', _ResourceId: '/private',
+    OperationId: 'operation-private', ItemCount: 1 };
+  const receiver = { ...common, AppRoleName: 'server-private', Id: 'b', ParentId: 'a',
+    _ItemId: 'request-private', DurationMs: 40.5, Success: true };
   const pod = i => ({
     kind: 'Pod', metadata: { resourceVersion: '10', uid: 'p' + i, ownerReferences: [{ controller: true, uid: 'c' + i, kind: 'Deployment' }] },
     status: { podIP: '192.0.2.' + i },
   });
-  for (const i of [1, 2]) {
-    emit('kubernetes-list', { metadata: { uid: 'c' + i, resourceVersion: '9' } }, i * 2, { list: { kind: 'DeploymentList' } });
-    emit('kubernetes-list', pod(i), i * 2 + 1, { list: { kind: 'PodList' } });
+  if (assisted) {
+    emit('AppDependencies', { ...common, Id: 'a', _ItemId: 'dependency-private', DurationMs: 125.75,
+      Success: false, AppRoleName: 'client-private', Target: 'wrong-private' }, 2);
+    emit('AppRequests', receiver, 3);
+  } else {
+    for (const i of [1, 2]) {
+      emit('kubernetes-list', { metadata: { uid: 'c' + i, resourceVersion: '9' } }, i * 2, { list: { kind: 'DeploymentList' } });
+      emit('kubernetes-list', pod(i), i * 2 + 1, { list: { kind: 'PodList' } });
+    }
+    emit('hubble', { flow: {
+      uuid: 'packet-private', time: '2026-01-01T00:00:06Z', verdict: 'FORWARDED', traffic_direction: 'EGRESS',
+      trace_observation_point: 'FROM_ENDPOINT', is_reply: false, IP: { source: '192.0.2.1', destination: '192.0.2.2' },
+      source: { cluster_name: cluster }, destination: { cluster_name: cluster }, l4: { TCP: { flags: { SYN: true, ACK: false } } },
+    } }, 6);
+    const path = '/api/v1/pods';
+    emit('sattle-forwarder', { event: 'relist-start', path }, 7);
+    for (const i of [1, 2]) emit('kubernetes-list', pod(i), 7 + i,
+      { path, relist: 'confirm', list: { kind: 'PodList', resourceVersion: '10' } });
+    emit('sattle-forwarder', { event: 'relist-end', path, resourceVersion: '10', count: 2 }, 10);
   }
-  emit('hubble', { flow: {
-    uuid: 'packet-private', time: '2026-01-01T00:00:06Z', verdict: 'FORWARDED', traffic_direction: 'EGRESS',
-    trace_observation_point: 'FROM_ENDPOINT', is_reply: false, IP: { source: '192.0.2.1', destination: '192.0.2.2' },
-    source: { cluster_name: cluster }, destination: { cluster_name: cluster }, l4: { TCP: { flags: { SYN: true, ACK: false } } },
-  } }, 6);
 
   const snapshot = async n => {
     for (let i = 0; ; i++) {
       assert.equal(engine.exitCode, null);
       if (collector.exitCode !== null) assert.equal(collector.exitCode, 0);
       if (i === 100) t.diagnostic('Warning. The graph still has a different size after 100 checks.');
-      const response = await fetch(base + 'engine/graphs/connections/snapshot');
+      const response = await fetch(base + 'engine/graphs/' + graph + '/snapshot');
       if (response.ok && (await response.json()).extent.relationships.length === n) return;
       await wait(100);
     }
   };
-  await snapshot(1);
+  await snapshot(assisted ? 2 : 1);
   assert.doesNotMatch(readFileSync(records, 'utf8'), /private|192\.0\.2\./);
   browser = await chromium.launch({ channel: 'chrome' });
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
@@ -105,7 +123,31 @@ for (const [source, script] of [
   page.setDefaultTimeout(0);
   await page.goto(base + '#source=engine&view=data');
   await page.getByRole('tab', { name: 'Elements', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Graph', exact: true }).selectOption('connections');
+  await page.getByRole('combobox', { name: 'Graph', exact: true }).selectOption(graph);
+  const inspector = page.locator('aside[aria-label="Inspector"]');
+  if (assisted) {
+    const operation = page.getByRole('grid').getByRole('row').filter({ hasText: 'Operation' });
+    const lineage = page.waitForResponse(r => new URL(r.url()).pathname === '/engine/graphs/operations/lineage');
+    await operation.click();
+    const evidence = await (await lineage).json();
+    assert.equal(evidence.rule, 'receiptFromSpans');
+    assert.ok(evidence.sources.length >= 3);
+    await inspector.getByText('userOutcome', { exact: true }).first().waitFor();
+    await inspector.getByText('Loading lineage…').waitFor({ state: 'hidden' });
+    const text = await inspector.innerText();
+    for (const field of ['125.75', '40.5', 'milliseconds', 'Succeeded', 'Failed', 'Unknown', 'receiptFromSpans']) {
+      assert.ok(text.includes(field), field);
+    }
+    assert.doesNotMatch(text, /private/);
+    await page.screenshot({ path: join(work, 'application-insights.png') });
+    emit('AppRequests', { ...receiver, _ItemId: 'second-private', Id: 'c', AppRoleName: 'other-private' }, 4);
+    collector.stdin.end();
+    await snapshot(0);
+    await operation.waitFor({ state: 'hidden' });
+    assert.deepEqual(errors, []);
+    console.log(browser.version(), 'Application Insights, two durations, two states, ambiguous receiver');
+    return;
+  }
   await page.getByRole('combobox', { name: 'List', exact: true }).selectOption('relationship');
   const edge = page.getByRole('grid').getByRole('row').filter({ hasText: 'ObservedTransport' });
   const lineage = page.waitForResponse(r => new URL(r.url()).pathname === '/engine/graphs/connections/lineage');
@@ -115,7 +157,6 @@ for (const [source, script] of [
   const evidence = await response.json();
   assert.equal(evidence.rule, 'transportOnly');
   assert.ok(evidence.sources.length > 1);
-  const inspector = page.locator('aside[aria-label="Inspector"]');
   await inspector.getByText('userOutcome', { exact: true }).first().waitFor();
   assert.equal(await inspector.getByText('Unknown', { exact: true }).count(), 4);
   await inspector.getByText('Loading lineage…').waitFor({ state: 'hidden' });
@@ -132,7 +173,7 @@ for (const [source, script] of [
   });
   console.log('ObservedTransport', bounds);
   assert(bounds.overflow <= 0);
-  emit('kubernetes-watch', { type: 'DELETED', object: pod(2) }, 7, { path: '/api/v1/pods' });
+  emit('kubernetes-watch', { type: 'DELETED', object: pod(2) }, 11, { path: '/api/v1/pods' });
   collector.stdin.end();
   await snapshot(0);
   await edge.waitFor({ state: 'hidden' });

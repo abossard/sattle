@@ -13,6 +13,13 @@ public sealed record Envelope(string Source, long CapturedNs, long Seq, string F
 {
     JsonDocument? index; string? key; bool keyRead;
     internal string Text => index!.RootElement.GetRawText();
+    internal bool HasReceipt => HasMeta && Meta.ValueKind == JsonValueKind.Object &&
+        (Meta.TryGetProperty("receiptGroup", out _) || Meta.TryGetProperty("index", out _) && Meta.TryGetProperty("size", out _));
+    internal bool MultiRecord => HasReceipt && Meta.P("size") is { ValueKind: JsonValueKind.Number } size
+        && size.TryGetInt32(out var count) && count > 1;
+    internal string? Delivery => Key is null ? null : HasReceipt
+        ? JsonSerializer.Serialize(new object?[] { Source, Meta.S("receiptGroup"), Meta.P("index"), Meta.P("size"), Key })
+        : JsonSerializer.Serialize(new[] { Source, Key });
     internal Envelope Owning(JsonDocument doc) { index = doc; return this; }
     /// <summary>The delivery key of the envelope (`key`), read when first asked: only live input deduplicates by it.</summary>
     public string? Key { get { if (!keyRead) { key = index?.RootElement.S("key"); keyRead = true; } return key; } }
@@ -24,6 +31,7 @@ public sealed record Envelope(string Source, long CapturedNs, long Seq, string F
 public interface IRowSink
 {
     void Accepted() { }
+    void Replacement() => Accepted();
     void Coverage(long fromNs, long untilNs) => throw new InvalidOperationException("This sink does not support coverage.");
     RowWriter Begin(string rowType);
     void Rejected(string source, string reason);

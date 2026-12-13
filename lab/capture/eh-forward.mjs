@@ -117,7 +117,7 @@ const loops = [];
 
 // ---- Kubernetes: a list-then-watch loop per kind
 for (const path of watchPaths.keys()) {
-  loops.push(watchKind({ path, kubeconfig: a.kubeconfig, emit, marker, isStopping, register, startRv: path.endsWith('/pods') ? a['debug-start-rv'] : undefined }));
+  loops.push(watchKind({ path, ...(a.discovery && path === '/api/v1/pods' ? { watchSeconds: 15, refresh: true } : {}), kubeconfig: a.kubeconfig, emit, marker, isStopping, register, startRv: path.endsWith('/pods') ? a['debug-start-rv'] : undefined }));
 }
 
 // ---- Hubble: the relay script is restarted with backoff; after a gap it replays what the relay still holds

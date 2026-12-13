@@ -64,18 +64,20 @@ sealed class Served
 public abstract record EngineInput
 {
     public sealed record Rows(string Source, Batch Batch, long Seq) : EngineInput;
+    public sealed record Group(Rows[] Members, long? Clock) : EngineInput;
     public sealed record Advance(long Lambda, long Seq) : EngineInput;
     public sealed record Progress(string Source, long Until, long Seq) : EngineInput;
     public sealed record Receipt(string Body) : EngineInput;
     public sealed record Coverage(string Source, long From, long Until) : EngineInput;
     public sealed record Loss(long Time, long Count, string Reason, string? Source = null) : EngineInput;
 
-    public long RowCount => this is Rows r ? r.Batch.Rows : 0;
+    public long RowCount => this switch { Rows r => r.Batch.Rows, Group g => g.Members.Sum(r => (long)r.Batch.Rows), _ => 0 };
 
     public void ApplyTo(IEngineInput engine)
     {
         switch (this)
         {
+            case Group g: engine.IngestGroup(g); break;
             case Rows r: engine.Ingest(r.Source, r.Batch, r.Seq); break;
             case Advance a: engine.Advance(a.Lambda, a.Seq); break;
             case Progress g: engine.Progress(g.Source, g.Until, g.Seq); break;
@@ -94,6 +96,7 @@ public abstract record EngineInput
             {
                 switch (entry)
                 {
+                    case Entry.Group g: yield return g.Input; break;
                     case Entry.Rows r: yield return new Rows(r.Source, r.Batch, r.Seq); break;
                     case Entry.Advance a: yield return new Advance(a.Lambda, a.Seq); break;
                     case Entry.Progress g: yield return new Progress(g.Source, g.Until, g.Seq); break;
@@ -104,6 +107,7 @@ public abstract record EngineInput
                     case Entry.LiveStart start: live = new Replay(collected, space, adapters, start.Options); break;
                     case Entry.Envelope e: { using var env = CaptureReader.Journaled(e.Body, "live:" + e.Source); live!.Process(env, pace: false); break; }
                     case Entry.Flush: live!.FlushPending(); break;
+                    case Entry.Finish: live?.Complete(); break;
                 }
                 for (taken = collected.Take(), next = 0; next < taken.Count; next++) yield return taken[next];
             }
@@ -111,7 +115,9 @@ public abstract record EngineInput
         finally
         {
             // what was derived and is not applied: the input in hand when the reader stopped (a row limit, a failure), the ones not given yet, and the rows the live run had not flushed either. Their batches no longer keep the interner from freeing.
-            foreach (var input in taken.Skip(next).Concat(collected.Take())) if (input is Rows r) interner.Release(r.Batch);
+            foreach (var input in taken.Skip(next).Concat(collected.Take()))
+                if (input is Rows r) interner.Release(r.Batch);
+                else if (input is Group g) foreach (var member in g.Members) interner.Release(member.Batch);
             live?.DropPending();
         }
     }
@@ -124,6 +130,7 @@ public abstract record EngineInput
         public Interner Interner => interner;
         public Layout RowLayout(string source) => layoutOf(source);
         public bool WantsProgress => wantsProgress;
+        public void IngestGroup(Group group) => got.Add(group);
         public void Ingest(string source, Batch rows, long seq) => got.Add(new Rows(source, rows, seq));
         public void Advance(long lambdaNs, long seq) => got.Add(new Advance(lambdaNs, seq));
         public void Progress(string source, long untilNs, long seq) => got.Add(new Progress(source, untilNs, seq));
@@ -187,9 +194,10 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     Replay? live; string? liveOptions;
     /// <summary>The replay of a capture that feeds this host (`RunCapture`): its counts are part of the state of the input.</summary>
     Replay? capture;
+    bool incompleteCapture;
     readonly Dictionary<string, string> sourcePositions = new(StringComparer.Ordinal);
     readonly Queue<string> liveKeyOrder = []; readonly HashSet<string> liveKeys = new(StringComparer.Ordinal);
-    const int LiveKeyWindow = 20_000;
+    internal const int LiveKeyWindow = 20_000;
     long lastTimeEvent; long lambdaSeen;
     string spaceId = "";
     CanvasExport export = null!, catalogExport = null!;
@@ -287,13 +295,15 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     {
         switch (entry)
         {
+            case Entry.Group g: Feed(g.Input); break;
             case Entry.Rows r: Feed(new EngineInput.Rows(r.Source, r.Batch, r.Seq)); break;
             case Entry.Advance a: Feed(new EngineInput.Advance(a.Lambda, a.Seq)); break;
             case Entry.Progress g: Feed(new EngineInput.Progress(g.Source, g.Until, g.Seq)); break;
             case Entry.Coverage v: Feed(new EngineInput.Coverage(v.Source, v.From, v.Until)); break;
             case Entry.Loss l: Feed(new EngineInput.Loss(l.Time, l.Count, l.Reason, l.Source)); break;
-            case Entry.Finish: phase = Next(phase, entry); mutations++; Publish(new JsonObject { ["type"] = "end" }, null); break;
+            case Entry.Finish: live?.Complete(); phase = Next(phase, entry); mutations++; Publish(new JsonObject { ["type"] = "end" }, null); break;
             case Entry.Receipt r: Feed(new EngineInput.Receipt(r.Body)); break;
+            case Entry.Capture c: incompleteCapture = c.Open; break;
             case Entry.AdapterState state: Adapters.OfType<RecordAdapter>().Single().Restore(state.Records); break;
             case Entry.LiveStart start: live = new Replay(new Derived(this), Space, Adapters, start.Options, Gate); liveOptions = Entry.OptionsText(start.Options); break;
             case Entry.Envelope e: LiveApply(e.Source, e.Body, e.After); break;
@@ -310,11 +320,18 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     {
         mutations++; fed++;
         inputRows += input.RowCount;
-        if (kept is not null) { kept.Add(input); if (input is EngineInput.Rows r) interner.Escape(r.Batch); if (inputRows > options.InputRowCap) kept = null; }       // a kept batch is read again: its texts stay
+        if (kept is not null)
+        {
+            kept.Add(input);
+            if (input is EngineInput.Rows r) interner.Escape(r.Batch);
+            if (input is EngineInput.Group g) foreach (var member in g.Members) interner.Escape(member.Batch);
+            if (inputRows > options.InputRowCap) kept = null;
+        }
+        if (input is EngineInput.Group { Clock: { } clock }) lambdaSeen = Math.Max(lambdaSeen, clock);
         if (input is EngineInput.Advance a) lambdaSeen = Math.Max(lambdaSeen, a.Lambda);     // before the engine runs: the revisions an advance commits are at its time
         input.ApplyTo(Engine);
         RecordCut(input);
-        if (input is EngineInput.Rows or EngineInput.Advance) Tick();
+        if (input is EngineInput.Rows or EngineInput.Group or EngineInput.Advance) Tick();
     }
 
     /// <summary>The engine inputs so far, in order: what a definition is activated on again. From memory while they are there, else from the journal.</summary>
@@ -337,6 +354,9 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             {
                 case Entry.Commit: activation++; break;
                 case Entry.CommitRefused: activation--; break;
+                case Entry.Group g:
+                    entry = new Entry.Group(g.Input with { Members = [.. g.Input.Members.Select(m => m with { Source = SourceNow(at, m.Source, "row") })] });
+                    break;
                 case Entry.Rows r: entry = r with { Source = SourceNow(at, r.Source, "row") }; break;
                 case Entry.Coverage v: entry = v with { Source = SourceNow(at, v.Source, "coverage") }; break;
                 case Entry.Loss { Source: { } source } l: entry = l with { Source = SourceNow(at, source, "loss") }; break;
@@ -364,6 +384,8 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
 
     EngineInput MapInput(EngineInput input, TypedSpace candidate)
     {
+        if (input is EngineInput.Group group)
+            return group with { Members = [.. group.Members.Select(m => (EngineInput.Rows)MapInput(m, candidate))] };
         string source = input switch { EngineInput.Rows r => r.Source, EngineInput.Progress p => p.Source, EngineInput.Coverage v => v.Source, EngineInput.Loss l => l.Source ?? "", _ => "" };
         if (source.Length == 0) return input;
         var kind = input is EngineInput.Rows ? "row" : "progress";
@@ -413,6 +435,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         public Interner Interner => host.interner;
         public Layout RowLayout(string source) => host.RowLayout(source);
         public bool WantsProgress => host.WantsProgress;
+        public void IngestGroup(EngineInput.Group group) => host.Feed(group);
         public void Ingest(string source, Batch rows, long seq) => host.Feed(new EngineInput.Rows(source, rows, seq));
         public void Advance(long lambdaNs, long seq) => host.Feed(new EngineInput.Advance(lambdaNs, seq));
         public void Progress(string source, long untilNs, long seq) => host.Feed(new EngineInput.Progress(source, untilNs, seq));
@@ -475,18 +498,32 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     {
         var replay = new Replay(this, Space, Adapters, options, Gate);
         lock (Gate) capture = replay;
-        var result = replay.Run(dir);
+        return replay.Run(dir);
+    }
+
+    internal void CaptureBoundary(bool open)
+    {
+        if (journal is null) return;
         lock (Gate)
-            if (journal is not null)
+        {
+            if (open) RequireCompleteCapture();
+            else
                 foreach (var adapter in Adapters.OfType<RecordAdapter>())
                     foreach (var records in adapter.Snapshot()) Append(new Entry.AdapterState(records));
-        return result;
+            Accept(new Entry.Capture(open));
+        }
+    }
+
+    void RequireCompleteCapture()
+    {
+        if (incompleteCapture)
+            throw new HostError("IncompleteCapture", "Capture interrupted. Replay the original input into a new store before accepting more records.", 409);
     }
 
     // ---- live input ----
 
     /// <summary>Starts the live input of this space: envelopes handed to `LiveEnvelope` go through the adapters of the host. A host restored from a journal that has a live input has it already.</summary>
-    public void StartLive(ReplayOptions o) { lock (Gate) { if (live is null) Accept(new Entry.LiveStart(o)); } }
+    public void StartLive(ReplayOptions o) { lock (Gate) { RequireCompleteCapture(); if (live is null) Accept(new Entry.LiveStart(o)); } }
 
     public bool LiveStarted => live is not null;
 
@@ -519,20 +556,20 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     {
         lock (Gate)
         {
+            RequireCompleteCapture();
             if (live is null) throw new InvalidOperationException("the live input has not been started");
             using var env = CaptureReader.Parse(text, "live:" + source, 0);
-            if (env is null || (env.Key is { } key && liveKeys.Contains(key) && !(Adapters.FirstOrDefault(x => x.Handles(env.Source)) is IRedelivery again && again.Counts(env))))
+            if (env is null || (!env.MultiRecord && env.Delivery is { } key && liveKeys.Contains(key) && !(Adapters.FirstOrDefault(x => x.Handles(env.Source)) is IRedelivery again && again.Counts(env))))
             {
                 Accept(new Entry.Skipped(source, position));
                 return env is null ? LiveResult.Rejected : LiveResult.Duplicate;
             }
             // the recording is written after the journal and before the engine: it never has an envelope the journal lacks, and a journaled one it lacks is added at the next start
-            var rejected = live!.Stats.Rejected;
             parsedLive = env;
             try { Accept(new Entry.Envelope(source, text, position), () => { LiveStep?.Invoke("journaled"); record?.Invoke(text); LiveStep?.Invoke("recorded"); }); }
             finally { parsedLive = null; }
             LiveStep?.Invoke("processed");
-            return live.Stats.Rejected > rejected ? LiveResult.Rejected : LiveResult.Consumed;
+            return live.RejectedCurrent ? LiveResult.Rejected : live.Repeated ? LiveResult.Duplicate : LiveResult.Consumed;
         }
     }
 
@@ -543,9 +580,13 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     {
         using var own = parsedLive is null ? CaptureReader.Journaled(text, "live:" + source) : null;
         var env = parsedLive ?? own!;
-        if (env.Key is { } key && liveKeys.Add(key)) { liveKeyOrder.Enqueue(key); if (liveKeyOrder.Count > LiveKeyWindow) liveKeys.Remove(liveKeyOrder.Dequeue()); }
         sourcePositions[source] = position;
         live!.Process(env, pace: false);
+        if (!live.RejectedCurrent && !live.Repeated && !env.MultiRecord && env.Delivery is { } key && liveKeys.Add(key))
+        {
+            liveKeyOrder.Enqueue(key);
+            if (liveKeyOrder.Count > LiveKeyWindow) liveKeys.Remove(liveKeyOrder.Dequeue());
+        }
     }
 
     // ---- seals ----
@@ -563,16 +604,16 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         public List<DurableGraphKeyMapping> DurableKeys = [];
         public List<(long Cut, long Inputs, long Catalog, string Text)> Evidence = null!;
         public long Fed, CutNumber;
-        public long Seq, LambdaSeen, InputRows; public int Generation, ActiveGeneration; public bool Done;
+        public long Seq, LambdaSeen, InputRows; public int Generation, ActiveGeneration; public bool Done, IncompleteCapture;
         public IReadOnlyList<ISourceAdapter> Adapters = null!; public Replay? Live; public Dictionary<string, string> SourcePositions = null!; public Queue<string> LiveKeyOrder = null!; public HashSet<string> LiveKeys = null!;
     }
 
-    HostState StateRootOf() => new() { Evidence = evidence, Fed = fed, CutNumber = cutNumber, Engine = Engine.StateRootOf(), Served = served, Ring = ring, CatalogHistory = catalogHistory, Documents = documents, Sources = sources, Bindings = bindings, DurableKeys = durableKeys?.Snapshot() ?? [], Seq = Seq, LambdaSeen = lambdaSeen, InputRows = inputRows, Generation = generation, ActiveGeneration = activeGeneration, Done = Done, Adapters = Adapters, Live = live, SourcePositions = sourcePositions, LiveKeyOrder = liveKeyOrder, LiveKeys = liveKeys };
+    HostState StateRootOf() => new() { IncompleteCapture = incompleteCapture, Evidence = evidence, Fed = fed, CutNumber = cutNumber, Engine = Engine.StateRootOf(), Served = served, Ring = ring, CatalogHistory = catalogHistory, Documents = documents, Sources = sources, Bindings = bindings, DurableKeys = durableKeys?.Snapshot() ?? [], Seq = Seq, LambdaSeen = lambdaSeen, InputRows = inputRows, Generation = generation, ActiveGeneration = activeGeneration, Done = Done, Adapters = Adapters, Live = live, SourcePositions = sourcePositions, LiveKeyOrder = liveKeyOrder, LiveKeys = liveKeys };
 
     static string BuildId => typeof(SpaceHost).Assembly.ManifestModule.ModuleVersionId.ToString();
 
     /// <summary>The format of a seal's content. 2: windows of `mean` and `last` carry their pair, and sinks keep the support of windows written under more than one own id (Law 7.5 item 3). 3: the sink table. 4: tables with one index on the whole key. 5: the text table has free slots. 6: a Series keeps the windows of the elements with a row only, in a sorted list. 7: a join keeps a key part that is a column once, with 4-byte codes. 8: a group stores integers and codes as themselves, and text and decimal keys as 4-byte codes. 9: a served revision keeps its commit time. 10: a Series keeps no windows (it reads them from the store), and the store keeps a series as its starts and values, without input ids. 11: a sink keeps the kinds of its elements and the touched ones as bitmaps. 12: lineage rows keep handles in 4 bytes, -1 for absent, with no absent bits. 13: a sink keeps the endpoints of a relationship only where its graph does not hold it. 14: a sink keeps an element whose one row is a create its graph holds as its sink and weight. 15: the joins of a graph keep an input they share as one table, with one table of decimal codes. 16: a traverse stores a column of codes in 4 bytes, -1 when absent. 17: a column grows in segments of 4,096 entries. 18: a column of 8 bytes and the weight of a row take 4 bytes per entry until a value needs 8. 19: the rows of an `arg_max` or `arg_min` are reached through their key, and a table with no key columns has no index. 20: a key row keeps no emitted flag and no count accumulator. 21: a row for an element of `ones` that leaves its graph unchanged goes to its weight, and the sink keeps the graph the last flush wrote to check it. 22: a series keeps a window start in 4 bytes and a value in 8 until one needs more. 23: a Series keeps the oldest window start it wrote. 24: a join on the start rows of a traverse below it runs before the walk, as `<join>.starts`. 25: a threshold keeps the windows of a key in a sorted list. 26: it retains the window that established the emitted state. 27: silence and resumption evidence derive from the ordered supported windows. 28: the adapter and row type of each source name, per activation, and seals distinguish the last consumed activation generation from the active engine's. 29: durable graph-key mappings are restored before the engine is built. A seal of another format is refused with both versions named, and the journal is replayed.</summary>
-    public const int SealFormat = 30;
+    public const int SealFormat = 31;
 
     static string PrefixDigest(IJournalStore store, long position)
     {
@@ -662,6 +703,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             }
             host.Engine.AdoptState(root.Engine);
             host.Engine.ConfigurationRevision = host.CatalogRevision;
+            host.incompleteCapture = root.IncompleteCapture;
             host.fed = root.Fed; host.cutNumber = root.CutNumber;
             host.Seq = root.Seq; host.lambdaSeen = root.LambdaSeen; host.inputRows = root.InputRows; host.generation = root.Generation; host.activeGeneration = root.ActiveGeneration;
             if (host.Engine.StateDigest() != m["digest"]!.GetValue<string>()) { rejected = "the restored state digest differs from the sealed one"; host.Dispose(); return null; }
@@ -754,6 +796,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     // ---- engine input ----
     public Layout RowLayout(string source) => Engine.RowLayout(source);
 
+    public void IngestGroup(EngineInput.Group group) => Accept(new Entry.Group(group));
     public void Ingest(string source, Batch rows, long seq) => Accept(new Entry.Rows(source, seq, rows));
     public void Advance(long lambdaNs, long seq) => Accept(new Entry.Advance(lambdaNs, seq));
     public bool WantsProgress => Engine.WantsProgress;
@@ -1136,16 +1179,19 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                 }
                 return batchesAtCut;
             }
+            var reasons = partial.Select(x => x.Value.Reason).Distinct().Order(StringComparer.Ordinal).ToList();
+            var windows = partial.ToDictionary(x => x.Key, x => x.Value.Reason);
             var series = dump.GroupBy(x => (x.Element, x.Prop)).OrderBy(x => interner.Get(x.Key.Element), StringComparer.Ordinal).ThenBy(x => interner.Get(x.Key.Prop), StringComparer.Ordinal).Select(x =>
             {
                 var pid = interner.Get(x.Key.Prop); var period = view.Props.TryGetValue(pid, out var pi) ? pi.Period : 60_000_000_000;
                 var pts = x.OrderBy(y => y.Ws).ToList();
-                var part = partial.FirstOrDefault().Value;
                 return (JsonNode)new JsonObject
                 {
                     ["element"] = interner.Get(x.Key.Element), ["target"] = interner.Get(x.Key.Element).StartsWith("r:", StringComparison.Ordinal) ? "edge" : "node", ["property"] = export.PropNameOf(pid),
-                    ["periodSeconds"] = period / 1_000_000_000, ["completeness"] = part.Reason is null ? "Complete" : $"Partial({part.Reason})",
-                    ["points"] = new JsonArray([.. pts.Select(y => (JsonNode)new JsonObject { ["windowStart"] = Norm.Instant(y.Ws), ["value"] = (double)y.Value, ["valueText"] = Norm.Decimal(y.Value) })]),
+                    ["periodSeconds"] = period / 1_000_000_000, ["coverageScope"] = "graphInterval",
+                    ["completeness"] = reasons.Count == 0 ? "Complete" : $"Partial({string.Join(",", reasons)})",
+                    ["points"] = new JsonArray([.. pts.Select(y => (JsonNode)new JsonObject { ["windowStart"] = Norm.Instant(y.Ws),
+                        ["completeness"] = windows.TryGetValue(y.Ws, out var reason) ? $"Partial({reason})" : "Complete", ["value"] = (double)y.Value, ["valueText"] = Norm.Decimal(y.Value) })]),
                 };
             });
             return new JsonObject
@@ -1186,6 +1232,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                 .OrderBy(x => x.Key).Select(x => (JsonNode)new JsonObject { ["graph"] = g.Name,
                     ["windowStart"] = Norm.Instant(x.Key), ["count"] = Rev(x.Value.Count), ["reason"] = x.Value.Reason }))]),
         };
+        if (input is EngineInput.Group group) cut["sources"] = new JsonArray([.. group.Members.Select(m => (JsonNode)m.Source)]);
         if (input is EngineInput.Receipt receipt)
         {
             var record = JsonNode.Parse(receipt.Body)!;
@@ -1215,7 +1262,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     {
         lock (Gate) return new JsonObject
         {
-            ["run"] = Instance, ["complete"] = evidence.Count == cutNumber,
+            ["run"] = Instance, ["complete"] = !incompleteCapture && evidence.Count == cutNumber, ["incompleteCapture"] = incompleteCapture,
             ["cuts"] = new JsonArray([.. evidence.Select(x => JsonNode.Parse(x.Text))]),
         };
     }

@@ -10,7 +10,7 @@ const lessons={
     ["How the graphs are connected","https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.space.sattle"],["Where the branches come from",structureFile],
     ["Database and cache rules","https://github.com/abossard/sattle/blob/fcf7725/engine/tests/Sattle.Tests/fixtures/estate/authoring/rules.ndjson"],["How the health query rolls up severity",healthFile],
     ["How the runtime updates reachable components","engine/src/Sattle.Runtime/Engine.cs#L208"],
-    ["Recorded workload patches","canvas/public/demo/estate/workload.patches.ndjson"]]],
+    ["Recorded workload patches","https://github.com/abossard/sattle/blob/fcf7725/canvas/public/demo/estate/workload.patches.ndjson"]]],
   discovery:["System Changes","Redis already appears under web in the shop’s health model. When the API starts using the same cache, Sattle adds Redis under the API too. Follow the new branch back to the call that put it there.",exploreDiscovery,[
     ["How the structure query matches traffic",structureFile],["How the health query uses the result",healthFile],
     ["Replay the extra Hubble flow","docs/learn/build_graph_cases.py"],["Evidence from the controlled replay","docs/learn/foundry/replay-cases.js"]]],

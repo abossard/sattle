@@ -232,9 +232,9 @@ test('the GKQL drawing and replay follow the authored query and captured inputs'
 
 test('the Health Tree preserves the recorded Affects branches and the source of the alarm', () => {
   const lesson = file => readFileSync(join(__dirname, '../foundry', file), 'utf8');
-  const repo = file => readFileSync(join(__dirname, '../../..', file), 'utf8');
+  const recorded = file => execFileSync('git', ['show', 'fcf7725:' + file], {cwd: join(__dirname, '../../..'), encoding: 'utf8'});
   const {tree, frames, readings, alarmTimes} = JSON.parse(vm.runInNewContext(lesson('replay-cases.js') + '\nJSON.stringify(ShopReplayCases.rollup)'));
-  const {extent} = JSON.parse(repo('canvas/public/demo/estate/workloadStructure.final.snapshot.json'));
+  const {extent} = JSON.parse(recorded('canvas/public/demo/estate/workloadStructure.final.snapshot.json'));
   const keys = new Map(extent.entities.map(entity => {
     const properties = Object.fromEntries(entity.properties.map(p => [p.property.value.split('.').at(-1), p.value.value]));
     return [entity.id.value, properties.kind + ':' + properties.name];
@@ -264,7 +264,7 @@ test('the Health Tree preserves the recorded Affects branches and the source of 
     assert.equal(Object.hasOwn(frame.treeOwn,'service:web'), false);
     for (const key of branch) assert.equal(frame.treeStates[key], alarm && affected.has(key) ? 'Unhealthy' : 'Healthy');
   }
-  const query = execFileSync('git', ['show', 'fcf7725:engine/definitions/acme.workload.workloadHealth.kql'], {cwd: join(__dirname, '../../..'), encoding: 'utf8'});      // the query the replay was recorded with, before gkql
+  const query = recorded('engine/definitions/acme.workload.workloadHealth.kql');
   const clauses = [...lesson('guide.js').matchAll(/<dd><code>(.*?)<\/code>/g)].map(match => match[1].replaceAll('&gt;', '>'));
   assert.equal(clauses.length, 3);
   for (const clause of clauses) assert.ok(query.includes(clause), clause);

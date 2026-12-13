@@ -1,10 +1,13 @@
+import { setTimeout as wait } from 'node:timers/promises';
+import { poll } from '../monitor/query.mjs';
 import { createRequire } from 'node:module';
 import { envelope, hubEnvelope } from '../../capture/lib/envelope.mjs';
 import { startChild, supervise } from '../../capture/lib/supervise.mjs';
 import { watchKind, watchPaths } from '../../capture/lib/watch.mjs';
 
-const { KUBECONFIG, TARGET_CLUSTER: cluster, RELAY_ADDRESS, RELAY_TLS_NAME, METRICS_NAMESPACE } = process.env;
-if (!cluster || !KUBECONFIG) throw new Error('Missing cluster identity or read configuration.');
+const { KUBECONFIG, TARGET_CLUSTER: cluster, RELAY_ADDRESS, RELAY_TLS_NAME, METRICS_NAMESPACE, MONITOR_WORKSPACE } = process.env;
+if (!!cluster !== !!KUBECONFIG || !cluster && !MONITOR_WORKSPACE) throw new Error('Missing reader configuration.');
+const shutdown = new AbortController();
 const children = new Set();
 let stopped = false;
 let seq = 0;
@@ -22,6 +25,7 @@ const marker = ({ event, path, reason, count, resourceVersion }) =>
   emit('sattle-forwarder', { event, path, reason, count, resourceVersion });
 const stop = () => {
   stopped = true;
+  shutdown.abort();
   for (const child of children) child.kill();
   void subscription?.close();
 };
@@ -30,8 +34,8 @@ process.once('SIGINT', stop);
 process.stdout.once('error', stop);
 marker({ event: 'start' });
 
-const loops = [...watchPaths].filter(([, kind]) => kind !== 'EventList').map(([path]) =>
-  watchKind({ path, kubeconfig: KUBECONFIG, emit, marker, isStopping, register }));
+const loops = !cluster ? [] : [...watchPaths].filter(([, kind]) => kind !== 'EventList').map(([path]) =>
+  watchKind({ path, ...(path === '/api/v1/pods' ? { watchSeconds: 15, refresh: true } : {}), kubeconfig: KUBECONFIG, emit, marker, isStopping, register }));
 if (RELAY_ADDRESS) {
   loops.push(supervise({
     name: 'hubble', isStopping, register,
@@ -45,6 +49,20 @@ if (RELAY_ADDRESS) {
     } }),
     onExit: () => marker({ event: 'hubble-reconnect' }),
   }));
+}
+if (MONITOR_WORKSPACE) {
+  const load = createRequire(new URL('../../capture/package.json', import.meta.url));
+  const { WorkloadIdentityCredential } = load('@azure/identity');
+  const credentials = new WorkloadIdentityCredential();
+  loops.push((async () => {
+    let end = Date.now();
+    while (!stopped) {
+      const start = end - 300000;
+      end = Date.now();
+      await poll({ workspace: MONITOR_WORKSPACE, credentials, emit, start, end, signal: shutdown.signal });
+      await wait(60000, undefined, { signal: shutdown.signal }).catch(error => { if (!stopped) throw error; });
+    }
+  })());
 }
 if (METRICS_NAMESPACE) {
   const load = createRequire(new URL('../../capture/package.json', import.meta.url));

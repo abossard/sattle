@@ -2,13 +2,13 @@
 
 ## Implementation
 
-[2] Branch `research/charter-implementation` in `.work/research/charter-implementation`. GitHub main and the protected checkout are at `28833115d5eb27fa849842e956d37daa88b34127`. The last reviewed candidate is `ddd749071229c81aba3dd7f17bc5ee6f7c411639`. Use `git log -1 --format=%H -- STATUS.md` for the exact revision of this checkpoint.
+[2] Branch `research/charter-implementation` in `.work/research/charter-implementation`. GitHub main and the protected checkout are at `28833115d5eb27fa849842e956d37daa88b34127`. The last reviewed candidate is `c278dd198caab3b3025c04f9c9237c11a504bb40`. Use `git log -1 --format=%H -- STATUS.md` for the exact revision of this checkpoint.
 
-[2] [One checklist](PLAN.md#implementation-checklist) · [Results](EVIDENCE.md#second-integration) · [Second review](research/release/reviews/ddd74907.md) · [Open controls](research/release/reviews/verification-ddd74907.md#further-controls). Recheck every correction on a full clean GitHub clone. Open work includes mixed and invalid receipts, arithmetic limits, patch composition, the full accessibility check, independent scoring, live proof and human use.
+[2] [One checklist](PLAN.md#implementation-checklist) · [Third integration](EVIDENCE.md#third-integration) · [Full review](research/release/reviews/c278dd19.md) · [13 dispositions](research/release/reviews/verification-c278dd19.md). Corrections need the full clean review and GitHub checks. Remaining questions include the temporal game, broad rollback, performance, browser focus outside the page, GQL packaging, field evidence and newcomer sessions.
 
-[4] Calibration and one matched pilot only. Do not publish. No Azure resources created or changed by this work. No live faults or paid operations. Check private scope, cost and live conditions before any deployment. The full field study has no approval.
+[4] Calibration and one matched pilot only. No Azure resources created or changed by this work. No live faults, charges or publication. Confirm actual time, data handling, isolation, faults and removal before live operations. Check private capacity and spend evidence. The full study and site publication have no approval.
 
-[3] From the implementation tree, run `git status --short --branch && git rev-parse HEAD && git ls-remote origin refs/heads/main refs/heads/research/charter-implementation`. Inspect the corresponding output in `../../reviews/` and `../../accept/` before repeating a check. Run the [release tests](research/release/README.md) on the exact commit. Keep historical defect tests separate.
+[3] Run `git status --short --branch && git rev-parse HEAD && git ls-remote origin refs/heads/main refs/heads/research/charter-implementation` from the implementation tree. Inspect the corresponding logs in `../../reviews/` and `../../accept/` before a retry. Use the [release commands](research/release/README.md). Keep historical fault tests separate. Do not rerun a deployment.
 
 ## Previous checkpoint
 

@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { prepare, verify } from './plan.mjs';
+import { preflight } from './preflight.mjs';
 
 const policy = {
   run: 'test0001', targetGroup: 'target', observerGroup: 'observer', region: 'regionone',
@@ -181,4 +182,121 @@ test('offline parameters match the compiled scope, disabled defaults, private en
   assert.match(flow.resources[0].properties.targetResourceId, /Microsoft.Network\/virtualNetworks/);
   assert.match(flow.resources[0].properties.storageId, /Microsoft.Storage\/storageAccounts/);
   assert.equal(flow.resources[0].properties.retentionPolicy.days, "[parameters('flowDays')]");
+});
+
+test('quota, a listed size, reserved capacity and allocation are separate observations', t => {
+  const request = { run: policy.run, scope: 'scope-private', dailyLimitMicros: 82000,
+    campaign: true, start: 60, stop: 420, setupMinutes: 15, executionMinutes: 280, teardownMinutes: 15, options: [] };
+  const evidence = [];
+  for (const region of ['option-a', 'option-b', 'option-c']) {
+    const bindings = [{ principal: 'setup', role: 'install', scope: policy.observerGroup }];
+    const option = { region, zone: 'zone', policy: { ...policy, region }, expectedBindings: bindings,
+      sizes: [{ sku: 'small', count: 2 }, { sku: 'tiny', count: 1 }] };
+    request.options.push(option);
+    const inventory = structuredClone(before);
+    inventory.watcher.region = region;
+    inventory.deployments = [{ group: 'target', name: 'workload', run: policy.run, digest: 'prior' }];
+    for (const r of inventory.resources) {
+      r.run = policy.run;
+      r.digest = 'previous';
+      if (r.region) r.region = region;
+    }
+    const candidate = { region, zone: 'zone', scope: request.scope, sku: 'small', count: 2,
+      state: 'Succeeded', run: request.run, receipt: 'receipt-private', until: 430 };
+    evidence.push({ region, zone: 'zone', scope: request.scope, complete: true, asOf: 1, until: 125,
+      inventory, isolation: { complete: true, scope: request.scope, run: request.run, evaluatorGroup: 'independent',
+        evaluatorPrincipal: 'observer-test', workloadPrincipal: 'sample-test', bindings: structuredClone(bindings) },
+      skus: [
+        { sku: 'small', advertised: true, family: 'family', restrictions: [], cores: 2, hourlyMicros: 3000 },
+        { sku: 'tiny', advertised: true, family: 'family', restrictions: [], cores: 1, hourlyMicros: 1000 },
+      ],
+      quota: { regionalCores: { used: 7, limit: 12 }, machines: { used: 1, limit: 4 },
+        families: { family: { used: 3, limit: 8 } } },
+      reservations: [{ ...candidate, kind: 'discount' }],
+      allocations: [],
+      costs: { currency: 'USD', committedPeakMicros: 4000, source: 'private-rates', asOf: 1, until: 60000,
+        fixed: { setup: 300, teardown: 700 },
+        hourly: { network: 100, observer: 200, measurement: 300, reservation: 400, other: 500 },
+        daily: { ingestion: 1000, queries: 2000, export: 3000, egress: 4000, flowLogs: 5000, other: 6000 },
+        retained: { logRetention: 2000, storage: 3000 } },
+    });
+  }
+
+  const [first, second, third] = evidence;
+  second.quota.families.family.used++;
+  second.reservations[0].kind = 'capacity';
+  third.skus[0].restrictions.push('restricted');
+  third.allocations = [{ ...third.reservations[0], kind: 'allocation', state: 'Failed' }];
+  const results = preflight(request, evidence, 5);
+  assert.equal(results.length, 3);
+  assert.deepEqual(results[0].resources[0], { listed: true, reserved: false, allocated: false, failed: false });
+  assert.equal(results[0].status, 'checked');
+  assert.deepEqual(results[0].cost, { peakMicros: 82000, totalMicros: 228000, problem: null });
+  assert.equal(results[1].resources[0].reserved, true);
+  assert.equal(results[1].resources[0].allocated, false);
+  assert.deepEqual(results[1].limits, ['quota']);
+  assert.equal(results[2].resources[0].failed, true);
+  assert.deepEqual(results[2].limits, ['sku', 'allocation-failed']);
+  assert.doesNotMatch(JSON.stringify(results), /option-[abc]|scope-private|receipt-private|private-rates/);
+  const snapshot = structuredClone(first);
+  snapshot.allocations.push({ ...snapshot.reservations[0], kind: 'allocation' });
+  assert.equal(preflight(request, [snapshot], 5)[0].resources[0].allocated, true);
+  snapshot.allocations[0].region = 'other';
+  assert.equal(preflight(request, [snapshot], 5)[0].resources[0].allocated, false);
+
+  for (const field of ['start', 'stop', 'setupMinutes', 'executionMinutes', 'teardownMinutes', 'dailyLimitMicros']) {
+    const missing = preflight({ ...request, [field]: undefined }, evidence, 5)[0];
+    assert.equal(missing.status, 'unverified');
+    assert.deepEqual(missing.warnings, [field === 'dailyLimitMicros' ? 'daily-limit' : 'time-limit']);
+    assert.deepEqual(missing.limits, []);
+    assert.equal(missing.cost.peakMicros, undefined);
+  }
+  for (const [change, limit] of [
+    [{ stop: 120 }, 'time-window'], [{ dailyLimitMicros: 81999 }, 'over-limit'], [{ executionMinutes: 279 }, 'time-window'],
+  ]) assert.ok(preflight({ ...request, ...change }, evidence, 5)[0].limits.includes(limit));
+  const long = preflight({ ...request, stop: 2940 }, evidence, 5)[0];
+  assert.deepEqual(long.cost, { peakMicros: 235000, totalMicros: 611000, problem: 'over-limit' });
+
+  for (const alter of [
+    r => r.scope = 'other',
+    r => r.until = 50,
+    r => r.quota.machines.limit--,
+    r => r.quota.regionalCores.limit--,
+    r => delete r.costs.daily.ingestion,
+    r => delete r.costs.fixed.teardown,
+    r => r.costs.retained.storage = -1,
+    r => r.costs.until = 440,
+    r => r.isolation.bindings.push({ principal: 'setup', role: 'other', scope: 'target' }),
+    r => r.isolation.bindings[0].inherited = true,
+    r => r.isolation.evaluatorGroup = 'observer',
+    r => r.isolation.evaluatorPrincipal = 'setup',
+    r => r.inventory.resources[0].run = 'different',
+    r => r.inventory.deployments[0].name = 'sattle-test0001-diagnostic-0',
+    r => r.inventory.deployments[0].group = 'observer',
+    r => delete r.inventory.deployments,
+  ]) {
+    const altered = structuredClone(first);
+    alter(altered);
+    assert.notEqual(preflight(request, [altered], 5)[0].status, 'checked', String(alter));
+  }
+  mkdirSync(join(import.meta.dirname, '.work'), { recursive: true });
+  const folder = mkdtempSync(join(import.meta.dirname, '.work', 'capacity-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const now = Math.floor(Date.now()/60000);
+  const incomplete = { ...request, start: now+15, stop: undefined };
+  const files = [incomplete, [{ ...first, asOf: now, until: now+60 }]].map((value, i) => {
+    const path = join(folder, i + '.json');
+    writeFileSync(path, JSON.stringify(value));
+    return path;
+  });
+  const cli = spawnSync(process.execPath, ['preflight.mjs', ...files], { cwd: import.meta.dirname, encoding: 'utf8' });
+  assert.equal(cli.status, 0);
+  assert.doesNotMatch(cli.stdout + cli.stderr, /option-[abc]|scope-private|receipt-private|private-rates/);
+  const [warning] = JSON.parse(cli.stdout);
+  assert.equal(warning.status, 'unverified');
+  assert.deepEqual(warning.limits, []);
+  assert.deepEqual(warning.warnings, ['time-limit']);
+  const drift = structuredClone(first.inventory);
+  drift.deployments[0].digest = 'changed';
+  assert.throws(() => verify('target', first.inventory, request.options[0].policy, drift, 'restored'));
 });

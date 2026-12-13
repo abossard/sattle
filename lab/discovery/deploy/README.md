@@ -22,13 +22,16 @@ node --test lab/discovery/deploy/*.test.mjs
 ```
 
 [2] The [configuration tests](deploy.test.mjs) compile both Bicep files with `--no-restore`.
-They render the target permissions and four observer configurations locally.
+They render the target permissions and six observer configurations locally.
 They reject missing image digests, a different namespace and a network range in an endpoint field.
 The [browser test](live.test.mjs) uses the [converter](../convert.mjs) and the [forwarder](../../capture/eh-forward.mjs) separately.
 The forwarder uses `--discovery --stdin` only. The observer image uses the converter.
 The test supplies synthetic records, uses a local file for delivery and examines the edge and its sources in Chrome.
 It checks that a withdrawal removes the edge and that both HTTP interfaces reject writes.
-The screenshot is in `.work/inspection.png` in this directory.
+[1] A separate assisted run shows the Application Insights client and server records.
+The client failed after 125.75 ms. The server reported success after 40.5 ms.
+The operation disappears when two different server records match the same client.
+See `.work/inspection.png` and `.work/application-insights.png` in this directory.
 
 ## Configuration and isolation
 
@@ -37,15 +40,30 @@ Use `sattle-` followed by this ID as the release name and as the name of a new, 
 Use separate clusters for the target and the observer. Keep the evaluator on a separate system.
 The [values](chart/values.yaml) have no workload names, image digests or credentials.
 
+* For [Azure Monitor](../monitor/README.md) alone, set `monitor.enabled` to true and leave `apiAddress` empty.
+  Use the workspace ID, the private query endpoint address and the approved reader identity.
+  Supply the tenant and client IDs and the address for the identity service.
+  Verify access to the workspace and the federation for the collector service account.
+  The [reader](../monitor/query.mjs) uses the [Log Analytics endpoint](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/access-api).
+  It reads three platform tables each minute with five minutes of overlap.
+  A late change outside the overlap can be missing. Coverage remains unknown.
+  This configuration requires no Kubernetes credentials from the target.
+  Keep the separate Event Hubs metric input disabled.
 * Use `plane=target` only to prepare the [read permissions](chart/templates/target.yaml).
   The approved group ID in `readerGroup` gets only list and watch access for the specified Kubernetes types.
   The definition adds no application, diagnostic setting, environment variable or workload change.
 * Use `plane=observer` for the [collector, engine and Canvas](chart/templates/observer.yaml).
-  Approve the target API address, the private storage classes and both capacities.
-  Supply the read configuration as key `config` in the observer Secret `target-reader`.
+  Approve the private storage classes and both capacities. For Kubernetes input, approve the target API address.
+  For that input, supply the read configuration as key `config` in the observer Secret `target-reader`.
   Check its server, certificate authority, identity, permissions and expiry.
   Do not use a personal configuration or an executable credential extension.
-* The [collector](observe.mjs) reads the target cluster through its private API.
+* For each new run, use a private, immutable Secret in the observer namespace.
+  Use the release name followed by `-aliases` for its name.
+  The `key` entry must contain 32 random bytes. Keep the same Secret for all restarts of that run.
+  Do not put its contents in Git, Helm values, arguments, environment variables, logs or engine storage.
+  Only the collector mounts the file. The converter reads file descriptor 3 with `--observer`.
+  It uses the release name and key to keep the same opaque IDs during a run.
+* The [collector](observe.mjs) reads the selected workspace or the approved target API, or both.
   The converter gets native observations through a pipe. Only converted records go to the shared volume.
   The engine has read access to that volume. It has its own volume for SQLite and replay.
   The engine and Canvas have no collector credentials or permitted network destinations.
@@ -86,7 +104,7 @@ do
     brainstorm/contracts/schemas canvas/src canvas/scripts/local-evidence.mjs \
     canvas/package.json canvas/package-lock.json canvas/index.html canvas/vite.config.ts \
     canvas/tsconfig.json canvas/connections.json lab/capture/lib lab/capture/package.json \
-    lab/capture/package-lock.json lab/discovery |
+    lab/capture/package-lock.json lab/fixtures/scrub/opaque.mjs lab/discovery |
     docker buildx build --platform linux/amd64 --load --target "$target" \
       --file lab/discovery/deploy/Dockerfile --tag "$image" -
   docker image inspect "$image" --format '{{.Os}}/{{.Architecture}} {{.Id}}'
@@ -127,7 +145,8 @@ Stop if other settings changed. Remove only the approved setting. Require `resto
 The program checks files only. It cannot certify the source inventory or prevent a concurrent change.
 
 [3] After collection stops, preserve the approved evidence. Remove the target role binding and role for this run.
-Remove the observer release and the two private Secrets. The chart keeps both storage claims.
+Remove the observer release and the private Secrets for this run, including the alias key.
+The chart keeps both storage claims.
 After the approved retention interval, verify removal of the claims and their storage.
 Verify removal of the observer namespace, identity, role assignment, private endpoint, DNS records and hub resources.
 Check the actual inventory and final charges against the original state. Do not remove shared infrastructure.
@@ -143,4 +162,11 @@ The registry connection failed. Verify the Linux build before use.
 Verify API access, image admission, credential renewal, actual isolation, network policy enforcement, available metric categories,
 private delivery, storage behavior, failure recovery, cost and removal in the approved environment.
 The single collector writes in delivery order. A partial last line prevents a restart until the file is checked.
-A new observer run needs new storage. No deployment result or human usability result follows from these tests.
+A new observer run needs new storage and a new key.
+
+[1] In the local restart test, two processes used the same run and key.
+Four subject IDs stayed the same. Each process had its own epoch.
+The second process reported `collectorRestart` with unknown loss count.
+After the new inventory, the old transport edge was absent.
+A different run gave different IDs. The default one-time conversion still uses a new key for each process.
+The test does not establish recovery of unobserved events or access control in a live cluster.
