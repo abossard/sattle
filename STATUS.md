@@ -1,6 +1,17 @@
 # Sattle handoff
 
-**Phase 3 research is complete. Stop for user review.** 13 December 2026 · [Checklist](PLAN.md#phase-3-checklist) · [Report](research/phase-3/README.md) · [Review](research/phase-3/audit.md)
+## Phase 4
+
+[Level 4] Work started on 13 December 2026. Use the [Phase 4 checklist](PLAN.md#phase-4-checklist) on `main`.
+
+[Level 4] The user selected [three Phase 4 requirements](DECISIONS.md#user-decisions-for-phase-4) for late changes, coverage and lineage.
+
+[Level 2] The [starting checks](EVIDENCE.md#phase-4) reproduced the Phase 3 results. Two test suites failed on the separate implementation branch.
+Check the group and rollup failures before accepting the engine changes.
+
+## Phase 3 results
+
+**Phase 3 research is complete.** 13 December 2026 · [Checklist](PLAN.md#phase-3-checklist) · [Report](research/phase-3/README.md) · [Review](research/phase-3/audit.md)
 
 The recorded Azure Monitor measurement has an arithmetic mean of **1,200,634 nanocores**.
 The test threshold of 1,200,000 gives `Unhealthy`. This state applies only to the measurement.
@@ -31,12 +42,9 @@ A late correction left the old state. A source link changed the inspector while 
 The tests reproduce the product limits. Complete inspection in Canvas remains unavailable.
 The product code, repository structure, GitHub archive and issues did not change. The tests used no live Azure service.
 
-**Next action.** Wait for user review of [late changes](research/phase-3/controls.md#results), [coverage](research/phase-3/README.md#loss-and-the-state-digest) and [lineage](research/phase-3/README.md#canvas).
-
 Keep the [previous changes](research/phase-0/baseline.md) separate. Do not change the archive or GitHub issues.
 Check `git log -1 --format=%H -- STATUS.md` against `git ls-remote origin refs/heads/main` before you continue.
 If a Git push stopped, check the history on GitHub before you repeat the Git push.
-Do not start Phase 4.
 
 ## Phase 2 review
 

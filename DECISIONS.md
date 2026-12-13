@@ -88,3 +88,17 @@ Use the loss information and the rule version with the graph for inspection.
 Two [controls at the same logical time](research/phase-3/audit.md#additional-expected-results) gave the same graph with different evidence of loss.
 The [browser test](research/phase-3/README.md#canvas) shows the limits of the current explanation.
 Keep the product unchanged for user review.
+
+## User decisions for Phase 4
+
+13 December 2026
+
+| Requirement from the user (Level 4) | Phase 3 test result |
+| --- | --- |
+| If a valid correction or withdrawal arrives late, show `Unknown` until Sattle can recalculate the result. | [Level 2] In the [late change test](research/phase-3/controls.md#results), the state stayed `Unhealthy` after both changes. |
+| If data are missing, keep the result when the available evidence still supports it. Show the gap on every affected graph. | [Level 2] The [host reported the gap](research/phase-3/README.md#loss-and-the-state-digest) only for the master graph. [Level 1] [Canvas showed the result](research/phase-3/evidence/screens/marked-signal.png) without a warning. |
+| When an operator selects an earlier revision, show the original reading and rule. If the source later withdrew the reading, show the withdrawal and its time. | [Level 1] After the withdrawal, [Canvas showed the earlier result](research/phase-3/README.md#canvas) without its source. |
+
+[Level 4] The user approved Phase 4, then Phase 5, then Phase 6. Use separate agents for the phases. Work only on `main`. Keep the [checklist](PLAN.md#phase-4-checklist) current. Commit and push at each checkpoint.
+
+[Level 3] Use the existing product changes from `bebdf19` where they support Phase 4. Keep the later phases separate. The [starting checks](EVIDENCE.md#phase-4) show why the engine needs further tests.

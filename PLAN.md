@@ -135,7 +135,22 @@ Each task needs the result of the previous task. Independent agents can examine 
 | [x] | [3.6](research/phase-3/audit.md#tests-from-github) Check the published result. | Repeat the acceptance tests in a clean checkout from GitHub. Check the links, scope, previous changes and remote commit. Update the handoff and stop for user review. |
 
 **Phase 3 review boundary.** The research checks passed. The [report](research/phase-3/README.md) identifies the product limits.
-Stop for user review. Do not start Phase 4.
+
+- [x] [Level 4] Record the [user decisions for Phase 4](DECISIONS.md#user-decisions-for-phase-4) on late changes, coverage and lineage.
+
+## Phase 4 checklist
+
+[Level 4] Work on `main`. Commit and push each verified change. Start Phase 5 after Phase 4. Start Phase 6 after Phase 5.
+
+| Done | Outcome | Prerequisite | Acceptance test |
+| --- | --- | --- | --- |
+| [x] | Confirm the [starting point](EVIDENCE.md#phase-4) | Phase 3 results and user review | Match GitHub, the protected changes, both result files and seven browser tests. |
+| [ ] | Correct the engine results | Existing engine changes and failing cases | Reproduce and correct the group and rollup failures. Compare the engine with the independent calculation. Check changes after restart. |
+| [ ] | Show the effect of late changes | [User decisions](DECISIONS.md#user-decisions-for-phase-4) and the recorded measurement | Show `Unknown` while a valid late change prevents a result. Verify the corrected result and the withdrawal. |
+| [ ] | Show gaps and previous results | Recorded loss and withdrawal | In Canvas, keep the supported result and show the gap on each affected graph. Select the earlier revision. Verify the reading, rule, withdrawal and time. |
+| [ ] | Check the playground | Verified engine and public data | Run the editor, preview, restore, tutorial, dashboard and game. Check recovery, keyboard access and accessibility. |
+| [ ] | Check release limits | Correct results on the same build | Measure memory, processor use and window close times with the [original workload and limits](research/phase-0/runtime.md#scale-evidence). Record failures and missing evidence. |
+| [ ] | Verify the release | Reviewed changes on GitHub | Repeat the release checks from clean files. Resolve independent review findings. Report unmet [release criteria](CHARTER.md#3-the-playground) before Phase 5. |
 
 ## Session prompts
 

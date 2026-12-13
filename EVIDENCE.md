@@ -2,6 +2,14 @@
 
 Start with the [findings and coverage](research/phase-0/README.md) and [independent review](research/phase-0/audit.md). All product observations refer to [5ea2db8](research/phase-0/baseline.md) unless a different revision is given. The linked reports contain inputs, commands, counterevidence and limitations. Keep subsequent results versioned and distinguish statements in a proof from conformance of a running implementation.
 
+## Phase 4
+
+[Level 2] On 13 December 2026, `git rev-parse HEAD` and `git ls-remote origin refs/heads/main` gave `28833115d5eb27fa849842e956d37daa88b34127`. The [previous changes](research/phase-0/baseline.md) had the same digest. The [Phase 3 replay](research/phase-3/README.md#reproduction) gave the same bytes as both result files in Git.
+
+[Level 1] The seven browser tests reproduced the [Canvas results](research/phase-3/README.md#canvas), including the missing gap and the missing source after withdrawal.
+
+[Level 2] At `bebdf19ae91110d6ca88691f907f35a0673af2b5`, the saved test logs in `.work/accept/bebdf19/` show two failures in `default.log` for group limits and one in `slow-differential.log` for a rollup of three levels. These logs apply to that revision only.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.
