@@ -134,7 +134,7 @@ public static class PlanCompiler
     }
 
     /// <summary>`held`: per graph port, the entity types the graph bound to it holds (`TypedProjection.EntityTypes` of the projection that produces it). `traced`: the graph's operators are traced, so its plan runs as written.</summary>
-    public static CompiledProjection Compile(TypedProjection tp, Catalog catalog, OpContext cx, IReadOnlyDictionary<string, IReadOnlySet<string>> held, bool traced, long retentionNs)
+    public static CompiledProjection Compile(TypedProjection tp, Catalog catalog, OpContext cx, IReadOnlyDictionary<string, IReadOnlySet<string>> held, bool traced, long retentionNs, IReadOnlyDictionary<string, TypedProjection>? producers = null)
     {
         if (!traced) tp = JoinsBelowTraverses(tp);
         var ops = new List<PhysOp>(); var byName = new Dictionary<string, PhysOp>();
@@ -180,7 +180,21 @@ public static class PlanCompiler
                     while (!source.IsPort)
                     {
                         var step = tp.Ops.First(o => o.Name == source.Name);
-                        if (step is TMatch { Nodes.Count: 1, Edges.Count: 0 } match) return names.Contains(match.Nodes[0].Var);
+                        if (step is TMatch { Nodes.Count: 1, Edges.Count: 0 } match)
+                        {
+                            var node = match.Nodes[0];
+                            if (names.Contains(node.Var)) return true;
+                            if (producers is null || !producers.TryGetValue(match.GraphPort, out var producer)) return false;
+                            var view = catalog.OntologyOf(producer.OutputModule);
+                            var writers = producer.Ops.OfType<TEmitEntity>().ToArray();
+                            var creators = writers.Where(e => !e.Update && view.IsSubtype(e.TypeId, node.TypeId)).ToArray();
+                            if (creators is not [var creator] || creator.EntityId is not TId { Comps: [var component] } ||
+                                component.Value is not TField { Type.Ty.Tag: Tag.Text } key) return false;
+                            return match.Reads.Any(read => names.Contains(read.Col) &&
+                                creator.Sets.Where(s => s.PropId == read.PropId).ToArray() is [{ Events: false, Value: var value }] && value == key &&
+                                !writers.Any(e => e.Update && e.Sets.Any(s => s.PropId == read.PropId)));
+                        }
+                        if (step is TFixpoint fixpoint) return fixpoint.Key != fixpoint.Value && names.Contains(fixpoint.Key);
                         if (step is TGroup { ClosesWindows: false } group) return group.Keys.All(k => names.Contains(k.Name));
                         if (step is TMap map)
                             names = map.Assigns.Where(a => names.Contains(a.Name)).Select(a => a.Value).OfType<TField>().Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
@@ -421,12 +435,13 @@ public sealed class Engine : IDisposable, IEngineInput
             for (var grew = true; grew;) { grew = false; foreach (var g in active.Where(g => need.Contains(g.Name))) foreach (var up in g.Bindings.Values) grew |= active.Any(x => x.Name == up) && need.Add(up); }
             active = [.. active.Where(g => need.Contains(g.Name))];
         }
+        TypedProjection ProjectionOf(TGraph g) => g.Instance ?? catalog.Projections[g.ProjectionId];
+        var linked = active.Any(g => ProjectionOf(g).Ops.Any(o => o is TLink));
         var remaining = active.OrderBy(g => g.Master ? 0 : 1).ToList(); var done = new HashSet<string>();     // the master first: the other graphs that ingest step after it
         while (remaining.Count > 0)
         {
             var next = remaining.First(g => g.Bindings.Where(kv => active.Any(x => x.Name == kv.Value)).All(kv => done.Contains(kv.Value)));
             remaining.Remove(next); done.Add(next.Name);
-            TypedProjection ProjectionOf(TGraph g) => g.Instance ?? catalog.Projections[g.ProjectionId];
             var tp = ProjectionOf(next);
             var key = new GraphKey(this.options.Tenant, next.Name);
             var outb = new OutputBuilder(Interner, catalog.OntologyOf(tp.OutputModule));
@@ -436,7 +451,10 @@ public sealed class Engine : IDisposable, IEngineInput
             foreach (var op in tp.Ops.Where(x => x is TFold or TGroup { ClosesWindows: true }))
                 if (tp.WindowsOf(op).Lateness is { } late && late > this.options.WindowRetentionNs)
                     throw new InvalidOperationException($"graph {next.Name}: {op.Name} keeps a window revisable for {Norm.DurationText(late)} after its end, and windows are retained for {Norm.DurationText(this.options.WindowRetentionNs)} (Def. 7.13)");
-            var gr = new GraphRuntime { Name = next.Name, Key = key, Plan = PlanCompiler.Compile(tp, catalog, cx, next.Bindings.Where(kv => active.Any(x => x.Name == kv.Value)).ToDictionary(kv => kv.Key, kv => ProjectionOf(active.First(x => x.Name == kv.Value)).EntityTypes), this.options.TraceGraphs?.Contains(next.Name) == true, this.options.WindowRetentionNs), IsMaster = next.Master, Ingests = tp.Purpose == "ingestion", Cx = cx, Out = outb, State = new Graph(Interner) };
+            var producers = next.Bindings.Where(kv => active.Any(x => x.Name == kv.Value)).ToDictionary(kv => kv.Key, kv => ProjectionOf(active.First(x => x.Name == kv.Value)));
+            var plan = PlanCompiler.Compile(tp, catalog, cx, producers.ToDictionary(kv => kv.Key, kv => kv.Value.EntityTypes),
+                this.options.TraceGraphs?.Contains(next.Name) == true, this.options.WindowRetentionNs, linked ? null : producers);
+            var gr = new GraphRuntime { Name = next.Name, Key = key, Plan = plan, IsMaster = next.Master, Ingests = tp.Purpose == "ingestion", Cx = cx, Out = outb, State = new Graph(Interner) };
             foreach (var (port, from) in next.Bindings) gr.PortSources[port] = from;
             graphs.Add(gr); byName[next.Name] = gr;
             gr.Head = store.Head(key).Head;

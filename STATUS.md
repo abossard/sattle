@@ -12,6 +12,8 @@
 
 [Level 2] The [default engine tests](EVIDENCE.md#engine-tests) passed with two skips. All four process restart checks passed with matching builds. The [public tutorial](EVIDENCE.md#public-tutorial) runs without a private capture.
 
+[Level 2] The [join checks](EVIDENCE.md#join-keys) passed. The earlier extended comparison stopped after a traversal case took more than 15 minutes. Repeat the complete comparison with the new plan.
+
 Complete the remaining engine, playground and scale checks. Check the logs in `.work/phase-4` and the active processes before repeating a test.
 The scale test uses `.work/phase-4/scale`. Check `start.log`, `admission.log` and `replay.log`. An incomplete log cannot establish a pass.
 

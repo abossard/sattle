@@ -96,6 +96,15 @@ The plan gave `EndpointDeferred` warnings for `CpuFromSignal`, `ReadinessFromPod
 [Level 2] With `python3 scripts/kiln-guide.py compare`, the [kiln](engine/examples/kiln/) gave `Hot` at 10:01 for two windows and 10:03 for four.
 Both settings gave `Ready` at 10:06 and `No reading` at 10:08.
 
+### Join keys
+
+[Level 2] A traversal with 20 inputs allocated about 551 megabytes with validation copies and 0.4 megabytes with the new plan.
+In a small Rattle example, the seven steps allocated 2,641 and 1.2 megabytes respectively. The two plans gave the same results after each step.
+These figures measure allocation during the test. The [memory check](#memory-check) measures live memory.
+
+[Level 2] The 51 selected checks passed. The engine kept the validation copy for a different key, two creators, an extension of the property and an identity link.
+The overflow controls still rejected the change before either graph changed. See `.work/phase-4/group/scope/` for `baseline.log`, `guard.log`, `counter.log`, `tests-final.log` and `overflow-final.log`.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.
