@@ -16,11 +16,11 @@ import { runtime } from "../src/state/runtime";
 import { dispatch } from "../src/state/store";
 import { openApp } from "./ui/helpers";
 
-const files = import.meta.glob("/public/demo/estate/*.{json,ndjson,md}", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-const fetcher = async (url: string) => { const t = files[`/public${new URL(url).pathname}`]; if (t === undefined) throw new Error(url); return t; };
+const files = import.meta.glob("/tests/fixtures/workload/*.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const fetcher = async (url: string) => { const t = files[`/tests/fixtures/workload/${new URL(url).pathname.split("/").at(-1)}`]; if (t === undefined) throw new Error(url); return t; };
 beforeAll(() => {
   globalThis.fetch = (async (input: RequestInfo | URL) => {
-    const text = files[`/public${new URL(String(input), "http://localhost/").pathname}`];
+    const text = files[`/tests/fixtures/workload/${new URL(String(input), "http://localhost/").pathname.split("/").at(-1)}`];
     return text === undefined ? new Response("", { status: 404 }) : new Response(text);
   }) as typeof fetch;
 });
@@ -155,5 +155,5 @@ describe("the tree of the demo workload, reached by scrubbing, shows what the tr
     first().blur();
     await user.click(within(rowsNamed()[1]).getByText("shown above"));
     await waitFor(() => expect(document.activeElement).toBe(first()));
-  }, 60000);
+  });
 });

@@ -185,7 +185,7 @@ export async function run(a: Action, dispatch: Dispatch, st?: State): Promise<vo
       const head = headGraph();
       return work(s, "commit", dispatch, async () => {
         if (!head) throw new Error("the catalog head is not loaded");
-        const done = await s.commit(st.editor.module, a.version, head, headRevision());
+        const done = await s.commit(st.editor.module, a.version, headRevision());
         if (g !== generation) return;
         // the session ends with the commit (the engine has no draft left to discard); the next draft opens and the commit is said there
         endSession();

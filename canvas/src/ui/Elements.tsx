@@ -1,6 +1,6 @@
 // The canvas alternative: the same graph as a Fluent DataGrid, synced with the selection in both directions.
 import { DataGrid, DataGridBody, DataGridCell, DataGridHeader, DataGridHeaderCell, DataGridRow, Field, SearchBox, Select, TableCellLayout, Text, createTableColumn, makeStyles, tokens, type TableColumnDefinition } from "@fluentui/react-components";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { entityMatchesSearch } from "../app/graph-view-model";
 import { ROLE_GLYPH, ROLE_WORD, colorValueOf, coloringLabel, resolveColoring } from "../app/color-by";
 import { emptyFilter } from "../state/types";
@@ -19,6 +19,7 @@ export function ElementsPanel({ graph }: { graph: string }) {
   const sel = useStore((x) => x.selection);
   const [kind, setKind] = useState<"entity" | "relationship">("entity");
   const [q, setQ] = useState("");
+  useEffect(() => { if (sel?.graph === graph) setKind(sel.kind); }, [sel, graph]);
   // a sorted list is sorted before it is cut: the first rows by that order, not by slot
   const [sort, setSort] = useState<{ column: keyof Row; dir: "ascending" | "descending" } | null>(null);
   const g = rev?.graph;
@@ -48,22 +49,22 @@ export function ElementsPanel({ graph }: { graph: string }) {
         if (!cut || out.length < LIMIT) out.push({ id: r.id, type: r.type, name: `${lab(r.source)} → ${lab(r.target)}`, detail: r.id, value: valueOf(r.props) });
       }
     }
-    // the selected row is always shown, so the list follows the canvas
-    if (sel && sel.graph === graph && sel.kind === kind && !out.some((r) => r.id === sel.id)) {
-      const e = kind === "entity" ? g.entity(sel.id) : g.rel(sel.id);
-      if (e) out.unshift({ id: e.id, type: e.type, name: kind === "entity" ? g.label(e) : `${lab((e as Rel).source)} → ${lab((e as Rel).target)}`, detail: e.id, value: valueOf(e.props) });
-    }
     if (sort) {
       const col = { type: "type", name: "name", value: "value" }[sort.column as "type" | "name" | "value"] as "type" | "name" | "value";
       const sign = sort.dir === "ascending" ? 1 : -1;
       out.sort((a, b) => sign * a[col].localeCompare(b[col]));
       out.length = Math.min(out.length, LIMIT);
     }
+    // the selected row is always shown, so the list follows the canvas
+    if (sel && sel.graph === graph && sel.kind === kind && !out.some((r) => r.id === sel.id)) {
+      const e = kind === "entity" ? g.entity(sel.id) : g.rel(sel.id);
+      if (e) out.unshift({ id: e.id, type: e.type, name: kind === "entity" ? g.label(e) : `${lab((e as Rel).source)} → ${lab((e as Rel).target)}`, detail: e.id, value: valueOf(e.props) });
+    }
     return { rows: out, total: n };
   }, [rev, q, kind, sel, graph, coloring, sort]);
   const valueLabel = coloring ? coloringLabel(coloring) : prop;
   const columns: TableColumnDefinition<Row>[] = useMemo(() => [
-    createTableColumn<Row>({ columnId: "type", compare: (a, b) => a.type.localeCompare(b.type), renderHeaderCell: () => "Type", renderCell: (r) => <TableCellLayout media={ws ? <TypeGlyph {...ws.styleOf(graph, r.type)} /> : undefined}>{r.type}</TableCellLayout> }),
+    createTableColumn<Row>({ columnId: "type", compare: (a, b) => a.type.localeCompare(b.type), renderHeaderCell: () => "Type", renderCell: (r) => <TableCellLayout style={{ overflowWrap: "anywhere" }} media={ws ? <TypeGlyph {...ws.styleOf(graph, r.type)} /> : undefined}>{r.type}</TableCellLayout> }),
     createTableColumn<Row>({ columnId: "name", compare: (a, b) => a.name.localeCompare(b.name), renderHeaderCell: () => (kind === "entity" ? "Name" : "Source → target"), renderCell: (r) => <TableCellLayout truncate>{r.name}</TableCellLayout> }),
     ...(prop ? [createTableColumn<Row>({ columnId: "value", compare: (a, b) => a.value.localeCompare(b.value), renderHeaderCell: () => valueLabel, renderCell: (r) => <TableCellLayout truncate>{r.value}</TableCellLayout> })] : []),
   ], [ws, graph, kind, prop, valueLabel]);

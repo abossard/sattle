@@ -2,7 +2,7 @@
 // Tick k is aligned with revision k, so one tick drives both the window frame and the structural revision.
 import { LIVE, shownTime, type Timeline } from "./timeline";
 import type { Graph } from "../core/graph";
-import { WindowStore, dequantize, warnByte } from "../core/windows";
+import { WindowStore } from "../core/windows";
 import type { Meter, WindowBatch, WindowFeed } from "../source/types";
 
 export type EdgeChannel = "width" | "flow" | "state";
@@ -103,12 +103,17 @@ export class WindowHub {
   /** Quantized frame for a channel at the displayed tick, or null when the channel is off. */
   frame(target: "node" | "edge", channel: number): Uint8Array | null {
     const id = target === "edge" ? this.edge[EDGE_CHANNELS[channel]] : this.node[NODE_CHANNELS[channel]];
-    return id ? this.store.frameAtTime(target, id, this.time)?.data ?? null : null;
+    if (!id) return null;
+    const frame = this.store.frameAtTime(target, id, this.time);
+    if (!frame || channel !== 2) return frame?.data ?? null;
+    const warn = this.store.meter(target, id)?.warn;
+    if (warn === undefined) return null;
+    return Uint8Array.from(frame.values, v => Number.isFinite(v) && v >= warn ? 255 : 0);
   }
   warnByteOf(target: "node" | "edge"): number {
     const id = target === "edge" ? this.edge.state : this.node.state;
     const m = id ? this.store.meter(target, id) : undefined;
-    return m ? warnByte(m) : 256;
+    return m?.warn === undefined ? 256 : 255;
   }
 
   /** Values of every metric of the target kind for one slot at the displayed tick. */
@@ -116,8 +121,8 @@ export class WindowHub {
     const out: Reading[] = [];
     for (const m of this.store.metersOf(target)) {
       const f = this.store.frameAtTime(target, m.id, this.time);
-      if (!f || slot >= f.data.length || !f.has[slot]) continue;
-      const v = dequantize(m, f.data[slot]);
+      const v = f?.values[slot];
+      if (v === undefined || !Number.isFinite(v)) continue;
       out.push({ meter: m, value: v, warn: m.warn !== undefined && v >= m.warn });
     }
     return out;
@@ -126,6 +131,8 @@ export class WindowHub {
 
 export function formatValue(m: Meter, v: number): string {
   const digits = Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : Math.abs(v) >= 1 ? 2 : 3;
-  const base = m.unit === "ms" || m.unit === "req/s" ? v.toFixed(digits) : m.max <= 1 ? `${(v * 100).toFixed(1)}%` : v.toFixed(digits);
-  return m.unit && m.max > 1 ? `${base} ${m.unit}` : base;
+  const percent = !m.unit && m.percentage;
+  const value = percent ? v * 100 : v;
+  const base = value !== 0 && Math.abs(value) < (percent ? 0.1 : 0.001) ? value.toPrecision(3) : value.toFixed(percent ? 1 : digits);
+  return m.unit ? `${base} ${m.unit}` : percent ? `${base}%` : base;
 }

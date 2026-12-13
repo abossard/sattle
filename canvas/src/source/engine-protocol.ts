@@ -1,10 +1,11 @@
 // The engine wire contract, protocol version 3: engine/PROTOCOL.md (authoritative). Every endpoint and message shape the canvas
 // relies on is in this file, so a protocol change touches one place. Differences between the document and the running engine
 // are listed in README.md ("Engine protocol notes").
-import type { EngineDiagnostic, Lineage, Meter, ChannelDefaults, ModuleText, Reference, ReverseLineage } from "./types";
+import type { EngineDiagnostic, EvidenceCut, Lineage, Meter, ChannelDefaults, ModuleText, Reference, ReverseLineage } from "./types";
 
 export const ENGINE_ENDPOINTS = {
   space: "/space",
+  evidence: "/evidence",
   ws: "/ws",
   descriptor: (g: string) => `/graphs/${encodeURIComponent(g)}/descriptor`,
   /** `references=false` (engine 3.12) leaves `extent.references` out: they are read alone, by `references` */
@@ -36,7 +37,7 @@ export interface SpaceGraph {
   /** engine 3.17: the first sentence of the projection's `///` comment stands alone as a caption */
   description?: string;
 }
-export interface SpaceDoc { space: string; protocol: string; kernelDigest: string; /** event sequence the document is consistent with: the stream resumes after it */ seq: string | undefined; catalogRevision: string; graphs: SpaceGraph[]; input: { mode: string; logicalTime: string; rows: string } | null }
+export interface SpaceDoc { run?: string; space: string; protocol: string; kernelDigest: string; /** event sequence the document is consistent with: the stream resumes after it */ seq: string | undefined; catalogRevision: string; graphs: SpaceGraph[]; input: { mode: string; logicalTime: string; rows: string } | null }
 
 export function parseSpace(raw: unknown): SpaceDoc {
   const o = raw as Record<string, unknown> | null;
@@ -44,7 +45,7 @@ export function parseSpace(raw: unknown): SpaceDoc {
   if (!o || !Array.isArray(gs)) throw new Error("GET /space: no graphs array");
   if (String(o.protocol) !== "3") throw new Error(`GET /space: protocol ${String(o.protocol)} is not supported, this canvas speaks protocol 3`);
   return {
-    space: String(o.space), protocol: "3", kernelDigest: String(o.kernelDigest ?? ""), seq: o.seq === undefined ? undefined : String(o.seq), catalogRevision: String(o.catalogRevision ?? "0"),
+    run: typeof o.run === "string" ? o.run : undefined, space: String(o.space), protocol: "3", kernelDigest: String(o.kernelDigest ?? ""), seq: o.seq === undefined ? undefined : String(o.seq), catalogRevision: String(o.catalogRevision ?? "0"),
     graphs: gs.map((g) => {
       const x = g as Record<string, unknown>;
       const role = x.role === "catalog" ? "catalog" : x.role === "master" ? "master" : x.role === "input" ? "input" : "projection";
@@ -80,13 +81,14 @@ export function batchFromWire(raw: unknown): { ok: true; batch: import("./types"
   else if (Array.isArray(o.ids) && o.ids.length !== o.values.length) e.push("ids and values differ in length");
   if (o.removed !== undefined && (!Array.isArray(o.removed) || !o.removed.every((i) => typeof i === "string"))) e.push("removed must be an array of element ids");
   if (e.length) return { ok: false, errors: e };
-  return { ok: true, batch: { ...(Array.isArray(o.removed) && o.removed.length ? { removed: o.removed as string[] } : {}), graph: o.graph as string, tick: Number(o.tick ?? 0), t: instantSeconds(o.windowStart as string), target: o.target as "node" | "edge", property: o.property as string, ids: o.ids as string[], values: Float32Array.from(o.values as number[]) } };
+  return { ok: true, batch: { ...(Array.isArray(o.removed) && o.removed.length ? { removed: o.removed as string[] } : {}), graph: o.graph as string, tick: Number(o.tick ?? 0), t: instantSeconds(o.windowStart as string), target: o.target as "node" | "edge", property: o.property as string, ids: o.ids as string[], values: Float64Array.from(o.values as number[]) } };
 }
 
 export function parseMeters(raw: unknown): { meters: Meter[]; defaults: Partial<ChannelDefaults> } {
   const o = raw as { meters?: Record<string, unknown>[]; defaults?: Partial<ChannelDefaults> } | null;
   const meters: Meter[] = (o?.meters ?? []).map((m) => ({
     id: String(m.id), target: m.target === "edge" ? "edge" : "node", label: String(m.label ?? m.id), unit: String(m.unit ?? ""),
+    ...(m.percentage === true ? { percentage: true } : {}),
     min: Number(m.min ?? 0), max: Number(m.max ?? 1) || 1,
     scale: m.scale === "sqrt" ? "sqrt" : "linear",
     // the engine reports the range observed so far; live values may exceed it
@@ -97,6 +99,7 @@ export function parseMeters(raw: unknown): { meters: Meter[]; defaults: Partial<
 
 /** Every event except `time` carries `seq`, the server-wide sequence number (decimal string). */
 export type WsMessage =
+  | { type: "evidence"; run: string; evidence: EvidenceCut }
   | { type: "hello"; space: unknown }
   | { type: "snapshot"; graph: string; seq?: string }
   | { type: "patch"; graph: string; patch: unknown; seq?: string; time?: number }
@@ -113,6 +116,7 @@ export function parseWsMessage(raw: unknown): WsMessage {
   const m = raw as Record<string, unknown> | null;
   const seq = m && m.seq !== undefined ? String(m.seq) : undefined;
   switch (m?.type) {
+    case "evidence": return { type: "evidence", run: String(m.run), evidence: parseEvidence(m.evidence) };
     case "hello": return { type: "hello", space: m.space };
     case "snapshot": return { type: "snapshot", graph: String(m.graph), seq };
     case "patch": return { type: "patch", graph: String(m.graph), patch: m.patch, seq, time: commitTime(m.time) };
@@ -128,7 +132,20 @@ export function parseWsMessage(raw: unknown): WsMessage {
 }
 
 /** One subscription per connection (v3): the graphs to follow and where to resume. Without `after` the server sends a snapshot per graph first. */
-export const subscribeMessage = (graphs: string[], after?: string, drafts = false): string => JSON.stringify({ op: "subscribe", graphs, drafts, ...(after !== undefined ? { after } : {}) });
+export const subscribeMessage = (graphs: string[], after?: string, drafts = false, run?: string): string => JSON.stringify({ op: "subscribe", graphs, drafts, run, ...(after !== undefined ? { after } : {}) });
+
+export function parseEvidence(raw: unknown): EvidenceCut {
+  const c = raw as EvidenceCut;
+  const count = (v: unknown) => typeof v === "string" && /^\d+$/.test(v);
+  const instant = (v: unknown) => typeof v === "string" && Number.isFinite(instantSeconds(v));
+  if (!c || !count(c.cut) || !count(c.rows) || !count(c.lateRows) || (c.logicalTime !== null && !instant(c.logicalTime)) ||
+    (c.sources !== undefined && (!Array.isArray(c.sources) || !c.sources.every(s => typeof s === "string"))) ||
+    !Array.isArray(c.partialWindows) || !c.partialWindows.every(p => p && typeof p.graph === "string" && instant(p.windowStart) &&
+      (p.until == null || instant(p.until)) && count(p.count) && typeof p.reason === "string") ||
+    !c.revisions || typeof c.revisions !== "object" || Array.isArray(c.revisions) || !Object.values(c.revisions).every(count))
+    throw new Error("Invalid evidence cut.");
+  return c;
+}
 
 export function parseDiagnostics(list: unknown): EngineDiagnostic[] {
   return (Array.isArray(list) ? list : []).map((d) => {
@@ -150,6 +167,13 @@ export function parseLineage(raw: unknown): Lineage | null {
     rule: o.rule ? String(o.rule) : null, direction: o.direction ? String(o.direction) : null, operators: Array.isArray(o.operators) ? o.operators.map(String) : [],
     sources: (Array.isArray(o.sources) ? o.sources : []).map((s) => { const x = s as Record<string, unknown>; return { graph: String(x.graph), element: String(x.element), kind: kind(x.kind), role: String(x.role ?? "") }; }),
     sourceCount: String(o.sourceCount ?? "0"), complete: o.complete === true, groupKey: o.groupKey ?? null, inputs: Array.isArray(o.inputs) ? o.inputs.map(String) : undefined,
+    projectionDigest: typeof o.projectionDigest === "string" ? o.projectionDigest : undefined,
+    rules: Array.isArray(o.rules) ? o.rules.map(String) : undefined,
+    propertySources: Array.isArray(o.propertySources) ? o.propertySources.map(p => ({
+      property: String(p.property), rule: p.rule ? String(p.rule) : null, sink: String(p.sink), extension: p.extension === true, windowRule: p.windowRule === true,
+      operators: Array.isArray(p.operators) ? p.operators.map(String) : undefined,
+    })) : undefined,
+    records: Array.isArray(o.records) ? o.records.map(r => ({ source: String(r.source), key: String(r.key), version: String(r.version), sink: typeof r.sink === "string" ? r.sink : undefined })) : undefined,
     contributions: o.contributions === undefined ? undefined : String(o.contributions), next: o.next ? String(o.next) : null,
   };
 }

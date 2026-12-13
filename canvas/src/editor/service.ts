@@ -69,7 +69,7 @@ export function parseIdentity(v: unknown): IdentityEffect | undefined {
   const difference = counts(o.difference);
   return { preview, live, comparable: o.comparable === true && !!difference, ...(difference ? { difference } : {}) };
 }
-export interface Preview { scope: { rows: string; totalRows: string; complete: boolean; logicalTime: string }; diagnostics: EngineDiagnostic[]; graphs: PreviewGraph[]; identity?: IdentityEffect; milliseconds: string }
+export interface Preview { scope: { run?: string; cut?: string; rows: string; totalRows: string; complete: boolean; logicalTime: string }; diagnostics: EngineDiagnostic[]; graphs: PreviewGraph[]; identity?: IdentityEffect; milliseconds: string }
 
 const throwing = (where: string) => (r: { source: string; where: string; errors: string[] }) => { throw new Error(`${where}: ${r.where}: ${r.errors.join("; ")}`); };
 
@@ -119,9 +119,9 @@ export class EditorService {
     const o = (await this.call("POST", `/drafts/${id}/commit`, { expectedCatalogRevision })) as Record<string, unknown>;
     return { catalogRevision: String(o.catalogRevision), modules: Array.isArray(o.modules) ? o.modules.map(String) : [] };
   }
-  async restore(id: string, digest: string): Promise<Applied & { patch: Patch }> {
+  async restore(id: string, digest: string): Promise<Applied> {
     const raw = (await this.call("POST", `/drafts/${id}/restore`, { digest })) as Record<string, unknown>;
-    return { ...this.applied(raw), patch: parsePatch(raw.patch, "restore", "restore patch", throwing("restore"))! };
+    return { ...this.applied(raw), patch: raw.patch ? parsePatch(raw.patch, "restore", "restore patch", throwing("restore"))! : undefined };
   }
 
   async releases(module?: string): Promise<Release[]> { return (await this.call("GET", `/releases${module ? `?module=${encodeURIComponent(module)}` : ""}`)) as Release[]; }
@@ -131,7 +131,7 @@ export class EditorService {
   }
 
   /** `rowLimit` (engine 3.21): how many rows of each operator a preview with `include: ["rows"]` samples (the engine's default is 20, at most 1000) */
-  async preview(id: string, body: { graphs?: string[]; include?: string[]; limit?: string; rowLimit?: string; scope?: { maxRows: string } }): Promise<Preview> {
+  async preview(id: string, body: { graphs?: string[]; include?: string[]; limit?: string; rowLimit?: string; scope?: { maxRows?: string; run?: string; cut?: string } }): Promise<Preview> {
     const o = (await this.call("POST", `/drafts/${id}/preview`, body)) as Record<string, unknown>;
     const reject = throwing("preview");
     const graphs = ((o.graphs ?? []) as Record<string, unknown>[]).map((g): PreviewGraph => ({

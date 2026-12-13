@@ -55,6 +55,7 @@ export interface Meter {
   target: "node" | "edge";
   label: string;
   unit: string;
+  percentage?: boolean;
   min: number;
   max: number;
   /** values at or above this are in the warning state; a level the viewer sets (the engine declares none, 3.67) */
@@ -85,7 +86,7 @@ export interface WindowBatch {
   ids?: string[];
   /** engine 3.15: elements whose value of this window (property and window start) was retracted; the value is dropped */
   removed?: string[];
-  values: Float32Array;
+  values: Float32Array | Float64Array;
 }
 
 /** Pull access to windows, for sources that can regenerate or replay any tick (static files, the synthetic estate). */
@@ -102,7 +103,24 @@ export interface WindowFeed {
   fetch(graph: string, tick: number): Promise<{ batches: WindowBatch[]; release?: () => void }>;
 }
 
+export interface EvidenceCut {
+  cut: string;
+  logicalTime: string | null;
+  catalogRevision?: string;
+  receipt?: Record<string, unknown>;
+  input?: string;
+  sources?: string[];
+  source?: string | null;
+  from?: string;
+  until?: string;
+  rows: string;
+  lateRows: string;
+  partialWindows: { graph: string; windowStart: string; until?: string | null; reason: string; count: string }[];
+  revisions: Record<string, string>;
+}
+
 export type StreamEvent =
+  | { type: "evidence" }
   /** `time` is the commit logical time in seconds when the source has one */
   | { type: "patch"; patch: Patch; time?: number }
   | { type: "windows"; batch: WindowBatch }
@@ -158,11 +176,13 @@ export interface GraphSource {
   /** The rendered Markdown of a document graph at `revision` (the head when absent); null when the graph is not a document. */
   document?(graph: string, revision?: string): Promise<DocumentText | null>;
   /** Where one derived element comes from, per the engine; null when the engine has none. */
-  lineage?(graph: string, element: string): Promise<Lineage | null>;
+  lineage?(graph: string, element: string, cut?: string): Promise<Lineage | null>;
   /** What an element is part of in other graphs, per the engine; null when it has none to give. */
-  reverseLineage?(graph: string, element: string): Promise<ReverseLineage | null>;
-  /** Endpoints that relationships of the graph name and the graph does not hold, read at the head. */
-  references?(graph: string): Promise<Reference[]>;
+  reverseLineage?(graph: string, element: string, cut?: string): Promise<ReverseLineage | null>;
+  readonly evidence?: readonly EvidenceCut[];
+  readonly evidenceComplete?: boolean;
+  readonly incompleteCapture?: boolean;
+  references?(graph: string, revision?: string, cut?: string): Promise<Reference[]>;
 }
 
 /** A rendered document: the revision it is the state of, the digest of its bytes and the Markdown. */
@@ -190,6 +210,10 @@ export interface Lineage {
   sourceCount: string; complete: boolean; groupKey: unknown; inputs?: string[];
   /** engine 3.11: rows that support the element, and the cursor of the next page of `sources` (null on the last) */
   contributions?: string; next?: string | null;
+  projectionDigest?: string;
+  rules?: string[];
+  records?: { source: string; key: string; version: string; sink?: string }[];
+  propertySources?: { property: string; rule: string | null; sink: string; extension: boolean; windowRule?: boolean; operators?: string[] }[];
 }
 
 /** Engine 3.11: the elements of other graphs that name an element of this graph as a source (what it is part of). */

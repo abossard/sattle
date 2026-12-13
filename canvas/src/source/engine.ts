@@ -6,14 +6,14 @@ import type { Patch, Snapshot } from "../core/model";
 import { checkDescriptor, checkOntology, type Rejection } from "../core/validate";
 import { RejectionBus } from "./base";
 import {
-  ENGINE_ENDPOINTS, batchFromWire, instantSeconds, parseLineage, parseReferencePage, parseReverseLineage, parseMeters, parseModules, parseSpace, parseWsMessage, revisionTimes, subscribeMessage,
+  ENGINE_ENDPOINTS, batchFromWire, instantSeconds, parseEvidence, parseLineage, parseReferencePage, parseReverseLineage, parseMeters, parseModules, parseSpace, parseWsMessage, revisionTimes, subscribeMessage,
   type SpaceDoc, type SpaceGraph,
 } from "./engine-protocol";
 import { initialStream, transition, type Effect, type Event as StreamInput, type StreamState, type Why } from "./engine-stream";
 import { readPresentation } from "./presentation";
 import { parsePatch, parseRecords, parseSnapshot } from "./snapshot-file";
 import type {
-  ConnectionStatus, DefinitionService, DocumentText, GraphInfo, GraphMeta, GraphSource, Lineage, Reference, ReverseLineage, ModuleText, SpaceInfo, StreamEvent, WindowBatch,
+  ConnectionStatus, DefinitionService, DocumentText, EvidenceCut, GraphInfo, GraphMeta, GraphSource, Lineage, Reference, ReverseLineage, ModuleText, SpaceInfo, StreamEvent, WindowBatch,
 } from "./types";
 
 export interface EngineOptions {
@@ -77,6 +77,25 @@ export class EngineSource implements GraphSource {
   }
   get space(): SpaceDoc | null { return this.doc; }
 
+  evidence?: EvidenceCut[];
+  evidenceComplete?: boolean;
+  incompleteCapture?: boolean;
+
+  private async readEvidence(): Promise<void> {
+    const report = JSON.parse(await this.text(ENGINE_ENDPOINTS.evidence));
+    if (report.run !== this.doc?.run || !Array.isArray(report.cuts)) throw new Error("The evidence does not match the run.");
+    const cuts: EvidenceCut[] = report.cuts.map(parseEvidence);
+    this.evidenceComplete = report.complete !== false;
+    this.incompleteCapture = report.incompleteCapture === true;
+    const last = cuts.at(-1)?.cut;
+    this.evidence = cuts.concat(this.evidence?.filter(c => last === undefined || BigInt(c.cut) > BigInt(last)) ?? []);
+  }
+
+  private evidenceChanged(): void {
+    const graph = this.sinks.keys().next().value;
+    if (graph !== undefined) this.emit(graph, { type: "evidence" });
+  }
+
   private f(url: string, init?: RequestInit): Promise<Response> { return (this.opts.fetch ?? fetch)(url, init); }
   private url(path: string): string { return this.base + path; }
   private reject(r: Rejection): void { this.bus.emit(r); }
@@ -98,6 +117,7 @@ export class EngineSource implements GraphSource {
   async open(): Promise<SpaceInfo> {
     if (this.info) return this.info;
     this.doc = parseSpace(JSON.parse(await this.text(ENGINE_ENDPOINTS.space)));
+    if (this.doc.run) await this.readEvidence();
     for (const g of this.doc.graphs) this.heads.set(g.id, g.head);
     const graphs: GraphInfo[] = [];
     const seed: { id: string; revision: string | undefined; windows: boolean }[] = [];
@@ -146,12 +166,16 @@ export class EngineSource implements GraphSource {
     };
   }
 
-  /** The empty state at revision 0, so the timeline starts at the beginning; the head when the log no longer reaches back. */
   private async genesis(graph: string) {
     const cached = this.snaps.get(graph);
     if (cached) return cached;
     let res = await this.get(ENGINE_ENDPOINTS.snapshot(graph, "0"));
-    if (res.status === 410) res = await this.get(ENGINE_ENDPOINTS.snapshot(graph));
+    if (res.status === 410) {
+      const gap = (await res.json()).error;
+      if (gap?.code !== "Gap" || !/^\d+$/.test(gap.lastAvailable)) throw new Error(`Cannot find the first revision of ${graph}.`);
+      res = await this.get(ENGINE_ENDPOINTS.snapshot(graph, gap.lastAvailable));
+      if (!res.ok) throw new Error(`Cannot load revision ${gap.lastAvailable} of ${graph}.`);
+    }
     if (!res.ok) { this.reject({ source: ENGINE_ENDPOINTS.snapshot(graph), where: `snapshot of ${graph}`, errors: [`HTTP ${res.status}`] }); return null; }
     const parsed = parseSnapshot(JSON.parse(await res.text()), ENGINE_ENDPOINTS.snapshot(graph), (r) => this.reject(r));
     if (parsed) this.snaps.set(graph, parsed);
@@ -247,6 +271,7 @@ export class EngineSource implements GraphSource {
       const path = ENGINE_ENDPOINTS.windows(graph, from === undefined ? undefined : new Date(from * 1000).toISOString());
       const batches: WindowBatch[] = [];
       for (const [i, raw] of parseRecords(await this.text(path), path, true, (r) => this.reject(r)).entries()) {
+        if (this.evidence && (raw as { type?: string } | null)?.type === "coverage") continue;
         const r = batchFromWire(raw);
         if (!r.ok) { this.reject({ source: path, where: `line ${i + 1}`, errors: r.errors }); continue; }
         batches.push(r.batch);
@@ -272,6 +297,7 @@ export class EngineSource implements GraphSource {
       const doc = parseSpace(JSON.parse(await this.text(ENGINE_ENDPOINTS.space)));
       if (read !== this.activationRead) return;
       const previous = this.doc;
+      if (previous?.run !== doc.run) throw new Error("The engine run changed.");
       const space = doc.graphs.map((g) => g.id);
       if (!previous || !sameIds(previous, doc)) {
         for (const g of doc.graphs) this.heads.set(g.id, g.head);
@@ -328,8 +354,8 @@ export class EngineSource implements GraphSource {
     this.ws = ws;
     ws.onopen = () => {
       // resume after the last sequence number seen; the engine sends what was missed, or a gap notice when its history no longer reaches back
-      ws.send(subscribeMessage([...this.sinks.keys()], this.stream.seq));
-      this.step({ t: "socketOpened" });
+      ws.send(subscribeMessage([...this.sinks.keys()], this.stream.seq, false, this.doc?.run));
+      if (!this.doc?.run) this.step({ t: "socketOpened" });
     };
     ws.onmessage = (ev) => this.onMessage(String(ev.data));
     ws.onclose = () => { if (this.ws === ws) this.ws = null; this.step({ t: "socketClosed" }); };
@@ -338,6 +364,7 @@ export class EngineSource implements GraphSource {
 
   /** A socket message becomes an event of the stream; what does not parse is reported and dropped. */
   private onMessage(raw: string): void {
+    if (this.stream.link.k === "closed") return;
     let m;
     try { m = parseWsMessage(JSON.parse(raw)); } catch (e) { this.reject({ source: "ws", where: "message", errors: [`not JSON: ${(e as Error).message}`] }); return; }
     if ("seq" in m && m.seq !== undefined) this.step({ t: "seq", seq: m.seq });
@@ -355,57 +382,93 @@ export class EngineSource implements GraphSource {
       case "error": this.step({ t: "wsError", code: m.code, message: m.message }); return;
       case "end": this.step({ t: "wsEnd", seq: m.seq }); return;
       case "snapshot": case "draft": return; // snapshots follow a gap or a subscription without `after`, which the resync reload reads over HTTP; drafts are the editor's
-      case "hello": case "other": return;
+      case "hello": {
+        if (!this.doc?.run) return;
+        if ((m.space as { run?: string } | null)?.run !== this.doc.run) {
+          this.dispose();
+          this.resync("The engine run changed.");
+          return;
+        }
+        this.step({ t: "socketOpened" });
+        void this.readEvidence().then(() => this.evidenceChanged(), () => this.resync("Cannot read the evidence history."));
+        return;
+      }
+      case "evidence": {
+        if (this.doc?.run !== m.run || !this.evidence) {
+          this.dispose();
+          this.resync("The evidence does not match the run.");
+          return;
+        }
+        const last = this.evidence.at(-1);
+        if (!last || BigInt(m.evidence.cut) > BigInt(last.cut)) {
+          this.evidence.push(m.evidence);
+          this.evidenceChanged();
+        }
+        return;
+      }
+      case "other": return;
     }
   }
 
   // ---- lineage, evaluate, rejections ----
-  /** Every page of the supporting elements of one element (a lifted edge names all the lower edges it stands for), up to a cap. */
-  async lineage(graph: string, element: string): Promise<Lineage | null> {
-    let first: Lineage | null = null, after: string | undefined;
-    for (let page = 0; page < 20; page++) {
-      const path = ENGINE_ENDPOINTS.lineage(graph, element, after);
-      const res = await this.get(path);
-      if (res.status === 404) return null;
-      if (!res.ok) { this.reject({ source: path, where: "lineage", errors: [`HTTP ${res.status}`] }); return first; }
-      const l = parseLineage(JSON.parse(await res.text()));
-      if (!l) return first;
-      if (!first) first = l; else first.sources.push(...l.sources);
-      if (!l.next) break;
-      after = l.next;
-    }
-    return first && { ...first, next: null };
-  }
-
-  async reverseLineage(graph: string, element: string): Promise<ReverseLineage | null> {
-    let first: ReverseLineage | null = null, after: string | undefined;
-    for (let page = 0; page < 20; page++) {
-      const path = ENGINE_ENDPOINTS.reverseLineage(graph, element, after);
-      const res = await this.get(path);
-      if (res.status === 404) return null;
-      if (!res.ok) { this.reject({ source: path, where: "reverse lineage", errors: [`HTTP ${res.status}`] }); return first; }
-      const l = parseReverseLineage(JSON.parse(await res.text()));
-      if (!l) return first;
-      if (!first) first = l; else first.partOf.push(...l.partOf);
-      if (!l.next) break;
-      after = l.next;
-    }
-    return first && { ...first, next: null };
-  }
-
-  /** The endpoints the graph's relationships name and it does not hold, with why: read alone from the references route, page by page (a snapshot would carry the whole graph). */
-  async references(graph: string): Promise<Reference[]> {
-    const out: Reference[] = [];
+  private async pages(graph: string, kind: "lineage" | "reverseLineage" | "references", element: string, version?: string, cut?: string) {
+    const run = this.doc?.run;
+    const key = kind === "references" ? "revision" : "cut";
+    const field = kind === "references" ? "references" : kind === "lineage" ? "sources" : "partOf";
+    const count = kind === "lineage" ? "sourceCount" : "count";
+    const ids = new Set<string>(), cursors = new Set<string>();
+    const items: Record<string, unknown>[] = [];
+    let first: Record<string, unknown> | undefined;
     let after: string | undefined;
-    for (let page = 0; page < 100; page++) {
-      const res = await this.get(ENGINE_ENDPOINTS.references(graph, after));
-      if (!res.ok) { if (res.status !== 404) this.reject({ source: ENGINE_ENDPOINTS.references(graph), where: `references of ${graph}`, errors: [`HTTP ${res.status}`] }); return out; }
-      const p = parseReferencePage(JSON.parse(await res.text()));
-      out.push(...p.references);
-      if (!p.next) break;
-      after = p.next;
+    let path = "";
+    try {
+      do {
+        path = kind === "references" ? ENGINE_ENDPOINTS.references(graph, after) : ENGINE_ENDPOINTS[kind](graph, element, after);
+        if (run && version !== undefined) path += `&run=${encodeURIComponent(run)}&${key}=${encodeURIComponent(version)}`;
+        if (run && cut !== undefined) path += `&cut=${encodeURIComponent(cut)}`;
+        const response = await this.get(path);
+        if (response.status === 404 && !first && !run) return null;
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const page = await response.json();
+        if (!page || page.graph !== graph || (kind !== "references" && page.element !== element) ||
+            !Array.isArray(page[field]) || !/^\d+$/.test(page[count]) ||
+            (page.next != null && typeof page.next !== "string"))
+          throw new Error("Invalid page.");
+        if (run && (page.run !== run || version === undefined || page[key] !== version || (cut !== undefined && page.cut !== cut)))
+          throw new Error("The run or revision changed.");
+        if (first && (first[count] !== page[count] || first.run !== page.run || first[key] !== page[key] || first.complete !== page.complete))
+          throw new Error("The pages refer to different results.");
+        first ??= page;
+        for (const item of page[field]) {
+          const id = kind === "references" ? item.id?.value ?? item.id :
+            JSON.stringify([item.graph, item.kind, item.element, item.role, item.sink, item.rule]);
+          if (ids.has(id)) throw new Error("Repeated result.");
+          ids.add(id);
+          items.push(item);
+        }
+        after = page.next ?? undefined;
+        if (after !== undefined && (!after || !page[field].length || cursors.has(after))) throw new Error("Invalid page cursor.");
+        if (after) cursors.add(after);
+      } while (after);
+      if (!first || String(items.length) !== String(first[count])) throw new Error("The result count is incorrect.");
+      return { ...first, [field]: items, next: null };
+    } catch (error) {
+      this.reject({ source: path, where: kind, errors: [(error as Error).message] });
+      throw error;
     }
-    return out;
+  }
+
+  async lineage(graph: string, element: string, cut = this.evidence?.at(-1)?.cut): Promise<Lineage | null> {
+    return parseLineage(await this.pages(graph, "lineage", element, cut));
+  }
+
+  async reverseLineage(graph: string, element: string, cut = this.evidence?.at(-1)?.cut): Promise<ReverseLineage | null> {
+    return parseReverseLineage(await this.pages(graph, "reverseLineage", element, cut));
+  }
+
+  async references(graph: string, revision = this.evidence?.at(-1)?.revisions[graph], cut?: string): Promise<Reference[]> {
+    const page = await this.pages(graph, "references", "", revision, cut);
+    return parseReferencePage(page).references;
   }
 
   /** Rendered documents by URL with the ETag they came with (a content digest, engine 3.9). Every request asks again with If-None-Match, the head and a revision alike: a revision number is unique only within one run of the engine. */

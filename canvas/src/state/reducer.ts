@@ -20,7 +20,7 @@ export function reduce(s: State, a: Action): State {
     };
     case "source/failed": return { ...s, load: { status: "error", message: a.message, ms: 0 } };
     // the data itself lives in the runtime; effects apply these in order and report summaries (data/summary), so the state never holds a graph
-    case "feed/patch": case "feed/windows": return s;
+    case "feed/evidence": case "feed/patch": case "feed/windows": return s;
     case "data/summary": return { ...s, graphs: a.graphs, windows: a.windows };
     case "data/touched": return s;
     case "feed/meta": {

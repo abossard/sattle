@@ -49,6 +49,35 @@ These 20 checks used one-minute intervals and both response formats of [the wind
 Only the storage of closed groups changed between the two builds. The six graph counts, revisions and state digest matched.
 The logs are `.work/phase-4/memory/baseline.log` and `.work/phase-4/memory/closed.log`. The two runs had different processor priorities. Do not use them to compare speed.
 
+### Phase 4 browser checks
+
+[Level 1] The [browser test](research/release/canvas.mjs) used Chrome and the local engine.
+The [replay](research/release/measurement.py) checked the same 17 input files and 35 cuts as Phase 3. The engine now applies a valid late change while it has the required records.
+
+| Test | Result |
+| --- | --- |
+| Late correction and withdrawal | The inspector showed `Unhealthy`, `Unknown`, `Healthy`, `Unknown` and then a removal. At each pending change, the previous value was under **Previous properties**. |
+| Known gap | Both graphs showed the gap. The supported result stayed `Unhealthy`. Without a reading the view showed `Unknown`. |
+| Earlier revision | The inspector showed the original reading, rule and capture time of the later withdrawal. Expiry alone gave no withdrawal notice. |
+| Editor and reconnect | Preview left the live result unchanged. Commit changed it. Restore, undo and redo worked. A new host at the same address gave a new result. |
+
+[Level 1] An independent check interrupted a request for the source of the result. Previously, the inspector showed the old result as current.
+After correction, it showed `Unknown`. Without a record version, a matching source and key still gave the withdrawal notice.
+
+[Level 2] The Canvas build passed. The two Canvas test projects passed 1,135 and 3 tests respectively.
+The [demo generator](canvas/scripts/make-demo.mjs) reproduced all six graphs. All output files matched byte for byte.
+
+To repeat the browser checks from the repository root, use the [Phase 3 prerequisites](research/phase-3/README.md#reproduction) and Bash.
+
+```sh
+set -euo pipefail
+d=$(mktemp -d)
+dotnet build engine -c Release
+npm ci --prefix canvas --ignore-scripts
+npm install --prefix "$d/browser" --ignore-scripts --no-save playwright@1.65.2
+NODE_PATH="$d/browser/node_modules" python3 -B research/release/measurement.py --pictures "$d/screens"
+```
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.

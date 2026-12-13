@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { EngineSource } from "../src/source/engine";
 import { parseDiagnostics, parseSpace, parseWsMessage, batchFromWire, parseMeters, revisionTimes } from "../src/source/engine-protocol";
-import type { StreamEvent } from "../src/source/types";
+import type { EvidenceCut, StreamEvent } from "../src/source/types";
 import type { Rejection } from "../src/core/validate";
 import { parsePalette, parseReferences } from "../src/editor/palette";
 import { parseColumns, parseOperatorRows, parseSchemas } from "../src/editor/service";
@@ -158,6 +158,20 @@ describe("the engine source opens a space, delivers its history and stream in or
     await settle();
     expect(events.flatMap((e) => (e.type === "patch" ? [e.time] : []))).toEqual(want);
     src.dispose();
+  });
+
+  it("starts the history at the first retained snapshot and applies the next patch", async () => {
+    const retained = { descriptor: descriptor("master", "2"), extent: { entities: [], relationships: [] } };
+    const { src, events } = await open({
+      "GET /graphs/master/snapshot?revision=0&references=false": () => ({ status: 410, body: { error: { code: "Gap", lastAvailable: "2" } } }),
+      "GET /graphs/master/snapshot?revision=2&references=false": () => ({ body: retained }),
+      "GET /graphs/master/snapshot?references=false": () => ({ body: { ...retained, descriptor: descriptor("master", "3") } }),
+      "GET /graphs/master/patches?after=2&to=3": () => ({ body: ndjson([wirePatch(2, 3)]) }),
+    });
+    try {
+      expect((await src.snapshot("master")).version.revision).toBe("2");
+      expect(events.flatMap(e => e.type === "patch" ? [e.patch.to.revision] : [])).toEqual(["3"]);
+    } finally { src.dispose(); }
   });
 
   it("subscribes over the socket after the last revision, ignores duplicates, fills a skipped revision over HTTP, stamps live patches with logical time", async () => {
@@ -676,6 +690,103 @@ describe("the engine source opens a space, delivers its history and stream in or
     const r = (await src.reverseLineage("master", "e:1"))!;
     expect([r.partOf.map((p) => `${p.graph}:${p.element}`), r.incompleteIn, r.next]).toEqual([["serviceTree:e:a", "capabilities:e:b"], ["health"], null]);
     expect(await src.reverseLineage("master", "e:9")).toBeNull();
+  });
+
+  describe.each(["forward", "reverse", "references"] as const)("the %s pages refer to one selection", direction => {
+    const references = direction === "references";
+    const limit = references ? 1000 : 500;
+    const cuts = [{ cut: "3", logicalTime: null, rows: "1", lateRows: "0", partialWindows: [], revisions: { master: "1" } }];
+    const routes = makeFetch(baseRoutes({
+      "GET /space": () => ({ body: space({ run: "same" }) }),
+      "GET /evidence": () => ({ body: { run: "same", cuts, complete: cuts.length === 1, incompleteCapture: cuts.length > 1 } }),
+    }));
+    it.each(["none", "large", "http", "different cut", "short", "repeat"])("reads all the pages or rejects the result (%s)", async fault => {
+      const count = fault === "large" ? limit * (references ? 100 : 20) + 1 : limit + 1;
+      let calls = 0;
+      const urls: URL[] = [];
+      const src = new EngineSource(BASE, { fetch: async url => {
+        const path = new URL(String(url));
+        if (!/lineage|references/.test(path.pathname)) return routes(url);
+        urls.push(path);
+        const start = calls++ * limit;
+        if (start > 0 && fault === "http") return new Response(null, { status: 500 });
+        const next = start + limit < count ? String(start + limit) : null;
+        const size = start && fault === "short" ? 0 : Math.min(limit, count - start);
+        const items = Array.from({ length: size }, (_, i) => {
+          const index = i + start;
+          const tied = index === limit && (!references || fault === "repeat");
+          const element = "e:" + String(tied ? index - 1 : index).padStart(6, "0");
+          return references ? { id: element, state: "absent" } :
+            { element, graph: tied && fault !== "repeat" ? "mirror" : "master", role: "i", kind: "entity" };
+        });
+        const wrong = start && fault === "different cut";
+        const page = { graph: "master", element: "e:item", run: "same", cut: wrong ? "4" : "3", revision: "1", next };
+        return Response.json({ ...page, ...(references ? { references: items, count: String(count) } :
+          direction === "forward" ? { sources: items, sourceCount: String(count), complete: true } : { partOf: items, count: String(count) }) });
+      } });
+      try {
+        await src.open();
+        const request = references ? src.references("master", "1", "3") : direction === "forward"
+          ? src.lineage("master", "e:item", "3").then(l => l?.sources)
+          : src.reverseLineage("master", "e:item", "3").then(l => l?.partOf);
+        if (fault === "none" || fault === "large") {
+          const items = await request;
+          expect(items).toHaveLength(count);
+          if (!references) expect(items!.slice(limit - 1, limit + 1).map(x => x.graph)).toEqual(["master", "mirror"]);
+        } else await expect(request, fault).rejects.toThrow();
+        expect(calls).toBe(Math.ceil(count / limit));
+        for (const [i, url] of urls.entries()) {
+          expect(url.searchParams.get("run")).toBe("same");
+          expect(url.searchParams.get("cut")).toBe("3");
+          expect(url.searchParams.get(references ? "revision" : "cut")).toBe(references ? "1" : "3");
+          expect(url.searchParams.get("after")).toBe(i === 0 ? null : String(i * limit));
+        }
+      } finally { src.dispose(); }
+    });
+  });
+
+  it("reloads a different run before the next patch even if the sequence number is the same", async () => {
+    const { src, ws, events } = await open({
+      "GET /space": () => ({ body: space({ run: "old" }) }),
+      "GET /evidence": () => ({ body: { run: "old", cuts: [] } }),
+    });
+    try {
+      ws.push({ type: "hello", space: space({ run: "old" }) });
+      ws.close();
+      await vi.waitFor(() => expect(FakeSocket.instances).toHaveLength(2));
+      const peer = FakeSocket.instances[1];
+      peer.push({ type: "hello", space: space({ run: "new" }) });
+      peer.push({ type: "patch", graph: "master", seq: "8", patch: wirePatch(1, 2) });
+      expect(events.filter(e => e.type === "resync")).toHaveLength(1);
+      expect(events.filter(e => e.type === "patch")).toHaveLength(1);
+      expect(JSON.parse(peer.sent[0])).toMatchObject({ run: "old", after: "7" });
+    } finally { src.dispose(); }
+  });
+
+  it("updates a gap without a patch, including a missed cut at reconnect", async () => {
+    const first = { cut: "1", logicalTime: "2026-11-25T09:59:00Z", rows: "1", lateRows: "0", partialWindows: [], revisions: { master: "1" } };
+    const loss = { ...first, cut: "2", partialWindows: [{ graph: "master", windowStart: "2026-11-25T09:39:00Z", reason: "sourceLoss", count: "1" }] };
+    const next = { ...loss, cut: "3", logicalTime: "2026-11-25T10:01:00Z" };
+    const cuts: EvidenceCut[] = [first];
+    const { src, ws, events } = await open({
+      "GET /space": () => ({ body: space({ run: "same" }) }),
+      "GET /evidence": () => ({ body: { run: "same", cuts, complete: cuts.length === 1, incompleteCapture: cuts.length > 1 } }),
+      "GET /graphs/master/patches?after=1": () => ({ body: "" }),
+    });
+    try {
+      ws.push({ type: "hello", space: space({ run: "same" }) });
+      ws.push({ type: "evidence", run: "same", evidence: loss });
+      expect(src.evidence).toEqual([first, loss]);
+      ws.close();
+      cuts.push(loss, next);
+      await vi.waitFor(() => expect(FakeSocket.instances).toHaveLength(2));
+      FakeSocket.instances[1].push({ type: "hello", space: space({ run: "same" }) });
+      await vi.waitFor(() => expect(src.evidence).toEqual(cuts));
+      expect(src.incompleteCapture).toBe(true);
+      expect(src.evidenceComplete).toBe(false);
+      expect(events.filter(e => e.type === "patch")).toHaveLength(1);
+      expect(events.some(e => e.type === "evidence")).toBe(true);
+    } finally { src.dispose(); }
   });
 
   it("references are read alone from the references route, page by page", async () => {

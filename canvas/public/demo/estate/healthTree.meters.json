@@ -1,1 +1,0 @@
-{"meters":[{"id":"signalValue","target":"node","label":"signalValue","unit":"","temporality":"gauge","combine":"max","periodSeconds":60,"min":0,"max":100,"scale":"sqrt"}],"defaults":{}}

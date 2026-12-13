@@ -4,8 +4,9 @@ import {
   ToggleButton, Toolbar, ToolbarButton, makeStyles, tokens,
 } from "@fluentui/react-components";
 import { Keyboard20Regular, WeatherMoon20Regular } from "@fluentui/react-icons";
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { runtime } from "../state/runtime";
+import { Timeline } from "./Timeline";
 import { SOURCES } from "../state/sources";
 import { dispatch, useStore } from "../state/store";
 import type { ThemeName, View } from "../state/types";
@@ -29,7 +30,7 @@ const useStyles = makeStyles({
   brand: { display: "flex", alignItems: "center", columnGap: tokens.spacingHorizontalS, margin: 0, fontSize: tokens.fontSizeBase300, fontWeight: tokens.fontWeightSemibold, letterSpacing: "0.01em" },
   grow: { flexGrow: 1 },
   views: { minWidth: 0, maxWidth: "100%", overflowX: "auto", scrollbarWidth: "thin", "@media (max-width: 700px)": { maskImage: "linear-gradient(to right, #000 calc(100% - 32px), transparent)" } },
-  main: { minHeight: 0, overflow: "hidden", "&:focus": { outline: "none" } },
+  main: { minHeight: 0, overflow: "hidden", "&:focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "-2px" } },
   guideMain: { display: "grid", gridTemplateColumns: "minmax(250px, 300px) minmax(0, 1fr)", "@media (max-width: 860px)": { gridTemplateColumns: "minmax(0, 1fr)", gridTemplateRows: "minmax(230px, 42%) minmax(360px, 1fr)", overflow: "auto" } },
   guideOffline: { display: "grid", gridTemplateColumns: "minmax(0, 600px)", gridTemplateRows: "minmax(0, 1fr)", justifyContent: "center", backgroundColor: tokens.colorNeutralBackground3, "& > aside": { borderLeft: `1px solid ${tokens.colorNeutralStroke2}` } },
   workspace: { minWidth: 0, minHeight: 0, overflow: "auto" },
@@ -57,11 +58,11 @@ function Status() {
   const hub = ws?.hub(st.active);
   const frames = pane?.view.frameTimes.slice(-60) ?? [];
   const avg = frames.length ? frames.reduce((a, b) => a + b, 0) / frames.length : 0;
-  const g = st.graphs.find((x) => x.id === st.active);
+  const g = ws?.missingHistory ? undefined : st.graphs.find((x) => x.id === st.active);
   return (
     <div className={s.status} role="contentinfo">
       {g && <Text size={200}>Graph <b>{g.id}</b>: <b>{g.nodes.toLocaleString()}</b> nodes · <b>{g.edges.toLocaleString()}</b> edges</Text>}
-      {pane && pane.graph.unresolvedEdgeCount > 0 && <Text size={200}><b>{pane.graph.unresolvedEdgeCount}</b> edges with a missing endpoint (not drawn)</Text>}
+      {g && pane && pane.graph.unresolvedEdgeCount > 0 && <Text size={200}><b>{pane.graph.unresolvedEdgeCount}</b> edges with a missing endpoint (not drawn)</Text>}
       {pane && pane.layoutRunning && <Text size={200}>layout {Math.round(pane.layoutProgress * 100)}%</Text>}
       {st.conn && <Text size={200} title={st.conn.detail}>engine <b>{st.conn.state}</b>{st.conn.reconnects > 0 && <> · reconnects <b>{st.conn.reconnects}</b></>}{st.conn.gapsFilled > 0 && <> · gaps filled <b>{st.conn.gapsFilled}</b></>}</Text>}
       {ws && <Text size={200}>source: {ws.source.name}</Text>}
@@ -92,9 +93,15 @@ function Banners({ guideEngine }: { guideEngine: boolean }) {
 
 export function App() {
   const s = useStyles();
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (document.activeElement === document.body) root.current?.focus({ preventScroll: true });
+  }, []);
   const theme = useStore((x) => x.theme);
   const view = useStore((x) => x.view);
   const source = useStore((x) => x.sourceId);
+  const active = useStore(x => x.activeGraph);
+  const missing = useStore(x => x.load.status === "ready" && runtime.ws?.missingHistory);
   const guide = useStore((x) => x.guide);
   const lesson = lessonOf(guide);
   const firstLesson = LESSONS.find(item => item.space === runtime.ws?.info?.id && sourceForLesson(item) === source)
@@ -119,7 +126,7 @@ export function App() {
   }, [view]);
   return (
     <FluentProvider theme={THEMES[theme]}>
-      <div className={s.root}>
+      <div className={s.root} tabIndex={-1} ref={root}>
       <a className={s.skip} href="#main" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to the main view</a>
       <header className={s.head}>
         <h1 className={s.brand}><Mark />Sattle canvas</h1>
@@ -141,7 +148,7 @@ export function App() {
         {lesson && TutorialPanel && <Suspense fallback={<Spinner label="Loading the guide…" />}><TutorialPanel key={lesson.id} lesson={lesson} /></Suspense>}
         {status === "ready" && <div className={lesson ? s.workspace : s.standardView}>
           <Suspense fallback={<Spinner label="Loading the view…" />}>
-            {view === "data" ? <DataView /> : view === "space" ? <SpaceView /> : view === "editor" ? <EditorView /> : <OntologyView key={lesson?.module ?? "ontology"} initialModule={lesson?.module} />}
+            {missing && (view === "data" || view === "space") ? <Timeline graph={active} /> : view === "data" ? <DataView /> : view === "space" ? <SpaceView /> : view === "editor" ? <EditorView /> : <OntologyView key={lesson?.module ?? "ontology"} initialModule={lesson?.module} />}
           </Suspense>
         </div>}
       </main>

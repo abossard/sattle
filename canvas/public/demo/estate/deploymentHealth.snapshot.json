@@ -1,1 +1,0 @@
-{"descriptor":{"version":{"tenant":{"value":"lab"},"graph":{"value":"deploymentHealth"},"revision":{"value":"0"}},"projection":{"value":"deploymentHealth"},"ontology":{"id":"acme.deployhealth","version":"1.0.0","digest":{"value":"sha256:2edc7f71d06ec65add1f7bbe75cf5260b17f5ddafd05fc2a8059cfc05e23d8e3"}},"virtualRegions":[]},"extent":{"entities":[],"relationships":[]}}

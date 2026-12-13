@@ -272,7 +272,7 @@ function GuidedPreview({ graphId, inScope }: { graphId: string; inScope: (diagno
 function Projects() {
   const s = useStyles();
   const ed = useStore((x) => x.editor);
-  const [pick, setPick] = useState<string[]>([]);
+  const [pick, setPick] = useState<Release[]>([]);
   const [shown, setShown] = useState<{ title: string; text: string } | null>(null);
   const [previewGraph, setPreviewGraph] = useState<string>("");
   const session = runtime.session;
@@ -283,13 +283,13 @@ function Projects() {
     <div className={s.pad}>
       <div className={s.bar}>
         <Text weight="semibold" as="h2">Versions of {ed.module}</Text><span className={s.grow} />
-        <Button size="small" disabled={pick.length !== 2} onClick={() => dispatch({ type: "editor/diffRelease", from: pick[0], to: pick[1] })}>Compare two versions</Button>
+        <Button size="small" disabled={pick.length !== 2} onClick={() => dispatch({ type: "editor/diffRelease", from: pick[0].digest, to: pick[1].digest })}>Compare two versions</Button>
       </div>
       <Table size="small" aria-label="Releases of the module">
         <TableHeader><TableRow><TableHeaderCell>Pick</TableHeaderCell><TableHeaderCell>Version</TableHeaderCell><TableHeaderCell>Digest</TableHeaderCell><TableHeaderCell>Catalog revision</TableHeaderCell><TableHeaderCell>Actions</TableHeaderCell></TableRow></TableHeader>
         <TableBody>{mine.map((r) => (
-          <TableRow key={r.digest}>
-            <TableCell><input type="checkbox" aria-label={`Pick version ${r.version} for comparison`} checked={pick.includes(r.digest)} onChange={(e) => setPick(e.target.checked ? [...pick, r.digest].slice(-2) : pick.filter((x) => x !== r.digest))} /></TableCell>
+          <TableRow key={r.catalogRevision}>
+            <TableCell><input type="checkbox" aria-label={`Pick version ${r.version} at revision ${r.catalogRevision} for comparison`} checked={pick.some(x => x.catalogRevision === r.catalogRevision)} onChange={(e) => setPick(e.target.checked ? [...pick, r].slice(-2) : pick.filter(x => x.catalogRevision !== r.catalogRevision))} /></TableCell>
             <TableCell>{r.version}</TableCell><TableCell><code>{short(r.digest)}</code></TableCell><TableCell>{r.catalogRevision}</TableCell>
             <TableCell>
               <Button size="small" onClick={() => void session?.svc.releaseText(r.digest).then((text) => setShown({ title: `${r.module} ${r.version}`, text }))}>Open</Button>{" "}
@@ -343,9 +343,9 @@ export function IdentityEffectTable({ identity }: { identity: IdentityEffect }) 
 
 // ---- dialogs ----
 
-function CommitDialog({ open, onClose, native }: { open: boolean; onClose: () => void; native: boolean }) {
+function CommitDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ed = useStore((x) => x.editor);
-  const header = /^module\s+\S+\s*@\s*(\S+?)\s*;/m.exec(runtime.session?.texts[ed.module] ?? "")?.[1] ?? "";
+  const header = runtime.session?.catalog.modules().find(m => m.name === ed.module)?.version ?? "";
   const [version, setVersion] = useState(header);
   useEffect(() => setVersion(header), [header, open]);
   const errors = ed.diagnostics.filter((d) => d.severity === "error").length;
@@ -354,10 +354,10 @@ function CommitDialog({ open, onClose, native }: { open: boolean; onClose: () =>
       <DialogSurface><DialogBody>
         <DialogTitle>Commit the draft</DialogTitle>
         <DialogContent>
-          {!native && <Field label={`Version of ${ed.module}`} hint="Changing it before the commit names a new version; the engine checks the result."><Input value={version} onChange={(_, d) => setVersion(d.value)} /></Field>}
+          {header && <Field label={`Version of ${ed.module}`}><Input value={version} onChange={(_, d) => setVersion(d.value)} /></Field>}
           <Text block>Draft base revision {ed.base}, now at {ed.revision}. {errors ? `${errors} problem${errors === 1 ? "" : "s"} must be fixed first.` : "The engine accepts the draft."} Committing activates the definitions: the engine replays the retained inputs and every output graph receives one patch.</Text>
         </DialogContent>
-        <DialogActions><Button onClick={onClose}>Cancel</Button><Button appearance="primary" disabled={errors > 0} onClick={() => { dispatch({ type: "editor/commit", version: !native && version !== header ? version : undefined }); onClose(); }}>Commit</Button></DialogActions>
+        <DialogActions><Button onClick={onClose}>Cancel</Button><Button appearance="primary" disabled={errors > 0 || !!header && !version.trim()} onClick={() => { dispatch({ type: "editor/commit", version: version !== header ? version : undefined }); onClose(); }}>Commit</Button></DialogActions>
       </DialogBody></DialogSurface>
     </Dialog>
   );
@@ -457,10 +457,10 @@ export function EditorView() {
           {details === "problems" || (details === "definitions" && native) ? <Problems diagnostics={problems} other={otherProblems} /> : details === "text"
             ? native ? <ModuleGkql key={`${ed.draft}/${ed.module}`} module={ed.module} source={session.texts[ed.module] ?? ""} recoveredText={ed.recoveredText[ed.module]} /> : <TextPanel />
             : details === "draft-preview" && exerciseGraph ? <GuidedPreview key={exerciseGraph} graphId={exerciseGraph} inScope={inScope} />
-            : details === "definitions" ? <Definitions session={session} module={ed.module} /> : <Projects />}
+            : details === "definitions" ? <Definitions session={session} module={ed.module} /> : <Projects key={ed.module} />}
         </div>
       </section>
-      <CommitDialog open={dialog === "commit"} onClose={() => setDialog(null)} native={native} />
+      <CommitDialog open={dialog === "commit"} onClose={() => setDialog(null)} />
       <NewProjectionDialog open={dialog === "new"} onClose={() => setDialog(null)} />
     </div>
   );

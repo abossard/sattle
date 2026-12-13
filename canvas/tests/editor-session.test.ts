@@ -67,7 +67,7 @@ describe("the session applies edits to the draft and its browser copy, and undo 
     for (let i = 0; i < 99; i++) await s.undo();
     expect(await s.undo()).toBeNull();
     expect(names(eng.g)).toEqual(["1", "2", "3", "4", "5"]); // the five oldest steps fell off the stack
-  }, 30000);
+  });
 
   it("a rejected patch changes nothing and reports the engine's code", async () => {
     const eng = fakeEngine();
@@ -156,7 +156,7 @@ describe("every engine call on a draft waits for the call started before it", ()
     svc.discard = async () => { order.push("discard"); };
     svc.restore = async () => { order.push("restore"); const r = String(eng.rev); return { revision: r, ok: true, diagnostics: [], modules: {}, patch: { from: { tenant: "t", graph: "catalog", revision: r }, to: { tenant: "t", graph: "catalog", revision: r }, projection: "catalog", profile: "extensionalFinite", edits: [], cause: { inputs: [], configurationVersion: "0" } } }; };
     const edit = s.apply(add(1), "a");
-    const other = call === "preview" ? s.preview({}) : call === "commit" ? s.commit("m", undefined, new Graph(), "11") : call === "discard" ? s.discard() : s.restore("sha256:x");
+    const other = call === "preview" ? s.preview({}) : call === "commit" ? s.commit("m", undefined, "11") : call === "discard" ? s.discard() : s.restore("sha256:x");
     release();
     await Promise.all([edit, other]);
     expect(order, "the call reached the engine before the edit it was started after").toEqual(["apply", call]);

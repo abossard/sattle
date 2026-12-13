@@ -77,6 +77,9 @@ export function runEffects(a: Action, s: State, dispatch: Dispatch): void {
       if (ws) ws.highlight(a.graph, s.filters[a.graph]); // the highlight mode the user chose, not always the last step
       throttle("data", 100, () => { if (runtime.ws === ws && ws) { reportData(ws, dispatch); reportTime(ws, dispatch); } });
       break;
+    case "feed/evidence":
+      if (ws) { ws.refreshEvidence(); reportTime(ws, dispatch); }
+      break;
     case "feed/windows":
       ws?.hubFor(a.graph).ingest(a.batch);
       throttle("time", 250, () => { if (runtime.ws === ws && ws) { reportTime(ws, dispatch); reportData(ws, dispatch); } });
@@ -107,7 +110,7 @@ export function runEffects(a: Action, s: State, dispatch: Dispatch): void {
       }
       break;
     }
-    case "time/seek": if (ws) { ws.seek(a.t, s.filters); reportTime(ws, dispatch); reportData(ws, dispatch); } break;
+    case "time/seek": if (ws) { ws.seek(a.t, s.filters, a.cut); reportTime(ws, dispatch); reportData(ws, dispatch); } break;
     case "filter/set": {
       if (ws) {
         const f = { ...s.filters[a.graph], ...a.filter };

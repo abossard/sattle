@@ -1,1 +1,0 @@
-{"descriptor":{"version":{"tenant":{"value":"lab"},"graph":{"value":"workloadStructure"},"revision":{"value":"0"}},"projection":{"value":"workloadStructure"},"ontology":{"id":"acme.workload","version":"1.0.0","digest":{"value":"sha256:d18f69c3c60ed9303af420dc37a6620cd72abc1da0d76c7807c2b0bf9757913d"}},"virtualRegions":[]},"extent":{"entities":[],"relationships":[]}}

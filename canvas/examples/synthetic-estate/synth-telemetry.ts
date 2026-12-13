@@ -4,10 +4,10 @@ import type { Meter } from "../../src/source/types";
 
 export const ESTATE_METERS: Meter[] = [
   { id: "requests", target: "edge", label: "Requests", unit: "req/s", min: 0, max: 500, scale: "sqrt" },
-  { id: "errorRate", target: "edge", label: "Error rate", unit: "", min: 0, max: 0.3, warn: 0.05 },
+  { id: "errorRate", target: "edge", label: "Error rate", unit: "", percentage: true, min: 0, max: 0.3, warn: 0.05 },
   { id: "latencyMs", target: "edge", label: "Latency", unit: "ms", min: 0, max: 300, scale: "sqrt", warn: 120 },
-  { id: "cpu", target: "node", label: "CPU", unit: "", min: 0, max: 1, warn: 0.85 },
-  { id: "memory", target: "node", label: "Memory", unit: "", min: 0, max: 1, warn: 0.9 },
+  { id: "cpu", target: "node", label: "CPU", unit: "", percentage: true, min: 0, max: 1, warn: 0.85 },
+  { id: "memory", target: "node", label: "Memory", unit: "", percentage: true, min: 0, max: 1, warn: 0.9 },
 ];
 export const ESTATE_DEFAULTS = {
   edge: { width: "requests", flow: "requests", state: "errorRate" },

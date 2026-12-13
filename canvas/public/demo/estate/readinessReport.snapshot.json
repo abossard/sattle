@@ -1,0 +1,1 @@
+{"descriptor":{"version":{"tenant":{"value":"lab"},"graph":{"value":"readinessReport"},"revision":{"value":"0"}},"projection":{"value":"readinessReport"},"ontology":{"id":"sattle.doc","version":"1.0.0","digest":{"value":"sha256:85fb5984075d8a28ce4c6b976f3f9f9d8040b58926af1ce16aa9829877acbe36"}},"virtualRegions":[]},"extent":{"entities":[],"relationships":[]}}

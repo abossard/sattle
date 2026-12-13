@@ -1,17 +1,17 @@
 // One editing session: a draft on the engine, the browser's copy of its catalog graph, and the undo and redo stacks.
-// Undo and redo are inverse edits applied to the draft as ordinary patches (PROTOCOL.md, drafts): nothing rewinds a log.
 import { diffGraphs } from "../core/diff";
 import { Catalog, moduleOfId } from "../core/catalog";
 import { Graph } from "../core/graph";
 import type { Edit, Patch } from "../core/model";
 import type { EngineDiagnostic } from "../source/types";
 import { coalesce, invertEdits } from "./patches";
+import { canEditGkqlStructure, readGkqlJson } from "./gkql";
 import type { Palette } from "./palette";
 import { EngineError, type Applied, type Draft, type EditorService, type Preview, type ProjectionFile } from "./service";
 
 export const MAX_UNDO = 99;
 
-export interface Step { label: string; edits: Edit[] }
+export type Step = { label: string; edits: Edit[] } | { label: string; files: { name: string; before: string | null; after: string | null }[] };
 export type Outcome = { ok: true; applied: Applied } | { ok: false; error: string; code?: string; element?: string };
 
 export class EditorSession {
@@ -127,20 +127,22 @@ export class EditorSession {
     }
     return r;
   }
-  undo(): Promise<Outcome | null> { return this.serial(() => this.undoNow()); }
-  private async undoNow(): Promise<Outcome | null> {
-    const step = this.#undo[this.#undo.length - 1];
+  undo(): Promise<Outcome | null> { return this.serial(() => this.replay(true)); }
+  redo(): Promise<Outcome | null> { return this.serial(() => this.replay(false)); }
+  private async replay(undo: boolean): Promise<Outcome | null> {
+    const from = undo ? this.#undo : this.#redo, to = undo ? this.#redo : this.#undo;
+    const step = from.at(-1);
     if (!step) return null;
-    const r = await this.send(invertEdits(step.edits));
-    if (r.ok) { this.#undo.pop(); this.#redo.push(step); }
-    return r;
-  }
-  redo(): Promise<Outcome | null> { return this.serial(() => this.redoNow()); }
-  private async redoNow(): Promise<Outcome | null> {
-    const step = this.#redo[this.#redo.length - 1];
-    if (!step) return null;
-    const r = await this.send(step.edits);
-    if (r.ok) { this.#redo.pop(); this.#undo.push(step); }
+    let r: Outcome | null = null;
+    if ("files" in step) {
+      if (step.files.some(f => (this.#texts[f.name] ?? null) !== (undo ? f.after : f.before)))
+        return { ok: false, error: "A restored file has changed. Check the draft." };
+      for (const file of step.files) {
+        r = await this.storeTextNow(file.name, undo ? file.before : file.after);
+        if (!r.ok) return r;
+      }
+    } else r = await this.send(undo ? invertEdits(step.edits) : step.edits);
+    if (r?.ok) { from.pop(); to.push(step); }
     return r;
   }
 
@@ -192,12 +194,16 @@ export class EditorSession {
   restore(digest: string): Promise<void> {
     return this.serial(async () => {
       const applied = await this.svc.restore(this.draft.draft, digest);
+      if (!applied.patch) return this.resyncNow();
       const edits = applied.patch.edits;
+      const files = Object.entries(applied.modules)
+        .filter(([name, entry]) => entry.changed !== undefined && (this.#texts[name] ?? null) !== entry.text)
+        .map(([name, entry]) => ({ name, before: this.#texts[name] ?? null, after: entry.text }));
       // an empty patch still moves the revision: the browser copy follows it, or the next edit starts from a revision the engine has left
       const r = this.#graph.apply(applied.patch);
       if (!r.ok) await this.resyncNow();
-      if (edits.length) {
-        this.#undo.push({ label: "restore release", edits });
+      if (files.length || edits.length) {
+        this.#undo.push(files.length ? { label: "restore release", files } : { label: "restore release", edits });
         if (this.#undo.length > MAX_UNDO) this.#undo.shift();
         this.#redo.length = 0;
       }
@@ -214,14 +220,18 @@ export class EditorSession {
    * Commit the draft. With `version`, the module header of `module` names it first (an edit of the text, checked by the engine); a text that
    * does not check commits nothing. The session ends with a commit: nothing may follow it on this draft.
    */
-  commit(module: string, version: string | undefined, head: Graph, expectedCatalogRevision: string): Promise<{ catalogRevision: string; modules: string[] }> {
+  commit(module: string, version: string | undefined, expectedCatalogRevision: string): Promise<{ catalogRevision: string; modules: string[] }> {
     return this.serial(async () => {
       if (version) {
-        const t = this.#texts[module] ?? "";
-        const re = /^(module\s+\S+\s*@\s*)\S+?(\s*;)/m;
-        if (!re.test(t)) throw new Error("the module header was not found in the text");
-        const next = t.replace(re, `$1${version}$2`);
-        if (next !== t) { const r = await this.applyTextNow(module, next, head); if (!r.ok) throw new Error(r.error); }
+        const text = this.#texts[module];
+        if (!text || !canEditGkqlStructure(text)) throw new Error("Change the version in the module file to keep all numbers exact.");
+        const document = readGkqlJson(text) as { module: string; version: string };
+        if (document.module !== module) throw new Error("Check the module name.");
+        if (document.version !== version) {
+          const stored = await this.storeTextNow(module, JSON.stringify({ ...document, version }, null, 2) + "\n");
+          if (!stored.ok) throw new Error(stored.error);
+          if (!stored.applied.ok) throw new Error(stored.applied.diagnostics[0]?.message ?? "Check the module version.");
+        }
       }
       return this.svc.commit(this.draft.draft, expectedCatalogRevision);
     });

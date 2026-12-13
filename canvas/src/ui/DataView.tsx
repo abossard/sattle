@@ -195,6 +195,7 @@ function NoticeTile({ graph }: { graph: string }) {
 export function SpaceView() {
   const s = useStyles();
   const ws = useWorkspace();
+  useStore((x) => x.time);
   const graphs = useStore((x) => x.graphs).filter((g) => g.role !== "catalog");
   const active = useStore((x) => x.activeGraph);
   const [rows, setRows] = useState(false);
@@ -224,6 +225,7 @@ export function SpaceView() {
               <div className={s.head}>
                 <div className={s.headRow}>
                   <Text weight="semibold">{g.id}</Text><Badge color="informative" appearance="outline">{g.role}</Badge>{g.direction && <DirectionBadge direction={g.direction} />}
+                  {ws.cut?.partialWindows.some(w => w.graph === g.id) && <Badge color="warning" appearance="outline">Gap in evidence</Badge>}
                   <Text size={200}>{g.nodes.toLocaleString()} nodes · {g.edges.toLocaleString()} edges</Text><span className={s.grow} />
                   <Button size="small" aria-pressed={g.id === active} onClick={() => dispatch({ type: "ui/activeGraph", graph: g.id })}>Use for filters</Button>
                   <Button size="small" onClick={() => { dispatch({ type: "ui/activeGraph", graph: g.id }); dispatch({ type: "ui/view", view: "data" }); }}>Open</Button>

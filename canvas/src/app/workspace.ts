@@ -2,7 +2,7 @@
 // Owns selection and cross-graph highlighting (shared identity and correspondences).
 import { LIVE, timelineAt, type Timeline } from "./timeline";
 import { nameGraph } from "../core/naming";
-import type { Correspondence, GraphInfo, GraphSource, Reference, SpaceInfo } from "../source/types";
+import type { Correspondence, EvidenceCut, GraphInfo, GraphSource, Reference, SpaceInfo } from "../source/types";
 import { stubEntity } from "../core/reference";
 import { DataPane, type PaneEvents, type Selection } from "./data-pane";
 import type { Action, FilterState } from "../state/types";
@@ -12,11 +12,13 @@ import { mergeTimes, resolvePatchTimes, revisionCursorAt } from "../core/time-ax
 import type { Theme } from "../render/theme";
 import { tally, type Coloring, type Target } from "./color-by";
 
+export const cutTime = (cut: EvidenceCut) => cut.logicalTime ? Date.parse(cut.logicalTime) / 1000 : 0;
+
 export class Workspace {
   info!: SpaceInfo;
   private readonly histories = new Map<string, History>();
   private readonly panes = new Map<string, DataPane>();
-  private readonly corr = new Map<string, Correspondence[]>();
+  private corr = new Map<string, Correspondence[]>();
   private readonly hubs = new Map<string, WindowHub>();
   /** sourceKey "graph|key" -> derived targets */
   private derivedOf = new Map<string, { graph: string; key: string }[]>();
@@ -26,6 +28,10 @@ export class Workspace {
   private selected: Selection | null = null;
   /** whether the space follows the newest data or shows a time on the shared axis (seconds): see timeline.ts */
   private shownAt: Timeline = LIVE;
+  private pinned?: EvidenceCut;
+  private generation = 0;
+  private failures = new Map<string, string>();
+  readonly referenceErrors = new Map<string, string>();
   private unsub: (() => void)[] = [];
   loadMs = 0;
 
@@ -83,7 +89,8 @@ export class Workspace {
       const done = () => { if (!ended) { ended = true; resolve(); } };
       this.unsub.push(this.source.subscribe(g.id, (e) => {
         if (this.disposed) return;
-        if (e.type === "patch") this.dispatch({ type: "feed/patch", graph: g.id, patch: e.patch, time: e.time });
+        if (e.type === "evidence") this.dispatch({ type: "feed/evidence" });
+        else if (e.type === "patch") this.dispatch({ type: "feed/patch", graph: g.id, patch: e.patch, time: e.time });
         else if (e.type === "windows") this.dispatch({ type: "feed/windows", graph: g.id, batch: e.batch });
         else if (e.type === "windows-reset") this.dispatch({ type: "feed/windowsReset", graph: g.id });
         else if (e.type === "meta") this.dispatch({ type: "feed/meta", graph: g.id, meta: e.meta });
@@ -99,7 +106,7 @@ export class Workspace {
   private addCorrespondences(graph: string, list: Correspondence[]): void {
     this.corr.set(graph, [...(this.corr.get(graph) ?? []), ...list]);
     for (const c of list) {
-      this.targetSources.set(`${graph}|${c.target}`, c.sources);
+      this.targetSources.set(`${graph}|${c.target}`, [...c.sources]);
       for (const s of c.sources) {
         const k = `${s.graph}|${s.key}`;
         const arr = this.derivedOf.get(k);
@@ -120,11 +127,11 @@ export class Workspace {
       this.dispatch({ type: "feed/rejected", at: Date.now(), rejection: { source: graph, where: `patch ${p.patch}`, errors: [p.reason, ...(p.conflicts ?? []).slice(0, 3).map((c) => `${c.key}: ${c.message}`)] } });
     }
     const pane = this.panes.get(graph);
-    if (step) pane?.applyStep(step);
+    if (step) { pane?.applyStep(step); this.refreshEvidence(); }
     // the space shows a time: the patch is kept, and the graph shows what that time holds (the patch too, if it is from before it)
     else if (this.shownAt.k === "at") {
       const target = this.cursorAt(graph, this.shownAt.t);
-      if (h.cursor !== target) pane?.applySteps(h.seek(target));
+      if (h.cursor !== target) { const steps = h.seek(target); pane?.applySteps(steps); this.refreshEvidence(); }
     }
   }
 
@@ -135,16 +142,24 @@ export class Workspace {
   private referencesAsked = new Set<string>();
   private async loadReferences(graph: string): Promise<void> {
     const g = this.histories.get(graph)?.graph;
-    if (!g || !g.stubCount || !this.source.references || this.referencesAsked.has(graph)) return;
+    if (!g || !g.stubCount || !this.source.references || this.referencesAsked.has(graph) || this.missingHistory) return;
     this.referencesAsked.add(graph);
+    const generation = this.generation;
     try {
-      const refs = new Map((await this.source.references(graph)).map((r) => [r.id, r]));
+      const refs = new Map((await this.source.references(graph, g.version?.revision, this.cut?.cut)).map((r) => [r.id, r]));
+      if (this.disposed || this.generation !== generation) return;
+      this.referenceErrors.delete(graph);
       this.references.set(graph, refs);
       g.stubFor = (id) => stubEntity(id, this.reference(graph, id));
       g.relabelStubs();
       this.panes.get(graph)?.refreshAll();
       this.dispatch({ type: "data/touched", graph });
-    } catch { /* the stubs keep their generic name */ }
+    } catch (error) {
+      if (this.disposed || this.generation !== generation) return;
+      this.referencesAsked.delete(graph);
+      this.referenceErrors.set(graph, (error as Error).message);
+      this.dispatch({ type: "data/touched", graph });
+    }
   }
 
   paneFor(graph: string): DataPane {
@@ -164,6 +179,7 @@ export class Workspace {
     p = new DataPane(info, this.histories.get(graph)!, host, this.theme, events, this.hubs.get(graph) ?? null);
     this.panes.set(graph, p);
     p.start();
+    if (this.selected?.graph === graph) p.setSelection(this.selected);
     return p;
   }
 
@@ -179,14 +195,30 @@ export class Workspace {
 
   /** All points on the axis: commit times of every revision and window starts of every window frame. */
   axisPoints(): number[] {
-    const lists: number[][] = [[0]];
+    const lists: number[][] = [[0], this.source.evidence?.map(cutTime) ?? []];
     for (const g of this.info.graphs) if (g.role !== "catalog") lists.push(this.patchTimes(g.id).times);
     for (const hub of this.hubs.values()) if (hub.hasData) lists.push(hub.store.frameTimes());
     return mergeTimes(lists);
   }
 
   /** Revision cursor of a graph at the shared time. */
-  cursorAt(graph: string, t: number): number { return revisionCursorAt(this.patchTimes(graph).times, t); }
+  cursorAt(graph: string, t: number): number {
+    const revision = this.shownAt.k === "at" && this.shownAt.t === t ? this.pinned?.revisions[graph] : undefined;
+    if (revision === undefined) return revisionCursorAt(this.patchTimes(graph).times, t);
+    const history = this.histories.get(graph)!;
+    return Math.min(history.length, Math.max(0, Number(BigInt(revision) - BigInt(history.revisionAt(0)))));
+  }
+
+  get cut(): EvidenceCut | undefined { return this.shownAt.k === "live" ? this.source.evidence?.at(-1) : this.pinned; }
+
+  get missingHistory(): boolean {
+    const cut = this.cut;
+    if (!this.info || !this.source.evidence) return false;
+    return this.info.graphs.some(g => {
+      const h = this.histories.get(g.id);
+      return g.role !== "catalog" && h && h.revisionAt(h.cursor) !== (cut?.revisions[g.id] ?? "0");
+    });
+  }
 
   /** Hub of a graph; created on the first windows batch for sources that stream windows without declaring it. */
   hubFor(graph: string): WindowHub {
@@ -231,6 +263,40 @@ export class Workspace {
     return ref;
   }
   lineageOf(sel: Selection): import("../source/types").Lineage | undefined { return this.lineageInfo.get(`${sel.graph}|${sel.kind}|${sel.id}`); }
+  recordChanges(sel: Selection) {
+    const cut = this.cut, evidence = this.source.evidence;
+    if (!cut || !evidence) return { pending: false, withdrawals: [] };
+    const lineage = [this.lineageOf(sel)];
+    for (const [graph, keys] of this.closure(sel).lower) for (const key of keys) {
+      lineage.push(this.lineageOf({ graph, kind: key.startsWith("n:") ? "entity" : "relationship", id: key.slice(2) }));
+    }
+    const records = lineage.flatMap(l => l?.records ?? []);
+    const incomplete = lineage.some(l => !l || !l.complete || l.inputs?.length && !l.records?.length) || records.some(r => r.source === "unknown");
+    const versions = new Map(records.filter(r => r.source !== "unknown").map(r => [JSON.stringify([r.source, r.key]), r.version]));
+    const pending = new Map<string, boolean>(), times = new Set<string>();
+    const selected = BigInt(cut.cut);
+    for (const c of evidence) {
+      if (!versions.size && !incomplete) break;
+      const n = BigInt(c.cut);
+      if (n <= selected && c.input === "Rows" && c.source) pending.delete(c.source);
+      if (n <= selected && c.input === "Group") for (const source of c.sources ?? []) pending.delete(source);
+      const r = c.receipt;
+      if (r?.accepted !== true || typeof r.source !== "string" || typeof r.key !== "string" || typeof r.version !== "string") continue;
+      const key = JSON.stringify([r.source, r.key]);
+      const version = versions.get(key);
+      if (!version) {
+        if (incomplete && n <= selected && r.lateChange === true && !pending.has(r.source)) pending.set(r.source, false);
+        continue;
+      }
+      if (version !== "unknown" && r.version.slice(0, -1) <= version.slice(0, -1)) continue;
+      if (n <= selected && r.lateChange === true) pending.set(r.source, true);
+      if (n >= selected && r.withdrawal === true) {
+        times.add(r.version);
+        versions.delete(key);
+      }
+    }
+    return { pending: pending.size > 0, uncertain: pending.size > 0 && ![...pending.values()].includes(true), withdrawals: [...times] };
+  }
   lineagePending(sel: Selection): boolean {
     const id = `${sel.graph}|${sel.kind}|${sel.id}`;
     return this.lineageLookups.get(id) === "pending" || this.reverseLookups.get(id) === "pending";
@@ -267,14 +333,16 @@ export class Workspace {
   }
 
   /** Move the whole space to time t: every graph shows the revision and the window frame valid at that instant. */
-  seek(t: number, filters: Record<string, FilterState>): void {
-    this.shownAt = timelineAt(this.axisPoints(), t);
+  seek(t: number, filters: Record<string, FilterState>, cut?: string): void {
+    this.pinned = this.source.evidence?.findLast(c => cut === undefined ? cutTime(c) <= t : c.cut === cut);
+    this.shownAt = this.pinned && this.pinned !== this.source.evidence?.at(-1) ? { k: "at", t } : timelineAt(this.axisPoints(), t);
     for (const hub of this.hubs.values()) if (hub.hasData) hub.show(this.shownAt);
     for (const g of this.info.graphs) {
       if (g.role === "catalog") continue; // definitions are configuration, not scrubbed by data time
       const target = this.cursorAt(g.id, t);
       if (this.histories.get(g.id)!.cursor !== target) this.seekGraph(g.id, target, filters[g.id]);
     }
+    this.refreshEvidence();
   }
 
   /** The change highlight a graph's filter asks for: the last step, everything since a revision, or none. */
@@ -295,12 +363,39 @@ export class Workspace {
 
   setTheme(t: Theme): void { this.theme = t; for (const p of this.panes.values()) p.setTheme(t); }
 
+  refreshEvidence(): void {
+    if (!this.source.lineage && !this.source.reverseLineage && !this.source.references) return;
+    this.generation++;
+    this.lineageInfo.clear();
+    this.reverseInfo.clear();
+    this.lineageLookups.clear();
+    this.reverseLookups.clear();
+    this.cutOff.clear();
+    this.failures.clear();
+    this.references.clear();
+    this.referencesAsked.clear();
+    this.referenceErrors.clear();
+    this.derivedOf.clear();
+    this.targetSources.clear();
+    const fixed = this.corr;
+    this.corr = new Map();
+    for (const [graph, links] of fixed) this.addCorrespondences(graph, links);
+    for (const graph of this.panes.keys()) void this.loadReferences(graph);
+    if (this.selected) this.select(this.selected);
+  }
+
+  lineageError(sel: Selection): string | undefined {
+    return this.failures.get(`${sel.graph}|${sel.kind}|${sel.id}`);
+  }
+
   // ---- selection ----
   select(sel: Selection | null): void {
     this.selected = sel;
     for (const [id, pane] of this.panes) pane.setSelection(sel && sel.graph === id ? sel : null);
     this.updateCross();
     if (sel) {
+      const graph = this.history(sel.graph)?.graph;
+      if (this.missingHistory || !(sel.kind === "entity" ? graph?.entity(sel.id) : graph?.rel(sel.id))) return;
       void this.loadReferences(sel.graph);
       void this.loadAbstraction(sel);
     }
@@ -373,7 +468,12 @@ export class Workspace {
   async loadAbstraction(sel: Selection): Promise<void> {
     const BUDGET = 400;
     this.cutOff.delete(`${sel.graph}|${sel.kind}|${sel.id}`);
-    const here = () => !this.disposed && this.selected?.graph === sel.graph && this.selected.kind === sel.kind && this.selected.id === sel.id;
+    const generation = this.generation;
+    const cut = this.cut?.cut;
+    const selectedKey = `${sel.graph}|${sel.kind}|${sel.id}`;
+    this.failures.delete(selectedKey);
+    const current = () => !this.disposed && generation === this.generation;
+    const here = () => current() && this.selected?.graph === sel.graph && this.selected.kind === sel.kind && this.selected.id === sel.id;
     const role = (g: string) => this.graphInfo(g)?.role;
     const keyOf = (kind: "entity" | "relationship", id: string) => (kind === "entity" ? "n:" : "e:") + id;
     let budget = BUDGET;
@@ -386,14 +486,21 @@ export class Workspace {
         const next: Selection[] = [];
         for (const e of frontier) {
           const id = `${e.graph}|${e.kind}|${e.id}`;
-          if (seen.has(id) || role(e.graph) === "catalog" || role(e.graph) === "master" || role(e.graph) === "input") continue;   // an input graph has no graph below it
+          if (seen.has(id) || role(e.graph) === "catalog") continue;
           seen.add(id);
           if (!this.lineageLookups.has(id)) {
             if (budget-- <= 0) break;
             this.lineageLookups.set(id, "pending");
             let l;
-            try { l = await fn.call(this.source, e.graph, e.id); } catch { continue; }
-            finally { this.lineageLookups.set(id, "done"); }
+            try { l = await fn.call(this.source, e.graph, e.id, cut); }
+            catch (error) {
+              if (!current()) return;
+              this.lineageLookups.delete(id);
+              this.failures.set(selectedKey, "Forward lineage. " + (error as Error).message);
+              continue;
+            }
+            if (!current()) return;
+            this.lineageLookups.set(id, "done");
             if (!l) continue;
             this.lineageInfo.set(id, l);
             for (const s of l.sources) this.link(e.graph, keyOf(e.kind, e.id), { graph: s.graph, key: keyOf(s.kind, s.element) });
@@ -419,8 +526,15 @@ export class Workspace {
             if (budget-- <= 0) break;
             this.reverseLookups.set(id, "pending");
             let r;
-            try { r = await fn.call(this.source, e.graph, e.id); } catch { continue; }
-            finally { this.reverseLookups.set(id, "done"); }
+            try { r = await fn.call(this.source, e.graph, e.id, cut); }
+            catch (error) {
+              if (!current()) return;
+              this.reverseLookups.delete(id);
+              this.failures.set(selectedKey, "Reverse lineage. " + (error as Error).message);
+              continue;
+            }
+            if (!current()) return;
+            this.reverseLookups.set(id, "done");
             if (!r) continue;
             this.reverseInfo.set(id, r);
             for (const p of r.partOf) this.link(p.graph, keyOf(p.kind, p.element), { graph: e.graph, key: keyOf(e.kind, e.id) });
@@ -432,7 +546,7 @@ export class Workspace {
       }
     };
     await Promise.all([down(), up()]);
-    if (budget <= 0) this.cutOff.add(`${sel.graph}|${sel.kind}|${sel.id}`);
+    if (current() && budget <= 0) this.cutOff.add(`${sel.graph}|${sel.kind}|${sel.id}`);
   }
   private reverseInfo = new Map<string, import("../source/types").ReverseLineage>();
   private cutOff = new Set<string>();
