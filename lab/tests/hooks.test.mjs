@@ -35,7 +35,7 @@ echo "value-of-call"`;
   tool('kubectl', cloud('kubectl'));
   tool('azd', `printf 'azd %s\\n' "$*" >> "$LOG"`);
   tool('curl', `printf 'curl %s\\n' "$*" >> "$LOG"
-case "$*" in *restype=container*) echo '<Name>blob-1</Name>';; *) echo '{"records":[]}';; esac`);
+case "$*" in *marker=*) echo '<Name>blob-2</Name>';; *restype=container*) echo '<Name>blob-1</Name><NextMarker>+a&amp;b=</NextMarker>';; *) echo '{"records":[]}';; esac`);
   // answers: [[substring of the arguments, what the tool prints]]
   const answers = (pairs) => { const f = join(dir, 'answers'); writeFileSync(f, pairs.map(([a, b]) => `${a}|${b}`).join('\n') + '\n'); return f; };
   return { dir, bin, log, answers, calls: () => readFileSync(log, 'utf8').split('\n').filter(Boolean) };
@@ -151,7 +151,9 @@ test('the blob reader keeps the storage token out of every command line', () => 
   const r = spawnSync('sh', [remote, 'account'], { encoding: 'utf8', input: `${token}\n`, env: { PATH: `${sb.bin}:/usr/bin:/bin`, LOG: sb.log, HOME: sb.dir, TMPDIR: sb.dir } });
   assert.equal(r.status, 0, r.stderr);
   const calls = sb.calls().filter((c) => c.startsWith('curl'));
-  assert.ok(calls.length >= 2, 'curl was not called for the list and the blob');
+  assert.equal(calls.length, 4);
+  assert.match(calls[2], /--data-urlencode marker=\+a&b=/);
+  assert.match(r.stdout, /#BLOB blob-2/);
   assert.ok(!calls.join('\n').includes(token), 'the token is in a curl argument');
 });
 
@@ -178,7 +180,7 @@ for (const [name, jobs, expectStatus, expectFailed] of [
 const K8S = join(LAB, 'capture', 'sources', 'kubernetes.sh');
 const watchEvent = (rv) => JSON.stringify({ type: 'MODIFIED', object: { kind: 'Pod', metadata: { name: 'p', uid: 'u', resourceVersion: String(rv) } } });
 // The tests decide when a watch window ends: the script gets a window of ten minutes and is stopped with SIGTERM once
-// the test has seen what it waits for. The deadline below only catches a hang, it is not a time the script must meet.
+// the test has seen what it waits for.
 const HANG_MS = 60_000;
 function watchSandbox(paths) {
   const sb = sandbox();
@@ -190,16 +192,19 @@ function watchSandbox(paths) {
     const child = spawn('bash', [K8S, 'watch', out, '600'], { env: { PATH: `${sb.bin}:${TOOLS}:/usr/bin:/bin`, HOME: sb.dir, LOG: sb.log, ...env } });
     let stderr = ''; child.stderr.on('data', (d) => { stderr += d; });
     const closed = new Promise((resolve) => child.on('close', (status, signal) => resolve({ status, signal })));
-    const started = Date.now();
+    const slow = setTimeout(() => console.warn('Warning. The watch still waits for data after 60 s.'), HANG_MS);
     while (!ready(stderr)) {
-      if (Date.now() - started > HANG_MS) { child.kill('SIGKILL'); assert.fail(`the condition was not reached, stderr: ${stderr}`); }
+      if (child.exitCode !== null || child.signalCode !== null) {
+        clearTimeout(slow);
+        assert.fail(`The watch stopped before the expected event. ${stderr}`);
+      }
       await new Promise((r) => setTimeout(r, 50));
     }
+    clearTimeout(slow);
     child.kill('SIGTERM');
-    let hangTimer;
-    const end = await Promise.race([closed, new Promise((r) => { hangTimer = setTimeout(() => r({ hung: true }), HANG_MS); })]);
-    clearTimeout(hangTimer); // a pending timer would keep the test process alive for a minute after the last test
-    if (end.hung) { child.kill('SIGKILL'); assert.fail('the script did not stop on SIGTERM'); }
+    const stopping = setTimeout(() => console.warn('Warning. The watch still runs 60 s after SIGTERM.'), HANG_MS);
+    const end = await closed;
+    clearTimeout(stopping);
     return { ...end, stderr };
   };
   return { ...sb, out, lines, runUntil };

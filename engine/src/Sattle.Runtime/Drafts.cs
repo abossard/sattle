@@ -115,7 +115,7 @@ public sealed partial class SpaceHost
             if (text is null && (had.Text ?? baseText) is null) throw new HostError("UnknownModule", $"no definition file {file} in the draft", 404);
             // the draft's own state: its texts, and the projection files as they were when it was made
             var texts = DraftChanges(d); texts[file] = text;
-            var cand = Candidate(texts, out var res, out _, d.Others);
+            var cand = Candidate(texts, out var res, out _, d.Others, d.Modules);
             var edits = res.HasErrors ? [] : Graph.Diff(d.Graph, cand.Graph);
             var err = d.Graph.Apply(edits);
             if (err is not null) throw new HostError("BadPatch", "the text's facts cannot be applied: " + err, 422);
@@ -180,7 +180,7 @@ public sealed partial class SpaceHost
         JsonNode schemas = Schemas(Catalog);
         if (changed.Count > 0 || d.Base != CatalogRevision)
         {
-            var candidate = Candidate(DraftChanges(d), out var result, out _, d.Others);
+            var candidate = Candidate(DraftChanges(d), out var result, out _, d.Others, d.Modules);
             foreach (var x in result.Diagnostics) diags.Add(DiagJson(x));
             ok = !result.HasErrors;
             schemas = ok ? Schemas(candidate) : new JsonObject();
@@ -285,7 +285,7 @@ public sealed partial class SpaceHost
         lock (Gate)
         {
             var d = GetDraft(id);
-            var cand = Candidate(DraftChanges(d), out var res, out _, d.Others);
+            var cand = Candidate(DraftChanges(d), out var res, out _, d.Others, d.Modules);
             var diags = res.Diagnostics.Select(DiagJson).ToList();
             if (res.HasErrors) throw new HostError("Invalid", "the draft does not check", 422, new JsonObject { ["diagnostics"] = new JsonArray([.. diags]) });
             var newSpace = cand.Spaces.Keys.FirstOrDefault(k => Ids.Name(k) == Space.Name) ?? throw new HostError("ActivationRejected", $"graph space {Space.Name} no longer activates", 422);

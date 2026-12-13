@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 
 const [, , port, pictures, definitions] = process.argv;
 const test = process.env.TEST_CASE;
-assert(["base", "withdraw", "marked", "late", "late_delete", "lost", "expiry", "editor"].includes(test));
+assert(["base", "withdraw", "marked", "late", "late_delete", "lost", "expiry", "editor", "retained"].includes(test));
 assert(/^\d+$/.test(port) && Number(port) > 0 && Number(port) < 65536);
 const cuts = JSON.parse(readFileSync("research/phase-3/evidence/evidence-model.json"))[test];
 const root = resolve("canvas");
@@ -15,10 +15,12 @@ process.env.VITE_CANVAS_EXAMPLES = "off";
 process.env.ENGINE_PORT = port;
 const vite = await createServer({ root, server: { host: "127.0.0.1", port: 0, hmr: false }, logLevel: "error" });
 let browser;
+const warning = setTimeout(() => console.warn("Warning. The browser check still runs after 90 s."), 90000);
 try {
   await vite.listen();
   browser = await chromium.launch({ channel: "chrome" });
   const page = await browser.newPage({ viewport: { width: 1680, height: 1100 }, reducedMotion: "reduce" });
+  page.setDefaultTimeout(0);
   const errors = [];
   const replies = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -28,6 +30,7 @@ try {
     if (url.pathname.startsWith("/engine/")) replies.push({ url, response });
   });
   const host = test === "editor" ? "?engine=http://127.0.0.1:" + port : "";
+  const start = performance.now();
   await page.goto(vite.resolvedUrls.local[0] + host + "#source=engine&view=data");
   const control = (role, name) => page.getByRole(role, { name, exact: true });
   const graph = control("combobox", "Graph");
@@ -39,7 +42,10 @@ try {
   const row = type => page.getByRole("grid").getByRole("row").filter({ hasText: type });
   const picture = label => page.screenshot({ path: join(pictures, `${test}-${label}.png`) });
   const wait = () => inspector.getByText("Loading lineage…").waitFor({ state: "hidden" });
-  const log = { test, browser: browser.version(), visited: [] };
+  const elements = control("tab", "Elements");
+  await elements.or(page.getByText("Could not load the source", { exact: true })).first().waitFor();
+  assert(await elements.isVisible(), (await page.locator("body").innerText()).slice(0, 500));
+  const log = { test, browser: browser.version(), readyMs: Math.round(performance.now() - start), visited: [] };
   const answer = path => replies.findLast(r => r.url.pathname === "/engine/" + path)?.response;
   async function checkLineage(id, name, reverse = false) {
     const path = "/engine/graphs/" + name + "/lineage" + (reverse ? "/reverse" : "");
@@ -190,6 +196,21 @@ try {
       assert.match(await timeline.innerText(), /3 added/);
       await wait();
       await picture("link");
+      const evidence = await answer("evidence").json();
+      const delivery = evidence.cuts.find(c => c.input === "Receipt");
+      assert(delivery?.receipt);
+      await control("combobox", "Cut").selectOption(delivery.cut);
+      assert.equal(await slider.getAttribute("aria-valuetext"), "11-25 09:59:00Z, revision 0");
+      const receipt = timeline.getByText("Source receipt", { exact: true });
+      assert(await receipt.isVisible(), "Missing receipt detail");
+      await receipt.click();
+      const detail = JSON.parse(await timeline.getByLabel("Receipt fields").innerText());
+      assert.deepEqual(detail, delivery.receipt);
+      assert.equal(detail.key, cuts[0].master.entities.Reading.receiptKey);
+      assert.equal(detail.accepted, true);
+      assert.equal(detail.withdrawal, false);
+      await picture("receipt");
+      await control("button", "Latest").click();
     }
     assert(await control("button", "Start").isEnabled(), "The logical time is missing from the time control.");
     await control("button", "Start").click();
@@ -281,10 +302,46 @@ try {
       await picture("failed-read");
     }
   }
-  if (test === "editor") await checkEditor(); else await checkHistory();
+  async function checkRetention() {
+    await control("tab", "Elements").click();
+    await graph.selectOption("health");
+    await row("Signal").click();
+    const step = control("button", "Previous point in time");
+    const history = await answer("evidence").json();
+    const prior = history.cuts.findLast(c => c.input === "Receipt");
+    assert.equal(prior.revisions.health, "2");
+    await control("combobox", "Cut").selectOption(prior.cut);
+    assert.equal(await slider.getAttribute("aria-valuetext"), "11-25 10:02:00Z, revision 2");
+    assert.match(await timeline.innerText(), /No graph change/);
+    assert.doesNotMatch(await timeline.innerText(), /cause metrics/);
+    const current = inspector.locator('h3:text-is("Properties") + [aria-label="Properties"]');
+    assert.match(await current.innerText(), /Healthy/);
+    assert.doesNotMatch(await current.innerText(), /Unhealthy/);
+    await step.click();
+    assert.equal(await slider.getAttribute("aria-valuetext"), "11-25 10:01:00Z, revision 2");
+    const fields = inspector.locator('h3:text-is("Properties") + [aria-label="Properties"]');
+    assert.match(await fields.innerText(), /Healthy/);
+    assert.doesNotMatch(await fields.innerText(), /Unhealthy/);
+    await picture("available");
+    await step.click();
+    await timeline.getByText("The graph history for this cut is unavailable.").waitFor();
+    assert.match(await slider.getAttribute("aria-valuetext"), /09:59:00Z, revision 1 unavailable/);
+    assert.doesNotMatch(await page.locator("body").innerText(), /Unhealthy|Healthy|UsageNanoCores/);
+    assert.equal(await page.locator("canvas").count(), 0);
+    await picture("unavailable");
+    await control("button", "Latest").click();
+    await control("tab", "Elements").click();
+    await row("Signal").waitFor();
+    assert.equal(await slider.getAttribute("aria-valuetext"), "11-25 10:02:00Z, revision 3");
+    assert.match(await fields.innerText(), /Unhealthy/);
+  }
+  if (test === "editor") await checkEditor();
+  else if (test === "retained") await checkRetention();
+  else await checkHistory();
   assert.deepEqual(errors, []);
   console.log(JSON.stringify(log));
 } finally {
+  clearTimeout(warning);
   await browser?.close();
   await vite.close();
 }

@@ -15,6 +15,12 @@ static partial class LabBench
         public long Records => seq;
         static readonly byte[] Newline = "\n"u8.ToArray();
 
+        public void Record(DateTimeOffset t, string type, object values)
+        {
+            var key = $"r{seq + 1}";
+            Add(t, "records:" + type, type + "/" + key, null, new { key, values });
+        }
+
         public void Add(DateTimeOffset t, string source, string key, object? meta, object payload)
         {
             var ms = t.ToUnixTimeMilliseconds();
@@ -38,10 +44,18 @@ static partial class LabBench
     /// One Kubernetes node (with its virtual machine) per 30 pods, in one cluster `synth`. The first namespace is `shop`, which the tracked space binds the workload model to. Per minute: one flow for each active pod pair (P per master node, 0.24 by default: 240,000 at 10^6), the four flows of each namespace to its private endpoints, one Azure Monitor point per platform resource, two Prometheus samples per node and metric, the forwarder's minute marker; warning events, Activity Log operations and the estate's scenarios A to C in one namespace of every hundred. The estate's signal rules and capabilities are authored. Deterministic.</summary>
     public static int GenEstate(Program.Options o)
     {
-        var target = long.TryParse(o.Get("nodes"), out var nn) ? nn : 10_000;
-        var minutes = int.TryParse(o.Get("minutes"), out var mm) ? mm : 10;
-        var pairsPerNode = double.TryParse(o.Get("pairs-per-node"), NumberStyles.Float, CultureInfo.InvariantCulture, out var ppn) ? ppn : 0.24;
-        var outDir = o.Get("out") ?? throw new ArgumentException("--out DIR is required");
+        if (!long.TryParse(o.Get("nodes") ?? "10000", out var target) ||
+            !int.TryParse(o.Get("minutes") ?? "10", out var minutes) ||
+            !double.TryParse(o.Get("pairs-per-node") ?? "0.24", NumberStyles.Float, CultureInfo.InvariantCulture, out var pairsPerNode))
+            throw new ArgumentException("Supply numeric values for --nodes, --minutes and --pairs-per-node.");
+        var operations = o.Get("format") switch
+        {
+            null or "native" => false,
+            "operations" => true,
+            _ => throw new ArgumentException("Use --format native or --format operations.")
+        };
+        if (operations && (target <= 0 || minutes <= 0 || !double.IsFinite(pairsPerNode) || pairsPerNode < 0))
+            throw new ArgumentException("Supply positive node and minute counts and a nonnegative pair rate.");
         const int perSlice = 18, podsPerNode = 30;
         var slices = (int)Math.Max(1, Math.Round(target / (perSlice + 5.0 / podsPerNode)));
         var nodeCount = (slices * 5 + podsPerNode - 1) / podsPerNode;
@@ -67,6 +81,15 @@ static partial class LabBench
         ];
         bool Scenario(int i, int kind) => slices >= 100 ? i % 100 == kind : i == kind;      // scenario A (1), B (2), C (3) in one namespace of every hundred
 
+        if (o.Get("preflight") is { } check)
+        {
+            if (!operations || o.Get("out") is not null) throw new ArgumentException("Use --preflight DIR with --format operations and omit --out.");
+            return CheckEstate(o, check, slices, nodeCount, pairs, minutes);
+        }
+        var outDir = o.Get("out") ?? throw new ArgumentException("--out DIR is required");
+        if (operations && Directory.Exists(outDir) && Directory.EnumerateFileSystemEntries(outDir).Any())
+            throw new ArgumentException("Use an empty output directory for operations.");
+        const string site = "synth";
         Directory.CreateDirectory(outDir);
         foreach (var d in new[] { "kubernetes", "hubble", "arg", "prometheus", "azure-metrics", "activity-log", "authoring" }) Directory.CreateDirectory(Path.Combine(outDir, d));
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -86,10 +109,15 @@ static partial class LabBench
                 k.Add(At(sec), "kubernetes-watch", $"kubernetes-watch/ADDED/{kind}/{uid}/{rv}", new { path = "/synthetic" }, new { type = "ADDED", @object = obj });
             }
             for (var n = 0; n < nodeCount; n++)
-                K8s(0, "Node", $"uid-{Node(n)}", Node(n), null, new() { ["spec"] = new { providerID = $"azure:///subscriptions/{Sub}/resourceGroups/{NodeRg}/providers/Microsoft.Compute/virtualMachines/{Node(n)}" } },
+                if (operations)
+                    k.Record(At(0), "HostRow", new { site, uid = $"uid-{Node(n)}", name = Node(n), resourceId = $"/subscriptions/{Sub}/resourcegroups/{NodeRg}/providers/microsoft.compute/virtualmachines/{Node(n)}", pool = "apps" });
+                else K8s(0, "Node", $"uid-{Node(n)}", Node(n), null, new() { ["spec"] = new { providerID = $"azure:///subscriptions/{Sub}/resourceGroups/{NodeRg}/providers/Microsoft.Compute/virtualMachines/{Node(n)}" } },
                     new() { ["labels"] = new Dictionary<string, string> { ["kubernetes.azure.com/agentpool"] = "apps" } });
             for (var i = 0; i < slices; i++)
-                foreach (var sa in new[] { "web", "api" }) K8s(0.1, "ServiceAccount", $"sa-{sa}-{i}", sa, Ns(i), [], sa == "web" ? new() { ["annotations"] = new Dictionary<string, string> { ["azure.workload.identity/client-id"] = $"c1e7a0de-0000-4000-8000-{i:D12}" } } : null);
+                foreach (var sa in new[] { "web", "api" })
+                    if (operations)
+                        k.Record(At(0.1), "AccountRow", new { site, @namespace = Ns(i), name = sa, clientId = sa == "web" ? $"c1e7a0de-0000-4000-8000-{i:D12}" : null });
+                    else K8s(0.1, "ServiceAccount", $"sa-{sa}-{i}", sa, Ns(i), [], sa == "web" ? new() { ["annotations"] = new Dictionary<string, string> { ["azure.workload.identity/client-id"] = $"c1e7a0de-0000-4000-8000-{i:D12}" } } : null);
             for (var i = 0; i < slices; i++)
             {
                 var ns = Ns(i);
@@ -99,11 +127,34 @@ static partial class LabBench
                     ["api"] = [new { name = "DATABASE_HOST", value = $"database.{ns}.svc.cluster.local" }],
                 };
                 foreach (var (d, r) in new[] { ("web", 3), ("api", 2) })
-                    K8s(0.2, "Deployment", $"dep-{d}-{i}", d, ns, new() { ["spec"] = new { replicas = r, template = new { metadata = new { labels = new { app = d, tier = ns } }, spec = new { serviceAccountName = d, containers = new[] { new { name = d, env = env[d] } } } } } });
+                    if (operations)
+                    {
+                        k.Record(At(0.2), "UnitRow", new { site, @namespace = ns, name = d, replicas = r });
+                        foreach (var setting in JsonSerializer.SerializeToElement(env[d]).EnumerateArray())
+                        {
+                            var variable = setting.GetProperty("name").GetString();
+                            var value = setting.GetProperty("value").GetString()!;
+                            if (variable == "LOG_LEVEL") continue;
+                            var host = Uri.TryCreate(value, UriKind.Absolute, out var url) ? url.Host : value;
+                            k.Record(At(0.2), "HostReferenceRow", new { site, @namespace = ns, unit = d, variable, host });
+                        }
+                    }
+                    else K8s(0.2, "Deployment", $"dep-{d}-{i}", d, ns, new() { ["spec"] = new { replicas = r, template = new { metadata = new { labels = new { app = d, tier = ns } }, spec = new { serviceAccountName = d, containers = new[] { new { name = d, env = env[d] } } } } } });
             }
             for (var i = 0; i < slices; i++)
             {
                 var ns = Ns(i);
+                if (operations)
+                {
+                    foreach (var name in new[] { "web", "api" })
+                    {
+                        var address = name == "web" ? Ip(11, i * 4L + 1) : Ip(13, i);
+                        k.Record(At(0.4), "ServiceRow", new { site, @namespace = ns, name, address });
+                        k.Record(At(0.4), "SelectsRow", new { site, @namespace = ns, service = name, unit = name });
+                    }
+                    k.Record(At(0.4), "ServiceRow", new { site, @namespace = ns, name = "database", externalName = Endpoints(i)[2].Host });
+                    continue;
+                }
                 K8s(0.4, "Service", $"svc-web-{i}", "web", ns, new() { ["spec"] = new { clusterIP = Ip(11, i * 4L + 1), selector = new { app = "web" } } });
                 K8s(0.4, "Service", $"svc-api-{i}", "api", ns, new() { ["spec"] = new { type = "LoadBalancer", clusterIP = Ip(11, i * 4L + 2), selector = new { app = "api" } }, ["status"] = new { loadBalancer = new { ingress = new[] { new { ip = Ip(13, i) } } } } });
                 K8s(0.4, "Service", $"svc-database-{i}", "database", ns, new() { ["spec"] = new { type = "ExternalName", externalName = $"pg-{i}.postgres.database.azure.com" } });
@@ -112,6 +163,12 @@ static partial class LabBench
                 for (var p = 0; p < 5; p++)
                 {
                     var name = podNames[p]; var dep = p < 3 ? "web" : "api";
+                    if (operations)
+                    {
+                        k.Record(At(1), "InstanceRow", new { site, uid = $"uid-{i}-{name}", @namespace = Ns(i), name,
+                            phase = "Running", hostName = NodeOf(i, p), restarts = 0, ready = true, account = dep, unit = dep });
+                        continue;
+                    }
                     K8s(1, "Pod", $"uid-{i}-{name}", name, Ns(i), new()
                     {
                         ["spec"] = new { nodeName = NodeOf(i, p), serviceAccountName = dep },
@@ -120,7 +177,12 @@ static partial class LabBench
                 }
             for (var i = 0; i < slices; i++)
                 foreach (var (dep, first, count, col) in new[] { ("web", 0, 3, 0), ("api", 3, 2, 1) })
-                    K8s(2, "EndpointSlice", $"slice-{dep}-{i}", $"{dep}-slice", Ns(i), new()
+                    if (operations)
+                    {
+                        for (var p = first; p < first + count; p++)
+                            k.Record(At(2), "EndpointRow", new { site, @namespace = Ns(i), service = dep, address = Ip(12, i * 8L + p), instanceUid = $"uid-{i}-{podNames[p]}" });
+                    }
+                    else K8s(2, "EndpointSlice", $"slice-{dep}-{i}", $"{dep}-slice", Ns(i), new()
                     {
                         ["endpoints"] = Enumerable.Range(first, count).Select(p => new { addresses = new[] { Ip(12, i * 8L + p) }, targetRef = new { kind = "Pod", uid = $"uid-{i}-{podNames[p]}" } }).ToArray(),
                     }, new() { ["labels"] = new Dictionary<string, string> { ["kubernetes.io/service-name"] = dep } });
@@ -133,10 +195,12 @@ static partial class LabBench
                         {
                             if (!Scenario(i, 3)) continue;
                             var sec = m * 60 + 5 + q * 15;
-                            K8s(sec, "Event", $"ev-{ev}", $"web-7d4-3.{ev}", Ns(i), new() { ["involvedObject"] = new { kind = "Pod", name = "web-7d4-3", @namespace = Ns(i) }, ["reason"] = "BackOff", ["type"] = "Warning", ["message"] = "back-off restarting container", ["count"] = 1, ["lastTimestamp"] = Iso(At(sec)) });
+                            if (operations)
+                                k.Record(At(sec), "EventRow", new { site, eventId = $"ev-{ev}/1", time = Iso(At(sec)), @namespace = Ns(i), kind = "Instance", name = "web-7d4-3", reason = "BackOff", type = "Warning", count = 1, message = "back-off restarting container" });
+                            else K8s(sec, "Event", $"ev-{ev}", $"web-7d4-3.{ev}", Ns(i), new() { ["involvedObject"] = new { kind = "Pod", name = "web-7d4-3", @namespace = Ns(i) }, ["reason"] = "BackOff", ["type"] = "Warning", ["message"] = "back-off restarting container", ["count"] = 1, ["lastTimestamp"] = Iso(At(sec)) });
                             ev++;
                         }
-                k.Add(At(m * 60 + 59), "sattle-forwarder", $"sattle-forwarder/stats/{m}", null, new { at = Iso(At(m * 60 + 59)), @event = "stats", uptimeSeconds = m * 60 + 59 });
+                if (!operations) k.Add(At(m * 60 + 59), "sattle-forwarder", $"sattle-forwarder/stats/{m}", null, new { at = Iso(At(m * 60 + 59)), @event = "stats", uptimeSeconds = m * 60 + 59 });
             }
             records += k.Records;
         }
@@ -154,7 +218,9 @@ static partial class LabBench
                 {
                     var (i, c) = (p % slices, p / slices); var (s, d) = candidates[c];
                     var t = Next();
-                    h.Add(t, "hubble", $"hubble/flow-{n}", null, new { flow = new { time = Iso(t), uuid = $"flow-{n++}", verdict = "FORWARDED", source = new { @namespace = Ns(i), cluster_name = "synth", pod_name = podNames[s] }, destination = new { @namespace = Ns(i), cluster_name = "synth", pod_name = podNames[d] } }, node_name = NodeOf(i, s), time = Iso(t) });
+                    if (operations)
+                        h.Record(t, "FlowRow", new { time = Iso(t), site, verdict = "FORWARDED", srcNamespace = Ns(i), srcInstance = podNames[s], dstNamespace = Ns(i), dstInstance = podNames[d] });
+                    else h.Add(t, "hubble", $"hubble/flow-{n}", null, new { flow = new { time = Iso(t), uuid = $"flow-{n++}", verdict = "FORWARDED", source = new { @namespace = Ns(i), cluster_name = "synth", pod_name = podNames[s] }, destination = new { @namespace = Ns(i), cluster_name = "synth", pod_name = podNames[d] } }, node_name = NodeOf(i, s), time = Iso(t) });
                 }
                 for (var i = 0; i < slices; i++)
                 {
@@ -163,6 +229,11 @@ static partial class LabBench
                     {
                         var t = Next();
                         var verdict = e == 2 && Scenario(i, 2) && m is >= 6 and <= 8 ? "DROPPED" : "FORWARDED";
+                        if (operations)
+                        {
+                            h.Record(t, "FlowRow", new { time = Iso(t), site, verdict, srcNamespace = Ns(i), srcInstance = podNames[s], dstAddress = pe[e].Address, dstName = pe[e].Host });
+                            continue;
+                        }
                         h.Add(t, "hubble", $"hubble/flow-{n}", null, new
                         {
                             flow = new { time = Iso(t), uuid = $"flow-{n++}", verdict, source = new { @namespace = Ns(i), cluster_name = "synth", pod_name = podNames[s] }, IP = new { source = Ip(12, i * 8L + s), destination = pe[e].Address }, destination_names = new[] { pe[e].Host }, destination = new { identity = 2 } },
@@ -177,8 +248,30 @@ static partial class LabBench
         // ---- Azure Resource Graph at 3 s: the cluster, its node machines, load balancer and network, and the platform of every namespace ----
         using (var a = new CaptureFile(Path.Combine(outDir, "arg", "resources.ndjson")))
         {
-            void Arg(string rid, string name, string type, string rg, object? properties = null) =>
-                a.Add(At(3), "arg", $"arg/resources/{rid}", null, new { id = rid, name, type, location = "north", resourceGroup = rg, subscriptionId = Sub, properties });
+            void Arg(string rid, string name, string type, string rg, object? properties = null)
+            {
+                if (!operations)
+                {
+                    a.Add(At(3), "arg", $"arg/resources/{rid}", null, new { id = rid, name, type, location = "north", resourceGroup = rg, subscriptionId = Sub, properties });
+                    return;
+                }
+                var extra = JsonSerializer.SerializeToElement(properties);
+                string? Field(string key) => extra.ValueKind == JsonValueKind.Object && extra.TryGetProperty(key, out var value) ? value.GetString() : null;
+                string? parentId = rg == NodeRg ? clusterId : null, address = null, linkedId = null;
+                if (type == "microsoft.network/privateendpoints")
+                {
+                    parentId = vnetId;
+                    address = extra.GetProperty("customDnsConfigs")[0].GetProperty("ipAddresses")[0].GetString();
+                    linkedId = extra.GetProperty("privateLinkServiceConnections")[0].GetProperty("properties").GetProperty("privateLinkServiceId").GetString();
+                }
+                else if (type == "microsoft.apimanagement/service/backends")
+                {
+                    parentId = rid[..rid.LastIndexOf("/backends/", StringComparison.Ordinal)];
+                    address = new Uri(Field("url")!).Host;
+                }
+                a.Record(At(3), "ResourceRow", new { id = rid, name, type, location = "north", resourceGroup = rg, subscriptionId = Sub, parentId, address, linkedId,
+                    clientId = Field("clientId"), principalId = Field("principalId"), scope = Field("scope") });
+            }
             Arg(clusterId, "aks-synth", "microsoft.containerservice/managedclusters", "rg-synth");
             for (var n = 0; n < nodeCount; n++) Arg($"/subscriptions/{Sub}/resourcegroups/{NodeRg}/providers/microsoft.compute/virtualmachines/{Node(n)}", Node(n), "microsoft.compute/virtualmachines", NodeRg);
             Arg($"/subscriptions/{Sub}/resourcegroups/{NodeRg}/providers/microsoft.network/loadbalancers/kubernetes", "kubernetes", "microsoft.network/loadbalancers", NodeRg);
@@ -217,6 +310,17 @@ static partial class LabBench
                             metric = new { instance = Node(n), direction = "egress" },
                             values = new[] { 0, 1 }.Select(q => new object[] { t0.AddSeconds(m * 60 + q * 30).ToUnixTimeSeconds(), (metric == "cilium_drop_rate" ? 0.002 : 150 + 40 * Math.Sin(m + q + n)).ToString("F4", CultureInfo.InvariantCulture) }).ToArray(),
                         }).ToArray();
+                        if (operations)
+                        {
+                            foreach (var series in result)
+                                foreach (var point in series.values)
+                                {
+                                    var instance = series.metric.instance;
+                                    pr.Record(At(m * 60 + 62), "MetricRow", new { time = Iso(DateTimeOffset.FromUnixTimeSeconds((long)point[0])), site,
+                                        metric = metric["cilium_".Length..], series = $"direction=\"egress\",instance=\"{instance}\"", instance, value = decimal.Parse((string)point[1], CultureInfo.InvariantCulture) });
+                                }
+                            continue;
+                        }
                         pr.Add(At(m * 60 + 62), "prometheus", $"prometheus/{metric}/{m}/{from}", new { name = metric, query = metric, step = "30s" }, new { status = "success", data = new { resultType = "matrix", result } });
                     }
             records += pr.Records;
@@ -225,9 +329,13 @@ static partial class LabBench
         // ---- Azure Monitor at 61 s of each minute: the cluster's CPU and one metric of each platform resource; scenario A (the cache) and B (the database) ----
         using (var am = new CaptureFile(Path.Combine(outDir, "azure-metrics", "platform.ndjson")))
         {
-            void Metric(string rid, string name, int m, double value) =>
-                am.Add(At(m * 60 + 61), "azure-metrics", $"azure-metrics/{name}/{rid}/{m}", new { resource = rid[(rid.LastIndexOf('/') + 1)..], resourceId = rid },
+            void Metric(string rid, string name, int m, double value)
+            {
+                if (operations)
+                    am.Record(At(m * 60 + 61), "ResourceMetricRow", new { time = Iso(At(m * 60)), resourceId = rid, metric = name == "node_cpu_usage_percentage" ? "cpu_percent" : name, value });
+                else am.Add(At(m * 60 + 61), "azure-metrics", $"azure-metrics/{name}/{rid}/{m}", new { resource = rid[(rid.LastIndexOf('/') + 1)..], resourceId = rid },
                     new { value = new[] { new { name = new { value = name }, timeseries = new[] { new { data = new[] { new { timeStamp = Iso(At(m * 60)), average = value } } } } } } });
+            }
             for (var m = 0; m < minutes; m++)
             {
                 Metric(clusterId, "node_cpu_usage_percentage", m, 35 + m % 3);
@@ -250,6 +358,12 @@ static partial class LabBench
                 for (var i = m % 50; i < slices; i += 50)
                 {
                     var t = At(m * 60 + 30);
+                    if (operations)
+                    {
+                        al.Record(t.AddSeconds(2), "ActivityRow", new { time = Iso(t), eventId = $"mgmt-{m}-{i}", resourceId = Endpoints(i)[0].Target,
+                            status = "Succeeded", operation = "microsoft.cache/redis/write", caller = "operator@example.invalid" });
+                        continue;
+                    }
                     al.Add(t.AddSeconds(2), "activity-log", $"activity-log/mgmt-{m}-{i}", new { via = "synthetic" }, new
                     {
                         eventTimestamp = Iso(t), resourceId = Endpoints(i)[0].Target, status = new { value = "Succeeded" }, operationName = new { value = "microsoft.cache/redis/write" }, eventDataId = $"mgmt-{m}-{i}", caller = "operator@example.invalid",
@@ -262,10 +376,12 @@ static partial class LabBench
         using (var au = new CaptureFile(Path.Combine(outDir, "authoring", "authoring.ndjson")))
         {
             foreach (var (cap, name, owner, parent) in new[] { ("commerce", "Commerce", "team-shop", (string?)null), ("storefront", "Storefront", "team-shop", "commerce"), ("ordering", "Ordering", "team-shop", "commerce"), ("data-platform", "Data platform", "team-data", null) })
-                au.Add(At(0.5), "authoring", $"authoring/capability/{cap}", null, new { kind = "capability", capId = cap, name, owner, status = "active", parentId = parent });
+                if (operations) au.Record(At(0.5), "CapabilityRow", new { capId = cap, name, owner, status = "active", parentId = parent });
+                else au.Add(At(0.5), "authoring", $"authoring/capability/{cap}", null, new { kind = "capability", capId = cap, name, owner, status = "active", parentId = parent });
             foreach (var (cap, svc) in new[] { ("storefront", "web"), ("ordering", "api"), ("data-platform", "database") })
-                au.Add(At(0.6), "authoring", $"authoring/realizes/{cap}/{svc}", null, new { kind = "realizes", capId = cap, cluster = "synth", @namespace = "shop", service = svc });
-            foreach (var (id, type, meter, above, ea, below, xa, sev, inv) in new[]
+                if (operations) au.Record(At(0.6), "RealizesRow", new { capId = cap, site, @namespace = "shop", service = svc });
+                else au.Add(At(0.6), "authoring", $"authoring/realizes/{cap}/{svc}", null, new { kind = "realizes", capId = cap, cluster = "synth", @namespace = "shop", service = svc });
+            if (!operations) foreach (var (id, type, meter, above, ea, below, xa, sev, inv) in new[]
             {
                 ("cpu-high", "microsoft.containerservice/managedclusters", "node_cpu_usage_percentage", 70.0, 3, 60.0, 3, 1, false), ("cpu-critical", "microsoft.containerservice/managedclusters", "node_cpu_usage_percentage", 90, 3, 80, 3, 2, false),
                 ("node-drops", "node", "cilium_drop_rate", 5, 2, 2, 2, 1, false), ("node-drops-critical", "node", "cilium_drop_rate", 50, 2, 20, 2, 2, false),
@@ -278,7 +394,7 @@ static partial class LabBench
                 au.Add(At(0.7), "authoring", $"authoring/signalRule/{id}", null, new { kind = "signalRule", id, type, meter, above, enterAfter = ea, below, exitAfter = xa, severity = sev, invert = inv });
             records += au.Records;
         }
-        Console.WriteLine($"# gen-estate: {slices:N0} namespaces, {masterNodes:N0} master nodes (pods {slices * 5L:N0}, Services {slices * 3L:N0}, Azure resources {slices * 10L + nodeCount + 3:N0}), {nodeCount:N0} Kubernetes nodes, {pairs:N0} active pod pairs and {4L * slices:N0} endpoint flows per minute, {minutes} minutes: {records:N0} records in {sw.Elapsed.TotalSeconds:F1} s to {outDir}");
+        Console.WriteLine($"# gen-estate: {slices:N0} namespaces, {masterNodes:N0} {(operations ? "nominal nodes" : "master nodes")} (pods {slices * 5L:N0}, Services {slices * 3L:N0}, Azure resources {slices * 10L + nodeCount + 3:N0}), {nodeCount:N0} Kubernetes nodes, {pairs:N0} active pod pairs and {4L * slices:N0} endpoint flows per minute, {minutes} minutes: {records:N0} records in {sw.Elapsed.TotalSeconds:F1} s to {outDir}");
         return 0;
     }
 }

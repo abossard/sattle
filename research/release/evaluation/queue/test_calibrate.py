@@ -1,0 +1,63 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from calibrate import HERE, check
+
+
+class CalibrationTests(unittest.TestCase):
+    rows = (HERE / 'witness.ndjson').read_bytes().splitlines()
+
+    def test_exact_labels_and_gaps(self):
+        result = check(self.rows)
+        self.assertIsNone(result['field_result'])
+        self.assertIsNone(result['live_calibration'])
+        self.assertEqual(result['offline_result'], 'matched')
+        self.assertEqual(result['observed'], json.loads((HERE / 'ledger.json').read_bytes()))
+        attempts = [t['attempts'][-1] for t in result['observed']['trials'].values()]
+        duplicate, single, settlement, storage, acceptance, receiver = attempts
+        self.assertEqual([d['settlement'] for d in duplicate['deliveries']], ['release', 'failed', 'accepted'])
+        self.assertEqual([len(d['commits']) for d in duplicate['deliveries']], [0, 1, 1])
+        self.assertEqual(len(single['deliveries'][0]['commits']), 1)
+        self.assertIsNone(settlement['deliveries'][0]['settlement'])
+        self.assertIsNone(storage['deliveries'][0]['commits'])
+        self.assertIsNone(acceptance['disposition'])
+        self.assertIsNone(receiver['deliveries'][0]['receiver'])
+
+    def test_contradictions(self):
+        for n, change in [
+            (1, dict(documents=['d1'])), (2, dict(customerId='t-02')), (3, dict(state='accepted')),
+            (5, dict(state='refused')), (6, dict(consumer='c2')), (7, dict(state='accepted')),
+            (11, dict(delivery=['l1', 1])), (12, dict(transfer=['p2', 1])), (12, dict(writer='c1')),
+            (12, dict(customerId='t-02')), (12, dict(items=[dict(productId=4, quantity=1, price=2.75)])),
+            (13, dict(state='accepted')), (14, dict(status=1)), (16, dict(delivery=['l2', 1])),
+            (17, dict(document='d1')), (17, dict(at=120000000)), (17, dict(orderId='17')),
+            (23, dict(state='accepted')), (27, dict(document='d5')), (30, dict(state='refused')),
+            (33, dict(consumer='c2')), (35, dict(run='other')), (35, dict(at=299999999999)),
+            (35, dict(documents=['d1', 'd2', 'd3', 'd4'])), (35, dict(coverage=['transfer'])),
+        ]:
+            with self.subTest(n=n, change=change):
+                rows = self.rows.copy()
+                rows[n-1] = json.dumps(json.loads(rows[n-1]) | change)
+                with self.assertRaises((ValueError, KeyError)):
+                    check(rows)
+
+    def test_loss_without_a_marker(self):
+        for i in range(len(self.rows)):
+            with self.subTest(missing=i+1), self.assertRaises((ValueError, KeyError)):
+                check(self.rows[:i] + self.rows[i+1:])
+
+    def test_refusal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'count.ndjson'
+            path.write_text('{"count":7}\n')
+            result = subprocess.run([sys.executable, '-B', HERE/'calibrate.py', path], capture_output=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(json.loads(result.stdout), dict(offline_result='refused', live_calibration=None, field_result=None))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -66,19 +66,93 @@ public class FoldLookBackTests
         Assert.Null(Differential.FirstMismatch(w, log, 1, reordered: false)?.ToString());
     }
 
+    static Sattle.Language.Catalog Thresholds() =>
+        EngineRun.Load(Worlds.WindowedFold.Files.Select(f => f with
+        {
+            Text = f.Text.Replace(""" "above": {"lit": 2}""", """ "above": {"ref": "n"}""", StringComparison.Ordinal)
+        }));
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void A_policy_conflict_blocks_the_fold_until_correction_or_expiry(bool observed, bool subsequent, bool expiry)
+    {
+        var catalog = Thresholds();
+        var id = catalog.Spaces.Keys.Single();
+        using var engine = new Engine(catalog, id, new EngineOptions { WindowRetentionNs = 6 * Minute });
+        List<Input> log = [];
+        GraphFacts Reference() => ReferenceEvaluator.Evaluate(catalog, id, log, new Settings(WindowRetentionNs: 6 * Minute)).Graphs["master"];
+        void Send(Input input)
+        {
+            log.Add(input);
+            if (input is AdvanceInput tick) engine.Advance(tick.Frontier, log.Count);
+            else EngineRun.Ingest(engine, [(RowInput)input], log.Count);
+        }
+        static RowInput Threshold(long n, long weight = 1) =>
+            Policy("k", weight) with { Fields = Policy("k").Fields.SetItem("n", Value.Integer(n)) };
+        static string? State(GraphFacts graph) => graph.Entities.Values.SingleOrDefault(e => e.Type == "d:w/entity:Signal")?.Props["d:w/prop:state"] is TextValue state ? state.S : null;
+
+        Send(Advance(0));
+        Send(Threshold(1));
+        Send(Hit("k", 0));
+        Send(Hit("k", 1));
+        if (observed) Send(Hit("k", 60));
+        if (subsequent) Send(Hit("k", 120));
+        Send(Advance(240));
+        Send(Threshold(10));
+        Send(Threshold(20));
+        Assert.Equal("on", State(EngineRun.FactsOf(engine).Graphs["master"]));
+        Send(Advance(300));
+        if (subsequent)
+        {
+            Send(Threshold(100));
+            Send(Advance(360));
+        }
+        var actual = EngineRun.FactsOf(engine).Graphs["master"];
+        var reference = Reference();
+        Assert.All(new[] { actual, reference }, graph =>
+        {
+            Assert.Null(State(graph));
+            Assert.Empty(graph.Entities);
+            Assert.StartsWith("policy ", Assert.Single(graph.Conflicts), StringComparison.Ordinal);
+        });
+        var issue = Assert.Single(engine.Master.Out.Conflicts);
+        Assert.Equal(Origin + Minute, issue.WindowStart);
+        Assert.Equal(["10", "20"], issue.Values.Select(v => System.Text.Json.Nodes.JsonNode.Parse(v)!["above"]!.GetValue<string>()));
+        if (expiry)
+        {
+            Send(Advance(420));
+            Assert.Equal(observed ? null : "off", State(EngineRun.FactsOf(engine).Graphs["master"]));
+            Assert.Equal(observed ? null : "off", State(Reference()));
+            Send(Advance(480));
+            Assert.Equal("off", State(EngineRun.FactsOf(engine).Graphs["master"]));
+            Assert.Equal("off", State(Reference()));
+            Assert.Empty(engine.Master.Out.Conflicts);
+            Send(Advance(540));
+            Assert.Empty(engine.Master.State.Entities);
+            Assert.Empty(Reference().Entities);
+            return;
+        }
+        Send(Threshold(20, -1));
+        var expected = observed && subsequent ? "off" : "on";
+        Assert.Equal(expected, State(EngineRun.FactsOf(engine).Graphs["master"]));
+        Assert.Equal(expected, State(Reference()));
+        Assert.Empty(engine.Master.Out.Conflicts);
+    }
+
     [Theory]
     [InlineData(1, 2)] [InlineData(2, 1)] [InlineData(1, 1)]
     public void A_missing_or_disputed_policy_withholds_the_current_signal(int first, int second)
     {
-        var files = Worlds.WindowedFold.Files.Select(f => f with
-        {
-            Text = f.Text.Replace(""" "above": {"lit": 2}""", """ "above": {"ref": "n"}""", StringComparison.Ordinal)
-        });
-        var catalog = EngineRun.Load(files);
+        var catalog = Thresholds();
         using var engine = new Engine(catalog, catalog.Spaces.Keys.Single());
         long seq = 0;
         void Add(RowInput row) => EngineRun.Ingest(engine, [row], ++seq);
-        void Threshold(long n) => Add(Policy("k") with { Fields = Policy("k").Fields.SetItem("n", Value.Integer(n)) });
+        void Threshold(long n, long weight = 1) => Add(Policy("k", weight) with { Fields = Policy("k").Fields.SetItem("n", Value.Integer(n)) });
         foreach (var t in new[] { 0, 60, 120, 121, 122, 180, 181, 182, 183 }) Add(Hit("k", t));
         engine.Advance(Origin + 240 * Second, ++seq);
         var missing = Assert.Single(engine.Master.Out.Conflicts);
@@ -106,6 +180,12 @@ public class FoldLookBackTests
         }
         Threshold(4);
         engine.Advance(Origin + 420 * Second, ++seq);
+        if (first != second)
+        {
+            Assert.Null(State());
+            Assert.Equal(Origin + 120 * Second, Assert.Single(engine.Master.Out.Conflicts).WindowStart);
+            Threshold(second, -1);
+        }
         Assert.Empty(engine.Master.Out.Conflicts);
         Assert.Equal("on", State());
     }

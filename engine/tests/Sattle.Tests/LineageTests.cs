@@ -176,6 +176,154 @@ public class LineageTests
             Assert.True(JsonNode.DeepEquals(current.Snapshot("master", null), resumed["snapshot"]));
     }
 
+    [Theory]
+    [InlineData("memory", false)]
+    [InlineData("memory", true)]
+    [InlineData("sqlite", false)]
+    [InlineData("sqlite", true)]
+    public void A_live_withdrawal_can_remove_a_record_from_a_recovered_capture(string kind, bool seal)
+    {
+        var options = new HostOptions { Projections = Repo.Projections, UseSeal = seal };
+        using var durable = new RestartTests.Durable(kind);
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(dir.FullName, "input.ndjson"),
+                """{"source":"records:ItemRow","capturedAt":"2026-01-01T00:00:00Z","payload":{"key":"r1","values":{"key":"a"}}}""");
+            using (var initial = SpaceHost.OpenDurable(durable.Open(), Receipts(), options))
+            {
+                initial.RunCapture(dir.FullName, new ReplayOptions { FlushAtEnd = false });
+                initial.Finish();
+                Assert.Equal(1, initial.Engine.Master.State.EntityCount);
+                if (seal) initial.Seal();
+            }
+            durable.Close();
+            using (var host = SpaceHost.OpenDurable(durable.Open(), null, options))
+            {
+                host.StartLive(new ReplayOptions());
+                const string delete = """{"source":"records:ItemRow","capturedAt":"2026-01-01T00:01:00Z","payload":{"key":"r1","deleted":true}}""";
+                host.LiveEnvelope("test", delete, "1");
+                host.LiveFlush();
+                Assert.Equal(0, host.Engine.Master.State.EntityCount);
+            }
+            durable.Close();
+            using var again = SpaceHost.OpenDurable(durable.Open(), null, options with { VerifyJournal = true });
+            Assert.Equal(0, again.Engine.Master.State.EntityCount);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(50)]
+    [InlineData(2000)]
+    public void A_partial_receipt_cannot_remove_the_previous_item(int threshold)
+    {
+        using var h = new SpaceHost(Receipts(), new HostOptions { Projections = Repo.Projections });
+        h.StartLive(new ReplayOptions { ChunkRows = threshold, LatenessNs = 0 });
+        const string first = """{"source":"records:ItemRow","capturedAt":"2026-01-01T00:00:00Z","payload":{"key":"r1","values":{"key":"a"}}}""";
+        const string remove = """{"source":"records:ItemRow","capturedAt":"2026-01-01T00:01:00Z","meta":{"receiptGroup":"batch","index":0,"size":2},"payload":{"key":"r1","deleted":true}}""";
+        const string add = """{"source":"records:ItemRow","capturedAt":"2026-01-01T00:01:00Z","meta":{"receiptGroup":"batch","index":1,"size":2},"payload":{"key":"r2","values":{"key":"b"}}}""";
+        h.LiveEnvelope("test", first, "1");
+        h.LiveFlush();
+        h.LiveEnvelope("test", remove, "2");
+        h.LiveFlush();
+        Assert.Equal(1, h.Head("master"));
+        Assert.Equal(1, h.Engine.Master.State.EntityCount);
+        h.LiveEnvelope("test", add, "3");
+        h.LiveFlush();
+        Assert.Equal(2, h.Head("master"));
+        Assert.Equal(1, h.Engine.Master.State.EntityCount);
+        Assert.Equal(1, h.Head("rolled"));
+        Assert.Equal(2, h.Patches("master", 1).Single()["edits"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public void A_historical_reference_does_not_use_a_later_graph()
+    {
+        var refMod = """
+        {
+          "module": "reftest", "version": "1.0.0", "imports": [],
+          "space": {
+            "name": "refSpace",
+            "sources": [{"name": "a", "adapter": "record", "rows": "ARow"}, {"name": "b", "adapter": "record", "rows": "BRow"}],
+            "graphs": [
+              {"name": "master", "master": true, "projection": "ing", "inputs": {"a": "a", "b": "b"}},
+              {"name": "view", "projection": "view", "inputs": {"master": "master"}}
+            ]
+          },
+          "identities": [
+            {"name": "aId", "type": "A", "components": [{"name": "k", "type": "Text"}]},
+            {"name": "bId", "type": "B", "components": [{"name": "k", "type": "Text"}]}
+          ],
+          "entities": [
+            {"name": "A", "properties": [{"name": "k", "type": "Text", "label": true}]},
+            {"name": "B", "properties": [{"name": "k", "type": "Text", "label": true}]}
+          ],
+          "relationships": [{"name": "Link", "from": "A", "to": "B"}],
+          "rows": [
+            {"name": "ARow", "fields": [{"name": "k", "type": "Text"}]},
+            {"name": "BRow", "fields": [{"name": "k", "type": "Text"}]}
+          ]
+        }
+        """;
+        var refIng = """
+        {
+          "graph": "ing", "ontology": "reftest", "description": "ingest", "history": 1,
+          "inputs": [{"name": "a", "rows": "reftest.ARow"}, {"name": "b", "rows": "reftest.BRow"}],
+          "parameters": [],
+          "verbs": [
+            {"id": "sa", "verb": "rows", "source": "a"},
+            {"id": "sb", "verb": "rows", "source": "b"},
+            {"id": "ea", "verb": "nodes", "rule": "ra", "target": {"nodes": [{"var": "x", "label": "A", "id": {"identity": "aId", "args": [{"ref": "k"}]}, "props": {"k": {"ref": "k"}}}]}},
+            {"id": "eb", "verb": "nodes", "rule": "rb", "target": {"nodes": [{"var": "y", "label": "B", "id": {"identity": "bId", "args": [{"ref": "k"}]}, "props": {"k": {"ref": "k"}}}]}}
+          ],
+          "wires": [{"from": "sa", "to": "ea"}, {"from": "sb", "to": "eb"}]
+        }
+        """;
+        var refView = """
+        {
+          "graph": "view", "ontology": "reftest", "description": "view", "history": 1,
+          "inputs": [{"name": "master", "ontology": "reftest"}],
+          "parameters": [],
+          "verbs": [
+            {"id": "ma", "verb": "graph-match", "graph": "master", "pattern": {"nodes": [{"var": "a", "label": "A"}]}},
+            {"id": "ea", "verb": "nodes", "rule": "va", "target": {"nodes": [{"var": "x", "label": "A", "id": {"identity": "aId", "args": [{"ref": "a.k"}]}, "props": {"k": {"ref": "a.k"}}}]}},
+            {"id": "el", "verb": "edges", "rule": "vl", "target": {"nodes": [{"var": "x", "label": "A", "id": {"identity": "aId", "args": [{"ref": "a.k"}]}}, {"var": "y", "label": "B", "id": {"identity": "bId", "args": [{"ref": "a.k"}]}}], "edges": [{"var": "e", "label": "Link", "from": "x", "to": "y"}]}}
+          ],
+          "wires": [{"from": "ma", "to": "ea"}, {"from": "ma", "to": "el"}]
+        }
+        """;
+        using var host = new SpaceHost([
+            new("reftest.module.gkql.json", refMod),
+            new("reftest.ing.gkql.json", refIng),
+            new("reftest.view.gkql.json", refView),
+        ], new HostOptions { Projections = Repo.Projections });
+        host.StartLive(new ReplayOptions { LatenessNs = 0 });
+        host.LiveEnvelope("src", """{"v":1,"source":"records:ARow","capturedAt":"2026-11-25T10:00:00Z","key":"a1","payload":{"key":"a1","values":{"k":"x"}}}""", "1");
+        host.LiveFlush();
+        var refsBefore = host.References("view", 1, run: host.Instance);
+        host.LiveEnvelope("src", """{"v":1,"source":"records:BRow","capturedAt":"2026-11-25T10:01:00Z","key":"b1","payload":{"key":"b1","values":{"k":"x"}}}""", "2");
+        host.LiveFlush();
+        var refsAfter = host.References("view", 1, run: host.Instance);
+        Assert.Equal("absent", refsBefore["references"]![0]!["state"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(refsBefore, refsAfter));
+        Assert.True(JsonNode.DeepEquals(refsBefore["references"], host.Snapshot("view", 1)["extent"]!["references"]));
+        Assert.Equal("inOtherGraph", host.References("view", null)["references"]![0]!["state"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void An_aggregate_extension_keeps_its_group_members()
+    {
+        var host = OnEstate.Value;
+        const string capability = "e:gazs2u5nbyvmam7l4w2womvdjx";
+        const string realizes = "r:mzj6vlzc2ogq44ea2sjev2m55d";
+        var sources = host.Lineage("capabilities", capability);
+        Assert.Contains(sources["sources"]!.AsArray(), s => s!["graph"]!.ToString() == "authored" && s["element"]!.ToString() == realizes);
+        var reverse = host.LineageReverse("authored", realizes);
+        Assert.Contains(reverse["partOf"]!.AsArray(), s => s!["graph"]!.ToString() == "capabilities" && s["element"]!.ToString() == capability);
+    }
+
     static string Estate => EstateTests.EstateDir;
     static List<SourceFile> EstateFiles() => Catalog.ReadDirectory(Repo.Definitions).ToList();
 

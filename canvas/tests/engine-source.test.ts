@@ -160,6 +160,20 @@ describe("the engine source opens a space, delivers its history and stream in or
     src.dispose();
   });
 
+  it("starts the history at the first retained snapshot and applies the next patch", async () => {
+    const retained = { descriptor: descriptor("master", "2"), extent: { entities: [], relationships: [] } };
+    const { src, events } = await open({
+      "GET /graphs/master/snapshot?revision=0&references=false": () => ({ status: 410, body: { error: { code: "Gap", lastAvailable: "2" } } }),
+      "GET /graphs/master/snapshot?revision=2&references=false": () => ({ body: retained }),
+      "GET /graphs/master/snapshot?references=false": () => ({ body: { ...retained, descriptor: descriptor("master", "3") } }),
+      "GET /graphs/master/patches?after=2&to=3": () => ({ body: ndjson([wirePatch(2, 3)]) }),
+    });
+    try {
+      expect((await src.snapshot("master")).version.revision).toBe("2");
+      expect(events.flatMap(e => e.type === "patch" ? [e.patch.to.revision] : [])).toEqual(["3"]);
+    } finally { src.dispose(); }
+  });
+
   it("subscribes over the socket after the last revision, ignores duplicates, fills a skipped revision over HTTP, stamps live patches with logical time", async () => {
     FakeSocket.instances = [];
     const log: string[] = [];
@@ -706,13 +720,13 @@ describe("the engine source opens a space, delivers its history and stream in or
             { element, graph: tied && fault !== "repeat" ? "mirror" : "master", role: "i", kind: "entity" };
         });
         const wrong = start && fault === "different cut";
-        const page = { graph: "master", element: "e:item", run: "same", cut: wrong ? "4" : "3", revision: wrong ? "2" : "1", next };
+        const page = { graph: "master", element: "e:item", run: "same", cut: wrong ? "4" : "3", revision: "1", next };
         return Response.json({ ...page, ...(references ? { references: items, count: String(count) } :
           direction === "forward" ? { sources: items, sourceCount: String(count), complete: true } : { partOf: items, count: String(count) }) });
       } });
       try {
         await src.open();
-        const request = references ? src.references("master", "1") : direction === "forward"
+        const request = references ? src.references("master", "1", "3") : direction === "forward"
           ? src.lineage("master", "e:item", "3").then(l => l?.sources)
           : src.reverseLineage("master", "e:item", "3").then(l => l?.partOf);
         if (fault === "none" || fault === "large") {
@@ -723,6 +737,7 @@ describe("the engine source opens a space, delivers its history and stream in or
         expect(calls).toBe(Math.ceil(count / limit));
         for (const [i, url] of urls.entries()) {
           expect(url.searchParams.get("run")).toBe("same");
+          expect(url.searchParams.get("cut")).toBe("3");
           expect(url.searchParams.get(references ? "revision" : "cut")).toBe(references ? "1" : "3");
           expect(url.searchParams.get("after")).toBe(i === 0 ? null : String(i * limit));
         }

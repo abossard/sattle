@@ -82,6 +82,18 @@ public class DraftTests
     }
 
     [Fact]
+    public void Editing_an_old_draft_cannot_import_a_new_module()
+    {
+        var (h, d) = NewDraft(); using var hostGuard = h;
+        h.Commit("extra", """{"module":"extra","version":"1.0.0","imports":[],"entities":[{"name":"Extra","properties":[{"name":"k","type":"Text"}]}]}""", h.CatalogRevision);
+        Assert.DoesNotContain("d:extra", h.DraftSnapshot(d).ToJsonString());
+        var check = h.SetDraftText(d, "acme.svc", WithTwoGroups(h), 0);
+        Assert.True(check["ok"]!.GetValue<bool>());
+        Assert.DoesNotContain("d:extra", h.DraftSnapshot(d).ToJsonString());
+        Assert.DoesNotContain("extra", check["modules"]!.AsObject().Select(k => k.Key));
+    }
+
+    [Fact]
     public void The_text_and_check_use_the_requested_base_revision()
     {
         var (h, d) = NewDraft(); using var hostGuard = h;

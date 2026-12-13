@@ -62,7 +62,13 @@ public class RestartTests
 
     static void Feed(SpaceHost h) => new Replay(h, h.Space, h.Adapters, new ReplayOptions { ChunkRows = 1, AdvanceEveryNs = Min, LatenessNs = Min}).Run(Fixture);
 
-    static string Space(SpaceHost h) => h.SpaceInfo().ToJsonString();
+    internal static string Space(SpaceHost h)
+    {
+        var info = h.SpaceInfo().AsObject();
+        Assert.Equal(h.Instance, info["run"]!.GetValue<string>());
+        info.Remove("run");
+        return info.ToJsonString();
+    }
 
     /// <summary>Head and digest of every graph, as `GET /health` serves them.</summary>
     internal static string Graphs(SpaceHost h) => h.Liveness()["graphs"]!.ToJsonString();
@@ -269,7 +275,7 @@ public class RestartTests
                 Assert.Equal(stored, Entry.Parse(stored, h.RowLayout, h.Interner).Text(h.Interner));
             }
         }
-        Assert.Equal("FLacefghpr", new string([.. kinds.Order()]));                 // every kind but a draft's sequence step and a refused commit, which the theory above covers
+        Assert.Equal("FLacefghipr", new string([.. kinds.Order()]));                 // every kind but a draft's sequence step and a refused commit, which the theory above covers
     }
 
     [Fact]

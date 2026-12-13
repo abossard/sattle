@@ -1,0 +1,142 @@
+{
+  "graph": "network",
+  "ontology": "discovery",
+  "description": "Keep each virtual network record at its original resolution. An address alone cannot identify a service.",
+  "history": 120,
+  "inputs": [{"name": "master", "ontology": "discovery"}],
+  "parameters": [],
+  "verbs": [
+    {
+      "id": "flow",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {
+        "nodes": [
+          {
+            "var": "f",
+            "label": "Observation",
+            "props": {"family": {"lit": "N"}, "category": {"lit": "VNet"}, "kind": {"lit": "Flow"}}
+          }
+        ]
+      }
+    },
+    {
+      "id": "observation",
+      "verb": "nodes",
+      "rule": "nativeFlow",
+      "target": {
+        "nodes": [
+          {
+            "var": "f",
+            "label": "NetworkFlow",
+            "id": {"identity": "networkFlow", "args": [{"ref": "f.subject"}]},
+            "props": {
+              "subject": {"ref": "f.subject"},
+              "at": {"ref": "f.at"},
+              "scope": {"ref": "f.scope"},
+              "srcAddress": {"ref": "f.srcAddress"},
+              "dstAddress": {"ref": "f.dstAddress"},
+              "srcPort": {"ref": "f.srcPort"},
+              "dstPort": {"ref": "f.dstPort"},
+              "direction": {"ref": "f.direction"},
+              "point": {"ref": "f.point"},
+              "status": {"ref": "f.status"},
+              "verdict": {"ref": "f.verdict"},
+              "grain": {"ref": "f.grain"},
+              "receipt": {"ref": "f.receipt"},
+              "version": {"ref": "f.version"},
+              "protocol": {"ref": "f.protocol"},
+              "packetsSent": {"ref": "f.packetsSent"},
+              "bytesSent": {"ref": "f.bytesSent"},
+              "packetsReceived": {"ref": "f.packetsReceived"},
+              "bytesReceived": {"ref": "f.bytesReceived"},
+              "operationReceipt": {"lit": "Unknown"},
+              "userOutcome": {"lit": "Unknown"}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "srcPresent",
+      "verb": "where",
+      "condition": {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "f.srcAddress"}, {"lit": ""}]}, {"lit": ""}]}
+    },
+    {
+      "id": "srcNode",
+      "verb": "nodes",
+      "rule": "addresssrc",
+      "target": {
+        "nodes": [
+          {
+            "var": "a",
+            "label": "Address",
+            "id": {"identity": "address", "args": [{"fn": "coalesce", "args": [{"ref": "f.srcAddress"}, {"lit": ""}]}]},
+            "props": {"subject": {"fn": "coalesce", "args": [{"ref": "f.srcAddress"}, {"lit": ""}]}}
+          }
+        ]
+      }
+    },
+    {
+      "id": "srcLink",
+      "verb": "edges",
+      "rule": "endpointsrc",
+      "target": {
+        "nodes": [
+          {"var": "f", "label": "NetworkFlow", "id": {"identity": "networkFlow", "args": [{"ref": "f.subject"}]}},
+          {
+            "var": "a",
+            "label": "Address",
+            "id": {"identity": "address", "args": [{"fn": "coalesce", "args": [{"ref": "f.srcAddress"}, {"lit": ""}]}]}
+          }
+        ],
+        "edges": [{"var": "edge", "label": "SourceAddress", "from": "f", "to": "a"}]
+      }
+    },
+    {
+      "id": "dstPresent",
+      "verb": "where",
+      "condition": {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "f.dstAddress"}, {"lit": ""}]}, {"lit": ""}]}
+    },
+    {
+      "id": "dstNode",
+      "verb": "nodes",
+      "rule": "addressdst",
+      "target": {
+        "nodes": [
+          {
+            "var": "a",
+            "label": "Address",
+            "id": {"identity": "address", "args": [{"fn": "coalesce", "args": [{"ref": "f.dstAddress"}, {"lit": ""}]}]},
+            "props": {"subject": {"fn": "coalesce", "args": [{"ref": "f.dstAddress"}, {"lit": ""}]}}
+          }
+        ]
+      }
+    },
+    {
+      "id": "dstLink",
+      "verb": "edges",
+      "rule": "endpointdst",
+      "target": {
+        "nodes": [
+          {"var": "f", "label": "NetworkFlow", "id": {"identity": "networkFlow", "args": [{"ref": "f.subject"}]}},
+          {
+            "var": "a",
+            "label": "Address",
+            "id": {"identity": "address", "args": [{"fn": "coalesce", "args": [{"ref": "f.dstAddress"}, {"lit": ""}]}]}
+          }
+        ],
+        "edges": [{"var": "edge", "label": "TargetAddress", "from": "f", "to": "a"}]
+      }
+    }
+  ],
+  "wires": [
+    {"from": "flow", "to": "observation"},
+    {"from": "flow", "to": "srcPresent"},
+    {"from": "srcPresent", "to": "srcNode"},
+    {"from": "srcPresent", "to": "srcLink"},
+    {"from": "flow", "to": "dstPresent"},
+    {"from": "dstPresent", "to": "dstNode"},
+    {"from": "dstPresent", "to": "dstLink"}
+  ]
+}

@@ -13,6 +13,14 @@ These decisions record the project direction agreed on 2026-12-12. Implementatio
 
 For future decisions, record the date, choice, reason, affected work and link to supporting evidence. Mark superseded decisions explicitly so a reader can reconstruct the change.
 
+## Implementation on 2026-12-13
+
+[4] Treat missing or exceeded test time limits as warnings. Keep measured times. A test still needs its expected result. An interrupted check remains unverified. Preserve event-time rules and [registered scoring deadlines](research/phase-1/protocol.md).
+
+[4] Limit live preparation to calibration and one pilot with its matched control. Prefer [Azure Monitor and network evidence](lab/discovery/monitor/README.md). Keep existing application telemetry in a separate comparison. Do not change the sample. The complete study and publication have no approval.
+
+[3] Use [resource definitions](lab/discovery/monitor/infra/README.md) and independent before and after inventories. Keep private inputs outside Git. Check the actual region, available capacity, costs, permissions, isolation, evaluation evidence and removal before a live run. The [offline results](EVIDENCE.md#second-integration) cannot establish these conditions.
+
 ## Phase 0 on 2026-12-12
 
 | Decision | Reason and evidence |

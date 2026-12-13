@@ -51,14 +51,14 @@ export function Timeline({ graph, compact = false }: { graph: string; compact?: 
   const pt = ws.patchTimes(graph);
   const cut = ws.cut;
   const sameTime = ws.source.evidence?.filter(c => cutTime(c) === time.now) ?? [];
-  const indexOfCut = cut && ws.source.evidence ? ws.source.evidence.indexOf(cut) : -1;
+  const indexOfCut = cut && ws.source.evidence ? ws.source.evidence.findIndex(c => c.cut === cut.cut) : -1;
   const previous = ws.source.evidence?.[indexOfCut - 1];
   const gaps = cut?.partialWindows.filter(p => p.graph === graph) ?? [];
   const noChange = cut && (previous?.revisions[graph] ?? "0") === cut.revisions[graph];
   const referenceError = ws.referenceErrors?.get(graph);
-  const rev = hist.revisionAt(hist.cursor);
+  const rev = ws.missingHistory ? `${cut?.revisions[graph] ?? "0"} unavailable` : hist.revisionAt(hist.cursor);
   const text = `${formatTime(time.now)} · rev ${rev}${time.following && ws.source.controls ? " · live" : ""}`;
-  const c = hist.cursor > 0 ? hist.changesBetween(hist.cursor - 1, hist.cursor) : null;
+  const c = !noChange && hist.cursor > 0 ? hist.changesBetween(hist.cursor - 1, hist.cursor) : null;
   const k = { added: 0, removed: 0, changed: 0 };
   if (c) { for (const x of c.entities.values()) k[x.kind]++; for (const x of c.relationships.values()) k[x.kind]++; }
   const ctl = ws.source.controls;
@@ -85,13 +85,20 @@ export function Timeline({ graph, compact = false }: { graph: string; compact?: 
         <Text>{cut.logicalTime ?? "No clock advance"} · Input rows {cut.rows} · Late rows {cut.lateRows}</Text>
         {cut.input && <Text>{cut.input}{cut.source ? " · " + cut.source : ""}{cut.catalogRevision ? " · Catalog revision " + cut.catalogRevision : ""}</Text>}
         {cut.from && cut.until && <Text>{cut.from} to {cut.until}</Text>}
+        {cut.receipt?.accepted === false && <Badge color="warning">Rejected receipt</Badge>}
         {noChange && <Text>No graph change at this cut.</Text>}
         {gaps.map(g => <Badge key={g.windowStart + g.reason} appearance="outline" color="warning">Gap at {g.windowStart} · {g.reason} · {g.count}</Badge>)}
       </div>}
+      {cut?.receipt && <details>
+        <summary>Source receipt</summary>
+        <pre aria-label="Receipt fields" tabIndex={0} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: "10rem", overflowY: "auto" }}>
+          {JSON.stringify(cut.receipt, null, 2)}
+        </pre>
+      </details>}
       {ws.source.evidenceComplete === false && <Text role="alert">The first cuts are unavailable.</Text>}
       {ws.missingHistory && <Text role="alert">The graph history for this cut is unavailable.</Text>}
       {referenceError && <Text role="alert">The references are incomplete. {referenceError}</Text>}
-      {!compact && (
+      {!compact && !ws.missingHistory && !noChange && (
         <div className={s.row}>
           {([["+", k.added, "added"], ["−", k.removed, "removed"], ["Δ", k.changed, "changed"]] as const).map(([glyph, n, word]) => <Badge key={word} appearance={n ? "outline" : "ghost"} color="informative">{glyph} {n} {word}</Badge>)}
           {hist.cursor > 0 && <Text size={200}>cause {hist.patches[hist.cursor - 1].cause.inputs.join(", ")} · catalog revision {hist.patches[hist.cursor - 1].cause.configurationVersion}</Text>}

@@ -6,6 +6,8 @@ data="$root/lab/tutorial-fixtures"
 state="$root/lab/tutorial-state"
 source_defs="$root/engine/tutorial"
 local_defs="$state/definitions"
+example="$root/engine/examples/tutorial"
+if [[ -f "$state/public" || ! -s "$data/azure-metrics/aks.ndjson" ]]; then data="$state/example"; fi
 project="$root/engine/src/Sattle.Cli"
 dll="$project/bin/Release/net11.0/sattle.dll"
 
@@ -21,6 +23,7 @@ EOF
 }
 
 require_capture() {
+  if [[ "$data" == "$state/example" && ! -d "$data/records" ]]; then "$0" prepare; fi
   if [[ ! -s "$data/azure-metrics/aks.ndjson" || ! -s "$data/arg/resources.ndjson" ]]; then
     printf 'Run ./scripts/tutorial.sh prepare <capture-directory> first.\n' >&2
     exit 1
@@ -29,7 +32,7 @@ require_capture() {
 }
 
 # The engine reads record envelopes only: the collector turns the native fixtures into records under
-# records/. A replay of $data reads those and skips the native files, which the verifiers read for expectations.
+# records/.
 convert_capture() {
   rm -rf "$data/records" "$data/.records"
   python3 -B "$root/lab/collector/capture.py" "$data" "$data/.records"
@@ -38,6 +41,7 @@ convert_capture() {
 
 build_engine() {
   dotnet build -c Release "$project" --nologo --disable-build-servers -m:1 -nr:false >&2
+  dotnet "$dll" check --defs "$source_defs" --plan >/dev/null
 }
 
 copy_definitions() {
@@ -47,86 +51,44 @@ copy_definitions() {
   fi
 }
 
-latest_capture() {
-  find "$root/lab/captures" -mindepth 2 -maxdepth 2 -name SUMMARY.json -print 2>/dev/null | LC_ALL=C sort | tail -n 1
-}
-
-live() {
-  local namespace="$1" kubeconfig="$root/lab/.kube/config"
-  if [[ ! -f "$kubeconfig" || ! -d "$root/lab/capture/node_modules" ]]; then
-    printf 'Set up the Azure lab and run npm --prefix lab/capture ci.\n' >&2
-    return 1
-  fi
-  local tool
-  for tool in az azd kubectl jq node; do
-    if ! command -v "$tool" >/dev/null; then
-      printf 'Install %s for the Azure lab.\n' "$tool" >&2
-      return 1
-    fi
-  done
-  if ! az account show --only-show-errors >/dev/null 2>&1; then
-    printf 'Run az login for the Azure lab.\n' >&2
-    return 1
-  fi
-  build_engine
-  copy_definitions
-  local log
-  log="$(mktemp "$state/live-engine.XXXXXX")"
-  dotnet "$dll" serve --live --defs "$local_defs" --space azureTutorial --write-definitions --port 5080 \
-    --eh-namespace "$namespace" --group sattle-engine --from latest --live-out "$state/live" >"$log" 2>&1 &
-  local engine_pid=$! forwarder_pid='' trial=0
-  # shellcheck disable=SC2329 # Called by the EXIT trap.
-  stop_live() {
-    if [[ -n "$forwarder_pid" ]]; then kill "$forwarder_pid" 2>/dev/null || true; fi
-    kill "$engine_pid" 2>/dev/null || true
-    wait 2>/dev/null || true
-  }
-  trap 'stop_live' EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
-  until grep -q '^live:' "$log"; do
-    if ! kill -0 "$engine_pid" 2>/dev/null || [[ "$trial" -ge 120 ]]; then
-      printf 'Live engine failed to start. See %s\n' "$log" >&2
-      exit 1
-    fi
-    trial=$((trial + 1))
-    sleep 1
-  done
-  node "$root/lab/capture/eh-forward.mjs" --namespace "$namespace" --kubeconfig "$kubeconfig" &
-  forwarder_pid=$!
-  printf 'Azure Monitor → Event Hubs → http://localhost:5080\n'
-  while kill -0 "$engine_pid" 2>/dev/null && kill -0 "$forwarder_pid" 2>/dev/null; do sleep 1; done
-  printf 'Live engine or forwarder stopped. See %s\n' "$log" >&2
-  exit 1
-}
-
 case "${1:-serve}" in
   prepare)
     capture="${2:-}"
     if [[ -z "$capture" ]]; then
-      summary="$(latest_capture || true)"
-      capture="${summary%/SUMMARY.json}"
+      data="$state/example"
+      mkdir -p "$data"
+      cp -R "$example/arg" "$example/azure-metrics" "$data/"
+      convert_capture
+      touch "$state/public"
+      printf 'Prepared the public synthetic example.\n'
+      exit 0
     fi
     if [[ ! -d "$capture" ]]; then
       printf 'Pass an Azure lab capture directory. See lab/README.md.\n' >&2
       exit 1
     fi
+    data="$root/lab/tutorial-fixtures"
     bash "$root/lab/fixtures/build-tutorial.sh" "$capture" "$data"
     convert_capture
+    rm -f "$state/public"
     ;;
   serve)
     require_capture
     build_engine
     copy_definitions
-    exec dotnet "$dll" serve "$data" --defs "$local_defs" --space azureTutorial --write-definitions --port 5080 --speed 30 --lateness 0s
+    exec dotnet "$dll" serve "$data/records" --defs "$local_defs" --space azureTutorial --write-definitions --port 5080 --speed 30 --lateness 0s
     ;;
   verify)
     require_capture
     build_engine
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
-    dotnet "$dll" replay "$data" --defs "$source_defs" --space azureTutorial --lateness 0s --out "$work"
-    node "$root/scripts/verify-tutorial.mjs" "$data" "$work" "$dll" "$source_defs"
+    dotnet "$dll" replay "$data/records" --defs "$source_defs" --space azureTutorial --lateness 0s --out "$work"
+    if [[ "$data" == "$state/example" ]]; then
+      node "$root/scripts/compare-tutorial-health.mjs" "$data" "$source_defs" "$dll" "$work" 4
+    else
+      node "$root/scripts/verify-tutorial.mjs" "$data" "$work" "$dll" "$source_defs"
+    fi
     ;;
   compare-health)
     require_capture
@@ -136,12 +98,7 @@ case "${1:-serve}" in
     node "$root/scripts/compare-tutorial-health.mjs" "$data" "$source_defs" "$dll" "$work" "${2:-4}"
     ;;
   live)
-    namespace="${2:-}"
-    if [[ -z "$namespace" ]] && ! namespace="$(cd "$root/lab" && azd env get-value SATTLE_EVENTHUB_NAMESPACE)"; then
-      printf 'Pass the Event Hubs namespace or configure it in the Azure lab.\n' >&2
-      exit 1
-    fi
-    live "$namespace"
+    exec "$root/scripts/demo-live.sh" --namespace "${2:-${SATTLE_EVENTHUB_NAMESPACE:-}}"
     ;;
   reset)
     if [[ -d "$local_defs" ]]; then

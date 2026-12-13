@@ -13,6 +13,8 @@
 //   env PROM_POLL_SECONDS (60), AZURE_POLL_SECONDS (60, also the Resource Graph changes), QUEUE_MAX_MB per hub (64)
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { createDiscovery } from '../discovery/convert.mjs';
 import { parseArgs, promisify } from 'node:util';
 import { AzureCliCredential } from '@azure/identity';
 import { argPoller } from './lib/arg-poll.mjs';
@@ -29,8 +31,23 @@ const { values: a } = parseArgs({
     namespace: { type: 'string' }, hub: { type: 'string', default: 'sattle-ingest' }, kubeconfig: { type: 'string' }, seconds: { type: 'string' },
     'no-hubble': { type: 'boolean' }, 'no-metrics': { type: 'boolean' }, 'mirror-hubble': { type: 'boolean' }, 'debug-start-rv': { type: 'string' },
     authoring: { type: 'string' }, cluster: { type: 'string' },
+    discovery: { type: 'boolean' }, stdin: { type: 'boolean' }, subscription: { type: 'string' },
   },
 });
+if (a.discovery && (a.authoring || a['mirror-hubble'] || a['debug-start-rv'] || process.env.HUBBLE_FILTER))
+  throw new Error('Discovery requires the complete scope without authoring, filters or mirrors.');
+const convert = a.discovery ? createDiscovery() : null;
+const filter = convert ? '' : process.env.HUBBLE_FILTER ?? '--namespace sattle-demo --namespace demo';
+if (a.stdin) {
+  if (!convert) throw new Error('Use --discovery with --stdin.');
+  for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
+    if (!line.trim()) continue;
+    for (const row of convert(JSON.parse(line))) process.stdout.write(JSON.stringify(row) + '\n');
+  }
+  await new Promise(resolve => process.stdout.write('', resolve));
+  process.exit(0);
+}
+if (convert && !a.subscription) throw new Error('Specify the subscription for discovery.');
 const here = new URL('.', import.meta.url).pathname;
 const kubeEnv = { ...process.env, KUBECONFIG: a.kubeconfig };
 const startedAt = Date.now();
@@ -47,7 +64,10 @@ const cluster = await (async () => {
 const ingestClient = producer(a.namespace, a.hub);
 const hubbleClient = producer(a.namespace, 'sattle-hubble');
 // when a queue is full the sink replaces the events it drops by one marker at their place in the stream
-const lossMarker = ({ count, from, to, seq }) => JSON.stringify(envelope({ source: 'sattle-forwarder', capturedAt: to, seq, payload: { at: to, event: 'dropped', reason: 'queue-full', count, from, to } }));
+const lossMarker = ({ count, from, to, seq }) => convert
+  ? JSON.stringify({ v: 1, source: 'records:EvidenceRow', capturedAt: to, seq, key: `gap/${seq}/${from}`,
+    meta: { from, to }, payload: { lost: count, time: from, reason: 'queue-full' } })
+  : JSON.stringify(envelope({ source: 'sattle-forwarder', capturedAt: to, seq, payload: { at: to, event: 'dropped', reason: 'queue-full', count, from, to } }));
 const ingest = sink(ingestClient, '0', { marker: lossMarker });
 const hubbleSink = sink(hubbleClient, '0', { marker: lossMarker });
 const sinks = [ingest, hubbleSink];
@@ -55,14 +75,25 @@ const sinks = [ingest, hubbleSink];
 // ---- one place that turns records into stream events; seq is global and increasing for this process
 let seq = 0;
 const counts = {};
+const monitored = new Map();
 const route = (record) => {
   const e = withCluster(record, cluster);
-  e.seq = seq++;
-  counts[e.source] = (counts[e.source] ?? 0) + 1;
-  const body = JSON.stringify(e); // text body: the sinks bound memory by its length
-  const ev = { body, at: e.capturedAt, seq: e.seq };
-  ingest.add(ev);
-  if (e.source === 'hubble' && a['mirror-hubble']) hubbleSink.add(ev); // doubles the volume: off by default
+  if (convert && e.source === 'arg') {
+    const deletion = e.payload?.properties?.changeType === 'Delete';
+    const id = deletion ? e.payload.properties.targetResourceId : e.payload.id;
+    const kind = e.payload?.type?.toLowerCase();
+    if (id && deletion) monitored.delete(id.toLowerCase());
+    else if (id && ['microsoft.containerservice/managedclusters', 'microsoft.network/loadbalancers',
+      'microsoft.eventhub/namespaces', 'microsoft.servicebus/namespaces', 'microsoft.app/containerapps'].includes(kind))
+      monitored.set(id.toLowerCase(), { kind, id });
+  }
+  for (const item of convert ? convert(e) : [e]) {
+    item.seq = seq++;
+    counts[item.source] = (counts[item.source] ?? 0) + 1;
+    const ev = { body: JSON.stringify(item), at: item.capturedAt, seq: item.seq };
+    ingest.add(ev);
+    if (item.source === 'hubble' && a['mirror-hubble']) hubbleSink.add(ev);
+  }
 };
 const emit = (source, payload, meta) => route(envelope({ source, capturedAt: new Date().toISOString(), seq: 0, payload, meta }));
 const marker = (payload) => { emit('sattle-forwarder', { at: new Date().toISOString(), ...payload }, payload.path && cluster ? { cluster } : undefined); console.error('marker', JSON.stringify(payload).slice(0, 200)); };
@@ -72,7 +103,7 @@ const forwardLine = (source) => (line) => { // a line from a child: JSON native 
   emit(source, rec);
 };
 
-marker({ event: 'start', pid: process.pid, hub: a.hub, cluster: cluster || null, hubbleFilter: process.env.HUBBLE_FILTER ?? '--namespace sattle-demo --namespace demo' });
+marker({ event: 'start', pid: process.pid, hub: a.hub, cluster: cluster || null, hubbleFilter: filter });
 
 // ---- authoring records: the rules of the model travel in the stream, so an engine that reads from this start has them
 if (a.authoring) for (const line of readFileSync(a.authoring, 'utf8').split('\n')) if (line.trim()) emit('authoring', JSON.parse(line));
@@ -96,7 +127,7 @@ if (!a['no-hubble']) {
     name: 'hubble', isStopping, register,
     run: (attempt) => {
       const gapSec = Math.ceil((Date.now() - lastFlowAt) / 1000) + 5;
-      const env = { ...kubeEnv, HUBBLE_FILTER: process.env.HUBBLE_FILTER ?? '--namespace sattle-demo --namespace demo', ...(attempt > 0 ? { HUBBLE_SINCE: `${gapSec}s` } : {}) };
+      const env = { ...kubeEnv, HUBBLE_FILTER: filter, ...(attempt > 0 ? { HUBBLE_SINCE: `${gapSec}s` } : {}) };
       return startChild('bash', [`${here}sources/hubble-follow.sh`], { env, onLine: (l) => { lastFlowAt = Date.now(); forwardLine('hubble')(l); } });
     },
     onExit: (x) => marker({ event: 'hubble-reconnect', exitCode: x.code, ranSeconds: Math.round(x.ranMs / 1000), retryInMs: x.backoffMs, stderr: x.stderr.slice(-160) }),
@@ -132,11 +163,17 @@ const azureResources = async () => {
 };
 const azureMetricsLoop = (everySec, windowSec) => (async () => {
   const getToken = cachedToken(new AzureCliCredential());
-  let p; let failures = 0;
+  let p; let failures = 0; let current;
   while (!stopping) {
     const t0 = Date.now();
     try {
-      p ??= azureMetricsPoller({ resources: await azureResources(), getToken });
+      if (convert) {
+        const ids = JSON.stringify([...monitored.keys()]);
+        if (ids !== current) {
+          p = azureMetricsPoller({ resources: [...monitored.values()], getToken });
+          current = ids;
+        }
+      } else p ??= azureMetricsPoller({ resources: await azureResources(), getToken });
       for (const e of await p.poll(windowSec)) onlyNew(e).forEach(route);
       failures = 0;
     } catch (err) { failures++; if (!stopping) marker({ event: 'poll-failed', poll: 'azure-metrics', failures, error: String(err.message).slice(0, 160) }); }
@@ -152,7 +189,7 @@ const resourceGraphLoop = (everySec) => (async () => {
   while (!stopping) {
     const t0 = Date.now();
     try {
-      p ??= argPoller({ subscription: await subscription(), getToken });
+      p ??= argPoller({ subscription: a.subscription ?? await subscription(), getToken });
       if (snapshotDone) await p.poll(route); else { await p.snapshot(route); snapshotDone = true; }
       failures = 0;
     } catch (err) { failures++; if (!stopping) marker({ event: 'poll-failed', poll: 'resource-graph', failures, error: String(err.message).slice(0, 160) }); }
@@ -165,11 +202,11 @@ loops.push(resourceGraphLoop(Number(process.env.AZURE_POLL_SECONDS ?? 60)));
 // ---- The hubs Azure writes to (Activity Log and AKS diagnostic settings): every event goes on as it is, from 10 minutes
 // before this start, so a restart within 10 minutes loses nothing; the engine drops the events it has (same keys)
 const DIAGNOSTIC_LOOKBACK_MS = 10 * 60 * 1000;
-const diagnostics = ['sattle-activity', 'sattle-aks'].map((hub) => {
+const diagnostics = (convert ? ['sattle-activity'] : ['sattle-activity', 'sattle-aks']).map((hub) => {
   const client = consumer(a.namespace, hub, 'sattle-engine');
   const subscription = client.subscribe({
     processEvents: async (events, ctx) => { for (const event of events) route(hubEnvelope({ hub, partitionId: ctx.partitionId, event, capturedAt: new Date().toISOString(), seq: 0 })); },
-    processError: async (err) => { if (!stopping) console.error(`${hub} receive error`, String(err.message).slice(0, 160)); },
+    processError: async () => { if (!stopping) marker({ event: 'poll-failed', poll: 'activity-log' }); },
   }, { startPosition: { enqueuedOn: new Date(startedAt - DIAGNOSTIC_LOOKBACK_MS) }, maxBatchSize: 100, maxWaitTimeInSeconds: 5 });
   return { client, subscription };
 });
@@ -180,7 +217,7 @@ if (!a['no-metrics']) {
   // watermark, which trails capture time by 60 s), so latency plus poll interval must stay under about 240 s.
   // Measured latency is under 30 s (CAPTURE-FORMAT.md): poll every 60 s over the last 300 s; newSamples drops repeats.
   const azure = Number(process.env.AZURE_POLL_SECONDS ?? 60);
-  loops.push(poller('prometheus', 'prometheus.sh', ['-', String(prom * 2)], prom));
+  if (!convert) loops.push(poller('prometheus', 'prometheus.sh', ['-', String(prom * 2)], prom));
   loops.push(azureMetricsLoop(azure, Math.max(300, azure * 2)));
 }
 

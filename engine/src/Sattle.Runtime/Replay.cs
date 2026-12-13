@@ -164,6 +164,7 @@ public interface IEngineInput
     void Advance(long lambdaNs, long seq);
     void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null);
     void Coverage(string source, long fromNs, long untilNs);
+    void Receipt(string body) { }
     /// <summary>The progress of a source (Def. 10.9): it has reported up to `untilNs`. A recorded input.</summary>
     void Progress(string source, long untilNs, long seq);
     /// <summary>Whether a graph of the space reads source progress (a Series that fills or has a time to live). Without one the progress of the sources is not recorded, and the inputs are those of a space without it.</summary>
@@ -183,6 +184,10 @@ public sealed class Replay : IRowSink
     /// <summary>The unbound row types the record being consumed wrote rows of: counted and emptied once it is consumed.</summary>
     readonly List<Out> unbound = [];
     string curAdapter = ""; Out? current; long seq; long lastLambda = long.MinValue;
+    readonly List<string> group = [];
+    string? groupId;
+    int groupSize;
+    long groupTime;
     public ReplayStats Stats { get; } = new();
     public event Action<long>? Progress;
 
@@ -318,6 +323,53 @@ public sealed class Replay : IRowSink
     public bool Process(Envelope e, bool pace = true)
     {
         if (opt.UntilNs is { } until && e.CapturedNs > until) return false;
+        var id = e.HasMeta ? e.Meta.S("receiptGroup") : null;
+        if (groupId != id && group.Count > 0) Incomplete();
+        if (id is null) return ProcessOne(e, pace, true);
+        if (e.Meta.P("index") is not { ValueKind: JsonValueKind.Number } item || !item.TryGetInt32(out var index)
+            || e.Meta.P("size") is not { ValueKind: JsonValueKind.Number } total || !total.TryGetInt32(out var size)
+            || size < 1 || index != group.Count || index >= size || string.IsNullOrEmpty(id)
+            || group.Count > 0 && (groupSize != size || groupTime != e.CapturedNs))
+        {
+            group.Add(e.Text); groupTime = e.CapturedNs;
+            Incomplete();
+            return true;
+        }
+        if (size == 1) return ProcessOne(e, pace, true);
+        groupId = id; groupTime = e.CapturedNs; groupSize = size;
+        group.Add(e.Text);
+        if (group.Count < size) return true;
+        lock (gate)
+        {
+            FlushPending();
+            for (int i = 0; i < group.Count; i++)
+            {
+                using var member = CaptureReader.Journaled(group[i], e.File);
+                ProcessOne(member, pace && i == 0, i + 1 == size);
+            }
+            FlushPending();
+            group.Clear();
+            groupId = null;
+        }
+        return true;
+    }
+
+    void Incomplete()
+    {
+        foreach (var text in group)
+        {
+            using var row = CaptureReader.Journaled(text, "receipt");
+            Stats.Records[row.Source] = Stats.Records.GetValueOrDefault(row.Source) + 1;
+            Rejected(row.Source, "Incomplete receipt group.");
+        }
+        FlushPending();
+        engine.RecordLoss(groupTime, 0, "incompleteReceipt");
+        group.Clear();
+        groupId = null;
+    }
+
+    bool ProcessOne(Envelope e, bool pace, bool boundary)
+    {
         Stats.Records[e.Source] = Stats.Records.GetValueOrDefault(e.Source) + 1;
         ISourceAdapter? adapter = null;
         foreach (var a in adapters) if (a.Handles(e.Source)) { adapter = a; break; }
@@ -353,7 +405,20 @@ public sealed class Replay : IRowSink
             }
             foreach (var o in unbound) { if (consumed) Stats.Dropped[o.Name] = Stats.Dropped.GetValueOrDefault(o.Name) + o.W.Rows; o.W.Truncate(0); }
             unbound.Clear();
-            if (current is not null && current.W.Rows >= opt.ChunkRows) FlushCurrent();
+            if (recordSource is not null && engine is not Engine && e.Payload.S("key") is { } key)
+            {
+                var receipt = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["source"] = recordSource, ["key"] = key, ["delivery"] = e.Key,
+                    ["version"] = Norm.Instant(e.CapturedNs), ["accepted"] = accepted,
+                    ["withdrawal"] = e.Payload.P("deleted") is { ValueKind: JsonValueKind.True },
+                };
+                if (e.HasMeta)
+                    foreach (var field in new[] { "receiptGroup", "index", "size", "sourceId", "sourceVersion", "listVersion", "position" })
+                        if (e.Meta.P(field) is { } value) receipt[field] = System.Text.Json.Nodes.JsonNode.Parse(value.GetRawText());
+                engine.Receipt(receipt.ToJsonString());
+            }
+            if (boundary && current is not null && (group.Count > 0 || current.W.Rows >= opt.ChunkRows)) FlushCurrent();
         }
         return true;
     }
@@ -383,6 +448,7 @@ public sealed class Replay : IRowSink
     {
         var sw = Stopwatch.StartNew();
         foreach (var e in CaptureReader.Read(captureDir, Malformed)) if (!Process(e)) break;
+        if (group.Count > 0) Incomplete();
         FlushPending();
         Stats.FirstCaptureNs = first; Stats.LastCaptureNs = last;
         Stats.Elapsed = sw.Elapsed;

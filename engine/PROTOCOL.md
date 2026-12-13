@@ -15,6 +15,12 @@ This is the contract between `sattle serve` and the canvas. Everything is JSON o
 * A preview can request `scope.run` and `scope.cut`. Check the returned scope and count limits. A historical preview has no difference against the current graph. A restore returns the patch and the draft check result.
 * Seal format 30 includes a digest of the data and a digest of the journal through the seal position. A rejected seal requires journal replay. Check the reported reason. These digests can detect a mismatch. They do not authenticate the store.
 
+## Local access
+
+[3] The server listens on loopback. For inspection only, use `serve --read-only`. It refuses POST, PUT and DELETE with 403. The origin check still applies. To require authentication, supply `SATTLE_SERVER_TOKEN` through the process environment. The client must give the token in the Authorization header with the Bearer scheme. This applies to HTTP and the WebSocket upgrade. Keep the token out of examples, URLs and logs. A browser needs a trusted proxy to add the header to its WebSocket request. The default local server requires no token.
+
+[2] The server accepts up to 1 MiB for a decoded HTTP request body or a complete incoming WebSocket message. The HTTP transport limit is 2 MiB to permit framing. A larger body gives 413. Invalid UTF-8 ends the socket connection. The client can receive close code 1007 or a connection reset. See [the server tests](tests/Sattle.Tests/ServerTests.cs).
+
 ## Conventions
 - Base URL `http://127.0.0.1:5080` (`--port`). All bodies are UTF-8 JSON. Errors are `{ "error": { "code", "message", ... } }` with an HTTP status.
 - **Revisions** are positions in a log for each graph. On the wire they are decimal strings (`"17"`), never JSON numbers. `"0"` is the empty genesis state.

@@ -61,5 +61,5 @@ describe("a replica that follows the engine holds the engine's state at every ve
       // the one record the viewer refuses is the kernel's ontology (its value kind "any"), reported and not hidden
       expect(rejected.map((r) => r.where).filter((w) => !w.startsWith("ontology of "))).toEqual([]);
     } finally { src.dispose(); }
-  }, 300000);
+  });
 });

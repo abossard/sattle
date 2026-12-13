@@ -109,6 +109,12 @@ class EvaluationTests(unittest.TestCase):
 
     def test_receivers(self):
         roles = {'a': 'front', 'b': 'order'}
+        for predictions, extras in [([('a', 'stale')], []), ([('a', 'a')], ['stale'])]:
+            with self.subTest(predictions=predictions, extras=extras):
+                result = binary(predictions, extras=extras, roles=roles)
+                self.assertEqual(result['unknown_receivers'], 1)
+                self.assertEqual(result['false_positives'], 1)
+                self.assertFalse(result['meets_rates'])
         originals = ['a']*95 + ['b']*5 + [False]*100
         constant = ['a']*100 + [False]*100
         s = binary(list(zip(originals, constant)), roles=roles)
@@ -123,6 +129,11 @@ class EvaluationTests(unittest.TestCase):
         self.assertFalse(binary([(False, False)])['meets_rates'])
         self.assertTrue(binary([(False, False)], certified=True)['meets_rates'])
         self.assertFalse(binary([(False, True)], certified=True)['meets_rates'])
+        for target in ('health', 'objective', 'completed', 'unique'):
+            known = [(False, False)]*20
+            self.assertTrue(binary(known, target, certified=True)['meets_rates'])
+            known[0] = (False, True)
+            self.assertFalse(binary(known, target, certified=True)['meets_rates'])
         self.assertEqual(binary([(True, True), (False, False)], extras=[True])['precision'], .5)
         s = binary([(True, None)]*2 + [(True, True)]*8 + [(False, False)]*90, target='health')
         self.assertEqual(s['positive_missed'], .2)
@@ -153,6 +164,23 @@ class EvaluationTests(unittest.TestCase):
         for invalid in ({'receiver': 'a'}, {'observed': 2*NS+1}):
             with self.assertRaises(ValueError):
                 evaluate(trials, [guess | invalid])
+
+        for target, limit, outcome in [('receiver', 30, 'a'), ('consumer', 60, 'a'), ('health', 180, True),
+                                       ('unique', 330, True), ('quality', 480, .75)]:
+            objective = 'unique' if target == 'quality' else 'client'
+            label = (outcome, outcome) if target == 'quality' else outcome
+            labels = [dict(id=k, source='client', target=target, observed=at, start=0, receipt=k,
+                           value=label, objective=objective) for k, at in [('r1', 1), ('r2', 3)]]
+            ambiguous = dict(id='guess', source='client', target=target, at=4, cut=1, value=outcome, observed=2)
+            for delta, value, expected in [(0, outcome, 2), (1, outcome, 0), (0, None, 0), (NS, None, 0)]:
+                latest = dict(id='later', source='client', target=target, at=limit*NS+delta,
+                              cut=2, value=value, receipt='r2')
+                with self.subTest(target=target, delta=delta, value=value):
+                    result = evaluate(labels, [ambiguous, latest], skew=1)
+                    self.assertEqual(result['ambiguous'], int(not expected))
+                    for cut in ('first', 'deadline'):
+                        self.assertEqual(result[cut][target]['issued'], expected)
+                    self.assertEqual(result['retrospective'][target]['issued'], 2 if value is not None else 0)
 
     def test_online_cuts(self):
         roster = [dict(id='slot', receipt='a', target='receiver', start=NS, source='s',
@@ -332,6 +360,13 @@ class EvaluationTests(unittest.TestCase):
         self.assertFalse(result['meets_rates'])
         result = lag([(0, True), ((10*NS, 11*NS), False)], [((10*NS, 12*NS), False)], 300*NS, initial=True)
         self.assertEqual(result['delays'], [None])
+        changes = [(0, True), (120*NS, False), (300*NS, True)]
+        alerts = [(10*NS, False), (20*NS, True), (130*NS, False), (310*NS, True)]
+        for end, expected in [(600*NS, False), (12000*NS-1, False), (12000*NS, True)]:
+            result = lag(changes, alerts, end, initial=True)
+            self.assertEqual(result['alarms'], 2)
+            self.assertEqual(result['meets_rates'], expected)
+            self.assertAlmostEqual(result['alarms_per_minute'], 120*NS/end)
 
     def test_freeze(self):
         with TemporaryDirectory() as d:

@@ -47,8 +47,9 @@ wait_for() {
   done
 }
 
+dotnet "$dll" check --defs "$root/engine/definitions" --plan >/dev/null
 echo "1/4 engine: serving the estate on port $port at speed $speed (log $logs/engine.log)"
-dotnet "$dll" serve "$root/engine/tests/Sattle.Tests/fixtures/estate" --port "$port" --speed "$speed" > "$logs/engine.log" 2>&1 &
+dotnet "$dll" serve "$root/engine/tests/Sattle.Tests/fixtures/estate" --defs "$root/engine/definitions" --space operations --port "$port" --speed "$speed" > "$logs/engine.log" 2>&1 &
 engine_pid=$!
 wait_for "$logs/engine.log" "serving http" "$engine_pid" 90
 echo "    serving; the replay of 24 minutes takes about $(( 24 * 60 / speed )) s"
@@ -60,17 +61,15 @@ wait_for "$logs/canvas.log" "ready in" "$canvas_pid" 60
 base="http://localhost:$canvas_port"
 
 cat <<EOF
-3/4 what to look at
+3/4 Open Canvas
     $base/#source=engine&view=data
-      Graph box: master (everything reported, one entity per thing), serviceTree (services and their calls),
-      workloadStructure (what the workload is made of and depends on), workload (its health).
-      workload, Graph tab: the cache is overloaded at 10:05, the database server down at 10:11, the storage
-      account stops reporting at the end. Drag the timeline under the graph.
-      Timeline at 10:11 (revision 11), Tree tab: pg-shop carries the origin mark; every row above says through
-      which part it is affected. Click the row: the Inspector shows it in master and workloadStructure.
-    $base/#view=space      every graph side by side
-    $base/#view=ontology   the ontology modules as graphs
-    $base/#view=editor     the KQL of a projection (pick acme.workload: workloadHealth), its steps and wires
+    Select master for the recorded rows. Select serviceTree for the derived service links.
+    Select readiness and readinessReport to compare the policy result with its report.
+    Select capabilities for the groups in the authored model.
+    $base/#source=engine&view=space
+    $base/#source=engine&view=ontology
+    $base/#source=engine&view=editor
+    Select a projection and inspect its GKQL, inputs and operators.
 EOF
 
 wait_for "$logs/engine.log" "replay finished" "$engine_pid" $(( 24 * 60 / speed + 120 ))

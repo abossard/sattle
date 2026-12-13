@@ -47,6 +47,7 @@ public sealed class LineageReader(Engine engine)
         if (info is not null)
         {
             var rowPorts = new HashSet<string>(StringComparer.Ordinal);
+            var path = new List<string>();
             var seen = new HashSet<string>();
             void Walk(Sattle.Language.TOp o)
             {
@@ -58,16 +59,18 @@ public sealed class LineageReader(Engine engine)
                             inputRows.Add(Ids.Name(typed.Port(src.Name).RowTypeId!));
                         } }
                     else Walk(typed.Ops.First(x => x.Name == src.Name));
-                ops.Add(o.Name);
+                path.Add(o.Name);
             }
             foreach (var origin in info.Origins)
             {
                 var cur = typed.Ops.First(o => o.Name == origin.Sink);
-                seen.Clear(); rowPorts.Clear();
+                seen.Clear(); rowPorts.Clear(); path.Clear();
                 Walk(cur);
+                if (origin.Sink == info.Sink) ops.AddRange(path);
                 var fields = cur switch { Sattle.Language.TEmitEntity e => e.Sets, Sattle.Language.TEmitRel r => r.Sets, _ => [] };
                 foreach (var set in fields)
-                    properties.Add(new JsonObject { ["property"] = set.PropId, ["rule"] = origin.Rule, ["sink"] = origin.Sink, ["extension"] = origin.Update });
+                    properties.Add(new JsonObject { ["property"] = set.PropId, ["rule"] = origin.Rule, ["sink"] = origin.Sink, ["extension"] = origin.Update,
+                        ["operators"] = new JsonArray([.. path.Select(x => (JsonNode)x)]) });
                 foreach (var r in info.Records.Where(x => x.Sink == origin.Sink).OrderBy(x => It.Get(x.Key), StringComparer.Ordinal).ThenBy(x => x.Version))
                     records.Add(new JsonObject { ["source"] = rowPorts.Count == 1 ? rowPorts.Single() : "unknown",
                         ["key"] = It.Get(r.Key), ["version"] = r.Version == long.MinValue ? "unknown" : Norm.Instant(r.Version) });

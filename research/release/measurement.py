@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 STUDY = HERE.parent / "phase-3/evidence"
 sys.path.insert(0, str(STUDY))
-from check import CLI, GRAPHS, RULE, apply_patch, challenge_patches, compare_snapshot, digest, host, replay
+from check import CLI, GRAPHS, OPTIONS, RULE, apply_patch, challenge_patches, compare_snapshot, digest, host, replay
 from controls import collect
 from extra import CASES, expected
 from inputs import SOURCE, encode
@@ -184,6 +184,9 @@ def check_cut(get, name, n, prior, current, history, ids, state, cause):
     lost = name == "lost" or name == "marked" and n == 2
     if lost:
         assert {w["graph"] for w in cut["partialWindows"]} == set(GRAPHS)
+    if name == "conflict" and n == 2:
+        assert {(p["graph"], p["windowStart"], p["reason"]) for p in cut["partialWindows"]} == {
+            (g, "2026-11-25T09:39:00Z", "recordConflict") for g in GRAPHS}
     if name == "withdraw" and n == 2:
         challenge_patches(history)
     if name in BROWSER and name != "lost":
@@ -245,6 +248,13 @@ def run(work, pictures):
                 with host(case, n) as (_, port):
                     subprocess.run(["node", HERE / "canvas.mjs", str(port), pictures, defs],
                                    env=dict(os.environ, TEST_CASE="editor"), cwd=ROOT, check=True)
+            if pictures and name == "above":
+                subprocess.run(["node", ROOT / "canvas/scripts/check-reconnect.mjs", work / "base/1",
+                                work / "base/definitions", defs, pictures], cwd=ROOT, check=True)
+            if pictures and name == "revision" and n == len(lines):
+                with host(case, n, options=[*OPTIONS, "--retain-patches", "1"]) as (_, port):
+                    subprocess.run(["node", HERE / "canvas.mjs", str(port), pictures, defs],
+                                   env=dict(os.environ, TEST_CASE="retained"), cwd=ROOT, check=True)
             prior = current[0]
 
 

@@ -57,7 +57,8 @@ def binary(rows, target='receiver', extras=(), roles=None, certified=False):
     alarm = ratio(fp + u, neg + u)
     result.update(positives=pos, negatives=neg, true_positive=hits, true_negative=tn,
                   asserted=issued, unverified_positive=uncertain,
-                  false_negative=fn, false_positives=fp, false_positive=alarm, wrong=wrong,
+                  false_negative=fn, false_positives=fp+wrong+sum(bool(p) for p in extras),
+                  false_positive=alarm, wrong=wrong,
                   wrong_per_positive=ratio(wrong, issued), wrong_per_slot=ratio(wrong, n),
                   extra=len(extras), extra_positive=sum(bool(p) for p in extras),
                   positive_abstentions=pos-hits-fn-wrong, negative_abstentions=neg-tn-fp,
@@ -80,7 +81,7 @@ def binary(rows, target='receiver', extras=(), roles=None, certified=False):
 
     ok = result['meets_rates'] and not extras
     if not pos or not neg:
-        ok &= certified and u == 0 and result['issued'] == n
+        ok &= certified and u == 0 and result['issued'] == n and (pos > 0 or issued == 0)
     if target in ('health', 'objective', 'completed', 'unique'):
         for size, right, error in [(pos, hits, fn+wrong), (neg, tn, fp)]:
             if size:
@@ -99,8 +100,10 @@ def binary(rows, target='receiver', extras=(), roles=None, certified=False):
         ok &= not issued
     if roles is not None:
         actual = Counter(roles[t] for t,p in rows if t)
-        guesses = Counter(roles[p] for t,p in rows if p)
-        guesses.update(roles[p] for p in extras if p)
+        guesses = Counter(roles[p] for t,p in rows if p and p in roles)
+        guesses.update(roles[p] for p in extras if p and p in roles)
+        result['unknown_receivers'] = issued - sum(guesses.values())
+        ok &= result['unknown_receivers'] == 0
         exact = Counter(roles[t] for t,p in rows if t and p == t)
         result['roles'] = {}
         for role in sorted(actual.keys() | guesses.keys()):
@@ -186,6 +189,9 @@ def lag(truth, publications, end, *, initial, feed=False):
             incomplete = True
         delays.append(delay)
     alarms = [v for j, (_, _, v) in enumerate(events) if j not in used and v is not None]
+    monitored = end-states[0][1] if states else 0
+    alarm_limit = monitored > 0 and len(alarms)*6000*NS <= monitored
+
     def rates(samples):
         times = [math.inf if v is None else v for v in samples]
         timely = sum(t <= 180 for t in times)
@@ -195,11 +201,11 @@ def lag(truth, publications, end, *, initial, feed=False):
                     median=median if math.isfinite(median) else None,
                     p95=tail if math.isfinite(tail) else None,
                     within_180=timely, fraction=ratio(timely, len(samples)),
-                    meets_rates=not incomplete and median <= 60 and tail <= 120
+                    meets_rates=alarm_limit and not incomplete and median <= 60 and tail <= 120
                     and 100*timely >= 98*len(samples) and not (feed and True in alarms))
 
     result = rates(delays)
-    result.update(alarms=len(alarms), incomplete=incomplete,
+    result.update(alarms=len(alarms), alarms_per_minute=ratio(len(alarms)*60*NS, monitored), incomplete=incomplete,
                   false_restorations=alarms.count(True) if feed else 0)
     for name, entering in [('onset', False), ('return', True)]:
         group = [delay for delay, (_, _, v) in zip(delays, states[1:]) if v is entering]
@@ -240,9 +246,12 @@ def match(roster, claims, skew):
             times[scope].append((row['observed'], row['id']))
     for stream in times.values():
         stream.sort()
-    pending, unmatched = {}, set()
+    pending, unmatched, available = {}, set(), {}
     for key, history in claims.items():
-        row = history[0]
+        row = next((p for p in history if p['value'] is not None), None)
+        if row is None:
+            continue
+        available[key] = row['at']
         scope = row['target'], row['source']
         if 'receipt' in row:
             candidates = set(known[scope, row['receipt']])
@@ -265,10 +274,12 @@ def match(roster, claims, skew):
         if len(set(unique.values())) != len(unique):
             raise ValueError('More than one claim for an item')
         for key, slot in unique.items():
-            linked[slot] = claims[key]
+            linked[slot] = available[key], claims[key]
             del pending[key]
         consumed = set(unique.values())
-        for choices in pending.values():
+        for key, choices in pending.items():
+            for slot in choices & consumed:
+                available[key] = max(available[key], linked[slot][0])
             choices.difference_update(consumed)
             if not choices:
                 raise ValueError('More claims than items')
@@ -313,13 +324,14 @@ def evaluate(roster, publications, *, skew=0, roles=None, certified=()):
         history = histories[key]
         extras[history[0]['target']].extend(p['value'] for p in history if p['value'] is not None)
     groups, missing = defaultdict(list), defaultdict(Counter)
+    delayed = defaultdict(list)
     result = dict(scope='single-campaign-arm', field_result=None, roster_digest=seal.hexdigest(),
                   extras=len(unknown), ambiguous=len(ambiguous), other=0, wrong_replacements=0,
                   unbounded=dict(Counter(k for r in roster for k in r.get('unbounded', ()))),
                   unregistered_positive=sum(bool(v) for values in extras.values() for v in values),
                   strata={})
     for r in roster:
-        history = linked.get(r['id'], [])
+        resolved, history = linked.get(r['id'], (None, []))
         if r.get('cohort', 'scored') != 'scored':
             result['other'] += bool(history)
             continue
@@ -339,6 +351,10 @@ def evaluate(roster, publications, *, skew=0, roles=None, certified=()):
                 if first is None:
                     first = retro
                 active = retro if p.get('until', deadline+1) > deadline else None
+        if first is not None and resolved > deadline:
+            delayed[target].append(first)
+            result['ambiguous'] += 1
+            first = active = None
         layers = ['all']
         for field in ('class', 'phase', 'actor', 'sources', 'block', 'objective'):
             if field in r:
@@ -360,14 +376,15 @@ def evaluate(roster, publications, *, skew=0, roles=None, certified=()):
             if target in NUMERIC:
                 report = numeric(rows, target)
             else:
-                report = binary(rows, target, extras[target] if layer == 'all' else (),
+                additional = extras[target] + (delayed[target] if cut != 'retrospective' else [])
+                report = binary(rows, target, additional if layer == 'all' else (),
                                 roles if target in ('receiver', 'consumer') else None,
                                 [layer, target] in certified)
             basis = json.dumps([result['roster_digest'], target, layer, cut], separators=(',', ':'))
             report['roster_digest'] = hashlib.sha256(basis.encode()).hexdigest()
             report['missing'] = dict(missing[layer,target])
             out.setdefault(cut, {})[target] = report
-    result['linkage_valid'] = not (unknown or ambiguous or result['wrong_replacements'] or result['unbounded'])
+    result['linkage_valid'] = not (unknown or result['ambiguous'] or result['wrong_replacements'] or result['unbounded'])
     result['absent_targets'] = sorted(DEADLINES.keys() - result.get('first', {}).keys())
     return result
 

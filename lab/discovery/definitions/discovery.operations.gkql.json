@@ -1,0 +1,138 @@
+{
+  "graph": "operations",
+  "ontology": "discovery",
+  "description": "Use two matched application records for one operation. Keep the two durations and results separate.",
+  "history": 120,
+  "inputs": [{"name": "master", "ontology": "discovery"}],
+  "parameters": [],
+  "verbs": [
+    {
+      "id": "pair",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {
+        "nodes": [
+          {"var": "p", "label": "Observation", "props": {"family": {"lit": "A"}, "kind": {"lit": "OperationReceipt"}}},
+          {"var": "client", "label": "Observation", "props": {"family": {"lit": "A"}, "kind": {"lit": "Dependency"}}},
+          {"var": "server", "label": "Observation", "props": {"family": {"lit": "A"}, "kind": {"lit": "Request"}}}
+        ],
+        "edges": [
+          {"var": "c", "label": "ClientRecord", "from": "p", "to": "client"},
+          {"var": "s", "label": "ServerRecord", "from": "p", "to": "server"}
+        ]
+      }
+    },
+    {
+      "id": "matched",
+      "verb": "where",
+      "condition": {
+        "fn": "and",
+        "args": [{"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "p.src"}, {"lit": ""}]}, {"lit": ""}]}, {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "p.dst"}, {"lit": ""}]}, {"lit": ""}]}, {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "p.operation"}, {"lit": ""}]}, {"lit": ""}]}, {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "p.srcVersion"}, {"lit": ""}]}, {"lit": ""}]}, {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "p.dstVersion"}, {"lit": ""}]}, {"lit": ""}]}, {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "p.operation"}, {"lit": ""}]}, {"fn": "coalesce", "args": [{"ref": "client.operation"}, {"lit": ""}]}]}, {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "p.operation"}, {"lit": ""}]}, {"fn": "coalesce", "args": [{"ref": "server.operation"}, {"lit": ""}]}]}, {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "client.binding"}, {"lit": ""}]}, {"fn": "coalesce", "args": [{"ref": "server.owner"}, {"lit": ""}]}]}, {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "client.scope"}, {"lit": ""}]}, {"fn": "coalesce", "args": [{"ref": "p.src"}, {"lit": ""}]}]}, {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "server.scope"}, {"lit": ""}]}, {"fn": "coalesce", "args": [{"ref": "p.dst"}, {"lit": ""}]}]}, {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "client.version"}, {"lit": ""}]}, {"fn": "coalesce", "args": [{"ref": "p.srcVersion"}, {"lit": ""}]}]}, {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "server.version"}, {"lit": ""}]}, {"fn": "coalesce", "args": [{"ref": "p.dstVersion"}, {"lit": ""}]}]}, {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "client.binding"}, {"lit": ""}]}, {"lit": ""}]}]
+      }
+    },
+    {
+      "id": "operation",
+      "verb": "nodes",
+      "rule": "receiptFromSpans",
+      "target": {
+        "nodes": [
+          {
+            "var": "o",
+            "label": "Operation",
+            "id": {"identity": "operation", "args": [{"ref": "p.subject"}]},
+            "props": {
+              "subject": {"ref": "p.subject"},
+              "at": {"ref": "p.at"},
+              "operation": {"ref": "p.operation"},
+              "category": {"ref": "p.category"},
+              "src": {"ref": "p.src"},
+              "dst": {"ref": "p.dst"},
+              "srcVersion": {"ref": "p.srcVersion"},
+              "dstVersion": {"ref": "p.dstVersion"},
+              "clientReceipt": {"ref": "client.receipt"},
+              "clientStatus": {"ref": "client.status"},
+              "clientUnit": {"ref": "client.unit"},
+              "clientDuration": {"ref": "client.value"},
+              "serverReceipt": {"ref": "server.receipt"},
+              "serverStatus": {"ref": "server.status"},
+              "serverUnit": {"ref": "server.unit"},
+              "serverDuration": {"ref": "server.value"},
+              "userOutcome": {"lit": "Unknown"},
+              "quality": {"lit": "Unknown"}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "srcNode",
+      "verb": "nodes",
+      "rule": "partysrc",
+      "target": {
+        "nodes": [
+          {
+            "var": "a",
+            "label": "Party",
+            "id": {"identity": "party", "args": [{"fn": "coalesce", "args": [{"ref": "p.src"}, {"lit": ""}]}]},
+            "props": {"subject": {"fn": "coalesce", "args": [{"ref": "p.src"}, {"lit": ""}]}}
+          }
+        ]
+      }
+    },
+    {
+      "id": "srcLink",
+      "verb": "edges",
+      "rule": "rolesrc",
+      "target": {
+        "nodes": [
+          {"var": "o", "label": "Operation", "id": {"identity": "operation", "args": [{"ref": "p.subject"}]}},
+          {
+            "var": "a",
+            "label": "Party",
+            "id": {"identity": "party", "args": [{"fn": "coalesce", "args": [{"ref": "p.src"}, {"lit": ""}]}]}
+          }
+        ],
+        "edges": [{"var": "edge", "label": "Initiator", "from": "o", "to": "a"}]
+      }
+    },
+    {
+      "id": "dstNode",
+      "verb": "nodes",
+      "rule": "partydst",
+      "target": {
+        "nodes": [
+          {
+            "var": "a",
+            "label": "Party",
+            "id": {"identity": "party", "args": [{"fn": "coalesce", "args": [{"ref": "p.dst"}, {"lit": ""}]}]},
+            "props": {"subject": {"fn": "coalesce", "args": [{"ref": "p.dst"}, {"lit": ""}]}}
+          }
+        ]
+      }
+    },
+    {
+      "id": "dstLink",
+      "verb": "edges",
+      "rule": "roledst",
+      "target": {
+        "nodes": [
+          {"var": "o", "label": "Operation", "id": {"identity": "operation", "args": [{"ref": "p.subject"}]}},
+          {
+            "var": "a",
+            "label": "Party",
+            "id": {"identity": "party", "args": [{"fn": "coalesce", "args": [{"ref": "p.dst"}, {"lit": ""}]}]}
+          }
+        ],
+        "edges": [{"var": "edge", "label": "Receiver", "from": "o", "to": "a"}]
+      }
+    }
+  ],
+  "wires": [
+    {"from": "pair", "to": "matched"},
+    {"from": "matched", "to": "operation"},
+    {"from": "matched", "to": "srcNode"},
+    {"from": "matched", "to": "srcLink"},
+    {"from": "matched", "to": "dstNode"},
+    {"from": "matched", "to": "dstLink"}
+  ]
+}

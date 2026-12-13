@@ -42,6 +42,8 @@ Keep the receipt group together for a source claim. Retain the source position a
 
 ## Acceptance limits
 
+[4] A missing or exceeded test time limit gives a warning. Record the measured time. Check the expected result separately. Do not report an interrupted check as a pass. Keep the protocol deadlines for scoring.
+
 [3] Apply these limits before release. An untested condition stays open.
 
 | Area | Limit |

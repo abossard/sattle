@@ -4,6 +4,8 @@ Canvas shows the graphs of a Sattle graph space. Use the Projection editor to ch
 
 ## Run
 
+- [Rattle in Sattle](../engine/examples/rattle/README.md) has 17 cases. Use the visual editor or GKQL. Examine the first incorrect result on the input graph.
+
 - `npm install`
 - `npm run dev` (starts Vite). `ENGINE_PORT=5091 npm run dev` points the `/engine` proxy at another engine port (default 5080).
 - [CORE health model](http://localhost:5173/#guide=core-health). [Start the local replay](../lab/health-mirror/README.md).
@@ -216,7 +218,8 @@ stateDiagram-v2
 
 - On reconnect the stream resumes after the last sequence number. A skipped revision is filled over HTTP. `gap` and `AheadOfHead` trigger a resync (reload from a snapshot). `SlowConsumer` reconnects. `activation` resets stored telemetry and reads it again.
 - On activation Canvas refreshes graph bindings from `GET /space`. The Inspector follows the `inputPorts.rules` of the coverage graph to the graph that owns the rules, then reads its `projectionFile`. If a project binds a different rules graph under the same graph names, the next review opens the new file. [Binding test](tests/engine-source.test.ts)
-- Canvas reads `/evidence` for cuts, late rows and gaps. At a time with more than one cut, select **Cut** to inspect an intermediate result. Requests for forward and reverse lineage include the run and the cut. Each page must agree with the selection and the result count. Failed requests have a warning. Select the element again to retry.
+- [1] The [reconnect test](scripts/check-reconnect.mjs) uses one Chrome page and two runs on the same port. From the repository root with Playwright available, run `python3 -B research/release/measurement.py --pictures out/screens`.
+- Canvas reads `/evidence` for cuts, late rows and gaps. At a time with more than one cut, select **Cut** to inspect an intermediate result. Open **Source receipt** at a receipt cut to see the key, version and admission result. Requests for forward and reverse lineage include the run and the cut. Each page must agree with the selection and the result count. Failed requests have a warning. Select the element again to retry.
 - The `catalog` graph is served like any other graph, with the kernel as its ontology. The editor reads it through `src/core/catalog.ts` (modules, types, identity domains, projections, operators, ports, wires, rules with direction class).
 
 ## Engine protocol notes

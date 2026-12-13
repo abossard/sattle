@@ -2,11 +2,13 @@
 
 ## Implementation
 
-[4] Work continues on `research/charter-implementation` in `.work/research/charter-implementation` under the original repository. Use the [implementation checklist](PLAN.md#implementation-checklist). Earlier stops are historical. No approval for live Azure work or publication. No test resources created.
+[2] Branch `research/charter-implementation` in `.work/research/charter-implementation`. GitHub main and the protected checkout are at `28833115d5eb27fa849842e956d37daa88b34127`. The last reviewed candidate is `ddd749071229c81aba3dd7f17bc5ee6f7c411639`. Use `git log -1 --format=%H -- STATUS.md` for the exact revision of this checkpoint.
 
-[2] Base commit `28833115d5eb27fa849842e956d37daa88b34127` matches GitHub main. The [baseline tests](research/release/baseline.md) reproduced the previous faults. The [release rules](research/release/rules.md) specify the required results. The [full review](research/release/reviews/28833115.md) gave 12 findings. The [scale test](research/release/scale/report.md) reproduced the historical digest with two worker limits. Both runs exceeded the processor and peak memory limits. The rules commit is `25a10b9de8dc6e9bf02e32e5b0f5c8a9debc120d`. The [integrated correction](EVIDENCE.md#integrated-correction) needs a full review and a clean test from GitHub. Check the [dispositions](research/release/reviews/verification.md). Open work includes receipt groups, recovery limits, the live input path, access control, tutorial, game, field study and public material.
+[2] [One checklist](PLAN.md#implementation-checklist) · [Results](EVIDENCE.md#second-integration) · [Second review](research/release/reviews/ddd74907.md) · [Open controls](research/release/reviews/verification-ddd74907.md#further-controls). Recheck every correction on a full clean GitHub clone. Open work includes mixed and invalid receipts, arithmetic limits, patch composition, the full accessibility check, independent scoring, live proof and human use.
 
-[3] From the implementation working tree, run `git status --short --branch && git log -1 --format=%H && git ls-remote origin refs/heads/main refs/heads/research/charter-implementation`. Check the review output in `../../reviews/2883311/` before any retry. Verify every finding. Apply the release tests to the candidate. Do not use the historical runtime export to certify a correction.
+[4] Calibration and one matched pilot only. Do not publish. No Azure resources created or changed by this work. No live faults or paid operations. Check private scope, cost and live conditions before any deployment. The full field study has no approval.
+
+[3] From the implementation tree, run `git status --short --branch && git rev-parse HEAD && git ls-remote origin refs/heads/main refs/heads/research/charter-implementation`. Inspect the corresponding output in `../../reviews/` and `../../accept/` before repeating a check. Run the [release tests](research/release/README.md) on the exact commit. Keep historical defect tests separate.
 
 ## Previous checkpoint
 

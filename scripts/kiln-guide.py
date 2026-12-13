@@ -12,8 +12,11 @@ EXAMPLE = ENGINE / "examples/kiln"
 
 
 def run(command, definitions, *arguments, quiet=False):
+    cli = ENGINE / "src/Sattle.Cli/bin/Release/net11.0/sattle.dll"
+    subprocess.run(["dotnet", cli, "check", "--defs", definitions, "--plan"], cwd=ENGINE,
+                   check=True, stdout=subprocess.DEVNULL)
     invocation = [
-        "dotnet", "run", "--project", "src/Sattle.Cli", "--", command, str(EXAMPLE / "capture"),
+        "dotnet", cli, command, str(EXAMPLE / "capture"),
         "--defs", str(definitions), "--space", "kiln", "--lateness", "0s", *arguments,
     ]
     result = subprocess.run(invocation, cwd=ENGINE, stdout=subprocess.PIPE if quiet else None, text=True)
@@ -25,10 +28,10 @@ def run(command, definitions, *arguments, quiet=False):
 def compare(definitions, work):
     policy_file = definitions / "workshop.rating.gkql.json"
     policy = json.loads(policy_file.read_text())
-    crossing = next(verb["hysteresis"] for verb in policy["verbs"] if verb["verb"] == "hysteresis")
+    crossing = next(verb["columns"] for verb in policy["verbs"] if verb["id"] == "crossingPolicy")
     print("Enter after   Window start (UTC)       Instrument state")
     for windows in (2, 4):
-        crossing["enterAfter"] = windows
+        crossing["enterAfter"]["lit"] = windows
         policy_file.write_text(json.dumps(policy))
         output = work / str(windows)
         run("replay", definitions, "--out", str(output), quiet=True)
@@ -47,6 +50,7 @@ def main():
     serve.add_argument("--port", type=int, default=5086)
     commands.add_parser("compare", help="replay the two- and four-window policies")
     args = cli.parse_args()
+    subprocess.run(["dotnet", "build", "src/Sattle.Cli", "-c", "Release", "-m:1"], cwd=ENGINE, check=True)
     with tempfile.TemporaryDirectory(prefix="sattle-kiln-") as directory:
         work = Path(directory)
         definitions = work / "definitions"

@@ -81,6 +81,10 @@ public class RecordEnvelopeTests
     [InlineData("""{"lost":3}""", 0, 3L, "sourceLoss")]                                                   // a loss at the capture time
     [InlineData("""{"lost":0,"reason":"pollFailed"}""", 0, 0L, "pollFailed")]                             // a loss of unknown size
     [InlineData("""{"lost":2,"time":"2026-01-01T09:59:00.000Z"}""", 0, 2L, "sourceLoss")]                 // a loss at its own time
+    [InlineData("""{"lost":1,"time":123}""", 1, -1L, null)]
+    [InlineData("""{"lost":1,"time":false}""", 1, -1L, null)]
+    [InlineData("""{"lost":1,"reason":true}""", 1, -1L, null)]
+    [InlineData("""{"lost":1,"values":{}}""", 1, -1L, null)]
     [InlineData("""{"lost":-1}""", 1, -1L, null)]
     [InlineData("""{"lost":"3"}""", 1, -1L, null)]
     [InlineData("""{"lost":1,"time":"yesterday"}""", 1, -1L, null)]

@@ -1,0 +1,85 @@
+{
+  "graph": "connections",
+  "ontology": "discovery",
+  "description": "Show transport between the controllers of two pods. A packet cannot establish an application result.",
+  "history": 120,
+  "inputs": [{"name": "master", "ontology": "discovery"}],
+  "parameters": [],
+  "verbs": [
+    {
+      "id": "controllers",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {
+        "nodes": [{"var": "pod", "label": "Observation"}, {"var": "c", "label": "Observation"}],
+        "edges": [{"var": "e0", "label": "Owner", "from": "pod", "to": "c"}]
+      }
+    },
+    {
+      "id": "controller",
+      "verb": "nodes",
+      "rule": "currentOwner",
+      "target": {
+        "nodes": [
+          {
+            "var": "c",
+            "label": "Controller",
+            "id": {"identity": "controller", "args": [{"ref": "c.subject"}]},
+            "props": {"subject": {"ref": "c.subject"}, "kind": {"ref": "c.kind"}}
+          }
+        ]
+      }
+    },
+    {
+      "id": "pair",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {
+        "nodes": [
+          {"var": "packet", "label": "Observation"},
+          {"var": "src", "label": "Observation"},
+          {"var": "dst", "label": "Observation"},
+          {"var": "a", "label": "Observation"},
+          {"var": "b", "label": "Observation"}
+        ],
+        "edges": [
+          {"var": "e0", "label": "Sender", "from": "packet", "to": "src"},
+          {"var": "e1", "label": "Destination", "from": "packet", "to": "dst"},
+          {"var": "e2", "label": "Owner", "from": "src", "to": "a"},
+          {"var": "e3", "label": "Owner", "from": "dst", "to": "b"}
+        ]
+      }
+    },
+    {"id": "distinct", "verb": "where", "condition": {"fn": "!=", "args": [{"ref": "a"}, {"ref": "b"}]}},
+    {
+      "id": "observedTransport",
+      "verb": "edges",
+      "rule": "transportOnly",
+      "target": {
+        "nodes": [
+          {"var": "a", "label": "Controller", "id": {"identity": "controller", "args": [{"ref": "a.subject"}]}},
+          {"var": "b", "label": "Controller", "id": {"identity": "controller", "args": [{"ref": "b.subject"}]}}
+        ],
+        "edges": [
+          {
+            "var": "edge",
+            "label": "ObservedTransport",
+            "from": "a",
+            "to": "b",
+            "props": {
+              "operationReceipt": {"lit": "Unknown"},
+              "userOutcome": {"lit": "Unknown"},
+              "latency": {"lit": "Unknown"},
+              "quality": {"lit": "Unknown"}
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "wires": [
+    {"from": "controllers", "to": "controller"},
+    {"from": "pair", "to": "distinct"},
+    {"from": "distinct", "to": "observedTransport"}
+  ]
+}

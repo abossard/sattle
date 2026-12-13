@@ -155,7 +155,7 @@ sealed class LineageLayer(ElementLayer elements)
                 if (any && !s.Origin.Update) rows += s.Rows.Weight(r);
                 if (s.Origin.Group is not { } gr || !groups.TryGetValue(gr.Group, out var m)) continue;
                 for (var i = 0; i < key.Length; i++) key[i] = s.Rows.Get(r, 1 + i);
-                if (!keys.Add((gr.Group, string.Join(',', key.ToArray())))) continue;
+                if (!s.Origin.Update && !keys.Add((gr.Group, string.Join(',', key.ToArray())))) continue;
                 for (var mr = m.ByKey.First(key); mr >= 0; mr = m.ByKey.Next(mr))
                 {
                     if (!s.Origin.Update) members += m.Rows.Weight(mr);
@@ -163,9 +163,9 @@ sealed class LineageLayer(ElementLayer elements)
                 }
             }
         }
+        sources.UnionWith(memberSources);
         if (members != 0)
         {
-            sources.UnionWith(memberSources);
             return new(info?.Sink, info?.Rule, [.. sources], true, members, info?.Cols.Length ?? 0, origins, records);
         }
         if (sources.Count > 0) return new(info?.Sink, info?.Rule, [.. sources], true, rows, info?.Cols.Length ?? 0, origins, records);

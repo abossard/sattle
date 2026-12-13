@@ -1,0 +1,55 @@
+{
+  "run": "offline-01",
+  "trials": {
+    "t-01": {
+      "items": [[1, 2, 150], [4, 1, 275]],
+      "attempts": [
+        {"transfer": ["p1", 1], "disposition": "refused", "deliveries": []},
+        {"transfer": ["p1", 2], "disposition": "accepted", "deliveries": [
+          {"delivery": ["l1", 1], "receiver": "c1", "settlement": "release", "commits": []},
+          {"delivery": ["l2", 1], "receiver": "c2", "settlement": "failed", "commits": [["d1", "c2", "17", 0]]},
+          {"delivery": ["l2", 2], "receiver": "c2", "settlement": "accepted", "commits": [["d2", "c2", "83", 0]]}
+        ]}
+      ]
+    },
+    "t-02": {
+      "items": [[4, 1, 275]],
+      "attempts": [
+        {"transfer": ["p2", 1], "disposition": "accepted", "deliveries": [
+          {"delivery": ["l1", 2], "receiver": "c1", "settlement": "accepted", "commits": [["d3", "c1", "17", 0]]}
+        ]}
+      ]
+    },
+    "t-03": {
+      "items": [[4, 1, 275]],
+      "attempts": [
+        {"transfer": ["p2", 2], "disposition": "accepted", "deliveries": [
+          {"delivery": ["l2", 3], "receiver": "c2", "settlement": null, "commits": [["d4", "c2", "9", 0]]}
+        ]}
+      ]
+    },
+    "t-04": {
+      "items": [[4, 1, 275]],
+      "attempts": [
+        {"transfer": ["p2", 3], "disposition": "accepted", "deliveries": [
+          {"delivery": ["l1", 3], "receiver": "c1", "settlement": "accepted", "commits": null}
+        ]}
+      ]
+    },
+    "t-05": {
+      "items": [[4, 1, 275]],
+      "attempts": [
+        {"transfer": ["p2", 4], "disposition": null, "deliveries": null}
+      ]
+    },
+    "t-06": {
+      "items": [[4, 1, 275]],
+      "attempts": [
+        {"transfer": ["p2", 5], "disposition": "accepted", "deliveries": [
+          {"delivery": ["l2", 4], "receiver": null, "settlement": "release", "commits": []}
+        ]}
+      ]
+    }
+  },
+  "visible": ["d1", "d2", "d3", "d4", "d5"]
+}

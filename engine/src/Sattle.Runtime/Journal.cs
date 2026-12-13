@@ -49,6 +49,8 @@ public closed record Entry
     /// <summary>The input has ended.</summary>
     public sealed record Finish : Entry;
     /// <summary>A live input starts, with the options its envelopes are read with.</summary>
+    public sealed record Receipt(string Body) : Entry;
+    public sealed record AdapterState(string Records) : Entry;
     public sealed record LiveStart(ReplayOptions Options) : Entry;
     /// <summary>One envelope of a live source, and the position of the source after it.</summary>
     public sealed record Envelope(string Source, string Body, string After) : Entry;
@@ -80,8 +82,11 @@ public closed record Entry
         Advance a => $"{{\"k\":\"a\",\"l\":{a.Lambda.ToString(CultureInfo.InvariantCulture)},\"q\":{a.Seq.ToString(CultureInfo.InvariantCulture)}}}",
         Progress g => new JsonObject { ["k"] = "g", ["s"] = g.Source, ["u"] = g.Until, ["q"] = g.Seq }.ToJsonString(),
         Coverage v => new JsonObject { ["k"] = "v", ["s"] = v.Source, ["f"] = v.From, ["u"] = v.Until }.ToJsonString(),
+        Loss { Source: null } l => new JsonObject { ["k"] = "l", ["t"] = l.Time, ["n"] = l.Count, ["r"] = l.Reason }.ToJsonString(),
         Loss l => new JsonObject { ["k"] = "l", ["t"] = l.Time, ["n"] = l.Count, ["r"] = l.Reason, ["s"] = l.Source }.ToJsonString(),
         Finish => "{\"k\":\"f\"}",
+        Receipt r => new JsonObject { ["k"] = "i", ["receipt"] = r.Body }.ToJsonString(),
+        AdapterState a => new JsonObject { ["k"] = "b", ["records"] = a.Records }.ToJsonString(),
         LiveStart s => new JsonObject { ["k"] = "L", ["o"] = OptionsText(s.Options) }.ToJsonString(),
         Envelope e => new JsonObject { ["k"] = "e", ["s"] = e.Source, ["t"] = e.Body, ["p"] = e.After }.ToJsonString(),
         Skipped p => new JsonObject { ["k"] = "p", ["s"] = p.Source, ["p"] = p.After }.ToJsonString(),
@@ -116,6 +121,8 @@ public closed record Entry
             'v' => new Coverage(S("s"), N("f"), N("u")),
             'l' => new Loss(N("t"), N("n"), S("r"), r.S("s")),
             'f' => new Finish(),
+            'i' => new Receipt(S("receipt")),
+            'b' => new AdapterState(S("records")),
             'L' => new LiveStart(ParseOptions(S("o"))),
             'e' => new Envelope(S("s"), S("t"), S("p")),
             'p' => new Skipped(S("s"), S("p")),

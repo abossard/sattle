@@ -1092,7 +1092,8 @@ sealed class RollupOp : AggregatingOp
 /// is the present policy row (told apart as a whole row) of greatest `since` below its close, `since` being its stamp (Def. 6.6): the clock it entered at, 0 before
 /// the clock first moves, kept while the row is present at every clock end. A step that moves the clock has its changes at the new clock.
 /// The fold retains the observations, policies, state changes and transitions for each key. A change to a closed window
-/// causes a new calculation from that window. When an input expires, calculate the result again from the retained inputs.</summary>
+/// causes a new calculation from that window. When an input expires, start again at the first retained observation
+/// that has an applicable policy. Ignore earlier decisions. A policy can still apply if its start precedes retention.</summary>
 sealed class FoldOp : PhysOp
 {
     /// <summary>One value of a column: its number or code, or absent.</summary>
@@ -1505,13 +1506,20 @@ sealed class FoldOp : PhysOp
         static bool Less(Cell a, Cell b) => a.D != b.D ? a.D < b.D : a.L < b.L;
     }
 
-    bool Blocked(KeyState st, OpContext cx, long last)
+    bool Blocked(KeyState st, OpContext cx, long last, out long? start)
     {
-        for (var i = st.Obs.From(After(last)) - 1; i >= 0 && st.Present > 0; i--)
+        var enters = long.MaxValue;
+        foreach (var p in st.Policies) if (p.Count > 0) enters = Math.Min(enters, Enters(p.Since));
+        start = null;
+        for (var i = 0; i < st.Obs.Count && st.Obs.Key(i) <= last && st.Present > 0; i++)
         {
             if (st.Obs.At(i)[0].N <= 0) continue;
-            var ws = st.Obs.Key(i);
-            if (InForce(st, ws) is not null) break;
+            start ??= st.Obs.Key(i);
+            if (st.Obs.Key(i) >= enters) { start = st.Obs.Key(i); break; }
+        }
+        for (var ws = start ?? long.MaxValue; ws <= last; ws = NextPolicy(st, ws))
+        {
+            if (InForce(st, ws) is not null) continue;
             var since = st.Policies.Where(p => p.Count > 0 && p.Since < Close(ws)).Select(p => (long?)p.Since).Max();
             string? Text(Cell v, Ty type) => !v.P ? null : type.Tag == Tag.Decimal ? Norm.Decimal(v.D) : Norm.Text(Codec.ToValue(v.L, type, cx.It));
             var key = Name + System.Text.Json.JsonSerializer.Serialize(t.Keys.Select((k, j) => Text(st.Key[j], k.Value.Type.Ty)));
@@ -1529,7 +1537,7 @@ sealed class FoldOp : PhysOp
     /// <summary>Evaluate a key from the first affected window through the last closed window. A key without an applicable policy has no result.</summary>
     Job? JobOf(KeyState st, long last, OpContext cx)
     {
-        if (Blocked(st, cx, last))
+        if (Blocked(st, cx, last, out var start))
         {
             st.Start = null;
             st.Trace.Cut(0);
@@ -1537,18 +1545,18 @@ sealed class FoldOp : PhysOp
             return null;
         }
         var from = Math.Max(Math.Min(st.Mode.From, After(st.Mode.At)), first);
-        if (st.Start is { } nk && from > nk)
+        if (st.Start is { } nk && nk == start && from > nk)
         {
             st.Trace.Cut(st.Trace.From(from));
             var before = st.Trace[st.Trace.Count - 1];
             return new Job(st, from, from, last, before);
         }
         st.Start = null; st.Trace.Cut(0);
-        // n_k: the first window that is not silent with a policy in force, at or after the first window a present policy row enters
-        var enters = long.MaxValue;
-        foreach (var p in st.Policies) if (p.Count > 0) enters = Math.Min(enters, Enters(p.Since));
-        for (var i = st.Obs.From(enters); i < st.Obs.Count && st.Obs.Key(i) <= last; i++)
-            if (st.Obs.At(i)[0].N > 0 && InForce(st, st.Obs.Key(i)) is not null) { st.Start = st.Obs.Key(i); return new Job(st, long.MinValue, st.Obs.Key(i), last, null); }
+        if (start is { } initial)
+        {
+            st.Start = initial;
+            return new Job(st, long.MinValue, initial, last, null);
+        }
         st.Mode = Mode.Next(st.Mode, Event.Unstarted, last);
         return null;
     }
@@ -1567,14 +1575,8 @@ sealed class FoldOp : PhysOp
             round.Clear();
             foreach (var job in jobs)
             {
-                // with no policy in force the state stays up to the next window a policy row enters, which needs no evaluation
-                while (job.N <= job.Last && job.State is not null && (job.Zeta = InForce(job.St, job.N)) is null)
-                {
-                    steps++; job.Quiet = 0; job.Then = Event.Rested;
-                    job.N = Math.Min(NextPolicy(job.St, job.N), After(job.Last));
-                }
                 if (job.N > job.Last) { Finish(job, bb); continue; }
-                job.Zeta ??= InForce(job.St, job.N);
+                job.Zeta = InForce(job.St, job.N) ?? throw new InvalidOperationException("The fold has no applicable policy.");
                 job.Obs = Observed(job.St, job.N, out job.Silent);
                 round.Add(job);
             }
@@ -1633,7 +1635,7 @@ sealed class FoldOp : PhysOp
             st.Start = null;
             st.Trace.Cut(0);
             Retract(st, long.MinValue, [], bb);
-            if (st.Issue is not null) Blocked(st, cx, LastClosed() ?? long.MinValue);
+            if (st.Issue is not null) Blocked(st, cx, LastClosed() ?? long.MinValue, out _);
             st.Mode = Mode.Next(st.Mode, Event.Dropped, OpContext.Clamp((Int128)to - hop));
             suspects.Add(st);
             Hold(st);

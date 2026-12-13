@@ -12,6 +12,7 @@ namespace Sattle.Runtime;
 public sealed record Envelope(string Source, long CapturedNs, long Seq, string File, JsonElement Payload, JsonElement Meta, bool HasMeta) : IDisposable
 {
     JsonDocument? index; string? key; bool keyRead;
+    internal string Text => index!.RootElement.GetRawText();
     internal Envelope Owning(JsonDocument doc) { index = doc; return this; }
     /// <summary>The delivery key of the envelope (`key`), read when first asked: only live input deduplicates by it.</summary>
     public string? Key { get { if (!keyRead) { key = index?.RootElement.S("key"); keyRead = true; } return key; } }

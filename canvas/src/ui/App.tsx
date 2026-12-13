@@ -6,6 +6,7 @@ import {
 import { Keyboard20Regular, WeatherMoon20Regular } from "@fluentui/react-icons";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { runtime } from "../state/runtime";
+import { Timeline } from "./Timeline";
 import { SOURCES } from "../state/sources";
 import { dispatch, useStore } from "../state/store";
 import type { ThemeName, View } from "../state/types";
@@ -57,11 +58,11 @@ function Status() {
   const hub = ws?.hub(st.active);
   const frames = pane?.view.frameTimes.slice(-60) ?? [];
   const avg = frames.length ? frames.reduce((a, b) => a + b, 0) / frames.length : 0;
-  const g = st.graphs.find((x) => x.id === st.active);
+  const g = ws?.missingHistory ? undefined : st.graphs.find((x) => x.id === st.active);
   return (
     <div className={s.status} role="contentinfo">
       {g && <Text size={200}>Graph <b>{g.id}</b>: <b>{g.nodes.toLocaleString()}</b> nodes · <b>{g.edges.toLocaleString()}</b> edges</Text>}
-      {pane && pane.graph.unresolvedEdgeCount > 0 && <Text size={200}><b>{pane.graph.unresolvedEdgeCount}</b> edges with a missing endpoint (not drawn)</Text>}
+      {g && pane && pane.graph.unresolvedEdgeCount > 0 && <Text size={200}><b>{pane.graph.unresolvedEdgeCount}</b> edges with a missing endpoint (not drawn)</Text>}
       {pane && pane.layoutRunning && <Text size={200}>layout {Math.round(pane.layoutProgress * 100)}%</Text>}
       {st.conn && <Text size={200} title={st.conn.detail}>engine <b>{st.conn.state}</b>{st.conn.reconnects > 0 && <> · reconnects <b>{st.conn.reconnects}</b></>}{st.conn.gapsFilled > 0 && <> · gaps filled <b>{st.conn.gapsFilled}</b></>}</Text>}
       {ws && <Text size={200}>source: {ws.source.name}</Text>}
@@ -95,6 +96,8 @@ export function App() {
   const theme = useStore((x) => x.theme);
   const view = useStore((x) => x.view);
   const source = useStore((x) => x.sourceId);
+  const active = useStore(x => x.activeGraph);
+  const missing = useStore(x => x.load.status === "ready" && runtime.ws?.missingHistory);
   const guide = useStore((x) => x.guide);
   const lesson = lessonOf(guide);
   const firstLesson = LESSONS.find(item => item.space === runtime.ws?.info?.id && sourceForLesson(item) === source)
@@ -141,7 +144,7 @@ export function App() {
         {lesson && TutorialPanel && <Suspense fallback={<Spinner label="Loading the guide…" />}><TutorialPanel key={lesson.id} lesson={lesson} /></Suspense>}
         {status === "ready" && <div className={lesson ? s.workspace : s.standardView}>
           <Suspense fallback={<Spinner label="Loading the view…" />}>
-            {view === "data" ? <DataView /> : view === "space" ? <SpaceView /> : view === "editor" ? <EditorView /> : <OntologyView key={lesson?.module ?? "ontology"} initialModule={lesson?.module} />}
+            {missing && (view === "data" || view === "space") ? <Timeline graph={active} /> : view === "data" ? <DataView /> : view === "space" ? <SpaceView /> : view === "editor" ? <EditorView /> : <OntologyView key={lesson?.module ?? "ontology"} initialModule={lesson?.module} />}
           </Suspense>
         </div>}
       </main>

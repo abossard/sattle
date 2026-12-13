@@ -1,0 +1,24 @@
+plane: observer
+readerGroup: ""
+images:
+  collector: ""
+  engine: ""
+  canvas: ""
+storage:
+  rowsClass: ""
+  stateClass: ""
+  rowsGi: 0
+  stateGi: 0
+apiAddress: ""
+relay:
+  enabled: false
+  address: ""
+  tlsName: ""
+  clusterName: ""
+metrics:
+  enabled: false
+  namespace: ""
+  hubAddress: ""
+  identityAddress: ""
+  tenantId: ""
+  clientId: ""

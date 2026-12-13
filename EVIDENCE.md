@@ -20,6 +20,14 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [2] The working builds passed 124 targeted temporal tests, 20 arithmetic and type tests, 131 storage, record and algebra tests, 64 draft, server and lineage tests, 40 producer tests and 28 poll tests. These selections overlap. The 18 independent scorer controls used synthetic inputs. Thirty synthetic schedules retained 486,000 starts. They give no evidence of workload performance. Repeat the integrated checks from GitHub before release.
 
+### Second integration
+
+[2] The [second full review](research/release/reviews/ddd74907.md) examined `ddd749071229c81aba3dd7f17bc5ee6f7c411639`. See [model, coverage, results and 11 dispositions](research/release/reviews/verification-ddd74907.md). The clean GitHub checkout passed the Canvas build, 1,127 pure tests, three engine tests, the measurement tests and 211 lab tests. Four default .NET tests and nine additional recovery tests failed. The [next controls](research/release/reviews/verification-ddd74907.md#further-controls) found incorrect arithmetic, invalid composition and partial receipts in the working build.
+
+[1] The corrected build showed 35 measurement cuts, the seven original Chrome journeys, editor changes, retained evidence and a new run at the same sequence. Chrome 158.0.8127.109 showed Unhealthy before reconnect and Healthy after reconnect. Two local streams showed transport and withdrawal in Canvas. The [game](engine/examples/rattle/README.md) compared 119 answers and identified errors in all 17 initial programs. These are automated checks.
+
+[2] The [scale check](research/release/scale/operations/README.md) used a separate working build. The [observer](lab/discovery/README.md) test selection passed 59 cases including the two local streams, deployment templates, application traces, Network Watcher and shell controls. Three [monitor tests](lab/discovery/monitor/test_collect_monitor.py) used simulated responses. The [queue controls](research/release/evaluation/queue/README.md) use synthetic data. No test proves live calibration or capacity.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.

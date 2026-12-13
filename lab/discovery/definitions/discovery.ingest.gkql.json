@@ -1,0 +1,260 @@
+{
+  "graph": "ingest",
+  "ontology": "discovery",
+  "description": "Keep the observations for the active run. Connect the current generations to the observed transport.",
+  "history": 120,
+  "inputs": [{"name": "epochs", "rows": "discovery.EpochRow"}, {"name": "records", "rows": "discovery.EvidenceRow"}],
+  "parameters": [],
+  "verbs": [
+    {"id": "epochs", "verb": "rows", "source": "epochs"},
+    {"id": "records", "verb": "rows", "source": "records"},
+    {"id": "current", "verb": "join", "kind": "inner", "on": [{"left": "epoch", "right": "active"}]},
+    {
+      "id": "observations",
+      "verb": "nodes",
+      "rule": "platformEvidence",
+      "target": {
+        "nodes": [
+          {
+            "var": "obs",
+            "label": "Observation",
+            "id": {"identity": "observation", "args": [{"ref": "subject"}]},
+            "props": {
+              "subject": {"ref": "subject"},
+              "family": {"ref": "family"},
+              "kind": {"ref": "kind"},
+              "at": {"ref": "at"},
+              "receipt": {"ref": "receipt"},
+              "version": {"ref": "version"},
+              "scope": {"ref": "scope"},
+              "owner": {"ref": "owner"},
+              "ownerKind": {"ref": "ownerKind"},
+              "addresses": {"ref": "addresses"},
+              "binding": {"ref": "binding"},
+              "srcBinding": {"ref": "srcBinding"},
+              "dstBinding": {"ref": "dstBinding"},
+              "category": {"ref": "category"},
+              "role": {"ref": "role"},
+              "principal": {"ref": "principal"},
+              "src": {"ref": "src"},
+              "dst": {"ref": "dst"},
+              "srcAddress": {"ref": "srcAddress"},
+              "dstAddress": {"ref": "dstAddress"},
+              "srcPort": {"ref": "srcPort"},
+              "dstPort": {"ref": "dstPort"},
+              "verdict": {"ref": "verdict"},
+              "point": {"ref": "point"},
+              "direction": {"ref": "direction"},
+              "metric": {"ref": "metric"},
+              "unit": {"ref": "unit"},
+              "aggregate": {"ref": "aggregate"},
+              "grain": {"ref": "grain"},
+              "operation": {"ref": "operation"},
+              "status": {"ref": "status"},
+              "reason": {"ref": "reason"},
+              "ready": {"ref": "ready"},
+              "reply": {"ref": "reply"},
+              "syn": {"ref": "syn"},
+              "ack": {"ref": "ack"},
+              "value": {"ref": "value"},
+              "count": {"ref": "count"},
+              "protocol": {"ref": "protocol"},
+              "packetsSent": {"ref": "packetsSent"},
+              "bytesSent": {"ref": "bytesSent"},
+              "packetsReceived": {"ref": "packetsReceived"},
+              "bytesReceived": {"ref": "bytesReceived"},
+              "srcVersion": {"ref": "srcVersion"},
+              "dstVersion": {"ref": "dstVersion"}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "kubernetes",
+      "verb": "where",
+      "condition": {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "family"}, {"lit": ""}]}, {"lit": "K"}]}
+    },
+    {
+      "id": "podRecords",
+      "verb": "where",
+      "condition": {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "kind"}, {"lit": ""}]}, {"lit": "Pod"}]}
+    },
+    {
+      "id": "podIds",
+      "verb": "project",
+      "columns": {"podId": {"ref": "subject"}, "podBinding": {"fn": "coalesce", "args": [{"ref": "binding"}, {"lit": ""}]}}
+    },
+    {
+      "id": "parents",
+      "verb": "project",
+      "columns": {
+        "parentScope": {"fn": "coalesce", "args": [{"ref": "scope"}, {"lit": ""}]},
+        "parentKind": {"ref": "kind"},
+        "parentId": {"ref": "subject"}
+      }
+    },
+    {
+      "id": "children",
+      "verb": "project",
+      "columns": {
+        "childScope": {"fn": "coalesce", "args": [{"ref": "scope"}, {"lit": ""}]},
+        "childId": {"ref": "subject"},
+        "ownerId": {"fn": "coalesce", "args": [{"ref": "owner"}, {"lit": ""}]},
+        "expectedKind": {"fn": "coalesce", "args": [{"ref": "ownerKind"}, {"lit": ""}]}
+      }
+    },
+    {
+      "id": "validOwners",
+      "verb": "join",
+      "kind": "inner",
+      "on": [
+        {"left": "childScope", "right": "parentScope"},
+        {"left": "ownerId", "right": "parentId"},
+        {"left": "expectedKind", "right": "parentKind"}
+      ]
+    },
+    {
+      "id": "ownership",
+      "verb": "edges",
+      "rule": "ownership",
+      "target": {
+        "nodes": [
+          {"var": "l", "label": "Observation", "id": {"identity": "observation", "args": [{"ref": "childId"}]}},
+          {"var": "r", "label": "Observation", "id": {"identity": "observation", "args": [{"ref": "parentId"}]}}
+        ],
+        "edges": [{"var": "e", "label": "Owner", "from": "l", "to": "r"}]
+      }
+    },
+    {
+      "id": "activeAttempts",
+      "verb": "where",
+      "condition": {
+        "fn": "and",
+        "args": [
+          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "family"}, {"lit": ""}]}, {"lit": "N"}]},
+          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "kind"}, {"lit": ""}]}, {"lit": "Transport"}]},
+          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "direction"}, {"lit": ""}]}, {"lit": "EGRESS"}]},
+          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "point"}, {"lit": ""}]}, {"lit": "FROM_ENDPOINT"}]},
+          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "verdict"}, {"lit": ""}]}, {"lit": "FORWARDED"}]},
+          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "syn"}, {"lit": false}]}, {"lit": true}]},
+          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "ack"}, {"lit": true}]}, {"lit": false}]},
+          {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "reply"}, {"lit": true}]}, {"lit": false}]}
+        ]
+      }
+    },
+    {"id": "recent", "verb": "retain", "retain": {"time": "at", "age": "60s"}},
+    {
+      "id": "packet",
+      "verb": "project",
+      "columns": {
+        "packetId": {"ref": "subject"},
+        "fromUid": {"fn": "coalesce", "args": [{"ref": "src"}, {"lit": ""}]},
+        "toUid": {"fn": "coalesce", "args": [{"ref": "dst"}, {"lit": ""}]},
+        "fromBinding": {"fn": "coalesce", "args": [{"ref": "srcBinding"}, {"lit": ""}]},
+        "toBinding": {"fn": "coalesce", "args": [{"ref": "dstBinding"}, {"lit": ""}]}
+      }
+    },
+    {
+      "id": "boundSender",
+      "verb": "join",
+      "kind": "inner",
+      "on": [{"left": "fromUid", "right": "podId"}, {"left": "fromBinding", "right": "podBinding"}]
+    },
+    {
+      "id": "boundDestination",
+      "verb": "join",
+      "kind": "inner",
+      "on": [{"left": "toUid", "right": "podId"}, {"left": "toBinding", "right": "podBinding"}]
+    },
+    {
+      "id": "sender",
+      "verb": "edges",
+      "rule": "sender",
+      "target": {
+        "nodes": [
+          {"var": "l", "label": "Observation", "id": {"identity": "observation", "args": [{"ref": "packetId"}]}},
+          {"var": "r", "label": "Observation", "id": {"identity": "observation", "args": [{"ref": "podId"}]}}
+        ],
+        "edges": [{"var": "e", "label": "Sender", "from": "l", "to": "r"}]
+      }
+    },
+    {
+      "id": "destination",
+      "verb": "edges",
+      "rule": "destination",
+      "target": {
+        "nodes": [
+          {"var": "l", "label": "Observation", "id": {"identity": "observation", "args": [{"ref": "packetId"}]}},
+          {"var": "r", "label": "Observation", "id": {"identity": "observation", "args": [{"ref": "podId"}]}}
+        ],
+        "edges": [{"var": "e", "label": "Destination", "from": "l", "to": "r"}]
+      }
+    },
+    {
+      "id": "pairs",
+      "verb": "where",
+      "condition": {
+        "fn": "and",
+        "args": [{"fn": "==", "args": [{"ref": "family"}, {"lit": "A"}]}, {"fn": "==", "args": [{"ref": "kind"}, {"lit": "OperationReceipt"}]}]
+      }
+    },
+    {
+      "id": "srcBinding",
+      "verb": "edges",
+      "rule": "linkClientRecord",
+      "target": {
+        "nodes": [
+          {"var": "r", "label": "Observation", "id": {"identity": "observation", "args": [{"ref": "subject"}]}},
+          {
+            "var": "s",
+            "label": "Observation",
+            "id": {"identity": "observation", "args": [{"fn": "coalesce", "args": [{"ref": "srcBinding"}, {"lit": ""}]}]}
+          }
+        ],
+        "edges": [{"var": "edge", "label": "ClientRecord", "from": "r", "to": "s"}]
+      }
+    },
+    {
+      "id": "dstBinding",
+      "verb": "edges",
+      "rule": "linkServerRecord",
+      "target": {
+        "nodes": [
+          {"var": "r", "label": "Observation", "id": {"identity": "observation", "args": [{"ref": "subject"}]}},
+          {
+            "var": "s",
+            "label": "Observation",
+            "id": {"identity": "observation", "args": [{"fn": "coalesce", "args": [{"ref": "dstBinding"}, {"lit": ""}]}]}
+          }
+        ],
+        "edges": [{"var": "edge", "label": "ServerRecord", "from": "r", "to": "s"}]
+      }
+    }
+  ],
+  "wires": [
+    {"from": "records", "to": "current", "port": "left"},
+    {"from": "epochs", "to": "current", "port": "right"},
+    {"from": "current", "to": "observations"},
+    {"from": "current", "to": "kubernetes"},
+    {"from": "kubernetes", "to": "podRecords"},
+    {"from": "podRecords", "to": "podIds"},
+    {"from": "kubernetes", "to": "parents"},
+    {"from": "kubernetes", "to": "children"},
+    {"from": "children", "to": "validOwners", "port": "left"},
+    {"from": "parents", "to": "validOwners", "port": "right"},
+    {"from": "validOwners", "to": "ownership"},
+    {"from": "current", "to": "activeAttempts"},
+    {"from": "activeAttempts", "to": "recent"},
+    {"from": "recent", "to": "packet"},
+    {"from": "packet", "to": "boundSender", "port": "left"},
+    {"from": "podIds", "to": "boundSender", "port": "right"},
+    {"from": "packet", "to": "boundDestination", "port": "left"},
+    {"from": "podIds", "to": "boundDestination", "port": "right"},
+    {"from": "boundSender", "to": "sender"},
+    {"from": "boundDestination", "to": "destination"},
+    {"from": "current", "to": "pairs"},
+    {"from": "pairs", "to": "srcBinding"},
+    {"from": "pairs", "to": "dstBinding"}
+  ]
+}

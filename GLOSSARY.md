@@ -373,3 +373,24 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Nanosecond | One billionth of a second. |
 | Gigabyte (GB) | One billion bytes. |
 | Gibibyte (GiB) | 1,073,741,824 bytes. |
+| Rattle in Sattle | A game in Canvas. The player checks a projection as the input changes. |
+| Case | A question with an input graph and a required result for each revision. |
+| Tag | A text value that identifies an item in a case. |
+| Observer | The software that collects evidence and makes the graphs under test. |
+| Storage volume | A storage location that a container can use. |
+| Helm | A tool that installs a set of Kubernetes definitions. |
+| Bicep | A language for Azure resource definitions. |
+| Vite | Software that builds a web application and serves it for development. |
+| Bearer token | A credential that a client sends to obtain access to a server. |
+| UTF-8 | A format that represents each character with one or more bytes. |
+| Trigger | A condition that starts a specified operation. |
+| Azure Application Insights | An Azure Monitor service that collects application data about requests and dependencies. |
+| OpenTelemetry | A specification and software for the collection and transfer of telemetry. |
+| Telemetry | Data that a system supplies about its operation. |
+| Trace | A set of related records for one operation across one or more systems. |
+| Span | A record of one part of a trace. Each span has an ID and time information. |
+| OTLP | The OpenTelemetry Protocol for the transfer of telemetry. |
+| Network Watcher | An Azure service that supplies information about network operation. |
+| Opaque ID | An ID that a reader can compare without access to the original name. |
+| DNS | Domain Name System. A system that relates names to network addresses and other records. |
+| HMAC | A code that uses a secret key and a hash function to identify data. |

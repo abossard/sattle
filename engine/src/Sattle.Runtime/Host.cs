@@ -56,9 +56,9 @@ public sealed class Subscription
 /// <summary>What is served of one graph: its patches, and beside each the engine's logical time when it was committed (0 before the first advance).</summary>
 sealed class Served
 {
-    public List<Patch> History = []; public List<long> Times = []; public long Dropped; public long Offset; public long Head => Dropped + History.Count; public long FirstWindow = long.MinValue;
-    public void Add(Patch p, long time) { History.Add(p); Times.Add(time); }
-    public void DropOldest(int n) { History.RemoveRange(0, n); Times.RemoveRange(0, n); Dropped += n; }
+    public List<Patch> History = []; public List<long> Times = []; public List<long> Cuts = []; public long Dropped; public long Offset; public long Head => Dropped + History.Count; public long FirstWindow = long.MinValue;
+    public void Add(Patch p, long time, long cut) { History.Add(p); Times.Add(time); Cuts.Add(cut); }
+    public void DropOldest(int n) { History.RemoveRange(0, n); Times.RemoveRange(0, n); Cuts.RemoveRange(0, n); Dropped += n; }
 }
 /// <summary>What an engine takes, as a value: a batch of rows, an advance of logical time, the progress of a source, a loss. A journal entry of these kinds is one; an envelope of a live source gives several.</summary>
 public abstract record EngineInput
@@ -66,6 +66,7 @@ public abstract record EngineInput
     public sealed record Rows(string Source, Batch Batch, long Seq) : EngineInput;
     public sealed record Advance(long Lambda, long Seq) : EngineInput;
     public sealed record Progress(string Source, long Until, long Seq) : EngineInput;
+    public sealed record Receipt(string Body) : EngineInput;
     public sealed record Coverage(string Source, long From, long Until) : EngineInput;
     public sealed record Loss(long Time, long Count, string Reason, string? Source = null) : EngineInput;
 
@@ -98,6 +99,8 @@ public abstract record EngineInput
                     case Entry.Progress g: yield return new Progress(g.Source, g.Until, g.Seq); break;
                     case Entry.Coverage v: yield return new Coverage(v.Source, v.From, v.Until); break;
                     case Entry.Loss l: yield return new Loss(l.Time, l.Count, l.Reason, l.Source); break;
+                    case Entry.Receipt r: yield return new Receipt(r.Body); break;
+                    case Entry.AdapterState state: adapters.OfType<RecordAdapter>().Single().Restore(state.Records); break;
                     case Entry.LiveStart start: live = new Replay(collected, space, adapters, start.Options); break;
                     case Entry.Envelope e: { using var env = CaptureReader.Journaled(e.Body, "live:" + e.Source); live!.Process(env, pace: false); break; }
                     case Entry.Flush: live!.FlushPending(); break;
@@ -124,6 +127,7 @@ public abstract record EngineInput
         public void Ingest(string source, Batch rows, long seq) => got.Add(new Rows(source, rows, seq));
         public void Advance(long lambdaNs, long seq) => got.Add(new Advance(lambdaNs, seq));
         public void Progress(string source, long untilNs, long seq) => got.Add(new Progress(source, untilNs, seq));
+        public void Receipt(string body) => got.Add(new Receipt(body));
         public void Coverage(string source, long fromNs, long untilNs) => got.Add(new Coverage(source, fromNs, untilNs));
         public void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null) => got.Add(new Loss(timeNs, count, reason, source));
     }
@@ -289,6 +293,8 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             case Entry.Coverage v: Feed(new EngineInput.Coverage(v.Source, v.From, v.Until)); break;
             case Entry.Loss l: Feed(new EngineInput.Loss(l.Time, l.Count, l.Reason, l.Source)); break;
             case Entry.Finish: phase = Next(phase, entry); mutations++; Publish(new JsonObject { ["type"] = "end" }, null); break;
+            case Entry.Receipt r: Feed(new EngineInput.Receipt(r.Body)); break;
+            case Entry.AdapterState state: Adapters.OfType<RecordAdapter>().Single().Restore(state.Records); break;
             case Entry.LiveStart start: live = new Replay(new Derived(this), Space, Adapters, start.Options, Gate); liveOptions = Entry.OptionsText(start.Options); break;
             case Entry.Envelope e: LiveApply(e.Source, e.Body, e.After); break;
             case Entry.Skipped p: sourcePositions[p.Source] = p.After; break;
@@ -410,6 +416,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         public void Ingest(string source, Batch rows, long seq) => host.Feed(new EngineInput.Rows(source, rows, seq));
         public void Advance(long lambdaNs, long seq) => host.Feed(new EngineInput.Advance(lambdaNs, seq));
         public void Progress(string source, long untilNs, long seq) => host.Feed(new EngineInput.Progress(source, untilNs, seq));
+        public void Receipt(string body) => host.Feed(new EngineInput.Receipt(body));
         public void Coverage(string source, long fromNs, long untilNs) => host.Feed(new EngineInput.Coverage(source, fromNs, untilNs));
         public void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null) => host.Feed(new EngineInput.Loss(timeNs, count, reason, source));
     }
@@ -468,7 +475,12 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     {
         var replay = new Replay(this, Space, Adapters, options, Gate);
         lock (Gate) capture = replay;
-        return replay.Run(dir);
+        var result = replay.Run(dir);
+        lock (Gate)
+            if (journal is not null)
+                foreach (var adapter in Adapters.OfType<RecordAdapter>())
+                    foreach (var records in adapter.Snapshot()) Append(new Entry.AdapterState(records));
+        return result;
     }
 
     // ---- live input ----
@@ -515,11 +527,12 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                 return env is null ? LiveResult.Rejected : LiveResult.Duplicate;
             }
             // the recording is written after the journal and before the engine: it never has an envelope the journal lacks, and a journaled one it lacks is added at the next start
+            var rejected = live!.Stats.Rejected;
             parsedLive = env;
             try { Accept(new Entry.Envelope(source, text, position), () => { LiveStep?.Invoke("journaled"); record?.Invoke(text); LiveStep?.Invoke("recorded"); }); }
             finally { parsedLive = null; }
             LiveStep?.Invoke("processed");
-            return LiveResult.Consumed;
+            return live.Stats.Rejected > rejected ? LiveResult.Rejected : LiveResult.Consumed;
         }
     }
 
@@ -745,6 +758,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     public void Advance(long lambdaNs, long seq) => Accept(new Entry.Advance(lambdaNs, seq));
     public bool WantsProgress => Engine.WantsProgress;
     public void Progress(string source, long untilNs, long seq) => Accept(new Entry.Progress(source, untilNs, seq));
+    public void Receipt(string body) => Accept(new Entry.Receipt(body));
     public void Coverage(string source, long fromNs, long untilNs) => Accept(new Entry.Coverage(source, fromNs, untilNs));
     public void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null) => Accept(new Entry.Loss(timeNs, count, reason, source));
     public void Finish() => Accept(new Entry.Finish());
@@ -764,7 +778,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         if (e.Patch is not null)
         {
             var p = new Patch(e.GraphId, e.Patch.From + sg.Offset, e.Patch.To + sg.Offset, e.Patch.Edits, e.Patch.Cause);
-            sg.Add(p, lambdaSeen); Trim(sg);
+            sg.Add(p, lambdaSeen, cutNumber + 1); Trim(sg);
             Publish(new JsonObject { ["type"] = "patch", ["graph"] = e.GraphId, ["patch"] = export.Patch(p), ["time"] = TimeJson(lambdaSeen) }, e.GraphId, windows: false);
         }
         // Def. 6.4: a conflict is reported with the commit it appeared, changed or ended in
@@ -962,8 +976,47 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         }
     }
 
+    long ReferenceCut(string g, long? revision, long? cut)
+    {
+        if (cut is { } selected)
+        {
+            CutAt(selected);
+            var at = evidence.Count - (int)(cutNumber - selected) - 1;
+            if (at < 0 || JsonNode.Parse(evidence[at].Text)!["revisions"]?[g]?.GetValue<string>() != Rev(revision ?? HeadOf(g)))
+                throw new HostError("StaleRevision", "The revision does not belong to this cut.", 409);
+            return selected;
+        }
+        if (revision is null or 0) return cutNumber;
+        var s = served[g];
+        var index = revision.Value - s.Dropped - 1;
+        if (index < 0 || index >= s.Cuts.Count) throw new HostError("Gap", "The reference history is unavailable.", 410);
+        return s.Cuts[(int)index];
+    }
+
+    (Engine Engine, Catalog Catalog) InspectAt(long cut)
+    {
+        var (inputs, revision) = CutAt(cut);
+        var catalog = revision == CatalogRevision ? Catalog : CatalogAt(revision);
+        var space = catalog.Spaces.Keys.Single(k => Ids.Name(k) == Space.Name);
+        var restored = Reactivate(catalog, space, new EngineOptions { Tenant = options.Tenant }, inputLimit: inputs).Engine;
+        return (restored, catalog);
+    }
+
+    JsonArray ReferenceItems(string g, Graph graph, long? revision, long? cut)
+    {
+        if (!graph.Rels.Any(r => graph.Entity(r.Source) is null || graph.Entity(r.Target) is null)) return [];
+        var selected = ReferenceCut(g, revision, cut);
+        var (view, catalog) = selected == cutNumber ? (Engine, Catalog) : InspectAt(selected);
+        try
+        {
+            var reader = view == Engine ? export : new CanvasExport(view, catalog);
+            return new JsonArray([.. reader.Unresolved(graph, view.Graph(g)).Select(x => x.ToJson(reader.TypeLabelOrNull))]);
+        }
+        finally { if (view != Engine) view.Dispose(); }
+    }
+
     /// <summary>The references of a graph at a revision (default: head), alone and paged by id: `limit` entries after the id `after`. The same entries as `extent.references` of the snapshot.</summary>
-    public JsonNode References(string g, long? revision, int limit = 1000, string? after = null, string? run = null)
+    public JsonNode References(string g, long? revision, int limit = 1000, string? after = null, string? run = null, long? cut = null)
     {
         lock (Gate)
         {
@@ -973,11 +1026,13 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             var r = revision ?? head;
             if (r > head || r < 0) throw new HostError("UnknownRevision", $"graph {g} has head {head}", 404);
             var rt = Engine.Graph(g);
-            var all = export.Unresolved(r == head ? rt.State : StateAt(g, r), rt);
-            var page = all.Where(x => after is null || string.CompareOrdinal(x.Id, after) > 0).Take(Math.Max(limit, 1) + 1).ToList();
+            var all = ReferenceItems(g, r == head ? rt.State : StateAt(g, r), revision, cut);
+            var page = all.Where(x => after is null || string.CompareOrdinal(x!["id"]!["value"]!.ToString(), after) > 0).Take(Math.Clamp(limit, 1, int.MaxValue - 1) + 1).ToList();
             var more = page.Count > Math.Max(limit, 1);
             if (more) page.RemoveAt(page.Count - 1);
-            return new JsonObject { ["run"] = Instance, ["graph"] = g, ["revision"] = Rev(r), ["references"] = new JsonArray([.. page.Select(x => x.ToJson(export.TypeLabelOrNull))]), ["count"] = Rev(all.Count), ["next"] = more ? page[^1].Id : null };
+            return new JsonObject { ["run"] = Instance, ["graph"] = g, ["revision"] = Rev(r), ["cut"] = cut is null ? null : Rev(cut.Value),
+                ["references"] = new JsonArray([.. page.Select(x => x!.DeepClone())]), ["count"] = Rev(all.Count),
+                ["next"] = more ? page[^1]!["id"]!["value"]!.ToString() : null };
         }
     }
 
@@ -990,7 +1045,10 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             if (r > head || r < 0) throw new HostError("UnknownRevision", $"graph {g} has head {head}", 404);
             if (g == "catalog") return catalogExport.SnapshotOf(r == head ? Catalog.Graph : StateAt(g, r), catalogExport.CatalogDescriptor(r));
             var rt = Engine.Graph(g);
-            return export.SnapshotOf(r == head ? rt.State : StateAt(g, r), export.Descriptor(rt, r), references ? rt : null);
+            var graph = r == head ? rt.State : StateAt(g, r);
+            var result = export.SnapshotOf(graph, export.Descriptor(rt, r));
+            if (references) result["extent"]!["references"] = ReferenceItems(g, graph, revision, null);
+            return result;
         }
     }
 
@@ -1128,6 +1186,12 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                 .OrderBy(x => x.Key).Select(x => (JsonNode)new JsonObject { ["graph"] = g.Name,
                     ["windowStart"] = Norm.Instant(x.Key), ["count"] = Rev(x.Value.Count), ["reason"] = x.Value.Reason }))]),
         };
+        if (input is EngineInput.Receipt receipt)
+        {
+            var record = JsonNode.Parse(receipt.Body)!;
+            cut["receipt"] = record;
+            cut["source"] = record["source"]?.DeepClone();
+        }
         if (input is EngineInput.Loss loss)
         {
             cut["time"] = Norm.Instant(loss.Time);
@@ -1189,9 +1253,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                 var reader = Lineages;
                 if (cut != cutNumber)
                 {
-                    var catalog = revision == CatalogRevision ? Catalog : CatalogAt(revision);
-                    var space = catalog.Spaces.Keys.Single(k => Ids.Name(k) == Space.Name);
-                    restored = Reactivate(catalog, space, new EngineOptions { Tenant = options.Tenant }, inputLimit: inputs).Engine;
+                    restored = InspectAt(cut).Engine;
                     reader = new LineageReader(restored);
                 }
                 var result = reverse ? reader.Reverse(g, element, limit, cursor) : reader.Forward(g, element, limit, cursor);
@@ -1209,9 +1271,10 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     }
 
     // ---- definitions ----
-    (string Path, string Text)[] SourceList(IReadOnlyDictionary<string, string?> texts)
+    (string Path, string Text)[] SourceList(IReadOnlyDictionary<string, string?> texts, IReadOnlyDictionary<string, string>? baseModules)
     {
-        var list = sources.ToDictionary(kv => kv.Key, kv => kv.Value);
+        var list = sources.Where(kv => baseModules is null || baseModules.ContainsKey(kv.Key))
+            .ToDictionary(kv => kv.Key, kv => kv.Value);
         foreach (var (module, text) in ModuleTexts(texts)) list[module] = (list.TryGetValue(module, out var old) ? old.Path : module + ".module.gkql.json", text);
         return [.. list.Values];
     }
@@ -1243,10 +1306,12 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     }
 
     /// <summary>`baseOthers`: the projection files the texts are read with, the space's by default.</summary>
-    Catalog Candidate(IReadOnlyDictionary<string, string?> texts, out LoadResult res, out Dictionary<string, string> fixedTexts, IReadOnlyList<SourceFile>? baseOthers = null)
+    Catalog Candidate(IReadOnlyDictionary<string, string?> texts, out LoadResult res, out Dictionary<string, string> fixedTexts, IReadOnlyList<SourceFile>? baseOthers = null, IReadOnlyDictionary<string, string>? baseModules = null)
     {
         var all = WithImportVersions(texts);
-        List<SourceFile> files = [.. SourceList(all).Select(f => new SourceFile(f.Path, f.Text)), .. OthersWith(texts, baseOthers)];
+        if (baseModules is not null)
+            foreach (var added in sources.Keys.Except(baseModules.Keys)) all.Remove(added);
+        List<SourceFile> files = [.. SourceList(all, baseModules).Select(f => new SourceFile(f.Path, f.Text)), .. OthersWith(texts, baseOthers)];
         var cat = new Catalog(options.Projections);
         res = cat.Load(files, updatePins: true);
         fixedTexts = Catalog.ApplyPinFixes(files, res.PinFixes, options.Projections);
@@ -1448,7 +1513,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             if (catPatch.Edits.Length > 0) catalogHistory.Add(catPatch); else catalogHistory.Add(new Patch("catalog", catalogHistory.Count, catalogHistory.Count + 1, []));
             RecordDocuments(catalogHistory.Count, texts.Keys);
             Rebuild();
-            foreach (var (g, p) in newPatches) { served[g].Add(p, lambdaSeen); Trim(served[g]); }
+            foreach (var (g, p) in newPatches) { served[g].Add(p, lambdaSeen, cutNumber + 1); Trim(served[g]); }
             foreach (var g in fresh.Graphs) served[g.Name].Offset = served[g.Name].Head - g.Head;
             HookEngine();
             Publish(new JsonObject { ["type"] = "patch", ["graph"] = "catalog", ["patch"] = catalogExport.Patch(catalogHistory[^1]) }, "catalog");

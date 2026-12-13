@@ -64,7 +64,7 @@ export function ElementsPanel({ graph }: { graph: string }) {
   }, [rev, q, kind, sel, graph, coloring, sort]);
   const valueLabel = coloring ? coloringLabel(coloring) : prop;
   const columns: TableColumnDefinition<Row>[] = useMemo(() => [
-    createTableColumn<Row>({ columnId: "type", compare: (a, b) => a.type.localeCompare(b.type), renderHeaderCell: () => "Type", renderCell: (r) => <TableCellLayout media={ws ? <TypeGlyph {...ws.styleOf(graph, r.type)} /> : undefined}>{r.type}</TableCellLayout> }),
+    createTableColumn<Row>({ columnId: "type", compare: (a, b) => a.type.localeCompare(b.type), renderHeaderCell: () => "Type", renderCell: (r) => <TableCellLayout style={{ overflowWrap: "anywhere" }} media={ws ? <TypeGlyph {...ws.styleOf(graph, r.type)} /> : undefined}>{r.type}</TableCellLayout> }),
     createTableColumn<Row>({ columnId: "name", compare: (a, b) => a.name.localeCompare(b.name), renderHeaderCell: () => (kind === "entity" ? "Name" : "Source → target"), renderCell: (r) => <TableCellLayout truncate>{r.name}</TableCellLayout> }),
     ...(prop ? [createTableColumn<Row>({ columnId: "value", compare: (a, b) => a.value.localeCompare(b.value), renderHeaderCell: () => valueLabel, renderCell: (r) => <TableCellLayout truncate>{r.value}</TableCellLayout> })] : []),
   ], [ws, graph, kind, prop, valueLabel]);

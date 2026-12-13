@@ -164,12 +164,16 @@ export class EngineSource implements GraphSource {
     };
   }
 
-  /** The empty state at revision 0, so the timeline starts at the beginning; the head when the log no longer reaches back. */
   private async genesis(graph: string) {
     const cached = this.snaps.get(graph);
     if (cached) return cached;
     let res = await this.get(ENGINE_ENDPOINTS.snapshot(graph, "0"));
-    if (res.status === 410) res = await this.get(ENGINE_ENDPOINTS.snapshot(graph));
+    if (res.status === 410) {
+      const gap = (await res.json()).error;
+      if (gap?.code !== "Gap" || !/^\d+$/.test(gap.lastAvailable)) throw new Error(`Cannot find the first revision of ${graph}.`);
+      res = await this.get(ENGINE_ENDPOINTS.snapshot(graph, gap.lastAvailable));
+      if (!res.ok) throw new Error(`Cannot load revision ${gap.lastAvailable} of ${graph}.`);
+    }
     if (!res.ok) { this.reject({ source: ENGINE_ENDPOINTS.snapshot(graph), where: `snapshot of ${graph}`, errors: [`HTTP ${res.status}`] }); return null; }
     const parsed = parseSnapshot(JSON.parse(await res.text()), ENGINE_ENDPOINTS.snapshot(graph), (r) => this.reject(r));
     if (parsed) this.snaps.set(graph, parsed);
@@ -405,7 +409,7 @@ export class EngineSource implements GraphSource {
   }
 
   // ---- lineage, evaluate, rejections ----
-  private async pages(graph: string, kind: "lineage" | "reverseLineage" | "references", element: string, version?: string) {
+  private async pages(graph: string, kind: "lineage" | "reverseLineage" | "references", element: string, version?: string, cut?: string) {
     const run = this.doc?.run;
     const key = kind === "references" ? "revision" : "cut";
     const field = kind === "references" ? "references" : kind === "lineage" ? "sources" : "partOf";
@@ -419,6 +423,7 @@ export class EngineSource implements GraphSource {
       do {
         path = kind === "references" ? ENGINE_ENDPOINTS.references(graph, after) : ENGINE_ENDPOINTS[kind](graph, element, after);
         if (run && version !== undefined) path += `&run=${encodeURIComponent(run)}&${key}=${encodeURIComponent(version)}`;
+        if (run && cut !== undefined) path += `&cut=${encodeURIComponent(cut)}`;
         const response = await this.get(path);
         if (response.status === 404 && !first && !run) return null;
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -427,7 +432,7 @@ export class EngineSource implements GraphSource {
             !Array.isArray(page[field]) || !/^\d+$/.test(page[count]) ||
             (page.next != null && typeof page.next !== "string"))
           throw new Error("Invalid page.");
-        if (run && (page.run !== run || version === undefined || page[key] !== version))
+        if (run && (page.run !== run || version === undefined || page[key] !== version || (cut !== undefined && page.cut !== cut)))
           throw new Error("The run or revision changed.");
         if (first && (first[count] !== page[count] || first.run !== page.run || first[key] !== page[key] || first.complete !== page.complete))
           throw new Error("The pages refer to different results.");
@@ -459,8 +464,8 @@ export class EngineSource implements GraphSource {
     return parseReverseLineage(await this.pages(graph, "reverseLineage", element, cut));
   }
 
-  async references(graph: string, revision = this.evidence?.at(-1)?.revisions[graph]): Promise<Reference[]> {
-    const page = await this.pages(graph, "references", "", revision);
+  async references(graph: string, revision = this.evidence?.at(-1)?.revisions[graph], cut?: string): Promise<Reference[]> {
+    const page = await this.pages(graph, "references", "", revision, cut);
     return parseReferencePage(page).references;
   }
 

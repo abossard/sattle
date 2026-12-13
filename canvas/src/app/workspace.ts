@@ -146,7 +146,7 @@ export class Workspace {
     this.referencesAsked.add(graph);
     const generation = this.generation;
     try {
-      const refs = new Map((await this.source.references(graph, g.version?.revision)).map((r) => [r.id, r]));
+      const refs = new Map((await this.source.references(graph, g.version?.revision, this.cut?.cut)).map((r) => [r.id, r]));
       if (this.disposed || this.generation !== generation) return;
       this.referenceErrors.delete(graph);
       this.references.set(graph, refs);
@@ -213,7 +213,7 @@ export class Workspace {
 
   get missingHistory(): boolean {
     const cut = this.cut;
-    if (!this.source.evidence) return false;
+    if (!this.info || !this.source.evidence) return false;
     return this.info.graphs.some(g => {
       const h = this.histories.get(g.id);
       return g.role !== "catalog" && h && h.revisionAt(h.cursor) !== (cut?.revisions[g.id] ?? "0");

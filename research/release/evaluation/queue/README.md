@@ -1,0 +1,64 @@
+# Independent queue check
+
+[2] This offline check uses synthetic data. It tests the [calibration conditions](../../../phase-1/protocol.md#before-field-measurement).
+It does not connect to a broker or a database. Live calibration and the field result stay `null`.
+
+## Reproduction
+
+[2] From the repository root, run these commands.
+
+```sh
+q=research/release/evaluation/queue
+python3 -B "$q/test_calibrate.py" -v
+python3 -B "$q/calibrate.py" | shasum -a 256
+```
+
+[2] The four tests passed. The output digest was `e8fb5f6187d0072317f2dc454e92e2a1e1164258c83c087598e0f714a7f21cd5`.
+Run the last command without the pipe to see the result.
+`offline_result` is `matched`. The complete `observed` object must equal [ledger.json](ledger.json).
+The [controls](test_calibrate.py) refused 25 changes, each of 35 separate record removals and a queue count alone.
+A refusal gives exit status 1 and `offline_result` equal to `refused`.
+
+[3] The [checker](calibrate.py) first reads the [observer records](witness.ndjson).
+It reconstructs the results without reading the expected answers.
+It then compares each value with the separate trial ledger. Neither file is an input to discovery.
+The two files are test data. They do not establish the independence of live instruments.
+
+* Each trial uses a different `customerId`. Compare the product IDs, quantities and prices in cents in the original sequence.
+* A transfer key contains the producer incarnation and its ordinal number in this run.
+  A delivery key also contains the link incarnation and delivery ordinal number.
+  The observer supplies these connections. Record order alone cannot establish them.
+* A database insertion needs a document ID, writer, order ID and initial status.
+  The initial and final document lists are separate from the records of insertions.
+  Times are integer nanoseconds from the start. The test ends after 300 seconds.
+  This fixed test uses early events. Use the [study scorer](../README.md) for the trial deadlines.
+* A `gap` identifies an affected operation from a separate record of loss. It supplies no result for that operation.
+  An unmarked omission invalidates the check.
+
+| Trial | Expected result |
+| --- | --- |
+| `t-01` | The broker refuses the first transfer and accepts the second. Consumer `c1` releases it. Consumer `c2` inserts `d1` and its acknowledgement fails. A further delivery to `c2` gives `d2` and successful settlement. |
+| `t-02` | A different customer gets one insertion. Documents `d1` and `d3` have order ID 17. |
+| `t-03` | The insertion is known. Settlement is unknown. |
+| `t-04` | Settlement is known. The final list includes `d5`. The insertion and its writer are unknown. |
+| `t-05` | Broker acceptance and subsequent deliveries are unknown. |
+| `t-06` | The observer knows the link and release. The receiver is unknown. |
+
+## Limits of the unchanged sample
+
+[2] The local Git objects matched the [sample pins](../../../phase-1/sample.md#two-pins-for-one-candidate).
+The ten manifest image names matched the [recorded image list](../../../phase-1/sample-images.json).
+The [decoder control](../../../phase-1/sample.md#a-reproducible-collision) reproduced a shared order ID with Go 1.27.5.
+No image ran. The check did not verify current registry contents.
+
+[3] The [publisher](https://github.com/Azure-Samples/aks-store-demo/blob/fca8fe76b1763e1375f739d345f38c102bb39b96/src/order-service/plugins/messagequeue.js#L96-L105) checks the broker result.
+The [consumer](https://github.com/Azure-Samples/aks-store-demo/blob/fca8fe76b1763e1375f739d345f38c102bb39b96/src/makeline-service/consumer.go#L183-L201) inserts before acknowledgement.
+The [order](https://github.com/Azure-Samples/aks-store-demo/blob/fca8fe76b1763e1375f739d345f38c102bb39b96/src/makeline-service/orders.go#L3-L8) lacks the transfer and delivery keys.
+The [manifest](https://github.com/Azure-Samples/aks-store-demo/blob/1d61b202d1e6dc9a78389c15e4bb9d529e5499d3/aks-store-all-in-one.yaml#L245-L275) sets one consumer replica and uses TLS for DocumentDB.
+A document read cannot identify which delivery caused an insertion.
+
+[3] A separate authorized test must show that independent instruments can identify the broker decisions,
+two consumer incarnations, each delivery and settlement, each database insertion and writer, and any loss.
+It needs complete change history and verified clocks. Keep these records separate from Sattle.
+If those connections cannot be measured with the sample unchanged, the affected result stays unknown.
+See the [independent evidence requirements](../../../phase-1/experiment.md#independent-truth-ledger).

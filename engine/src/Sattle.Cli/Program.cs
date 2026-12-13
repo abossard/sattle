@@ -20,7 +20,7 @@ public static class Program
         sattle check  [--defs DIR] [--update-pins] [--plan]
         sattle replay CAPTURE [--defs DIR] [--overlay FILE] [--space NAME] [--speed N] [--advance-every 60s] [--lateness 60s] [--chunk N]
                               [--store memory|sqlite=PATH] [--until RFC3339] [--out DIR]
-        sattle serve  CAPTURE [replay options] [--port 5080] [--write-definitions] [--store sqlite=PATH] [--seal-every ENTRIES] [--no-seal] [--verify-journal] [--retain-patches N] [--retain-events N]
+        sattle serve  CAPTURE [replay options] [--port 5080] [--read-only] [--write-definitions] [--store sqlite=PATH] [--seal-every ENTRIES] [--no-seal] [--verify-journal] [--retain-patches N] [--retain-events N]
         sattle serve  --store sqlite=PATH [--port 5080]       (restart from the journal of the store, no capture needed)
         sattle serve  --live --follow NDJSON [--from latest|earliest] [--seconds 300] [--live-out DIR]
         sattle bench  phases [--capture DIR] [--census [--unit-types TYPE,TYPE]] [--timing-only] [--graph-workers N]
@@ -65,7 +65,7 @@ public static class Program
         public List<string> Positional { get; } = [];
         public Dictionary<string, string> Named { get; } = new(StringComparer.Ordinal);
         public HashSet<string> Flags { get; } = new(StringComparer.Ordinal);
-        static readonly HashSet<string> FlagNames = ["update-pins", "plan", "no-flush", "trace-alloc", "live", "write-definitions", "no-seal", "verify-journal", "no-tree", "census", "export", "timing-only"];
+        static readonly HashSet<string> FlagNames = ["update-pins", "read-only", "plan", "no-flush", "trace-alloc", "live", "write-definitions", "no-seal", "verify-journal", "no-tree", "census", "export", "timing-only"];
         public static Options Parse(string[] a)
         {
             var o = new Options();

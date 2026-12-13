@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "activate": { "type": "bool", "defaultValue": false },
+    "run": { "type": "string", "minLength": 8, "maxLength": 16 },
+    "workspaceGroup": { "type": "string" },
+    "path": { "type": "string" },
+    "logs": { "type": "array", "defaultValue": [] },
+    "metrics": { "type": "array", "defaultValue": [] }
+  },
+  "resources": [
+    {
+      "condition": "[and(parameters('activate'), or(not(empty(parameters('logs'))), not(empty(parameters('metrics')))))]",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "apiVersion": "2021-05-01-preview",
+      "name": "[concat('sattle-', parameters('run'))]",
+      "scope": "[concat(resourceGroup().id, '/providers/', parameters('path'))]",
+      "properties": {
+        "workspaceId": "[resourceId(parameters('workspaceGroup'), 'Microsoft.OperationalInsights/workspaces', concat('sattle-', parameters('run')))]",
+        "copy": [
+          {
+            "name": "logs",
+            "count": "[length(parameters('logs'))]",
+            "input": { "category": "[parameters('logs')[copyIndex('logs')]]", "enabled": true }
+          },
+          {
+            "name": "metrics",
+            "count": "[length(parameters('metrics'))]",
+            "input": { "category": "[parameters('metrics')[copyIndex('metrics')]]", "enabled": true }
+          }
+        ]
+      }
+    }
+  ]
+}

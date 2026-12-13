@@ -420,7 +420,7 @@ public static class Denotation
     /// series are no rows of a window (D3); a window without a row of the key is silent. The policy of a key at window a is that of its present policy rows with
     /// the greatest `since` below close(a), when they hold one value (D4); rows are told apart as whole rows.
     /// The states of a key from a seed at a window: the seed none waits for the first window from there that is not silent and has a policy, and starts there from
-    /// start(ζ); from a state, every window, silent ones too, steps with its policy, and a window without one keeps the state. At each input with a clock, the
+    /// start(ζ). Each subsequent window must have one policy. This condition also applies to silent windows. At each input with a clock, the
     /// windows the clock dropped (from the first window before to the new one) are stepped from the seeds with the rows and policies of the input before (of this
     /// input, if the fold has none before it), their transitions are kept, and the state after them is the key's new seed; then, at the first input with a clock or one that moves it, a key with no
     /// policy row and no window row in the look-back is dropped (#180). The result is the kept rows and the transitions of the windows in the look-back, stepped from the seeds with this input's rows.
@@ -474,10 +474,15 @@ public static class Denotation
             (ImmutableArray<Value> Policy, long Since)? InForce(long a)
             {
                 var held = pols.Values.Where(x => x.Key == key && x.Since < Close(a)).ToList();
-                if (held.Count == 0) return null;
-                var since = held.Max(x => x.Since);
-                var zetas = held.Where(x => x.Since == since).GroupBy(x => Canon.Of(x.Policy), StringComparer.Ordinal).ToList();
-                return zetas.Count == 1 ? (zetas[0].First().Policy, since) : null;      // two policies at one greatest `since`: none
+                var since = held.Select(x => (long?)x.Since).Max();
+                var zetas = held.Where(x => x.Since == since).DistinctBy(x => Canon.Of(x.Policy), StringComparer.Ordinal).ToList();
+                if (zetas.Count == 1) return (zetas[0].Policy, zetas[0].Since);
+                var kind = since is null ? "missingPolicy" : "policy";
+                var subject = t.Name + System.Text.Json.JsonSerializer.Serialize(values.Select(Norm.Text));
+                var alternatives = zetas.Select(p => System.Text.Json.JsonSerializer.Serialize(t.Policy.Zip(p.Policy, (c, v) => (c.Name, Value: Norm.Text(v))).ToDictionary()))
+                    .Order(StringComparer.Ordinal);
+                policyIssues?.Add($"{kind} {subject}  {a}: {string.Join(" | ", alternatives)}");
+                return null;
             }
             ImmutableArray<(string Name, Value Value)> Observation(long a)
             {
@@ -491,9 +496,10 @@ public static class Denotation
             if (state is null)
             {
                 // the seed none: the least window from `from` that is not silent and has a policy starts the key from start(ζ)
-                if (ws.Keys.Where(w => w.Key == key && w.Start >= from && w.Start <= to && InForce(w.Start) is not null).Select(w => (long?)w.Start).Min() is not { } nk)
-                    return (moves, null);
-                var zeta = InForce(nk)!.Value;
+                var observed = ws.Keys.Where(w => w.Key == key && w.Start >= from && w.Start <= to).Select(w => w.Start).Order().ToList();
+                if (observed.Count == 0) return (moves, null);
+                var nk = observed.FirstOrDefault(w => pols.Values.Any(p => p.Key == key && p.Since < Close(w)), observed[0]);
+                if (InForce(nk) is not { } zeta) return (moves, null);
                 var obs = Observation(nk);
                 var start = Start(zeta.Policy);
                 var after = Next(zeta.Policy, start, obs);
@@ -506,10 +512,10 @@ public static class Denotation
                 var w = (long)a;
                 var silent = !ws.ContainsKey((key, w));
                 var obs = Observation(w);
-                var shown = InForce(w);
-                var after = shown is { } z ? Next(z.Policy, state, obs) : state;       // a window without a policy keeps the state
-                if (shown is { } p && Canon.Of(after[t.Show]) != Canon.Of(state[t.Show]))
-                    moves = moves.Add(Transition(values, w, state[t.Show], after[t.Show], obs, p), 1);
+                if (InForce(w) is not { } policyAtWindow) return (ZSet.Empty, null);
+                var after = Next(policyAtWindow.Policy, state, obs);
+                if (Canon.Of(after[t.Show]) != Canon.Of(state[t.Show]))
+                    moves = moves.Add(Transition(values, w, state[t.Show], after[t.Show], obs, policyAtWindow), 1);
                 var still = silent && after.All(f => Canon.Of(f.Value) == Canon.Of(state[f.Key]));
                 state = after;
                 if (!still) continue;
@@ -553,21 +559,6 @@ public static class Denotation
         {
             var had = seeds.TryGetValue(key, out var s) ? s : ((ImmutableArray<Value> Values, ImmutableSortedDictionary<string, Value>? State)?)null;
             var values = had?.Values ?? windows.First(w => w.Key.Key == key && w.Key.Start >= first).Value[0].Values;
-            if (windows.Keys.Where(w => w.Key == key && w.Start >= first && w.Start <= last).Select(w => (long?)w.Start).Max() is { } observed)
-            {
-                var applicable = policies.Values.Where(p => p.Key == key && p.Since < Close(observed)).ToArray();
-                var since = applicable.Select(p => (long?)p.Since).Max();
-                var alternatives = applicable.Where(p => p.Since == since)
-                    .Select(p => System.Text.Json.JsonSerializer.Serialize(t.Policy.Zip(p.Policy, (c, v) => (c.Name, Value: Norm.Text(v))).ToDictionary()))
-                    .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-                if (alternatives.Count != 1)
-                {
-                    var kind = since is null ? "missingPolicy" : "policy";
-                    var subject = t.Name + System.Text.Json.JsonSerializer.Serialize(values.Select(Norm.Text));
-                    policyIssues?.Add($"{kind} {subject}  {observed}: {string.Join(" | ", alternatives)}");
-                    continue;
-                }
-            }
             selected = selected.Plus(Steps(windows, policies, key, values, had?.State, first, last).Moves);
         }
         return (new Relation(Names(t), selected), new Carried(policies, left, rows, first, seeds, kept));
