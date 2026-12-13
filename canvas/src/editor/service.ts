@@ -119,9 +119,9 @@ export class EditorService {
     const o = (await this.call("POST", `/drafts/${id}/commit`, { expectedCatalogRevision })) as Record<string, unknown>;
     return { catalogRevision: String(o.catalogRevision), modules: Array.isArray(o.modules) ? o.modules.map(String) : [] };
   }
-  async restore(id: string, digest: string): Promise<Applied & { patch: Patch }> {
+  async restore(id: string, digest: string): Promise<Applied> {
     const raw = (await this.call("POST", `/drafts/${id}/restore`, { digest })) as Record<string, unknown>;
-    return { ...this.applied(raw), patch: parsePatch(raw.patch, "restore", "restore patch", throwing("restore"))! };
+    return { ...this.applied(raw), patch: raw.patch ? parsePatch(raw.patch, "restore", "restore patch", throwing("restore"))! : undefined };
   }
 
   async releases(module?: string): Promise<Release[]> { return (await this.call("GET", `/releases${module ? `?module=${encodeURIComponent(module)}` : ""}`)) as Release[]; }

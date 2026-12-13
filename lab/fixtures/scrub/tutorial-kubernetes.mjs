@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { dnsAlias } from './tutorial-inventory.mjs';
 
 const minute = 60_000;
-const retained = new Set(['PodList', 'ReplicaSetList', 'DeploymentList', 'ServiceList', 'EndpointSliceList', 'NodeList', 'NamespaceList']);
+const controllers = new Set(['ReplicaSetList', 'DeploymentList', 'StatefulSetList', 'DaemonSetList', 'JobList', 'CronJobList']);
+const retained = new Set([...controllers, 'PodList', 'ServiceList', 'EndpointSliceList', 'NodeList', 'NamespaceList']);
 const platformNamespaces = new Set(['default', 'kube-system', 'sattle-demo']);
 const namespacedName = (namespace, name) => JSON.stringify([namespace, name]);
 
@@ -11,19 +12,11 @@ function retainObjects(rows, cluster, alias, start) {
   const name = (value) => typeof value === 'string' && value ? alias.name(value) : undefined;
   const namespace = (value) => platformNamespaces.has(value) ? value : name(value);
   const dns = (value) => typeof value === 'string' && value ? dnsAlias(value, alias) : undefined;
-  const replicaOwners = new Map(rows.filter((row) => row.meta.list.kind === 'ReplicaSetList').map(({ payload }) => [
-    namespacedName(payload.metadata.namespace, payload.metadata.name),
-    payload.metadata.ownerReferences?.find((ref) => ref.kind === 'Deployment')?.name,
-  ]));
-  const replicaSet = (value, ns) => {
-    const deployment = replicaOwners.get(namespacedName(ns, value));
-    return deployment ? `${name(deployment)}-${name(value).slice(4)}` : name(value);
-  };
   const labels = (values) => values && Object.fromEntries(Object.entries(values)
     .filter(([, value]) => typeof value === 'string')
     .map(([key, value]) => [name(key), alias.value(value)]));
-  const ownerReferences = (owners, ns) => owners?.map(({ kind, name: value, uid, controller }) => ({
-    kind, name: kind === 'ReplicaSet' ? replicaSet(value, ns) : name(value), uid, controller,
+  const ownerReferences = (owners) => owners?.map(({ kind, name: value, uid, controller }) => ({
+    kind, name: name(value), uid, controller,
   }));
 
   const capturedAt = new Date(start).toISOString();
@@ -33,9 +26,9 @@ function retainObjects(rows, cluster, alias, start) {
     const { metadata, spec, status } = input;
     const ns = metadata.namespace;
     const payload = { metadata: {
-      name: kind === 'ReplicaSetList' ? replicaSet(metadata.name, ns) : kind === 'NamespaceList' ? namespace(metadata.name) : name(metadata.name),
+      name: kind === 'NamespaceList' ? namespace(metadata.name) : name(metadata.name),
       namespace: namespace(ns), uid: metadata.uid,
-      ownerReferences: ownerReferences(metadata.ownerReferences, ns),
+      ownerReferences: ownerReferences(metadata.ownerReferences), resourceVersion: metadata.resourceVersion,
     } };
     if (kind === 'NodeList') {
       payload.spec = { providerID: spec?.providerID };
@@ -45,7 +38,7 @@ function retainObjects(rows, cluster, alias, start) {
       };
     }
     if (kind === 'PodList') {
-      payload.metadata.labels = { team: name(metadata.labels?.team) };
+      payload.metadata.labels = labels(metadata.labels);
       payload.spec = { nodeName: name(spec?.nodeName), serviceAccountName: name(spec?.serviceAccountName) };
       payload.status = {
         phase: status?.phase, podIP: status?.podIP,
@@ -54,8 +47,10 @@ function retainObjects(rows, cluster, alias, start) {
         containerStatuses: status?.containerStatuses?.map(({ restartCount }) => ({ restartCount })),
       };
     }
-    if (kind === 'DeploymentList') {
-      payload.spec = { replicas: spec?.replicas, template: { metadata: { labels: labels(spec?.template?.metadata?.labels) } } };
+    if (controllers.has(kind)) {
+      const source = kind === 'CronJobList' ? spec?.jobTemplate?.spec : spec;
+      const template = { metadata: { labels: labels(source?.template?.metadata?.labels) } };
+      payload.spec = kind === 'CronJobList' ? { jobTemplate: { spec: { template } } } : { replicas: spec?.replicas, template };
       payload.status = { replicas: status?.replicas, readyReplicas: status?.readyReplicas };
     }
     if (kind === 'ServiceList') {
@@ -71,7 +66,7 @@ function retainObjects(rows, cluster, alias, start) {
     }
     return {
       v: 1, source: 'kubernetes-list', seq: index + 1, key: `tutorial/kubernetes/${index + 1}`, capturedAt,
-      meta: { list: { kind }, cluster, originalCapturedAt: row.capturedAt, tutorialClock: 'inventory-at-first-sample' },
+      meta: { list: { kind, resourceVersion: row.meta.list.resourceVersion }, cluster, originalCapturedAt: row.capturedAt, tutorialClock: 'inventory-at-first-sample' },
       payload,
     };
   });

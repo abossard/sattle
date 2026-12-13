@@ -140,7 +140,8 @@ export type Action =
   | { type: "select/element"; selection: Selection | null }
   | { type: "hover/element"; selection: Selection | null }
   | { type: "pane/command"; graph: string; command: "fit" | "relayout" | "focus" | "collapse" | "expand" | "firstMatch" }
-  | { type: "time/seek"; t: number }
+  | { type: "feed/evidence" }
+  | { type: "time/seek"; t: number; cut?: string }
   | { type: "time/changed"; now: number; following: boolean; first: number; last: number }
   | { type: "filter/set"; graph: string; filter: Partial<FilterState> }
   | { type: "windows/set"; graph: string; change: Partial<Pick<WindowState, "enabled" | "flow">> & { edge?: Partial<WindowState["edge"]>; node?: Partial<WindowState["node"]>; warn?: { id: string; target: "node" | "edge"; value: number | undefined } } }

@@ -70,12 +70,14 @@ public sealed partial class SpaceHost
         {
             var b = baseRevision ?? catalogHistory.Count;
             if (b < 0 || b > catalogHistory.Count) throw new HostError("UnknownRevision", $"catalog head is {catalogHistory.Count}", 404);
+            var atBase = documents.Where(x => x.Revision <= b).GroupBy(x => x.Document).Select(g => g.Last())
+                .Where(x => x.Text is not null).ToList();
             var d = new Draft
             {
                 Id = "d" + Guid.NewGuid().ToString("N"), Base = b,
                 Graph = b == catalogHistory.Count ? Catalog.Graph.Clone() : StateAt("catalog", b),
-                Others = [.. others],
-                Modules = sources.ToDictionary(kv => kv.Key, kv => kv.Value.Text),
+                Others = [.. atBase.Where(x => x.Document != x.Module).Select(x => new SourceFile(x.Document, x.Text!))],
+                Modules = atBase.Where(x => x.Document == x.Module).ToDictionary(x => x.Module, x => x.Text!),
             };
             drafts.Add(d.Id, d);
             return DraftInfo(d.Id);
@@ -112,7 +114,7 @@ public sealed partial class SpaceHost
             var baseText = d.Files.TryGetValue(file, out var had) ? had.Base : DraftBaseText(d, file);
             if (text is null && (had.Text ?? baseText) is null) throw new HostError("UnknownModule", $"no definition file {file} in the draft", 404);
             // the draft's own state: its texts, and the projection files as they were when it was made
-            var texts = d.FileTexts(); texts[file] = text;
+            var texts = DraftChanges(d); texts[file] = text;
             var cand = Candidate(texts, out var res, out _, d.Others);
             var edits = res.HasErrors ? [] : Graph.Diff(d.Graph, cand.Graph);
             var err = d.Graph.Apply(edits);
@@ -159,6 +161,14 @@ public sealed partial class SpaceHost
 
     public JsonNode CheckDraft(string id) { lock (Gate) return CheckDraftLocked(GetDraft(id)); }
 
+    Dictionary<string, string?> DraftChanges(Draft d)
+    {
+        var edits = d.FileTexts();
+        foreach (var (module, text) in d.Modules)
+            if (sources[module].Text != text) edits.TryAdd(module, text);
+        return edits;
+    }
+
     JsonObject CheckDraftLocked(Draft d)
     {
         var changed = d.ChangedFiles();
@@ -167,13 +177,13 @@ public sealed partial class SpaceHost
         foreach (var (n, t) in d.FileTexts()) if (t is null) texts.Remove(n); else texts[n] = t;
         var diags = new JsonArray();
         var ok = true;
-        JsonNode schemas = Schemas(Catalog);          // unchanged: the head catalog's
-        if (changed.Count > 0)
+        JsonNode schemas = Schemas(Catalog);
+        if (changed.Count > 0 || d.Base != CatalogRevision)
         {
-            var r = (JsonObject)CheckTexts(changed);
-            foreach (var x in r["diagnostics"]!.AsArray()) diags.Add(x!.DeepClone());
-            ok = r["ok"]!.GetValue<bool>();
-            schemas = r["schemas"]!.DeepClone();
+            var candidate = Candidate(DraftChanges(d), out var result, out _, d.Others);
+            foreach (var x in result.Diagnostics) diags.Add(DiagJson(x));
+            ok = !result.HasErrors;
+            schemas = ok ? Schemas(candidate) : new JsonObject();
         }
         var modules = new JsonObject();
         foreach (var (m, t) in texts) modules[m] = new JsonObject { ["text"] = t, ["changed"] = changed.ContainsKey(m) };
@@ -259,10 +269,12 @@ public sealed partial class SpaceHost
         lock (Gate)
         {
             var d = GetDraft(id); var r = FindRelease(digest);
-            // the draft takes the texts the release was made from
+            var before = d.Graph.Clone();
+            var revision = d.Revision;
             JsonNode check = CheckDraftLocked(d);
             foreach (var (doc, text) in DocumentsAt(r.Module, r.Revision))
                 if (text != (d.Files.TryGetValue(doc, out var f) ? f.Text : DraftBaseText(d, doc))) check = SetDraftText(id, doc, text, d.Revision);
+            check["patch"] = catalogExport.Patch(new Patch("catalog", revision, d.Revision, Graph.Diff(before, d.Graph)));
             return check;
         }
     }
@@ -273,19 +285,26 @@ public sealed partial class SpaceHost
         lock (Gate)
         {
             var d = GetDraft(id);
-            var cand = Candidate(d.ChangedFiles(), out var res, out _);
+            var cand = Candidate(DraftChanges(d), out var res, out _, d.Others);
             var diags = res.Diagnostics.Select(DiagJson).ToList();
             if (res.HasErrors) throw new HostError("Invalid", "the draft does not check", 422, new JsonObject { ["diagnostics"] = new JsonArray([.. diags]) });
             var newSpace = cand.Spaces.Keys.FirstOrDefault(k => Ids.Name(k) == Space.Name) ?? throw new HostError("ActivationRejected", $"graph space {Space.Name} no longer activates", 422);
             var bad = AdapterRegistry.Verify(cand, cand.Spaces[newSpace], Adapters);
             if (bad.Count > 0) throw new HostError("ActivationRejected", string.Join("; ", bad.Select(b => b.Message)), 422);
             var maxRows = long.TryParse(body["scope"]?["maxRows"]?.GetValue<string>(), out var mr) ? mr : 500_000;
-            if (maxRows > 5_000_000) throw new HostError("ScopeTooLarge", "maxRows is capped at 5,000,000", 422);
+            long? requested = null;
+            if (body["scope"]?["cut"] is { } selected)
+            {
+                if (!long.TryParse(selected.GetValue<string>(), out var c)) throw new HostError("BadRequest", "Invalid evidence cut.", 400);
+                if (body["scope"]?["run"]?.GetValue<string>() != Instance) throw new HostError("DifferentRun", "The run changed.", 409);
+                requested = c;
+            }
+            if (maxRows < 0 || maxRows > 5_000_000) throw new HostError("ScopeTooLarge", "maxRows is capped at 5,000,000", 422);
             var sw = Stopwatch.StartNew();
             var include = (body["include"]?.AsArray().Select(x => x!.GetValue<string>()).ToHashSet()) ?? ["counts", "diff"];
             var want = (body["graphs"]?.AsArray().Select(x => x!.GetValue<string>()).ToHashSet()) ?? cand.Spaces[newSpace].Graphs.Select(g => g.Name).ToHashSet();
             // own in-memory stores: the live ones are not touched
-            var (activated, rows, complete) = Reactivate(cand, newSpace, new EngineOptions { Tenant = options.Tenant, TraceGraphs = include.Contains("rows") ? want : null }, maxRows);
+            var (activated, rows, complete) = Reactivate(cand, newSpace, new EngineOptions { Tenant = options.Tenant, TraceGraphs = include.Contains("rows") ? want : null }, maxRows, requested is null ? null : CutAt(requested.Value).Inputs);
             using var fresh = activated;
             var exp = new CanvasExport(fresh, cand);
             var limit = int.TryParse(body["limit"]?.GetValue<string>(), out var lm) ? lm : 5000;
@@ -300,7 +319,7 @@ public sealed partial class SpaceHost
                 if (include.Contains("diff"))
                 {
                     var cur = Engine.Graphs.FirstOrDefault(x => x.Name == g.Name);
-                    o["diff"] = complete ? exp.Patch(new Patch(g.Name, served.TryGetValue(g.Name, out var sg) ? sg.Head : 0, (served.TryGetValue(g.Name, out var sg2) ? sg2.Head : 0) + 1, Graph.Diff(cur?.State ?? new Graph(), g.State))) : null;
+                    o["diff"] = complete && (requested is null || requested == cutNumber) ? exp.Patch(new Patch(g.Name, served.TryGetValue(g.Name, out var sg) ? sg.Head : 0, (served.TryGetValue(g.Name, out var sg2) ? sg2.Head : 0) + 1, Graph.Diff(cur?.State ?? new Graph(), g.State))) : null;
                 }
                 var truncated = false;
                 if (include.Contains("snapshots"))
@@ -339,7 +358,7 @@ public sealed partial class SpaceHost
             foreach (var g in Engine.Graphs.Where(g => !fresh.Graphs.Any(x => x.Name == g.Name) && want.Contains(g.Name))) graphs.Add(new JsonObject { ["id"] = g.Name, ["removed"] = true });
             return new JsonObject
             {
-                ["scope"] = new JsonObject { ["rows"] = Rev(rows), ["totalRows"] = Rev(inputRows), ["complete"] = complete, ["logicalTime"] = fresh.LogicalTime == long.MinValue ? null : Norm.Instant(fresh.LogicalTime) },
+                ["scope"] = new JsonObject { ["run"] = Instance, ["cut"] = complete ? Rev(requested ?? cutNumber) : null, ["rows"] = Rev(rows), ["totalRows"] = Rev(inputRows), ["complete"] = complete, ["logicalTime"] = fresh.LogicalTime == long.MinValue ? null : Norm.Instant(fresh.LogicalTime) },
                 ["diagnostics"] = new JsonArray([.. diags]), ["graphs"] = graphs, ["milliseconds"] = Rev(sw.ElapsedMilliseconds),
                 ["identity"] = IdentityEffects(fresh.Identities, Engine.Identities, complete),
             };

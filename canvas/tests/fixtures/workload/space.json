@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "1.0",
+  "id": "workload-fixture",
+  "master": {
+    "graph": {
+      "value": "workload"
+    },
+    "ingestionProjection": {
+      "schemaVersion": "1.0",
+      "id": {
+        "value": "workloadHealth"
+      },
+      "version": "1.0.0",
+      "ontology": {
+        "id": "acme.workload",
+        "version": "1.0.0",
+        "digest": {
+          "value": "sha256:d18f69c3c60ed9303af420dc37a6620cd72abc1da0d76c7807c2b0bf9757913d"
+        }
+      },
+      "inputs": [
+        {
+          "name": "authored",
+          "contract": "sattle.graph",
+          "version": "1"
+        },
+        {
+          "name": "master",
+          "contract": "sattle.graph",
+          "version": "1"
+        },
+        {
+          "name": "structure",
+          "contract": "sattle.graph",
+          "version": "1"
+        }
+      ],
+      "scaffold": {
+        "entities": [],
+        "relationships": []
+      },
+      "operators": [],
+      "wires": [],
+      "outputs": [],
+      "retainedInputsPerElement": 4,
+      "bidirectionalRules": []
+    }
+  },
+  "projections": []
+}

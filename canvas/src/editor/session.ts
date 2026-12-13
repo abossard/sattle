@@ -192,6 +192,7 @@ export class EditorSession {
   restore(digest: string): Promise<void> {
     return this.serial(async () => {
       const applied = await this.svc.restore(this.draft.draft, digest);
+      if (!applied.patch) return this.resyncNow();
       const edits = applied.patch.edits;
       // an empty patch still moves the revision: the browser copy follows it, or the next edit starts from a revision the engine has left
       const r = this.#graph.apply(applied.patch);

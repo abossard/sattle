@@ -17,28 +17,25 @@ beforeAll(() => {
   }) as typeof fetch;
 });
 
-const HAS_EDGES = ["master", "serviceTree", "capabilities", "deploymentHealth", "treeStructure", "treeRollup", "healthTree", "workloadStructure", "workload"];
-const GRAPHS = ["master", "deploymentHealth", "deploymentReport", "serviceTree", "capabilities", "treeSignals", "treeStructure", "treeRollup", "healthTree", "healthReport", "workloadStructure", "workload"];
+const HAS_EDGES = ["master", "authored", "serviceTree", "capabilities", "readiness"];
+const GRAPHS = [...HAS_EDGES, "readinessReport"];
 const tile = (id: string) => screen.findByRole("group", { name: `Graph ${id}` });
 
 describe("the default source shows the master and every projection of the estate, how their elements stand for each other, and its documents as documents", () => {
   it("shows the master and every projection, each with its edges where it has any", async () => {
     await openApp("demo", "space");
-    for (const id of ["master", "deploymentReport", "healthReport", "treeSignals", ...HAS_EDGES]) await screen.findByRole("group", { name: `Graph ${id}` });
+    for (const id of GRAPHS) await screen.findByRole("group", { name: `Graph ${id}` });
     for (const id of HAS_EDGES) {
       const header = within(screen.getByRole("group", { name: `Graph ${id}` })).getByText(/ nodes · .* edges/).textContent ?? "";
       expect(Number(/· ([\d,]+) edges/.exec(header)?.[1].replace(",", "")), `${id}: ${header}`).toBeGreaterThan(0);
     }
   }, 30000);
 
-  it("a projection with nodes and no edges says why and lists what it holds instead of a ring of dots; a document and the master do not say so", async () => {
+  it("shows the report without an empty graph warning", async () => {
     await openApp("demo", "space");
-    const t = await tile("treeSignals");
-    expect(within(t).getByText(/has 12 nodes and no edges/)).toBeTruthy();
-    expect(within(t).getByText("It holds:")).toBeTruthy();
+    const t = await tile("readinessReport");
     expect(t.querySelector("canvas")).toBeNull();
-    expect(within(screen.getByRole("group", { name: "Graph master" })).queryByText(/and no edges/)).toBeNull();
-    expect(within(screen.getByRole("group", { name: "Graph workload" })).queryByText(/and no edges/)).toBeNull();
+    for (const id of GRAPHS) expect(within(await tile(id)).queryByText(/and no edges/)).toBeNull();
   }, 30000);
 
   it("a lifted edge stands for the lower edges and nodes down to the master, and a master node is part of what is above it", async () => {
@@ -56,17 +53,17 @@ describe("the default source shows the master and every projection of the estate
     const service = [...ws.history("master")!.graph.entities()].find((e) => e.type === "Service")!;
     const node = { graph: "master", kind: "entity", id: service.id } as const;
     ws.select(node);
-    await vi.waitFor(() => expect(["serviceTree", "workloadStructure", "workload"].filter((g) => !(ws.closure(node).upper.get(g)?.size))).toEqual([]));
+    await vi.waitFor(() => expect(["serviceTree", "capabilities"].filter((g) => !(ws.closure(node).upper.get(g)?.size))).toEqual([]));
     dispatch({ type: "select/element", selection: null });
   }, 30000);
 
   it("says where the highlight is partial and not where it is complete", async () => {
     await openApp("demo", "space");
     const ws = runtime.ws!;
-    const incomplete = (files["/public/demo/estate/treeStructure.lineage.ndjson"].trim().split("\n").map((l) => JSON.parse(l)) as { element: string; complete: boolean }[]).find((r) => !r.complete)!;
-    const state = { graph: "treeStructure", kind: incomplete.element.startsWith("e:") ? "entity" : "relationship", id: incomplete.element } as const;
+    const incomplete = (files["/public/demo/estate/readiness.lineage.ndjson"].trim().split("\n").map((l) => JSON.parse(l)) as { element: string; complete: boolean }[]).find((r) => !r.complete)!;
+    const state = { graph: "readiness", kind: incomplete.element.startsWith("e:") ? "entity" : "relationship", id: incomplete.element } as const;
     ws.select(state);
-    await vi.waitFor(() => expect(ws.partialOf(state).below.map((b) => b.graph)).toContain("treeStructure"));
+    await vi.waitFor(() => expect(ws.partialOf(state).below.map((b) => b.graph)).toContain("readiness"));
     expect(ws.partialOf(state).cutOff).toBe(false);
 
     const lifted = [...ws.history("capabilities")!.graph.relationships()].find((r) => r.type.endsWith("DependsOn"))!;
@@ -77,39 +74,34 @@ describe("the default source shows the master and every projection of the estate
     dispatch({ type: "select/element", selection: null });
   }, 30000);
 
-  it("the workload opens as a tree (its hierarchy is marked, its states are read through the stand-in), with the graph as the other tab", async () => {
+  it("shows the service group and its three services at the last revision", async () => {
     await openApp("demo", "data");
-    dispatch({ type: "ui/activeGraph", graph: "workload" });
-    const tree = await screen.findByRole("tree", { name: "Tree of workload" }, { timeout: 10000 });
+    dispatch({ type: "ui/activeGraph", graph: "serviceTree" });
+    const tree = await screen.findByRole("tree", { name: "Tree of serviceTree" }, { timeout: 10000 });
     const items = within(tree).getAllByRole("treeitem");
-    expect(items.length).toBeGreaterThan(0);
-    expect(items.every((r) => r.getAttribute("aria-level") && r.textContent)).toBe(true);
-    // the states are the engine's: at the head the workload has no data; in earlier revisions parts of it failed, and their rows say so
-    expect(items[0].textContent, "the workload at the head").toMatch(/^shop workload.*state No data, unknown$/);
-    const seen = new Set<string>();
+    expect(items.every(r => r.getAttribute("aria-level") && r.textContent)).toBe(true);
+    for (const name of ["shop", "web", "api", "database"]) expect(tree.textContent).toContain(name);
     const { treeOf } = await import("../../src/app/tree-model");
-    const ws = runtime.ws!, info = ws.graphInfo("workload")!;
+    const ws = runtime.ws!, info = ws.graphInfo("serviceTree")!;
     for (const t of ws.axisPoints()) {
       await act(async () => { dispatch({ type: "time/seek", t }); });
-      // the tree has rendered the revision the timeline shows: its count of nodes is that revision's
-      const model = treeOf(ws.history("workload")!.graph, info)?.model;
-      if (model) await waitFor(() => { const bar = screen.queryByRole("group", { name: "Tree controls" }); if (bar) expect(bar.textContent).toContain(` ${model.nodes.size.toLocaleString()} nodes`); });
-      const shown = screen.queryByRole("tree", { name: "Tree of workload" });
-      for (const r of shown ? within(shown).getAllByRole("treeitem") : []) for (const m of (r.textContent ?? "").matchAll(/state (Healthy|No data|Degraded|Unhealthy|Unknown),/g)) seen.add(m[1]);
+      const model = treeOf(ws.history("serviceTree")!.graph, info)?.model;
+      if (model) await waitFor(() => {
+        const bar = screen.queryByRole("group", { name: "Tree controls" });
+        if (bar) expect(bar.textContent).toContain(` ${model.nodes.size.toLocaleString()} nodes`);
+      });
     }
-    await act(async () => { dispatch({ type: "time/seek", t: useStore.getState().time.last }); });
-    expect([...seen].filter((x) => x === "Degraded" || x === "Unhealthy").sort(), "no revision shows a failing part").toEqual(["Degraded", "Unhealthy"]);
     expect(within(screen.getByRole("tablist", { name: "How to show this graph" })).getAllByRole("tab")[0].textContent).toBe("Tree");
   }, 30000);
 
   it("opening a document graph from its tile shows the document view with the report, the graph is the other tab", async () => {
     await openApp("demo", "space");
-    fireEvent.click(within(await tile("deploymentReport")).getByRole("button", { name: "Open" }));
+    fireEvent.click(within(await tile("readinessReport")).getByRole("button", { name: "Open" }));
     expect(useStore.getState().view).toBe("data");
-    expect(useStore.getState().activeGraph).toBe("deploymentReport");
+    expect(useStore.getState().activeGraph).toBe("readinessReport");
     expect((await screen.findByRole("tab", { name: "Document" })).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("tab", { name: "Graph" }).getAttribute("aria-selected")).toBe("false");
-    expect((await screen.findByLabelText("Document deploymentReport", {}, { timeout: 10000 })).textContent).toMatch(/Deployment health/);
+    expect((await screen.findByLabelText("Document readinessReport", {}, { timeout: 10000 })).textContent).toMatch(/Unit readiness/);
   }, 30000);
 });
 
@@ -131,9 +123,9 @@ describe("a tile of the default source says what its graph is in words a person 
 
   it("a document graph shows the document: its title and figures, not its blocks as nodes", async () => {
     await openApp("demo", "space");
-    const t = await tile("deploymentReport");
-    expect(await within(t).findByRole("heading", { name: "Deployment health" })).toBeTruthy();
-    expect(within(t).getByText("Deployments: 2")).toBeTruthy();
+    const t = await tile("readinessReport");
+    expect(await within(t).findByRole("heading", { name: "Unit readiness" })).toBeTruthy();
+    expect(within(t).getByText("Units: 2")).toBeTruthy();
     expect(t.querySelector("canvas"), "a document tile draws no graph").toBeNull();
     expect(isInternalId(t.textContent ?? "")).toBe(false);
   }, 30000);

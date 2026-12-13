@@ -12,6 +12,14 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [2] The review used the complete Git repository. It examined the charter, research records, engine and lab code, Canvas, deployment, public instructions and selected tests. It did not check every tracked file. It did not run the browser, the full .NET test suite, the Azure study, the million-node benchmark, the GQL lab or a newcomer study. The original report is a source for investigation. Use independently verified results for acceptance.
 
+### Integrated correction
+
+[2] [Independent checks of the 12 findings](research/release/reviews/verification.md) · [Offline scoring](research/release/evaluation/README.md) · [35 cuts](research/release/measurement.py) · [Browser checks](research/release/canvas.mjs)
+
+[1] The working build passed the 16 original and 19 additional measurement cuts. The input hashes matched the two original studies. The release expectations include authoritative late changes and a disputed reading. Seven Chrome histories and one editor test passed on a separate development build. The editor test included direct loopback PUT, invalid preview, threshold change and restore. A different test used SQLite for restart. The accessibility test gave 39 automated scans with no violations in the tested views. No human newcomer test.
+
+[2] The working builds passed 124 targeted temporal tests, 20 arithmetic and type tests, 131 storage, record and algebra tests, 64 draft, server and lineage tests, 40 producer tests and 28 poll tests. These selections overlap. The 18 independent scorer controls used synthetic inputs. Thirty synthetic schedules retained 486,000 starts. They give no evidence of workload performance. Repeat the integrated checks from GitHub before release.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.

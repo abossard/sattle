@@ -89,18 +89,20 @@ class RelistTests(unittest.TestCase):
         other["meta"]["cluster"] = "other"
         *_, (_, left), (_, right), (_, begin), (_, service_end) = capture.convert([
             self.initial, other, listed("Service", SERVICE), a[0], b[0], a[1], b[1], *relist(path=SERVICES)])
-        self.assertEqual(keys(left), self.old_keys)
+        self.assertEqual(keys(left), self.old_keys + [("SelectsRow/aks-example/shop/svc-1/pod-1", True)])
         self.assertEqual(keys(right), [(key.replace(C, "other"), True) for key, _ in self.old_keys])
         self.assertEqual(keys(service_end), [("ServiceRow/aks-example/svc-1", True)])
 
-    def test_removing_an_owner_withdraws_derived_rows_without_selector_churn(self):
+    def test_replacing_a_service_replaces_its_selector_support(self):
         events = [listed("Deployment", DEPLOYMENT), listed("Service", SERVICE),
                   *relist(replace_uid(SERVICE), path=SERVICES), *relist(path=SERVICES, version="43")]
         result = list(capture.convert(events))
         self.assertEqual(keys(result[4][1]), [("ServiceRow/aks-example/svc-1", True),
-                                              ("ServiceRow/aks-example/new", False)])
+                                              ("ServiceRow/aks-example/new", False),
+                                              ("SelectsRow/aks-example/shop/new/dep-1", False),
+                                              ("SelectsRow/aks-example/shop/svc-1/dep-1", True)])
         self.assertEqual(rows(result[-1][1]), {"ServiceRow/aks-example/new": "deleted",
-                                               "SelectsRow/aks-example/shop/web/web": "deleted"})
+                                               "SelectsRow/aks-example/shop/new/dep-1": "deleted"})
         *_, (_, deleted) = capture.convert([listed("EndpointSlice", SLICE), *relist(path=SLICES)])
         self.assertEqual(len(deleted), 2)
         self.assertTrue(all(r["payload"]["deleted"] for r in deleted))
@@ -111,6 +113,19 @@ class RelistTests(unittest.TestCase):
         result = list(capture.convert([self.initial, *empty, watch(self.new), *stale]))
         self.assertEqual(keys(result[3][1]), self.new_keys)
         self.assertFalse(any(r for _, updates in result[4:] for r in updates if "key" in r["payload"]))
+
+    def test_watch_versions_do_not_order_unrelated_name_slots(self):
+        first = deepcopy(POD)
+        first["metadata"]["resourceVersion"] = "44"
+        other = replace_uid(first)
+        other["metadata"].update(name="other", resourceVersion="43")
+        older = deepcopy(first)
+        older["metadata"]["resourceVersion"] = "42"
+        older["status"]["conditions"][0]["status"] = "False"
+        for events in ([watch(first), watch(other)], [watch(other), watch(first)]):
+            left, right, stale = capture.convert([*events, watch(older)])
+            self.assertTrue(left[1] and right[1])
+            self.assertFalse(stale[1])
 
     def test_legacy_start_preamble_and_unclean_restart(self):
         def legacy(obj, version):

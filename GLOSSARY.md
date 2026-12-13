@@ -363,3 +363,13 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Rollup | A calculation that combines values from more than one group or window. |
 | Pilot | A test with a smaller scope than the specified study. |
 | Accessibility | The ability of persons with different capabilities to use a product. |
+| Run ID | The ID of one operation of a host between start and stop. |
+| WebSocket | A connection that lets the client and the server send messages in both directions. |
+| Origin | The protocol, host name and port of a web page. |
+| Preflight request | A request from the browser to check the permitted operations before it sends another request. |
+| CORS | Cross-Origin Resource Sharing. Rules that let a browser check which other origins can use a service. |
+| Sink | The last operator of a rule. It supplies data to the output graph. |
+| Scope of a preview | The input history and graphs that a preview uses. |
+| Nanosecond | One billionth of a second. |
+| Gigabyte (GB) | One billion bytes. |
+| Gibibyte (GiB) | 1,073,741,824 bytes. |

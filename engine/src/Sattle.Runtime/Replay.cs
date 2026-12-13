@@ -162,7 +162,8 @@ public interface IEngineInput
     Layout RowLayout(string source);
     void Ingest(string source, Batch rows, long seq);
     void Advance(long lambdaNs, long seq);
-    void RecordLoss(long timeNs, long count, string reason = "sourceLoss");
+    void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null);
+    void Coverage(string source, long fromNs, long untilNs);
     /// <summary>The progress of a source (Def. 10.9): it has reported up to `untilNs`. A recorded input.</summary>
     void Progress(string source, long untilNs, long seq);
     /// <summary>Whether a graph of the space reads source progress (a Series that fills or has a time to live). Without one the progress of the sources is not recorded, and the inputs are those of a space without it.</summary>
@@ -268,7 +269,34 @@ public sealed class Replay : IRowSink
         Stats.Malformed++;
         if (Stats.RejectionSamples.Count < 10) Stats.RejectionSamples.Add($"{where}: {reason}");
     }
-    public void SourceLoss(long timeNs, long count, string reason = "sourceLoss") { Stats.LostEvents += count; engine.RecordLoss(timeNs, count, reason); }
+    string? recordSource;
+    long pendingCapture;
+    bool accepted;
+
+    public void SourceLoss(long timeNs, long count, string reason = "sourceLoss")
+    {
+        FlushPending();
+        Stats.LostEvents += count;
+        engine.RecordLoss(timeNs, count, reason, recordSource);
+    }
+
+    public void Coverage(long fromNs, long untilNs)
+    {
+        FlushPending();
+        if (recordSource is not null) engine.Coverage(recordSource, fromNs, untilNs);
+    }
+
+    public void Accepted()
+    {
+        accepted = true;
+        if (first == 0) { first = pendingCapture; wallStart = wall.ElapsedTicks; }
+        last = Math.Max(last, pendingCapture);
+        var lambda = pendingCapture / opt.AdvanceEveryNs * opt.AdvanceEveryNs - opt.LatenessNs;
+        if (lambda <= lastLambda) return;
+        FlushPending(); RecordProgress(); engine.Advance(lambda, ++seq); Stats.Advances++;
+        lastLambda = lambda;
+        Progress?.Invoke(pendingCapture);
+    }
 
     void FlushCurrent()
     {
@@ -290,22 +318,11 @@ public sealed class Replay : IRowSink
     public bool Process(Envelope e, bool pace = true)
     {
         if (opt.UntilNs is { } until && e.CapturedNs > until) return false;
-        if (first == 0) { first = e.CapturedNs; wallStart = wall.ElapsedTicks; }
-        last = e.CapturedNs;
         Stats.Records[e.Source] = Stats.Records.GetValueOrDefault(e.Source) + 1;
         ISourceAdapter? adapter = null;
         foreach (var a in adapters) if (a.Handles(e.Source)) { adapter = a; break; }
         if (adapter is null) { Stats.Skipped++; return true; }
-        if (engine.WantsProgress && (adapter is RecordAdapter ? sourcesOfAdapter.TryGetValue(adapter.Id + "|" + e.Source[RecordAdapter.Prefix.Length..], out var fed) : sourcesOfAdapter.TryGetValue(adapter.Id, out fed)))
-            foreach (var source in fed) reported[source] = Math.Max(reported.GetValueOrDefault(source, long.MinValue), e.CapturedNs - opt.LatenessNs);       // every envelope of an adapter is progress of its sources, a marker or a heartbeat without rows as well
-        var lambda = e.CapturedNs / opt.AdvanceEveryNs * opt.AdvanceEveryNs - opt.LatenessNs;
-        if (lambda > lastLambda)
-        {
-            FlushCurrent(); current = null; RecordProgress(); engine.Advance(lambda, ++seq); Stats.Advances++;
-            lastLambda = lambda;
-            Progress?.Invoke(e.CapturedNs);
-        }
-        if (pace && opt.Speed > 0)
+        if (pace && opt.Speed > 0 && first != 0)
         {
             var target = TimeSpan.FromSeconds((e.CapturedNs - first) / 1e9 / opt.Speed);
             var wait = target - wall.Elapsed;
@@ -314,10 +331,19 @@ public sealed class Replay : IRowSink
         lock (gate)
         {
             curAdapter = adapter.Id;
+            recordSource = adapter is RecordAdapter ? sourceOfRowType.GetValueOrDefault(adapter.Id + "|" + e.Source[RecordAdapter.Prefix.Length..]) : null;
+            pendingCapture = e.CapturedNs;
+            accepted = false;
+            if (adapter is not RecordAdapter)
+            {
+                if (engine.WantsProgress && sourcesOfAdapter.TryGetValue(adapter.Id, out var fed))
+                    foreach (var source in fed) reported[source] = Math.Max(reported.GetValueOrDefault(source, long.MinValue), e.CapturedNs - opt.LatenessNs);
+                Accepted();
+            }
             var (writer, written) = (current, current?.W.Rows ?? 0);
             var consumed = true;
             try { adapter.Consume(e, this); } // the rows of one record are never split across chunks, so a retraction and its insertion stay together
-            catch (Exception x) when (x is InvalidOperationException or FormatException or KeyNotFoundException or ArgumentException or IndexOutOfRangeException or System.Text.Json.JsonException or OverflowException)
+            catch (Exception x) when ((!accepted || adapter is not RecordAdapter) && (x is InvalidOperationException or FormatException or KeyNotFoundException or ArgumentException or IndexOutOfRangeException or System.Text.Json.JsonException or OverflowException))
             {
                 // A record whose values have another JSON type than its adapter reads (a number written as text) is that record's fault: it is rejected and counted, and the records around it go on.
                 // An exception here would stop a replay, and a live space could never start again, because the record is in its journal. The rows the record wrote into the current chunk are taken back.

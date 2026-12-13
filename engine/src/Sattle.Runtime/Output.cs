@@ -67,6 +67,8 @@ sealed class SeriesOp : PhysOp
             if (p < 0) break;
             at[p]++;
             var ch = gd.Windows[next];
+            if (!ep.HasAdvance && frontier != long.MinValue && (Int128)ch.Key.WindowStart + within < frontier && arrangement.ContainsKey(ch.Key.Element))
+                (ep.MissingHistory ??= []).Add(ch.Key.WindowStart);
             if (!changed.TryGetValue((ch.Key.Element, ch.Key.WindowStart), out var slot))
             {
                 changed[(ch.Key.Element, ch.Key.WindowStart)] = slot = changed.Count;
@@ -138,9 +140,30 @@ sealed class SeriesOp : PhysOp
     /// <summary>Per read, how much later than its grid window a window of the property ends (a hop window, #111): it is covered that much later.</summary>
     public long[] Lag = [];
     readonly decimal?[] fills; readonly long? ttl; readonly int outNoData = -1;
-    /// <summary>The windows with a loss mark, by their start, while they are in the look-back: such a window is not covered and holds no fill (Def. 7.14).</summary>
-    readonly SortedSet<long> lost = [];
-    bool Lost(long start, long lag) => lost.Count > 0 && lost.GetViewBetween(start, start + period + lag - 1).Count > 0;
+    readonly SortedSet<long>[] lost;
+    readonly Dictionary<string, List<(long From, long Until)>> coverage = new(StringComparer.Ordinal);
+    bool Covered(int i, long start)
+    {
+        var end = (Int128)start + period + Lag[i];
+        if (lost[i].Count > 0 && lost[i].GetViewBetween(start, OpContext.Clamp(end - 1)).Count > 0) return false;
+        return Feeding[i].All(source => coverage[source].Any(span => span.From <= start && end <= span.Until));
+    }
+
+    void Cover(string source, long from, long until)
+    {
+        if (!coverage.TryGetValue(source, out var spans)) coverage[source] = spans = [];
+        var index = 0;
+        while (index < spans.Count && spans[index].Until < from) index++;
+        while (index < spans.Count && spans[index].From <= until)
+        {
+            from = Math.Min(from, spans[index].From);
+            until = Math.Max(until, spans[index].Until);
+            spans.RemoveAt(index);
+        }
+        spans.Insert(index, (from, until));
+    }
+
+    readonly HashSet<int> unknownOnset = [];
     /// <summary>Since which clock an element has had a row here: the clock its rows arrived at, kept while it has a row at the end of each clock (the first clock for rows before it); and the window of the no-data record an element has.</summary>
     readonly Dictionary<int, long> since = []; readonly Dictionary<int, long> marker = [];
     /// <summary>Per read, the time up to which its windows are covered and closed, as applied to the output so far: min(frontier, coveredUntil).</summary>
@@ -149,14 +172,15 @@ sealed class SeriesOp : PhysOp
     public bool Fills => ttl is not null || fills.Any(f => f is not null);
     long Floor(long time) => time - ((time % period) + period) % period;
 
-    long[] HiAt(long f, IReadOnlyDictionary<string, long> covered) =>
-        [.. fills.Select((fill, i) => fill is null || f == long.MinValue || i >= Feeding.Length || Feeding[i].Length == 0 || !Feeding[i].All(covered.ContainsKey) ? long.MinValue : Math.Min(f, Feeding[i].Min(s => covered[s]) - Lag[i]))];
+    long[] HiAt(long f) =>
+        [.. fills.Select((fill, i) => fill is null || f == long.MinValue || Feeding[i].Length == 0 || !Feeding[i].All(coverage.ContainsKey)
+            ? long.MinValue : Math.Min(f, Feeding[i].Min(s => coverage[s][^1].Until) - Lag[i]))];
 
-    /// <summary>True when the progress of a source lets a window become covered that the output does not hold yet.</summary>
-    public bool CoverageMoved(long f, IReadOnlyDictionary<string, long> covered) => Fills && HiAt(f, covered).Zip(hi).Any(x => x.First != long.MinValue && (x.Second == long.MinValue || Floor(x.First) != Floor(x.Second)));
+    internal long Within => within;
 
-    public SeriesOp(TSeries t, Layout inLayout, Interner it) : base(t)
+    public SeriesOp(TSeries t, Layout inLayout, Interner it, long span) : base(t)
     {
+        lost = [.. t.Reads.Select(_ => new SortedSet<long>())];
         fills = [.. t.Reads.Select(r => r.Fill)]; ttl = t.TtlNs; hi = [.. t.Reads.Select(_ => long.MinValue)];
         if (t.TtlNs is not null) outNoData = OutLayout.Index(TSeries.NoDataColumn);
         this.t = t; this.inLayout = inLayout;
@@ -166,7 +190,7 @@ sealed class SeriesOp : PhysOp
         readIsDec = [.. t.Reads.Select(r => r.ValueKind == "Decimal")];
         outWs = OutLayout.Index("windowStart"); outWe = OutLayout.Index("windowEnd");
         outReadCol = [.. t.Reads.Select(r => OutLayout.Index(r.OutName))];
-        within = t.WithinNs; period = t.PeriodNs;
+        within = span; period = t.PeriodNs;
         slot = new int[inLayout.Count];
         for (var c = 0; c < inLayout.Count; c++) slot[c] = inLayout.IsDec[c] ? decimals++ : c - decimals;
         scanVisit = (_, prop, start, value) =>
@@ -210,7 +234,7 @@ sealed class SeriesOp : PhysOp
         for (var i = 0; i < fills.Length; i++)
         {
             var x = stored?[i];
-            if (x is null && fills[i] is { } fill && h[i] != long.MinValue && start + period <= h[i] && since.TryGetValue(elem, out var from) && start >= from && !Lost(start, Lag[i])) x = fill;
+            if (x is null && fills[i] is { } fill && h[i] != long.MinValue && start + period <= h[i] && since.TryGetValue(elem, out var from) && start >= from && !unknownOnset.Contains(elem) && Covered(i, start)) x = fill;
             if (x is null) return null;
             res[i] = x;
         }
@@ -272,13 +296,22 @@ sealed class SeriesOp : PhysOp
         ChangesOf(ep);
         // the record of a window before this step's window changes (the store holds it after them)
         decimal?[]? RecordBefore(int elem, long a) => changed.TryGetValue((elem, a), out var slot) ? Record(Before(StoredAt(elem, a), slot), elem, a, hi, frontier) : Record(elem, a, hi, frontier);
-        if (ep.Loss is { } mark && (frontier == long.MinValue || mark + period + reachBack > edge) && !lost.Contains(mark))
+        var source = ep.Coverage?.Source ?? ep.Loss?.Source;
+        if ((ep.Loss is not null || ep.Coverage is not null) && (source is null || Feeding.Any(feeds => feeds.Contains(source))))
         {
-            // a loss mark on a window: the fills of the windows that contain it go (with a hop, every window that reaches the mark)
             var starts = new List<long>();
-            for (var a = Floor(mark) - reachBack; a <= Floor(mark); a += period) starts.Add(a);
-            var held = arrangement.Where(x => x.Value.Count > 0).Select(x => (Elem: x.Key, Rows: x.Value, Before: starts.Select(a => RecordBefore(x.Key, a)).ToArray())).ToList();
-            lost.Add(mark);
+            if (frontier != long.MinValue && hi.Max() != long.MinValue)
+            {
+                var from = Math.Max(edge, ep.Loss?.Time ?? ep.Coverage!.Value.From);
+                var until = Math.Min(hi.Max(), ep.Loss?.Time ?? ep.Coverage!.Value.Until);
+                for (var a = Floor(from) - reachBack; a <= until && a + period <= hi.Max(); a += period) starts.Add(a);
+            }
+            var held = arrangement.Where(x => x.Value.Count > 0 && starts.Count > 0)
+                .Select(x => (Elem: x.Key, Rows: x.Value, Before: starts.Select(a => RecordBefore(x.Key, a)).ToArray())).ToList();
+            if (ep.Coverage is { } span) Cover(span.Source, span.From, span.Until);
+            if (ep.Loss is { } mark)
+                for (var i = 0; i < lost.Length; i++)
+                    if (source is null || Feeding[i].Contains(source)) lost[i].Add(mark.Time);
             foreach (var (elem, list, before) in held)
             {
                 touched.Add(elem);
@@ -319,7 +352,9 @@ sealed class SeriesOp : PhysOp
                 var c = (int)rows.Cols[elemCol].L[i];
                 var row = ReadRow(rows, i); var w = row.Weight;
                 Arrange(c, row);
-                if (frontier != long.MinValue && arrangement.TryGetValue(c, out var held) && held.Count > 0) since.TryAdd(c, frontier);      // #159 G3: present since the clock its rows arrived at (Ch. 7, R1)
+                var arrival = ep.HasAdvance ? ep.Lambda : frontier;
+                if (arrival == long.MinValue) unknownOnset.Add(c);
+                else if (arrangement.TryGetValue(c, out var held) && held.Count > 0) since.TryAdd(c, arrival);      // #159 G3: present since the clock its rows arrived at (Ch. 7, R1)
                 foreach (var a in Starts(c, edge, long.MaxValue, hi)) if (Record(c, a, hi, frontier) is { } vals) WriteRow(bb, row, a, vals, w);
                 if (marker.TryGetValue(c, out var m)) WriteRow(bb, row, m, [], w, true);
                 LeaveIfEmpty(c);
@@ -336,11 +371,14 @@ sealed class SeriesOp : PhysOp
                         if (Record(elem, a, hi, frontier) is { } vals) foreach (var r in list) WriteRow(bb, r, a, vals, -r.Weight);
             // presence is sampled at the end of a clock (Def. 7.14): an element without a row loses its `since`, so one that went and came back within a clock keeps it; rows from before the first clock arrived at it
             foreach (var elem in since.Keys.Where(e => !arrangement.TryGetValue(e, out var l) || l.Count == 0).ToList()) since.Remove(elem);
+            unknownOnset.RemoveWhere(e => !arrangement.ContainsKey(e));
             foreach (var (elem, list) in arrangement) if (list.Count > 0) since.TryAdd(elem, ep.Lambda);
             frontier = ep.Lambda;
-            lost.RemoveWhere(m => m + period + (Lag.Length == 0 ? 0 : Lag.Max()) <= edgeAfter);
+            for (var i = 0; i < lost.Length; i++) lost[i].RemoveWhere(m => (Int128)m + period + Lag[i] <= edgeAfter);
+            foreach (var sourceId in coverage.Keys.ToArray())
+                if (coverage[sourceId].RemoveAll(span => span.Until <= edgeAfter) > 0 && coverage[sourceId].Count == 0) coverage.Remove(sourceId);
         }
-        var reach = HiAt(frontier, ep.Covered);
+        var reach = HiAt(frontier);
         var moved = reach.Zip(hi).Any(x => x.First != x.Second);
         if (moved)
         {
@@ -449,7 +487,8 @@ sealed class ConflictSet
     public void Note(string subject, Conflict? conflict)
     {
         var had = now.TryGetValue(subject, out var old);
-        if (conflict is null ? !had : had && old!.Text == conflict.Text) return;
+        if (conflict is null ? !had : had && old!.Kind == conflict.Kind && old.Element == conflict.Element &&
+            old.Property == conflict.Property && old.WindowStart == conflict.WindowStart && old.Values.SequenceEqual(conflict.Values)) return;
         if (had != conflict is not null && (subject.StartsWith("element ", StringComparison.Ordinal) || subject.StartsWith("property ", StringComparison.Ordinal))) aboutElements += had ? -1 : 1;
         if (conflict is null) now.Remove(subject); else now[subject] = conflict;
         changed.Add(subject);
@@ -489,7 +528,7 @@ public sealed class OutputBuilder
     /// <summary>Where the elements come from: the emits and groups write it, the lineage reader asks it.</summary>
     internal LineageLayer Lineage => lineage;
 
-    public OutputBuilder(Interner it) { elements = new(it, conflicts); windows = new(it, conflicts); lineage = new(elements); }
+    public OutputBuilder(Interner it, OntologyView? ontology = null) { elements = new(it, conflicts, ontology); windows = new(it, conflicts); lineage = new(elements); }
 
     /// <summary>A row says something about an element: its type, endpoints and properties, with the row's weight.</summary>
     public void Contribute(int elem, bool isRel, int sink, bool update, string type, string? source, string? target, Props props, long weight) => elements.Contribute(elem, isRel, sink, update, type, source, target, props, weight);
@@ -529,6 +568,7 @@ public sealed class OutputBuilder
         if (corrections.Count > 0) store.Append(g, [.. corrections]);
     }
 
+    internal void PolicyIssue(string subject, Conflict? issue) => conflicts.Note(subject, issue);
     public IReadOnlyCollection<Conflict> Conflicts => conflicts.All;
     /// <summary>The conflicts that appeared, changed or ended since the last call: what a commit reports.</summary>
     public IReadOnlyList<Conflict> TakeChanged() => conflicts.TakeChanged();
@@ -563,7 +603,9 @@ sealed class EmitEntityOp : SinkOp
     readonly LineageOrigin origin; readonly FragmentShape shape; readonly Column[] cols;
     public EmitEntityOp(TEmitEntity t, int sink, Layout inLayout, OpContext cx, Func<TExpr, VExpr> compile, (string, int, bool, string)[] lineage, (string, int[])? groupRef = null) : base(t)
     {
-        this.t = t; it = cx.It; id = compile(t.EntityId); origin = new(t.Name, t.Rule, t.Update, lineage, groupRef);
+        this.t = t; it = cx.It; id = compile(t.EntityId); origin = new(t.Name, t.Rule, t.Update, lineage, groupRef,
+            inLayout.Has("$recordKey") ? inLayout.Index("$recordKey") : -1,
+            inLayout.Has("$recordVersion") ? inLayout.Index("$recordVersion") : -1);
         sets = [.. t.Sets.Select(s => (s, compile(s.Value)))]; cols = new Column[sets.Length];
         shape = new(it, sink, false, t.Update, t.TypeId, GraphProps(t.Sets));
         cx.Out.Lineage.Register(sink, origin);
@@ -603,7 +645,9 @@ sealed class EmitRelOp : SinkOp
     readonly LineageOrigin origin; readonly FragmentShape shape; readonly Column[] cols;
     public EmitRelOp(TEmitRel t, int sink, Layout inLayout, OpContext cx, Func<TExpr, VExpr> compile, (string, int, bool, string)[] lineage, (string, int[])? groupRef = null) : base(t)
     {
-        this.t = t; it = cx.It; src = compile(t.Source); tgt = compile(t.Target); origin = new(t.Name, t.Rule, t.Update, lineage, groupRef);
+        this.t = t; it = cx.It; src = compile(t.Source); tgt = compile(t.Target); origin = new(t.Name, t.Rule, t.Update, lineage, groupRef,
+            inLayout.Has("$recordKey") ? inLayout.Index("$recordKey") : -1,
+            inLayout.Has("$recordVersion") ? inLayout.Index("$recordVersion") : -1);
         sets = [.. t.Sets.Select(s => (s, compile(s.Value)))]; cols = new Column[sets.Length];
         shape = new(it, sink, true, t.Update, t.TypeId, GraphProps(t.Sets));
         cx.Out.Lineage.Register(sink, origin);

@@ -20,7 +20,7 @@ public static class Canon
         _ => throw new Undefined($"no canonical form for {v.Kind}"),
     };
 
-    public static string Of(ImmutableArray<Value> row) => string.Join('\u001f', row.Select(Of));
+    public static string Of(ImmutableArray<Value> row) => string.Concat(row.Select(Of).Select(s => s.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + s));
 
     public static bool IsNumber(Value v) => v is IntegerValue or DecimalValue;
     public static decimal Number(Value v) => v switch { IntegerValue i => (decimal)i.N, DecimalValue d => d.Q, _ => throw new Undefined($"{v.Kind} is not a number") };

@@ -34,6 +34,8 @@ public class ServerTests
         { "GET", "/space", null, 200, null },                                                    // no browser: curl, the CLI
         { "GET", "/space", "http://localhost:5173", 200, "http://localhost:5173" },              // the canvas in development
         { "GET", "/space", "https://elsewhere.example", 403, null },                             // a foreign page may not read
+        { "OPTIONS", "/drafts/example/text/file", "http://localhost:5173", 204, "http://localhost:5173" },
+        { "OPTIONS", "/drafts/example/text/file", "https://elsewhere.example", 403, null },
         { "POST", "/drafts", "https://elsewhere.example", 403, null },                           // nor change
         { "POST", "/check", "https://elsewhere.example", 403, null },
     };
@@ -41,7 +43,11 @@ public class ServerTests
     [Theory, MemberData(nameof(Origins))]
     public async Task A_request_is_served_to_this_machine_and_refused_to_a_foreign_origin(string method, string path, string? origin, int status, string? allowOrigin)
     {
-        var response = await Serving(http => http.SendAsync(Request(new HttpMethod(method), path, origin, method == "POST" ? "{}" : null)));
+        using var request = Request(new HttpMethod(method), path, origin, method == "POST" ? "{}" : null);
+        if (method == "OPTIONS") request.Headers.Add("Access-Control-Request-Method", "PUT");
+        var response = await Serving(http => http.SendAsync(request));
+        if (method == "OPTIONS" && status == 204)
+            Assert.Contains("PUT", response.Headers.GetValues("Access-Control-Allow-Methods").SelectMany(v => v.Split(',')).Select(m => m.Trim()));
         Assert.Equal(status, (int)response.StatusCode);
         Assert.Equal(allowOrigin, response.Headers.TryGetValues("Access-Control-Allow-Origin", out var v) ? v.Single() : null);
     }

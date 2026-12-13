@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import operations from "../../engine/definitions/acme.space.module.gkql.json";
 import { StaticSource } from "../src/source/static";
 import { SimulatedStream } from "../src/source/simulated";
 import { Graph } from "../src/core/graph";
@@ -20,7 +21,7 @@ const patchesOf = (src: StaticSource, graph: string): Promise<Patch[]> => new Pr
 });
 
 const url = "http://localhost/demo/estate/manifest.json";
-const GRAPHS = ["master", "authored", "deploymentHealth", "deploymentReport", "serviceTree", "capabilities", "treeSignals", "treeStructure", "treeRollup", "healthTree", "healthReport", "workloadStructure", "workload"];
+const GRAPHS = operations.space.graphs.map(g => g.name);
 
 describe("StaticSource: the engine's output on the estate fixture", () => {
   it("loads every graph without rejections and its patches apply in order", async () => {
@@ -33,6 +34,10 @@ describe("StaticSource: the engine's output on the estate fixture", () => {
     for (const g of info.graphs) {
       const graph = Graph.fromSnapshot(await src.snapshot(g.id));
       for (const p of await patchesOf(src, g.id)) expect(graph.apply(p).ok, `${g.id} ${p.from.revision}`).toBe(true);
+      const final = JSON.parse(files[`/public/demo/estate/${g.id}.final.snapshot.json`]);
+      expect(graph.version?.revision).toBe(final.descriptor.version.revision.value);
+      expect(graph.nodeCount).toBe(final.extent.entities.length);
+      expect(graph.edgeCount).toBe(final.extent.relationships.length);
     }
   });
   it("every graph that should have edges has them once its patches are applied", async () => {
@@ -44,7 +49,7 @@ describe("StaticSource: the engine's output on the estate fixture", () => {
       for (const p of await patchesOf(src, id)) graph.apply(p);
       edges[id] = graph.edgeCount;
     }
-    expect(Object.entries(edges).filter(([id, n]) => n === 0 && !["deploymentReport", "healthReport", "treeSignals"].includes(id))).toEqual([]);
+    expect(Object.entries(edges).filter(([id, n]) => n === 0 && id !== "readinessReport")).toEqual([]);
   });
 });
 
@@ -72,10 +77,10 @@ describe("the estate space: inputs, lineage in both directions, documents", () =
   });
   it("the report is a document at its head only", async () => {
     const { src } = await open();
-    const doc = (await src.document("deploymentReport"))!;
+    const doc = (await src.document("readinessReport"))!;
     expect([doc.markdown.startsWith("# "), doc.digest.startsWith("sha256:"), Number(doc.revision) > 0]).toEqual([true, true, true]);
     expect(await src.document("master")).toBeNull();
-    await expect(src.document("deploymentReport", "0")).rejects.toThrow(/at revision/);
+    await expect(src.document("readinessReport", "0")).rejects.toThrow(/at revision/);
   });
 });
 
@@ -107,7 +112,7 @@ describe("the estate output: windows and references", () => {
     const entry = { id: { value: "e:x" }, state: "absent", graph: null, entityType: "Pod", identity: { domain: "d", key: { name: "web" } }, uses: [{ relationshipType: "Calls", end: "target", count: 2 }] };
     const src = new StaticSource("t", url, fetcher({ "/demo/estate/master.references.ndjson": JSON.stringify(entry) + "\n" }));
     expect((await src.references("master")).map((r) => [r.id, r.state, r.entityType])).toEqual([["e:x", "absent", "Pod"]]);
-    expect(await new StaticSource("t", url, fetcher()).references("workload")).toEqual([]);
+    expect(await new StaticSource("t", url, fetcher()).references("readiness")).toEqual([]);
   });
 });
 
@@ -116,7 +121,7 @@ describe("rejections are reported, never silent", () => {
   const cases: [string, Record<string, string>, string][] = [
     ["invalid patch", { "/demo/estate/master.patches.json": JSON.stringify([{ ...base[0], unexpected: true }, ...base.slice(1)]) }, "master.patches.json"],
     ["invalid entity in snapshot", { "/demo/estate/master.snapshot.json": JSON.stringify((() => { const s = JSON.parse(files["/public/demo/estate/master.snapshot.json"]); s.extent.entities = [{ type: {} }]; return s; })()) }, "entity #0"],
-    ["malformed ontology", { "/demo/estate/workload.ontology.json": JSON.stringify({ nope: 1 }) }, "ontology"],
+    ["malformed ontology", { "/demo/estate/readiness.ontology.json": JSON.stringify({ nope: 1 }) }, "ontology"],
   ];
   it.each(cases)("%s", async (_n, overrides, fragment) => {
     const src = new StaticSource("t", url, fetcher(overrides));
@@ -165,7 +170,7 @@ describe("SimulatedStream", () => {
   it("lineage, reverse lineage and documents pass through to the source it plays", async () => {
     const sim = new SimulatedStream(new StaticSource("t", url, fetcher()));
     await sim.open();
-    expect((await sim.document("deploymentReport"))?.markdown).toBeTruthy();
+    expect((await sim.document("readinessReport"))?.markdown).toBeTruthy();
     expect(await sim.lineage("master", "e:nothing")).toBeNull();
     expect(await sim.reverseLineage("master", "e:nothing")).toBeNull();
   });

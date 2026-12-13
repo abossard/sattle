@@ -2,6 +2,19 @@
 
 This is the contract between `sattle serve` and the canvas. Everything is JSON over HTTP and one WebSocket. The version is `3` (sections that are marked **v3** are new or changed since 2). The canvas follows this file. If the engine is different, the engine is wrong.
 
+## Evidence in engine 0.2
+
+[3] These rules supersede the previous rules for clock progress, late changes, fill, lineage, draft restore and seal checks. Protocol version 3 has the following additional fields. Use the engine, definitions and Canvas of the same commit.
+
+* Use `run` from `GET /space` or `hello.space`. Send it in the subscription with `after`. A new host has a different run ID. A different run needs a new snapshot even with the same sequence number.
+* Read `GET /evidence` for the retained cuts. Each cut has its input count, graph revisions, catalog revision, logical time, late rows and partial windows. A source change, coverage interval or clock advance can give a cut without an edit. A subscription with a run ID receives `evidence` messages. These do not advance the graph stream sequence. Read the retained cuts again on reconnect. If `complete` is false, the initial cuts are unavailable.
+* Send `run` and `cut` with each forward or reverse lineage request. Use the same selection and the returned `next` value for the next page. The cursor identifies the source graph and kind even for equal roles and IDs. For references, send `run` and the selected graph revision. Discard an incomplete set on error. HTTP 409 indicates a change of selection or run. HTTP 410 indicates unavailable history.
+* An explanation gives `projectionDigest`, `rules`, `propertySources` and the available `records`. A property source gives a rule and sink that can supply that field. Check the actual inputs before attributing a disputed value. A row type can request `$recordKey` as Text and `$recordVersion` as Instant. The latter gives the capture time of the record version. A missing source key or version limits the explanation.
+* The adapter checks the declared row type and fields before the clock advances. An empty heartbeat cannot authorize fill. A source can report a complete interval with `{"coverage":{"from":"2026-01-01T10:00:00Z","until":"2026-01-01T10:01:00Z"}}`. It includes the start and excludes the end. The end cannot be after capture. Report losses separately. A zero count on a loss can mean an unknown number of missed records.
+* Count late signs at each bound port. Apply the valid changes while the necessary history is available. Check for `historyUnavailable` after expiry. A policy conflict or missing applicable policy cannot authorize a new health claim. See the [release rules](../research/release/rules.md).
+* A preview can request `scope.run` and `scope.cut`. Check the returned scope and count limits. A historical preview has no difference against the current graph. A restore returns the patch and the draft check result.
+* Seal format 30 includes a digest of the data and a digest of the journal through the seal position. A rejected seal requires journal replay. Check the reported reason. These digests can detect a mismatch. They do not authenticate the store.
+
 ## Conventions
 - Base URL `http://127.0.0.1:5080` (`--port`). All bodies are UTF-8 JSON. Errors are `{ "error": { "code", "message", ... } }` with an HTTP status.
 - **Revisions** are positions in a log for each graph. On the wire they are decimal strings (`"17"`), never JSON numbers. `"0"` is the empty genesis state.
@@ -9,7 +22,7 @@ This is the contract between `sattle serve` and the canvas. Everything is JSON o
 - **Graph ids**: `catalog` (the definitions), and the graphs of the active space (`master`, `tree`, `categories`, ...). There is one tenant for each server.
 - **Element ids** of data graphs are opaque. Element ids of `catalog` are definition ids (`d:m.items/projection:links/op:links#0`).
 - **Shapes** of snapshots, patches, ontologies, descriptors and graph values are the shapes in `brainstorm/contracts/schemas` (`EntityState`, `RelationshipState`, `GraphPatch`, `GraphDescriptor`, `OntologyDefinition`). Revisions are strings in `{ "value": "17" }`. The canvas `StaticSource` reads these shapes today. The kernel ontology exports its `Any` value kind (`Literal.value`) as `text`. Type and property ids in them are names (`Item`, `count`). They are qualified `module.name` when two modules use the same name.
-- The server answers CORS preflights and sends `Access-Control-Allow-Origin: *` (it binds to 127.0.0.1 only).
+- The server binds to 127.0.0.1. It allows loopback origins and the origins in `--allow-origin`. The preflight response includes PUT.
 - Reads are consistent for each request: the engine holds one lock for each request. Writes are serialized.
 
 ## Space and graphs

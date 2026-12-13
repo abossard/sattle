@@ -22,6 +22,8 @@ public sealed record Envelope(string Source, long CapturedNs, long Seq, string F
 /// <summary>Where adapters write rows. Rows of one type accumulate into a chunk; a row of another type flushes the current chunk first, so input order is kept across row types.</summary>
 public interface IRowSink
 {
+    void Accepted() { }
+    void Coverage(long fromNs, long untilNs) => throw new InvalidOperationException("This sink does not support coverage.");
     RowWriter Begin(string rowType);
     void Rejected(string source, string reason);
     /// <summary>The source lost events at timeNs (count 0 when unknown). reason names the kind of loss; the windows containing the time become Partial(reason).</summary>

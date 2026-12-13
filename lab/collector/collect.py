@@ -51,6 +51,14 @@ def heartbeat(stream, captured_at):
             "key": stream["name"] + "/heartbeat/" + captured_at, "meta": {"source": label(stream)}, "payload": {}}
 
 
+def gap(stream, captured_at, reason, start, end):
+    row = heartbeat(stream, captured_at)
+    row["key"] = f"{stream['name']}/{reason}/{captured_at}/{start}"
+    row["meta"].update(countKnown=False, **{"from": start, "until": end})
+    row["payload"] = {"lost": 0, "time": start, "reason": reason}
+    return row
+
+
 def prune(cursor, overlap):
     """Forget keys at or behind the overlap. Keys are in write order, so pruning stops at the first one still
     inside; a key kept longer only costs memory, since its position alone already rejects it."""
@@ -96,23 +104,28 @@ def window(stream, cursor, now):
     return start, now
 
 
-def poll(stream, cursor, captured_at, response):
+def poll(stream, cursor, captured_at, response, previous=None):
     """Envelopes for one source response and the stream's cursor after them."""
     # the stream name keeps the keys of two streams of one row type apart
     readings = [{**r, "key": stream["name"] + "/" + r["key"]} for r in sources.readings(stream, response)]
     overlap = setting(stream, "overlap")
+    envelopes = []
     if cursor.last is not None:
         floor = cursor.last - overlap
-        skipped = sum(r["position"] <= floor for r in readings)
+        skipped = [r for r in readings if r["position"] <= floor and
+                   not (previous and previous.get(r["key"]) == digest(r["values"]))]
         if skipped:
-            # Returned samples outside the cursor horizon may be duplicate or late.
-            print(f"{label(stream)}: outside overlap: {skipped}", file=sys.stderr)
+            print(f"{label(stream)}: outside overlap: {len(skipped)}", file=sys.stderr)
+            for start in sorted({r["values"].get("at") or r["values"].get("TimeGenerated") or iso(r["position"]) for r in skipped}):
+                envelopes.append(gap(stream, captured_at, "outsideOverlap", start, captured_at))
     fresh, cursor = admit(cursor, overlap, readings)
-    envelopes = [envelope(stream, captured_at, r) for r in fresh] or [heartbeat(stream, captured_at)]
+    envelopes.extend(envelope(stream, captured_at, r) for r in fresh)
+    if not envelopes:
+        envelopes.append(heartbeat(stream, captured_at))
     return envelopes, cursor
 
 
-def resume(streams, lines):
+def resume(streams, lines, retry_from=None, last_poll=None):
     """Fold written envelopes back into one cursor per stream."""
     by_label = {label(s): s for s in streams}
     cursors = {s["name"]: Cursor(None, {}) for s in streams}  # each dict is local to this fold
@@ -124,9 +137,19 @@ def resume(streams, lines):
         env = json.loads(line)
         meta = env.get("meta") or {}
         stream = by_label.get(meta.get("source"))
+        if stream is not None and retry_from is not None:
+            if "retryFrom" in meta:
+                retry_from[stream["name"]] = instant(meta["retryFrom"])
+            else:
+                retry_from.pop(stream["name"], None)
         if stream is not None and "position" in meta:
             position = instant(meta["position"])
             cursor = cursors[stream["name"]]
+            if last_poll is not None:
+                name = stream["name"]
+                if name not in last_poll or last_poll[name][0] != env["capturedAt"]:
+                    last_poll[name] = env["capturedAt"], {}
+                last_poll[name][1][env["payload"]["key"]] = digest(env["payload"]["values"])
             cursor.seen.pop(env["payload"]["key"], None)
             cursor.seen[env["payload"]["key"]] = (position, digest(env["payload"]["values"]))
             cursors[stream["name"]] = Cursor(position if cursor.last is None else max(cursor.last, position),
@@ -168,8 +191,9 @@ def append(out, envelopes):
 def run(streams, out, ticks):
     """ticks yields (stream, capturedAt, get) and get(window) returns the source response for that window."""
     repair(out)
-    cursors = resume(streams, written(out))
     retry_from = {}
+    last_poll = {}
+    cursors = resume(streams, written(out), retry_from, last_poll)
     for stream, captured_at, get in ticks:
         name = stream["name"]
         start, end = window(stream, cursors[name], instant(captured_at))
@@ -177,9 +201,14 @@ def run(streams, out, ticks):
         start = min(start, retry_from.get(name, start))
         try:
             response = get((start, end))
-            envelopes, cursors[name] = poll(stream, cursors[name], captured_at, response)
+            stamp, previous = last_poll.pop(name, (None, None))
+            envelopes, cursors[name] = poll(stream, cursors[name], captured_at, response,
+                                             previous if stamp == captured_at else None)
         except ReadError as error:
             retry_from[name] = start
+            loss = gap(stream, captured_at, "pollFailed", iso(start), iso(end))
+            loss["meta"]["retryFrom"] = iso(start)
+            append(out, [loss])
             print(f"{label(stream)}: {error}", file=sys.stderr)
             continue
         retry_from.pop(name, None)

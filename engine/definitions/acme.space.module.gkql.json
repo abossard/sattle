@@ -2,15 +2,15 @@
   "module": "acme.space",
   "version": "1.0.0",
   "imports": [
-    {"module": "sattle.source.platform", "alias": "platform", "version": "1.0.0", "digest": null},
-    {"module": "sattle.source.flowlog", "alias": "flowlog", "version": "1.0.0", "digest": null},
-    {"module": "sattle.source.cloud", "alias": "cloudsrc", "version": "1.0.0", "digest": null},
-    {"module": "sattle.source.metrics", "alias": "metrics", "version": "1.0.0", "digest": null},
-    {"module": "acme.ops", "alias": "ops", "version": "1.0.0", "digest": null},
-    {"module": "acme.svc", "alias": "svc", "version": "1.0.0", "digest": null},
-    {"module": "acme.readiness", "alias": "dh", "version": "1.0.0", "digest": null},
-    {"module": "acme.report", "alias": "rpt", "version": "1.0.0", "digest": null},
-    {"module": "acme.biz", "alias": "biz", "version": "1.0.0", "digest": null}
+    {"module": "sattle.source.platform", "alias": "platform", "version": "1.0.0", "digest": "sha256:90aef56b2428bed255a27d4d76432b79f67158232d4f6fb738e4ec4de8082725"},
+    {"module": "sattle.source.flowlog", "alias": "flowlog", "version": "1.0.0", "digest": "sha256:43758f62ae7d62cd8dd847c910d350e0fc695bedf392324320591af504609d51"},
+    {"module": "sattle.source.cloud", "alias": "cloudsrc", "version": "1.0.0", "digest": "sha256:b3fcfb884f4b2eee54f4b5cbbd06a3b6e45bea0ef6d513df2b6a283f52d0aed7"},
+    {"module": "sattle.source.metrics", "alias": "metrics", "version": "1.0.0", "digest": "sha256:bb9cb666a899a8f77cd1ed80422384e78dfe857166e392723b39f97182061cd0"},
+    {"module": "acme.ops", "alias": "ops", "version": "1.0.0", "digest": "sha256:cb99ad2ef01db89b329f19f28adda74cd30ac72f0f2a3698650393376bd4f3f3"},
+    {"module": "acme.svc", "alias": "svc", "version": "1.0.0", "digest": "sha256:c5b702a70299de8ca11ee15624bdbed68741015f12576f026aa0768529a4f0eb"},
+    {"module": "acme.readiness", "alias": "dh", "version": "1.0.0", "digest": "sha256:2a46b3a2566206f49c13aebf637da4ab15855e20284620c99089df1f697e957d"},
+    {"module": "acme.report", "alias": "rpt", "version": "1.0.0", "digest": "sha256:d5f20dddfb689130f2f98fc4230fe249ca87538f5923b58a604be1608708cb5a"},
+    {"module": "acme.biz", "alias": "biz", "version": "1.0.0", "digest": "sha256:11a6cd4723b4f1b1773bf7d7d5845498236e4c2d7a648e047645c9c04e696425"}
   ],
   "space": {
     "name": "operations",

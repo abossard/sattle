@@ -120,21 +120,20 @@ public class BatchInvarianceTests
         Assert.Equal(5m, Changes(e).Single().Value);                           // one window of 5, not 3 or 2
     }
 
-    /// <summary>B2: a row for a window whose state is gone (beyond its input's lateness of 3 minutes) used to create a new window that replaced the value emitted earlier. It is dropped, counted, and changes nothing.</summary>
     [Theory]
     [InlineData(1, 10)] [InlineData(4, 10)] [InlineData(1, 30)] [InlineData(2, 5)]
-    public void A_row_for_a_window_beyond_its_lateness_is_dropped_and_counted_and_never_replaces_what_was_emitted(int lateRows, int laterMinutes)
+    public void A_late_row_updates_the_retained_window_and_the_late_count(int lateRows, int laterMinutes)
     {
         using var e = NewHost();
         Resources(e);
         Activity(e, 2, Resource, 0, 3);
         e.Advance(T0 + 2 * Min, 10);                                               // the window closes with 3
         Assert.Equal(3m, Changes(e).Single().Value);
-        e.Advance(T0 + laterMinutes * Min, 11);                                    // beyond the lateness: the window's state is dropped
+        e.Advance(T0 + laterMinutes * Min, 11);
         Activity(e, 3, Resource, 5_000_000_000L, lateRows);                     // late rows for it
         e.Advance(T0 + (laterMinutes + 2) * Min, 12);
-        Assert.Equal(3m, Changes(e).Single().Value);
-        Assert.True(LateRows(e) >= lateRows);
+        Assert.Equal(3m + lateRows, Changes(e).Single().Value);
+        Assert.Equal(lateRows, LateRows(e));
     }
 
     const string Wide = """
@@ -191,7 +190,7 @@ public class BatchInvarianceTests
         Assert.EndsWith($"keeps a window revisable for {lateness} after its end, and windows are retained for 48h (Def. 7.13)", e.Message);
     }
 
-    /// <summary>The other side of B2: a late row inside its input's lateness revises the window (the lateness is the only thing that decides).</summary>
+    /// <summary>The other side of B2: a late row inside its input's lateness revises the window.</summary>
     [Theory]
     [InlineData(1)] [InlineData(2)]
     public void A_row_for_a_window_inside_its_lateness_revises_it(int lateRows)

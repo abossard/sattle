@@ -7,7 +7,7 @@ import { EngineSource } from "../source/engine";
 import { Badge, Link, MessageBar, MessageBarBody, Subtitle2, Table, TableBody, TableCell, TableRow, Text, Tree, TreeItem, TreeItemLayout, makeStyles, tokens } from "@fluentui/react-components";
 import { propDiff } from "../core/diff";
 import { valueText, type Entity, type Rel } from "../core/model";
-import { sparkPoints } from "../core/windows";
+import { sparkPath } from "../core/windows";
 import { countAtOrBefore, formatTime } from "../core/time-axis";
 import { formatValue } from "../app/window-hub";
 import type { Workspace } from "../app/workspace";
@@ -20,6 +20,7 @@ const useStyles = makeStyles({ col: { display: "flex", flexDirection: "column", 
 const isRel = (x: Entity | Rel): x is Rel => "source" in x;
 
 const go = (graph: string, id: string, kind: Selection["kind"]) => {
+  dispatch({ type: "ui/activeGraph", graph });
   dispatch({ type: "select/element", selection: { graph, kind, id } });
   dispatch({ type: "pane/command", graph, command: "focus" });
 };
@@ -33,14 +34,14 @@ const ElementLink = ({ ws, graph, id, edge = false }: { ws: Workspace; graph: st
 };
 
 const KV = ({ rows }: { rows: [string, React.ReactNode][] }) => (
-  <Table size="extra-small" aria-label="Properties"><TableBody>{rows.map(([k, v]) => <TableRow key={k}><TableCell><Text weight="semibold">{k}</Text></TableCell><TableCell>{v}</TableCell></TableRow>)}</TableBody></Table>
+  <Table size="extra-small" aria-label="Properties"><TableBody>{rows.map(([k, v]) => <TableRow key={k}><TableCell><Text weight="semibold">{k}</Text></TableCell><TableCell style={{ overflowWrap: "anywhere" }}>{v}</TableCell></TableRow>)}</TableBody></Table>
 );
 
 export function Inspector() {
   const s = useStyles();
   const sel = useStore((x) => x.selection);
   const ws = useWorkspace(sel?.graph);
-  useStore((x) => x.time.now);
+  useStore((x) => x.time);
   const base = ws?.source instanceof EngineSource ? ws.source.base : undefined;
   const service = useMemo(() => base ? new EditorService(base) : undefined, [base]);
   if (!ws) return null;
@@ -62,6 +63,7 @@ export function Inspector() {
   const rel = ws.related(sel);
   const li = ws.lineageOf(sel);
   const lineagePending = ws.lineagePending(sel);
+  const error = ws.lineageError(sel);
   const partial = ws.partialOf(sel);
   const g = hist.graph;
   const slot = stubSlot ?? (el && !isRel(el) ? g.nodeSlot.get(el.id) : undefined);
@@ -98,7 +100,7 @@ export function Inspector() {
         <>
           <Subtitle2 as="h3">Reference: not in this graph</Subtitle2>
           <Text>{reference?.state === "inOtherGraph" && reference.graph ? `The entity is in graph ${reference.graph}.` : reference ? "No graph holds this entity: relationships name it, nothing created it." : "A relationship names this entity and the graph does not hold it."}</Text>
-          {reference?.state === "inOtherGraph" && reference.graph && <Link as="button" onClick={() => { dispatch({ type: "ui/activeGraph", graph: reference.graph! }); go(reference.graph!, sel.id, "entity"); }}>Open it in {reference.graph}</Link>}
+          {reference?.state === "inOtherGraph" && reference.graph && <Link as="button" onClick={() => go(reference.graph!, sel.id, "entity")}>Open it in {reference.graph}</Link>}
         </>
       )}
       {service && <CoverageReview key={base} service={service} selected={
@@ -115,7 +117,6 @@ export function Inspector() {
                 <Tree>{list.slice(0, 50).map((x, i) => {
                   const target = connectionTarget(x.other, type, x.dir === "→" ? "target" : "source");
                   return <TreeItem key={i} itemType="leaf" value={`${type}${i}`} onClick={() => {
-                    if (target.graph !== sel.graph) dispatch({ type: "ui/activeGraph", graph: target.graph });
                     go(target.graph, x.other, "entity");
                   }}><TreeItemLayout>{x.dir} {target.label}{target.graph !== sel.graph && <> · {target.graph}</>}</TreeItemLayout></TreeItem>;
                 })}</Tree>
@@ -126,6 +127,7 @@ export function Inspector() {
       )}
       {sel.kind === "entity" && ws.graphInfo(sel.graph)?.tree && <WhyState graph={sel.graph} id={sel.id} />}
       <Subtitle2 as="h3">Shared identity and lineage</Subtitle2>
+      {error && <Text role="alert">Lineage is incomplete. {error}</Text>}
       {lineagePending && <Text role="status" size={200}>Loading lineage…</Text>}
       {[...rel.identity].map(([graph, keys]) => <Text key={graph}><Badge appearance="outline" color="informative">{graph}</Badge> {[...keys].slice(0, 6).map((k) => <ElementLink key={k} ws={ws} graph={graph} id={k.slice(2)} edge={k.startsWith("e:")} />)}</Text>)}
       {(partial.below.length > 0 || partial.aboveIn.length > 0 || partial.cutOff) && (
@@ -137,10 +139,26 @@ export function Inspector() {
         </MessageBarBody></MessageBar>
       )}
       {rel.sourceList.length > 0 && <><Text>Derived from:</Text>{rel.sourceList.slice(0, 20).map((x) => <Text key={x.graph + x.key}><Badge appearance="outline" color="informative">{x.graph}</Badge> <ElementLink ws={ws} graph={x.graph} id={x.key.slice(2)} edge={x.key.startsWith("e:")} /></Text>)}</>}
+      {rel.sourceList.length > 20 && <Text>Only the first 20 of {rel.sourceList.length} source links are visible.</Text>}
+      {[...rel.identity].map(([id, keys]) => keys.size > 6 && <Text key={id}>Only the first 6 of {keys.size} links to {id} are visible.</Text>)}
       {li && (
-        <KV rows={[["projection", li.projection ?? ""], ["emitted by", li.sink ?? ""], ...(li.rule ? [["rule", `${li.rule}${li.direction ? ` (${li.direction})` : ""}`] as [string, string]] : []), ["operators", li.operators.join(" → ")], ["sources", `${li.sources.length} of ${li.sourceCount}${li.complete ? "" : " (not complete)"}`], ...(li.groupKey ? [["group key", JSON.stringify(li.groupKey)] as [string, string]] : [])]} />
+        <KV rows={[["projection", li.projection ?? ""], ["emitted by", li.sink ?? ""], ...(li.rule ? [["rule", `${li.rule}${li.direction ? ` (${li.direction})` : ""}`] as [string, string]] : []), ["operators", li.operators.join(" → ")],
+          ...(li.inputs?.length ? [["inputs", li.inputs.join(", ")] as [string, string]] : []),
+          ...(li.projectionDigest ? [["projection digest", li.projectionDigest] as [string, string]] : []),
+          ...(li.rules?.length ? [["rules", li.rules.join(", ")] as [string, string]] : []),
+          ...(li.records ?? []).map((r, i): [string, string] => ["record " + (i + 1), [r.source, r.key, r.version].join(" · ")]),
+          ["sources", `${li.sources.length} of ${li.sourceCount}${li.complete ? "" : " (not complete)"}`], ...(li.groupKey ? [["group key", JSON.stringify(li.groupKey)] as [string, string]] : [])]} />
       )}
-      {!lineagePending && !rel.identity.size && !rel.sourceList.length && <Text>{ws.hasCorrespondences ? "This element has no counterpart in another graph." : "This source provides no correspondence data. Only entities with the same id are linked."}</Text>}
+      {!!li?.propertySources?.length && <details>
+        <summary>Property sources</summary>
+        <Table size="small" aria-label="Property sources"><TableBody>
+          {li.propertySources.map((p, i) => <TableRow key={i}>
+            <TableCell style={{ overflowWrap: "anywhere" }}>{p.property}</TableCell>
+            <TableCell>{p.extension ? "Extension" : "Creation"} · {p.rule ?? p.sink}</TableCell>
+          </TableRow>)}
+        </TableBody></Table>
+      </details>}
+      {!error && !lineagePending && !rel.identity.size && !rel.sourceList.length && <Text>{ws.missingHistory ? "The history for this cut is unavailable." : li || ws.hasCorrespondences ? "This element has no counterpart in another graph." : "This source provides no correspondence data. Only entities with the same id are linked."}</Text>}
       <Series ws={ws} sel={sel} />
     </div>
   );
@@ -162,21 +180,21 @@ function Series({ ws, sel }: { ws: Workspace; sel: Selection }) {
       {meters.map((m) => {
         const rd = readings.get(m.id);
         const series = hub.store.series(target, m.id, slot);
-        const i = Math.max(0, countAtOrBefore(series.times, hub.time) - 1);
+        const i = countAtOrBefore(series.times, hub.time) - 1;
         const wy = m.warn !== undefined ? H - Math.min(1, (m.warn - m.min) / (m.max - m.min)) * H : null;
         return (
           <div key={m.id}>
             <Text weight="semibold">{m.label}</Text> {rd ? <Badge color={rd.warn ? "danger" : "informative"}>{rd.warn ? "! " : ""}{formatValue(m, rd.value)}</Badge> : <Text size={200}>no value</Text>}
             <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${m.label} over ${series.values.length} ticks${rd ? `, now ${formatValue(m, rd.value)}` : ""}`}>
               {wy !== null && <line x1="0" x2={W} y1={wy} y2={wy} stroke={tokens.colorPaletteRedForeground1} strokeDasharray="3 3" />}
-              <polyline points={sparkPoints(series.values, W, H, m.min, m.max)} fill="none" stroke={tokens.colorBrandForeground1} strokeWidth="1.5" />
-              {series.ticks.length > 1 && <line x1={(i / (series.ticks.length - 1)) * W} x2={(i / (series.ticks.length - 1)) * W} y1="0" y2={H} stroke="currentColor" />}
+              <path strokeLinecap="round" d={sparkPath(series.values, W, H, m.min, m.max)} fill="none" stroke={tokens.colorBrandForeground1} strokeWidth="1.5" />
+              {series.times.length > 1 && i >= 0 && <line x1={(i / (series.times.length - 1)) * W} x2={(i / (series.times.length - 1)) * W} y1="0" y2={H} stroke="currentColor" />}
             </svg>
             <Text size={200} block>{m.warn !== undefined ? `dashed line: threshold ${formatValue(m, m.warn)}` : "no threshold"}</Text>
           </div>
         );
       })}
-      <Text size={200}>8-bit quantized: error under 0.4% of each metric range. Window {formatTime(hub.firstTime)} to {formatTime(hub.lastTime)}.</Text>
+      <Text size={200}>A gap in the line indicates a missing value. Window {formatTime(hub.firstTime)} to {formatTime(hub.lastTime)}.</Text>
     </>
   );
 }

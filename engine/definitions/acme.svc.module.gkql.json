@@ -2,15 +2,15 @@
   "module": "acme.svc",
   "version": "1.0.0",
   "imports": [
-    {"module": "sattle.infra", "alias": "infra", "version": "1.0.0", "digest": null},
-    {"module": "acme.ops", "alias": "ops", "version": "1.0.0", "digest": null}
+    {"module": "sattle.infra", "alias": "infra", "version": "1.0.0", "digest": "sha256:b563b1a98404e862c374c98eeeabacd78636ce9577cfaaeb3a6f53cdb9c2e93d"},
+    {"module": "acme.ops", "alias": "ops", "version": "1.0.0", "digest": "sha256:cb99ad2ef01db89b329f19f28adda74cd30ac72f0f2a3698650393376bd4f3f3"}
   ],
   "entities": [
     {"name": "ServiceNode", "properties": [{"name": "site", "type": "Text"}, {"name": "namespace", "type": "Text"}, {"name": "name", "type": "Text", "label": true}, {"name": "instances", "type": "Integer", "optional": true}, {"name": "flowsOut", "type": "Integer", "optional": true, "events": {"temporality": "delta", "combine": "sum", "period": "1m"}}]},
     {"name": "ServiceGroup", "properties": [{"name": "site", "type": "Text"}, {"name": "namespace", "type": "Text", "label": true}, {"name": "services", "type": "Integer", "optional": true}, {"name": "flowsOut", "type": "Integer", "optional": true, "events": {"temporality": "delta", "combine": "sum", "period": "1m"}}]}
   ],
   "relationships": [
-    {"name": "Contains", "from": "ServiceGroup", "to": "ServiceNode", "kind": "composition"},
+    {"name": "Contains", "from": "ServiceGroup", "to": "ServiceNode", "kind": "composition", "hierarchy": true},
     {"name": "DependsOn", "from": "ServiceNode", "to": "ServiceNode", "kind": "communication", "properties": [{"name": "status", "type": "Text", "optional": true}, {"name": "flows", "type": "Integer", "optional": true, "events": {"temporality": "delta", "combine": "sum", "period": "1m"}}, {"name": "drops", "type": "Integer", "optional": true, "events": {"temporality": "delta", "combine": "sum", "period": "1m"}}, {"name": "dropRatio", "type": "Decimal", "optional": true, "events": {"temporality": "gauge", "combine": "max", "period": "1m"}}, {"name": "flowRate", "type": "Decimal", "optional": true, "unit": "1/s", "events": {"temporality": "gauge", "combine": "sum", "period": "1m"}}]}
   ],
   "identities": [

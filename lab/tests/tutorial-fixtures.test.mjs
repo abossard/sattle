@@ -91,7 +91,11 @@ function capture(t, { match = true } = {}) {
     object('Pod', callee, 5, { spec: { nodeName } }, { ownerReferences: [owner('ReplicaSet', replicaSet, 3)] }),
     object('Service', service, 6, { spec: { selector: { 'internal-label-private': 'internal-value-private' } } }),
     object('EndpointSlice', 'slice-private', 7, { endpoints: [{ addresses: [privateIp], targetRef: { ...owner('Pod', callee, 5), namespace: ns } }] },
-      { labels: { 'kubernetes.io/service-name': service } }),
+      { labels: { 'kubernetes.io/service-name': service }, ownerReferences: [owner('Service', service, 6)] }),
+    object('StatefulSet', 'stateful-private', 8, { spec: { replicas: 2 } }, { resourceVersion: '27' }),
+    object('DaemonSet', 'daemon-private', 9),
+    object('CronJob', 'cron-private', 10),
+    object('Job', 'job-private', 11, {}, { ownerReferences: [owner('CronJob', 'cron-private', 10)] }),
   ]);
   const endpoint = (pod_name) => ({ namespace: ns, pod_name, cluster_name: clusterLabel });
   write('hubble/flows.ndjson', 'hubble', [
@@ -111,7 +115,7 @@ test('tutorial builder keeps the full valid inventory, scrubbed network referenc
   assert.match(run.stdout, /OK: no identifying value/);
   const read = (file) => {
     const contents = readFileSync(join(out, file), 'utf8');
-    assert.doesNotMatch(contents, /inventory-group-sensitive|example-cluster-sensitive|private-subscription|dropped-property|dropped-field|16160500|storage-private|endpoint-private|interface-private|vmss-private|unrelated-private|private-host\.corp\.example|172\.22\.7\.9|internal-app-private|cilium-cluster-private|node-private|deployment-private|service-private|caller-private|callee-private|slice-private|internal-label-private|internal-value-private/i);
+    assert.doesNotMatch(contents, /inventory-group-sensitive|example-cluster-sensitive|private-subscription|dropped-property|dropped-field|16160500|storage-private|endpoint-private|interface-private|vmss-private|unrelated-private|private-host\.corp\.example|172\.22\.7\.9|internal-app-private|cilium-cluster-private|node-private|deployment-private|service-private|caller-private|callee-private|slice-private|stateful-private|daemon-private|job-private|cron-private|internal-label-private|internal-value-private/i);
     return contents.trim().split('\n').map((line) => JSON.parse(line));
   };
   const inventory = read('arg/resources.ndjson');
@@ -153,7 +157,7 @@ test('tutorial builder keeps the full valid inventory, scrubbed network referenc
     assert.equal(Date.parse(row.capturedAt) - Date.parse(otherExpected[index].timeStamp), 60_000);
   }
   const kube = read('kubernetes/list.ndjson');
-  assert.equal(kube.length, 7);
+  assert.equal(kube.length, 11);
   const kubernetes = (kind) => kube.find((row) => row.meta.list.kind === `${kind}List`).payload;
   const [caller, callee] = kube.filter((row) => row.meta.list.kind === 'PodList').map((row) => row.payload);
   const deployment = kubernetes('Deployment');
@@ -163,7 +167,9 @@ test('tutorial builder keeps the full valid inventory, scrubbed network referenc
   assert.equal(caller.metadata.ownerReferences[0].name, replicaSet.metadata.name);
   assert.equal(replicaSet.metadata.ownerReferences[0].uid, deployment.metadata.uid);
   assert.equal(replicaSet.metadata.ownerReferences[0].name, deployment.metadata.name);
-  assert.equal(replicaSet.metadata.name.slice(0, replicaSet.metadata.name.lastIndexOf('-')), deployment.metadata.name);
+  assert.equal(kubernetes('StatefulSet').metadata.resourceVersion, '27');
+  assert.equal(kubernetes('Job').metadata.ownerReferences[0].uid, kubernetes('CronJob').metadata.uid);
+  assert.notEqual(kubernetes('DaemonSet').metadata.name, 'daemon-private');
   assert.equal(caller.spec.nodeName, node.metadata.name);
   const vmss = resourceOf('microsoft.compute/virtualmachinescalesets');
   assert.equal(node.spec.providerID.split('/virtualMachines/')[0], `azure://${vmss.payload.id}`);
@@ -171,6 +177,7 @@ test('tutorial builder keeps the full valid inventory, scrubbed network referenc
   const slice = kubernetes('EndpointSlice');
   assert.deepEqual(service.spec.selector, deployment.spec.template.metadata.labels);
   assert.equal(slice.metadata.labels['kubernetes.io/service-name'], service.metadata.name);
+  assert.equal(slice.metadata.ownerReferences[0].uid, service.metadata.uid);
   assert.equal(slice.endpoints[0].targetRef.uid, callee.metadata.uid);
   assert.equal(slice.endpoints[0].targetRef.name, callee.metadata.name);
   const calls = read('hubble/flows.ndjson');

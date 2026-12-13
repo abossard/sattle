@@ -15,10 +15,9 @@ public sealed class Epoch
     public Dictionary<string, GraphDelta> Graphs { get; } = [];
     /// <summary>The step was caused by the progress of a source and carries no rows and no advance (Def. 10.9).</summary>
     public bool Progress;
-    /// <summary>How far each source has reported (Def. 7.14), at this step.</summary>
-    public IReadOnlyDictionary<string, long> Covered = new Dictionary<string, long>();
-    /// <summary>The start of a window that was marked with a loss in this step (Def. 7.7, Def. 10.4), or null. A window with a loss mark is not covered.</summary>
-    public long? Loss;
+    public (string Source, long From, long Until)? Coverage;
+    public (string? Source, long Time)? Loss;
+    public HashSet<long>? MissingHistory;
 }
 
 /// <summary>A committed change of an input graph, as seen by a projection: the patch, the graph after it, and the windows that changed in the same step.</summary>
@@ -63,9 +62,8 @@ public sealed class OpContext(Interner it, RuntimeFaults faults, IdentityCatalog
     public string ProjectionId { get; } = projectionId;
     public GraphKey Graph { get; } = graph;
     public OutputBuilder Out { get; } = output;
-    public long LateDropped, SkippedEmits;
-    /// <summary>Whether a window that ended at `end` can no longer be revised at this frontier: its end plus the lateness its program declares (Ch. 6, Cor. 6.5, #169 D1).</summary>
-    public static bool PastRevision(long end, long frontier, long lateness) => (Int128)end + lateness <= frontier;
+    public long LateRows, SkippedEmits;
+    public static bool PastRevision(long end, long frontier, long retention) => (Int128)end + retention <= frontier;
     public static long Clamp(Int128 time) => time > long.MaxValue ? long.MaxValue : (long)time;
 }
 
@@ -886,7 +884,7 @@ sealed class WindowedGroupOp : AggregatingOp
 {
     sealed class W(KeyTable t, long end) { public KeyTable Table = t; public long End = end; public bool Closed; }
     readonly SortedDictionary<long, W> windows = [];
-    readonly long width, lateness; readonly int wsKey, outWs;
+    readonly long width, retention; readonly int wsKey, outWs;
     readonly int[] keyOutNoWs;
     long frontier = long.MinValue;
     readonly int nKeys;
@@ -895,10 +893,10 @@ sealed class WindowedGroupOp : AggregatingOp
     /// <summary>Read by folds only: a window is given from the first row accepted for it, not from its end, so a fold reads it before the advance that drops it (#172 D2).</summary>
     readonly bool open;
 
-    public WindowedGroupOp(TGroup t, long width, long lateness, Layout inLayout, OpContext cx, bool withCompanions = false, bool open = false)
+    public WindowedGroupOp(TGroup t, long width, long retention, Layout inLayout, OpContext cx, bool withCompanions = false, bool open = false)
         : base(t, t.Keys.Where(k => !(k.Name == "windowStart")).ToList(), t.Aggs, inLayout, cx, [.. t.Keys.Where(k => k.Name != "windowStart").Select(k => k.Name)], withCompanions)
     {
-        this.width = width; this.lateness = lateness; name = t.Name; this.open = open;
+        this.width = width; this.retention = retention; name = t.Name; this.open = open;
         nKeys = keyExprs.Length;
         wsKey = inLayout.Index("windowStart");
         outWs = OutLayout.Index("windowStart");
@@ -926,9 +924,14 @@ sealed class WindowedGroupOp : AggregatingOp
                 {
                     if (!windows.TryGetValue(ws, out cur))
                     {
-                        // beyond the allowed lateness the window's state is gone: a row for it is dropped, never a new window that would replace what was emitted
-                        if (OpContext.PastRevision(ws + width, frontier, lateness)) { cx.LateDropped++; cur = null; curWs = long.MinValue; continue; }
-                        cur = new W(NewTable(), ws + width); windows[ws] = cur; if (cur.End <= frontier) cur.Closed = true;
+                        var end = checked(ws + width);
+                        if (OpContext.PastRevision(end, frontier, retention))
+                        {
+                            (ep.MissingHistory ??= []).Add(ws);
+                            continue;
+                        }
+                        cur = new W(NewTable(), end) { Closed = end <= frontier };
+                        windows[ws] = cur;
                     }
                     curWs = ws;
                 }
@@ -959,17 +962,15 @@ sealed class WindowedGroupOp : AggregatingOp
             foreach (var (ws, win) in windows)
             {
                 if (win.End > frontier) break;
-                if (win.Closed) continue;
+                var wasVisible = win.Closed || open;
+                var visible = !OpContext.PastRevision(win.End, frontier, retention);
+                if (wasVisible != visible)
+                    foreach (var slot in win.Table.Slots())
+                        if (win.Table.Cnt(slot) > 0) WriteRow(bb, win.Table, slot, visible ? 1 : -1, ws, win.End, outWs, -1);
                 win.Closed = true;
-                if (open) continue;
-                var t = win.Table;
-                foreach (var slot in t.Slots())
-                    if (t.Cnt(slot) > 0) WriteRow(bb, t, slot, 1, ws, ws + width, outWs, -1);
             }
-            foreach (var ws in windows.Where(w => OpContext.PastRevision(w.Value.End, frontier, lateness)).Select(w => w.Key).ToList())
-            {
-                windows.Remove(ws);
-            }
+            while (windows.Count > 0 && windows.First() is var first && OpContext.PastRevision(first.Value.End, frontier, retention))
+                windows.Remove(first.Key);
         }
         return bb.Build();
     }
@@ -1090,15 +1091,8 @@ sealed class RollupOp : AggregatingOp
 /// closed: a key's first window that is not silent and has a policy, and every window whose shown state differs from the one before. The policy of a window
 /// is the present policy row (told apart as a whole row) of greatest `since` below its close, `since` being its stamp (Def. 6.6): the clock it entered at, 0 before
 /// the clock first moves, kept while the row is present at every clock end. A step that moves the clock has its changes at the new clock.
-/// The fold has a look-back (Def. 6.7): window `ws` leaves it at `ws + lookback`, the window of a Series when the Series drops it and never before it closes,
-/// that of a Window at its close (#172 D1). At the advance that drops windows, a key is stepped through them with what the fold read before this step, their
-/// transitions stay in the output and are no longer held, the state after them is the key's seed, and no row of them is read again. A windowed Group read by
-/// folds only gives a window from its first row on (#172 D2). At a step that moves the clock, a key with no policy row and no window row in the look-back has
-/// the seed none (#180), and once it holds no row it is forgotten.
-/// Within the look-back the fold is a function of its present rows (D6): a row added or withdrawn at a closed window, or a policy row withdrawn, changes the key's
-/// transitions from that window on (Prop. 6.7 (2)), and the operator retracts and writes only the rows that differ. Per key it keeps its seed, its policy rows, the
-/// observations of its windows in the look-back, its states where they change and the transitions it wrote there. A key whose state a silent window leaves as it
-/// is has reached its `rest` and is stepped again at its next observed window or the next window a policy row enters.</summary>
+/// The fold retains the observations, policies, state changes and transitions for each key. A change to a closed window
+/// causes a new calculation from that window. When an input expires, calculate the result again from the retained inputs.</summary>
 sealed class FoldOp : PhysOp
 {
     /// <summary>One value of a column: its number or code, or absent.</summary>
@@ -1171,14 +1165,14 @@ sealed class FoldOp : PhysOp
     /// it has two or more; an aggregate with no value in place has no others.</summary>
     record struct Seen(Cell Value, long N);
 
-    /// <summary>A key's mode in the fold. Between steps a key is Inactive (seed none and no n_k: it waits for a window that starts it), Moving (its last window
+    /// <summary>A key's mode in the fold. Between steps a key is Inactive (it waits for a window that starts it), Moving (its last window
     /// changed its state: it is due at the close of the next window), Resting (a silent window left its state as it is: it is due at its next event) or Stopped
     /// (resting since `next` kept changing its state over `MaxQuiet` silent windows). Within a step a key that a change reached at a closed window, or whose close
     /// came, is Dirty: it is stepped from `From`, or from the window after `At` when that is earlier. `At` is the newest window stepped. Where a key is
     /// scheduled is a function of its mode (`DueWindow`).</summary>
     enum Phase { Inactive, Moving, Resting, Stopped, Dirty }
     /// <summary>What happens to a key: a change reaches closed window `ws`; its close comes; a job ends at window `ws` moving, at rest or stopped; no window
-    /// starts it up to `ws`; the look-back drops windows up to `ws`; it has the seed none.</summary>
+    /// starts it up to `ws`; the look-back drops windows up to `ws`; it has no initial window.</summary>
     enum Event { Changed, Due, Moved, Rested, Stopped, Unstarted, Dropped, Emptied }
     readonly record struct Mode(Phase Phase, long At, long From)
     {
@@ -1206,12 +1200,9 @@ sealed class FoldOp : PhysOp
         /// <summary>The windows in the look-back with a row or a value (`Seen`), and how many of them have a positive weight.</summary>
         public readonly ByWindow<Seen> Obs = new(1 + aggs);
         public int Present;
+        public string? Issue;
         /// <summary>Per window and observe aggregate with two or more values, the ones not in place.</summary>
         public Dictionary<(long Ws, int Agg), Dictionary<Cell, long>>? Spill;
-        /// <summary>The state after the dropped windows (Def. 6.7), null for none.</summary>
-        public Cell[]? Seed;
-        /// <summary>With the seed none, the window that started the key (n_k), null while none did; the states σ_n there and at every window where the state
-        /// changes, up to `Mode.At`.</summary>
         public long? Start; public readonly ByWindow<Cell[]> Trace = new(1);
         /// <summary>The transitions written, by window.</summary>
         public readonly ByWindow<Cell[]> Out = new(1);
@@ -1358,7 +1349,6 @@ sealed class FoldOp : PhysOp
     long DueWindow(KeyState st) => st.Mode.Phase switch
     {
         Phase.Dirty => long.MaxValue,
-        Phase.Inactive when !st.Policies.Any(p => p.Count > 0) => long.MaxValue,
         Phase.Moving => After(st.Mode.At),
         _ => NextEvent(st, st.Mode.At),
     };
@@ -1412,7 +1402,6 @@ sealed class FoldOp : PhysOp
                 var p = st.Policies.Find(x => x.Whole.AsSpan().SequenceEqual(whole));
                 if (p is null)
                 {
-                    if (w <= 0) continue;
                     st.Policies.Add(p = new Policy(whole, [.. polZeta.Select(i => whole[i])], frontier == long.MinValue ? 0 : frontier));        // stamped with the clock after this step's advance, 0 before the clock first moves
                 }
                 changed.TryAdd(p, (st, p.Count > 0));
@@ -1516,15 +1505,42 @@ sealed class FoldOp : PhysOp
         static bool Less(Cell a, Cell b) => a.D != b.D ? a.D < b.D : a.L < b.L;
     }
 
-    /// <summary>The job of a key that changed or is due: from the first window a change reached, else from the window after the newest stepped one, up to
-    /// `last`; from its seed, or with the seed none from n_k afresh when the change reached n_k or the key is not active. Null when there is nothing to step.</summary>
-    Job? JobOf(KeyState st, long last)
+    bool Blocked(KeyState st, OpContext cx, long last)
     {
+        for (var i = st.Obs.From(After(last)) - 1; i >= 0 && st.Present > 0; i--)
+        {
+            if (st.Obs.At(i)[0].N <= 0) continue;
+            var ws = st.Obs.Key(i);
+            if (InForce(st, ws) is not null) break;
+            var since = st.Policies.Where(p => p.Count > 0 && p.Since < Close(ws)).Select(p => (long?)p.Since).Max();
+            string? Text(Cell v, Ty type) => !v.P ? null : type.Tag == Tag.Decimal ? Norm.Decimal(v.D) : Norm.Text(Codec.ToValue(v.L, type, cx.It));
+            var key = Name + System.Text.Json.JsonSerializer.Serialize(t.Keys.Select((k, j) => Text(st.Key[j], k.Value.Type.Ty)));
+            var alternatives = st.Policies.Where(p => p.Count > 0 && p.Since == since)
+                .Select(p => System.Text.Json.JsonSerializer.Serialize(t.Policy.Select((c, j) => (c.Name, Value: Text(p.Zeta[j], c.T.Ty))).ToDictionary()))
+                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+            st.Issue = "policy " + key;
+            cx.Out.PolicyIssue(st.Issue, new(since is null ? "missingPolicy" : "policy", key, null, ws, alternatives));
+            return true;
+        }
+        if (st.Issue is { } issue) { cx.Out.PolicyIssue(issue, null); st.Issue = null; }
+        return false;
+    }
+
+    /// <summary>Evaluate a key from the first affected window through the last closed window. A key without an applicable policy has no result.</summary>
+    Job? JobOf(KeyState st, long last, OpContext cx)
+    {
+        if (Blocked(st, cx, last))
+        {
+            st.Start = null;
+            st.Trace.Cut(0);
+            st.Mode = Mode.Next(st.Mode, Event.Unstarted, last);
+            return null;
+        }
         var from = Math.Max(Math.Min(st.Mode.From, After(st.Mode.At)), first);
-        if (st.Seed is not null || st.Start is { } nk && from > nk)
+        if (st.Start is { } nk && from > nk)
         {
             st.Trace.Cut(st.Trace.From(from));
-            var before = st.Trace.Count > 0 ? st.Trace[st.Trace.Count - 1] : st.Seed;
+            var before = st.Trace[st.Trace.Count - 1];
             return new Job(st, from, from, last, before);
         }
         st.Start = null; st.Trace.Cut(0);
@@ -1543,7 +1559,7 @@ sealed class FoldOp : PhysOp
     {
         var jobs = new List<Job>();
         foreach (var st in pending)
-            if (JobOf(st, last) is { } job) jobs.Add(job);
+            if (JobOf(st, last, cx) is { } job) jobs.Add(job);
             else { Retract(st, long.MinValue, [], bb); Schedule(st); Hold(st); }
         var round = new List<Job>();
         while (jobs.Count > 0)
@@ -1601,19 +1617,12 @@ sealed class FoldOp : PhysOp
         }
     }
 
-    /// <summary>Def. 6.7 at an advance that moves the first window of the look-back to `to`: the keys are stepped through the windows below it with what the
-    /// fold read before this step, the transitions of those windows stay in the output and are no longer held, the state after them is the key's seed, and their
-    /// observations are forgotten.</summary>
     void Drop(BatchBuilder bb, OpContext cx, long to)
     {
-        var last = OpContext.Clamp((Int128)to - hop);
-        while (due.Count > 0 && due.Min.Close <= Close(last)) Due();
-        if (pending.Count > 0) Step(bb, cx, last);
-        pending.Clear();
+        first = to;
         while (held.Count > 0 && held.Min.Ws < to)
         {
             var st = byId[held.Min.Id]!;
-            if (st.Trace.From(to) is var n and > 0) { st.Seed = st.Trace[n - 1]; st.Trace.Drop(n); st.Start = null; }
             var o = st.Obs.From(to);
             for (var i = 0; i < o; i++)
             {
@@ -1621,28 +1630,29 @@ sealed class FoldOp : PhysOp
                 if (st.Spill is { } sp) { for (var a = 0; a < observed.Length; a++) sp.Remove((st.Obs.Key(i), a)); if (sp.Count == 0) st.Spill = null; }
             }
             st.Obs.Drop(o);
-            st.Out.Drop(st.Out.From(to));
-            st.Mode = Mode.Next(st.Mode, Event.Dropped, last);
+            st.Start = null;
+            st.Trace.Cut(0);
+            Retract(st, long.MinValue, [], bb);
+            if (st.Issue is not null) Blocked(st, cx, LastClosed() ?? long.MinValue);
+            st.Mode = Mode.Next(st.Mode, Event.Dropped, OpContext.Clamp((Int128)to - hop));
             suspects.Add(st);
             Hold(st);
+            Touch(st, to);
         }
-        first = to;
     }
 
-    /// <summary>Def. 6.7: at a step that moves the clock, a key with no policy row and no window row in the look-back has the seed none; while the clock
-    /// stands a key keeps its seed, so how the rows between two moves of the clock are cut does not change it (#180). A key that holds no row is forgotten.</summary>
     void Forget(BatchBuilder bb, bool advanced)
     {
         suspects.RemoveWhere(st =>
         {
-            if (advanced && st.Present == 0 && !st.Policies.Any(p => p.Count > 0) && (st.Seed is not null || st.Start is not null))
+            if (advanced && st.Present == 0 && !st.Policies.Any(p => p.Count > 0) && st.Start is not null)
             {
-                st.Seed = null; st.Start = null; st.Trace.Cut(0);
+                st.Start = null; st.Trace.Cut(0);
                 st.Mode = Mode.Next(st.Mode, Event.Emptied, 0);
                 Retract(st, long.MinValue, [], bb);
                 Schedule(st); Hold(st);
             }
-            if (st.Policies.Count > 0 || st.Obs.Count > 0 || st.Seed is not null || st.Start is not null || st.Out.Count > 0) return advanced;
+            if (st.Policies.Count > 0 || st.Obs.Count > 0 || st.Start is not null || st.Out.Count > 0) return advanced;
             if (st.Due != long.MaxValue) due.Remove((st.Due, st.Id));
             if (st.HeldAt != long.MaxValue) held.Remove((st.HeldAt, st.Id));
             states.Remove(st.Key); byId[st.Id] = null; free.Push(st.Id);
@@ -2525,7 +2535,7 @@ sealed class RetainOp : PhysOp
                 var src = b.RowAt(k); var w = b.Weight(src);
                 if (!b.Cols[ts].Present(src)) { cx.Faults.MissingRequired++; continue; }      // the checker requires the column; a row without it is neither kept nor expired later
                 var time = b.Cols[ts].L[src];
-                if (lambda != long.MinValue && time + age <= lambda) { if (w > 0) Expired++; continue; }  // expired on arrival; the retraction of a row that was withdrawn is absorbed
+                if (lambda != long.MinValue && (Int128)time + age <= lambda) { if (w > 0) Expired++; continue; }  // expired on arrival; the retraction of a row that was withdrawn is absorbed
                 if (!byTime.TryGetValue(time, out var list)) byTime[time] = list = [];
                 var i = list.FindIndex(h => Same(h, b, src, isDec));
                 Held held;
@@ -2550,7 +2560,7 @@ sealed class RetainOp : PhysOp
         if (ep.HasAdvance && ep.Lambda > lambda)
         {
             lambda = ep.Lambda;
-            foreach (var time in byTime.Keys.TakeWhile(t => t + age <= lambda).ToList())
+            foreach (var time in byTime.Keys.TakeWhile(t => (Int128)t + age <= lambda).ToList())
             {
                 foreach (var h in byTime[time]) { Emit(h, -h.Weight); Expired++; }
                 byTime.Remove(time);

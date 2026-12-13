@@ -13,10 +13,11 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
 const out = resolve(here, "../public/demo/estate");
+const definitions = join(root, "engine/definitions");
 const fixture = join(root, "engine/tests/Sattle.Tests/fixtures/estate");
 
 /** Graphs of the estate space that must have edges: the master and every projection whose ontology has relationship types that the data uses. */
-export const EXPECT_EDGES = ["master", "authored", "serviceTree", "capabilities", "deploymentHealth", "workloadStructure", "workload", "treeStructure", "treeRollup", "healthTree"];
+export const EXPECT_EDGES = ["master", "authored", "serviceTree", "capabilities", "readiness"];
 
 /** The graphs of a manifest with the number of entities and relationships of their final snapshot (`finalOf(id)` reads it). */
 export function sizesOf(manifest, finalOf) {
@@ -40,7 +41,7 @@ export function newestSource(dir = join(root, "engine")) {
   let newest = 0;
   for (const f of readdirSync(dir, { recursive: true })) {
     const rel = String(f);
-    if (/(^|\/)(bin|obj|tests|node_modules)(\/|$)/.test(rel) || !/\.(cs|csproj|props|sattle)$/.test(rel)) continue;
+    if (/(^|\/)(bin|obj|tests|node_modules)(\/|$)/.test(rel) || !/\.(cs|csproj|props|gkql\.json)$/.test(rel)) continue;
     newest = Math.max(newest, statSync(join(dir, rel)).mtimeMs);
   }
   return newest;
@@ -53,7 +54,6 @@ export function binariesProblem(dll, builtAt, sourcesAt) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const tmp = mkdtempSync(join(tmpdir(), "sattle-demo-"));
   let cli;
   if (process.argv.includes("--build")) cli = ["dotnet", ["run", "--project", join(root, "engine/src/Sattle.Cli"), "-c", "Release", "--"]];
   else {
@@ -62,12 +62,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (problem) { console.error(`demo: ${problem}`); process.exit(1); }
     cli = ["dotnet", [dll]];
   }
-  const r = spawnSync(cli[0], [...cli[1], "replay", fixture, "--cluster", "synth", "--out", tmp], { cwd: root, stdio: ["ignore", "inherit", "inherit"] });
+  const checked = spawnSync(cli[0], [...cli[1], "check", "--defs", definitions, "--plan"], { cwd: root, stdio: ["ignore", "inherit", "inherit"] });
+  if (checked.status !== 0) process.exit(1);
+  const tmp = mkdtempSync(join(tmpdir(), "sattle-demo-"));
+  const r = spawnSync(cli[0], [...cli[1], "replay", fixture, "--defs", definitions, "--space", "operations", "--cluster", "synth", "--out", tmp], { cwd: root, stdio: ["ignore", "inherit", "inherit"] });
   if (r.status !== 0) { console.error(`demo: the engine exited with ${r.status}`); process.exit(1); }
   const found = sizes(tmp);
   const bad = problems(found);
+  const graphs = JSON.parse(readFileSync(join(definitions, "acme.space.module.gkql.json"))).space.graphs;
+  if (graphs.length !== found.length || graphs.some(g => !found.some(f => f.id === g.name && f.entities > 0)))
+    bad.push("The output must include each operations graph with at least one node.");
   for (const g of found) console.log(`  ${g.id}: ${g.entities} nodes, ${g.relationships} edges`);
-  if (bad.length) { console.error(`demo: not written, ${bad.length} graph(s) without edges:\n  ${bad.join("\n  ")}`); rmSync(tmp, { recursive: true }); process.exit(1); }
+  if (bad.length) { console.error(`Cannot write the example. Found ${bad.length} problems.\n  ${bad.join("\n  ")}`); rmSync(tmp, { recursive: true }); process.exit(1); }
   if (existsSync(out)) rmSync(out, { recursive: true });
   mkdirSync(out, { recursive: true });
   for (const f of readdirSync(tmp)) cpSync(join(tmp, f), join(out, f), { recursive: true });

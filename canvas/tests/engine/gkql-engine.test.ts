@@ -60,7 +60,8 @@ it("checks, previews, commits and reloads an edited GKQL projection after restar
 
     const session = await EditorSession.open(service);
     expect(session.fileOf("tutorial.inventory")).toEqual({ projection: "tutorial.inventory", file, language: "gkql" });
-    const program = readGkql(session.texts[file]);
+    const originalText = session.texts[file];
+    const program = readGkql(originalText);
     const initial = await session.preview({ graphs: [graph], include: ["counts", "snapshots"] });
     expect(Number(initial.graphs[0]?.counts.entities)).toBeGreaterThan(0);
 
@@ -71,6 +72,7 @@ it("checks, previews, commits and reloads an edited GKQL projection after restar
     const invalid = await session.storeText(file, rewrite({ fn: "unknown", args: [] }));
     expect(invalid.ok && !invalid.applied.ok).toBe(true);
     expect(session.diagnostics.some((diagnostic) => diagnostic.file === file)).toBe(true);
+    await expect(session.preview({ graphs: [graph] })).rejects.toThrow();
     await expect(service.commit(session.draft.draft, session.draft.baseRevision)).rejects.toThrow();
 
     const text = rewrite({ fn: "==", args: [{ ref: "r.resourceType" }, { lit: "microsoft.invalid" }] });
@@ -89,6 +91,17 @@ it("checks, previews, commits and reloads an edited GKQL projection after restar
     expect(reopened.texts[file]).toBe(text);
     const after = await reopened.preview({ graphs: [graph], include: ["counts"] });
     expect(after.graphs[0]?.counts.entities).toBe("0");
+    const versions = await service.releases("tutorial");
+    expect(versions).toHaveLength(2);
+    const [start, end] = versions;
+    expect(start.digest).not.toBe(end.digest);
+    const differences = await service.releaseDiff(start.digest, end.digest);
+    expect(differences.edits.length).toBeGreaterThan(0);
+    await reopened.restore(start.digest);
+    expect(reopened.texts[file]).toBe(originalText);
+    const restored = await reopened.preview({ graphs: [graph], include: ["counts", "diff"] });
+    expect(restored.graphs[0].counts).toEqual(initial.graphs[0].counts);
+    expect(restored.graphs[0].diff?.edits.some(edit => edit.kind === "entity" && edit.after)).toBe(true);
     await reopened.discard();
   } finally {
     await host?.stop();

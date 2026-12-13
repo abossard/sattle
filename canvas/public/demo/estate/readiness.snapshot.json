@@ -1,0 +1,1 @@
+{"descriptor":{"version":{"tenant":{"value":"lab"},"graph":{"value":"readiness"},"revision":{"value":"0"}},"projection":{"value":"readiness"},"ontology":{"id":"acme.readiness","version":"1.0.0","digest":{"value":"sha256:2a46b3a2566206f49c13aebf637da4ab15855e20284620c99089df1f697e957d"}},"virtualRegions":[]},"extent":{"entities":[],"relationships":[]}}

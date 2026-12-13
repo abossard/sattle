@@ -61,7 +61,7 @@ class ReplayTests(unittest.TestCase):
                 lines = [json.loads(x) for x in (HERE / "recordings" / (stream["name"] + ".ndjson")).read_text().splitlines()]
                 expected = set().union(*(source_readings(stream, line) for line in lines))
                 out = replay(Path(d) / "out.ndjson", recorded)
-                records = [e for e in out if e["payload"]]
+                records = [e for e in out if "values" in e["payload"]]
                 self.assertTrue(records)
                 self.assertEqual(len(records), len(expected))
                 self.assertEqual(len({e["key"] for e in records}), len(records))
@@ -76,7 +76,7 @@ class ReplayTests(unittest.TestCase):
     def test_streams_of_one_row_type_never_share_a_key(self):
         with TemporaryDirectory() as d:
             out = replay(Path(d) / "out.ndjson", list(collect.replay_ticks(STREAMS, HERE / "recordings")))
-            records = [(e["source"], e["payload"]["key"]) for e in out if e["payload"]]
+            records = [(e["source"], e["payload"]["key"]) for e in out if "values" in e["payload"]]
             shared = {s["rows"] for s in STREAMS if sum(t["rows"] == s["rows"] for t in STREAMS) > 1}
             self.assertTrue(shared, "the recordings have two streams of one row type")
             self.assertEqual(len(set(records)), len(records))
@@ -207,6 +207,9 @@ class LogQueryTests(unittest.TestCase):
             self.assertEqual([call.kwargs["body"]["query"] for call in request.call_args_list],
                              [sources.log_analytics_query(self.STREAM, (start, end)) for end in times])
             rows = [json.loads(line) for line in collect.written(live)]
+            self.assertEqual([r["payload"]["reason"] for r in rows[:2]], ["pollFailed", "pollFailed"])
+            self.assertTrue(all(r["meta"]["retryFrom"] == sources.iso(start) for r in rows[:2]))
+            rows = rows[2:]
             self.assertEqual(len(rows), len(self.full["tables"][0]["rows"]))
             self.assertEqual({row["capturedAt"] for row in rows}, {sources.iso(times[-1])})
             with redirect_stderr(StringIO()) as replay_err:
@@ -225,7 +228,8 @@ class LogQueryTests(unittest.TestCase):
             with redirect_stderr(StringIO()):
                 replay(out, [partial, other])
             self.assertEqual(collect.resume([self.STREAM], collect.written(out)), saved)
-            self.assertEqual(replay(out, [recovery]), replay(Path(d) / "expected", [first, other, recovery]))
+            result = replay(out, [recovery])
+            self.assertEqual([r for r in result if "lost" not in r["payload"]], replay(Path(d) / "expected", [first, other, recovery]))
 
 
 class MissingStaysMissingTests(unittest.TestCase):
@@ -317,9 +321,14 @@ class MissingStaysMissingTests(unittest.TestCase):
                 out = Path(d) / "out"
                 retry = (stream, sources.iso(at(2)), lambda w: good)
                 with redirect_stderr(StringIO()) as err:
-                    collect.run([stream], out, [(stream, sources.iso(at(1)), lambda w: failed), retry])
+                    collect.run([stream], out, [(stream, sources.iso(at(1)), lambda w: failed)])
+                    read = unittest.mock.Mock(return_value=good)
+                    collect.run([stream], out, [(stream, retry[1], read)])
+                    self.assertEqual(read.call_args.args[0][0], at(1) - collect.setting(stream, "backfill"))
                 self.assertRegex(err.getvalue(), "^" + collect.label(stream) + ": (QueryError|PartialError)\n$")
-                [row] = map(json.loads, collect.written(out))
+                gap, row = map(json.loads, collect.written(out))
+                self.assertEqual(gap["payload"]["reason"], "pollFailed")
+                self.assertNotIn("private", str(gap))
                 self.assertEqual(row["capturedAt"], retry[1])
                 self.assertIn("values", row["payload"])
 
@@ -402,8 +411,23 @@ class RevisionTests(unittest.TestCase):
         cursor = collect.Cursor(at(10), {})
         with redirect_stderr(StringIO()) as errors:
             rows, _ = collect.poll(stream, cursor, sources.iso(at(12)), prometheus((5, '3'), (6, '4')))
-        self.assertEqual([r["payload"]["values"]["value"] for r in rows], [4])
+        self.assertEqual(rows[0]["payload"]["reason"], "outsideOverlap")
+        self.assertEqual([r["payload"]["values"]["value"] for r in rows[1:]], [4])
         self.assertEqual(errors.getvalue(), "prometheus:p: outside overlap: 1\n")
+
+    def test_an_old_revision_leaves_a_gap_instead_of_full_coverage(self):
+        stream = self.STREAMS[0]
+        for last, expected in ((10, "outsideOverlap"), (9, None)):
+            with self.subTest(last=last):
+                cursor = collect.Cursor(at(last), {})
+                rows, after = collect.poll(stream, cursor, sources.iso(at(12)), prometheus((5, "3")))
+                self.assertEqual(rows[0]["payload"].get("reason"), expected)
+                if expected:
+                    self.assertEqual(rows[0]["payload"]["lost"], 0)
+                    self.assertFalse(rows[0]["meta"]["countKnown"])
+                    self.assertEqual(after, cursor)
+                else:
+                    self.assertEqual(rows[0]["payload"]["values"]["value"], 3)
 
     def test_one_poll_writes_the_latest_reading_of_a_key(self):
         def reading(minute, value):
@@ -434,7 +458,7 @@ class RevisionTests(unittest.TestCase):
                         collect.run([stream], out, iter(ticks[:restart]))
                         collect.run([stream], out, iter(ticks[restart:]))
                         records = [json.loads(x) for x in out.read_text().splitlines()]
-                        records = [e for e in records if e["payload"]]
+                        records = [e for e in records if "values" in e["payload"]]
                         self.assertEqual([(sources.instant(e["payload"]["values"]["at"]).minute, e["payload"]["values"][field])
                                           for e in records], expected)
                         latest = {}

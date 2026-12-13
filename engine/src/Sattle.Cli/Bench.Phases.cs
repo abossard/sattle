@@ -89,7 +89,8 @@ static partial class Bench
                 AdvanceKinds[k] = (s.Ms + v.Ms - b.Ms, s.Bytes + v.Bytes - b.Bytes, s.Calls + v.Calls - b.Calls);
             }
         }
-        public void RecordLoss(long timeNs, long count, string reason = "sourceLoss") => e.RecordLoss(timeNs, count, reason);
+        public void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null) => e.RecordLoss(timeNs, count, reason, source);
+        public void Coverage(string source, long fromNs, long untilNs) => e.Coverage(source, fromNs, untilNs);
         static double GraphMillis(Engine e, string graphId) => e.OperatorMillis.Where(x => x.Key.StartsWith(graphId + "/", StringComparison.Ordinal)).Sum(x => x.Value);
     }
     /// <summary>One close includes the progress records that precede its advance and the resulting commits.</summary>

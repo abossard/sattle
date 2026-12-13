@@ -174,6 +174,34 @@ public class AlgebraTests
     }
 
     [Fact]
+    public void A_combined_patch_rejects_an_illegal_intermediate_relationship()
+    {
+        var g = new Graph();
+        var a = new Rel("old", "s", "t", "Edge", Props.Empty);
+        var b = new Rel("new", "s", "t", "Edge", Props.Empty);
+        Assert.Null(g.Apply([Edit.Create(a)]));
+        var add = new Patch("g", 0, 1, [Edit.Create(b)]);
+        var remove = new Patch("g", 1, 2, [Edit.Remove(a)]);
+        Assert.Null(add.ApplyTo(g));
+        Assert.Null(add.Then(remove)?.ApplyTo(g));
+        Assert.NotNull(new Patch("g", 0, 1, [Edit.Remove(a)]).ThenOrThrow(new Patch("g", 1, 2, [Edit.Create(b)])).ApplyTo(g));
+    }
+
+    [Theory]
+    [InlineData(long.MaxValue, 1)]
+    [InlineData(long.MinValue, -1)]
+    public void A_delta_requires_a_matching_key_and_representable_weight(long first, long next)
+    {
+        var a = new Rel("r", "s", "t", "Edge", Props.Empty);
+        var delta = new Delta();
+        var fact = new Fact(a.Key, a);
+        delta.Add(fact, first);
+        Assert.Throws<OverflowException>(() => delta.Add(fact, next));
+        Assert.Equal(first, delta.Weights[fact]);
+        Assert.Throws<ArgumentException>(() => delta.Add(new Fact(ElementKey.Rel("wrong"), a), 1));
+    }
+
+    [Fact]
     public void Ch3_retype_keeps_the_relationship_id()
     {
         var g = new Graph();

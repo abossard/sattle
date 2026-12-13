@@ -51,7 +51,8 @@ static partial class Bench
             e.Advance(lambdaNs, seq);
             var d = Stopwatch.GetTimestamp() - t; AdvTicks += d; Closes.Add(Ms(d));
         }
-        public void RecordLoss(long timeNs, long count, string reason = "sourceLoss") => e.RecordLoss(timeNs, count, reason);
+        public void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null) => e.RecordLoss(timeNs, count, reason, source);
+        public void Coverage(string source, long fromNs, long untilNs) => e.Coverage(source, fromNs, untilNs);
         public bool WantsProgress => e.WantsProgress;
         public void Progress(string source, long untilNs, long seq) => e.Progress(source, untilNs, seq);
     }
@@ -299,7 +300,7 @@ static partial class Bench
                 replay.FlushPending(); replay.RequireRead();
                 if (pass == 0) { first = pf; last = pl; span = last - first; }
                 var logical = (pl + offset - first) / 1e9;
-                Console.WriteLine($"pass {pass + 1}: logical span {logical / 3600:F2} h, {host.InputRows:N0} rows, journal {store.JournalCount:N0} entries, late rows dropped {host.Engine.Graphs.Sum(g => g.Cx.LateDropped):N0} (rows later than their input's lateness inside their own pass are dropped in every pass alike), master {host.Engine.Master.State.EntityCount:N0} entities and {host.Engine.Master.State.RelCount:N0} relationships, of them evidence kept by `retain` ({string.Join(", ", host.Engine.Master.State.Entities.Where(x => Sattle.Core.Ids.Name(x.Type) is "ActivityEvent" or "WarningEvent" or "AuditEvent").GroupBy(x => Sattle.Core.Ids.Name(x.Type)).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count():N0}"))}; they age out as the passes move the frontier), wall {wall.Elapsed.TotalSeconds:F0} s");
+                Console.WriteLine($"pass {pass + 1}: logical span {logical / 3600:F2} h, {host.InputRows:N0} rows, journal {store.JournalCount:N0} entries, late rows {host.Engine.Graphs.Sum(g => g.Cx.LateRows):N0}, master {host.Engine.Master.State.EntityCount:N0} entities and {host.Engine.Master.State.RelCount:N0} relationships, of them evidence kept by `retain` ({string.Join(", ", host.Engine.Master.State.Entities.Where(x => Sattle.Core.Ids.Name(x.Type) is "ActivityEvent" or "WarningEvent" or "AuditEvent").GroupBy(x => Sattle.Core.Ids.Name(x.Type)).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count():N0}"))}; they age out as the passes move the frontier), wall {wall.Elapsed.TotalSeconds:F0} s");
                 if (logical >= hours * 3600) break;
             }
             host.Finish();

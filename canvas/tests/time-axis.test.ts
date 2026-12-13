@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { countAtOrBefore, resolvePatchTimes, formatTime, frameIndexAt, mergeTimes, ordinalTimes, revisionCursorAt } from "../src/core/time-axis";
 import { History } from "../src/app/history";
 import { WindowHub } from "../src/app/window-hub";
@@ -109,5 +109,59 @@ describe("while the shared timeline shows an earlier time, live patches and valu
     const hub = ws.hubFor("a");
     hub.ingest({ graph: "a", tick: 15, t: 15, target: "node", property: "cpu", values: Float32Array.of(0.9) });
     expect(hub.time, "a hub made while scrubbed back followed the newest window").toBe(10);
+  });
+  it("loads the support at the selected cut and ignores an earlier reply for the same element", async () => {
+    const { ws, a } = space();
+    const evidence = [1, 2, 3, 4].map(n => ({
+      cut: String(n), rows: String(n), lateRows: "0", partialWindows: [],
+      logicalTime: new Date([0, 10, 20, 20, 30][n] * 1000).toISOString(), revisions: { a: n < 3 ? "2" : "3", b: "1" },
+    }));
+    let release!: () => void;
+    const delayed = new Promise<void>(resolve => { release = resolve; });
+    const selected = { graph: "a", kind: "entity", id: "x" } as const;
+    Object.assign(ws.source, { evidence, lineage: async (graph: string, element: string, cut: string) => {
+      if (cut === "4") await delayed;
+      return { graph, element, sources: [], rule: "rule" + cut, complete: true };
+    } });
+    ws.select(selected);
+    ws.seek(20, {}, "2");
+    expect(a.cursor).toBe(1);
+    await vi.waitFor(() => expect(ws.lineageOf(selected)?.rule).toBe("rule2"));
+    release();
+    await delayed;
+    expect(ws.lineageOf(selected)?.rule).toBe("rule2");
+    ws.seek(20, {}, "3");
+    expect(a.cursor).toBe(2);
+    await vi.waitFor(() => expect(ws.lineageOf(selected)?.rule).toBe("rule3"));
+    ws.seek(30, {});
+    expect(a.cursor).toBe(2);
+    await vi.waitFor(() => expect(ws.lineageOf(selected)?.rule).toBe("rule4"));
+  });
+
+  it("updates links after a live patch and permits a second request after a failure", async () => {
+    const { ws, a, b } = space();
+    ws.info.graphs[0].role = "projection";
+    b.append(patch("1", "2", [addN(ent("m1")), addN(ent("m2"))]), 10);
+    let failed = false;
+    const lineage = async (graph: string, element: string) => {
+      if (graph === "b") return null;
+      if (element === "y" && !failed) { failed = true; throw new Error("HTTP 500"); }
+      const ids = a.cursor === 2 ? ["m1"] : ["m1", "m2"];
+      return { graph, element, sources: ids.map(id => ({ graph: "b", kind: "entity", element: id })), complete: true };
+    };
+    Object.assign(ws.source, { lineage });
+    const select = async (id: string) => {
+      const sel = { graph: "a", kind: "entity", id } as const;
+      ws.select(sel);
+      await vi.waitFor(() => expect(ws.lineagePending(sel)).toBe(false));
+      return ws.lineageOf(sel)?.sources.map(s => s.element);
+    };
+    expect(await select("x")).toEqual(["m1"]);
+    ws.applyPatch("a", { ...patch("3", "4", [addN(ent("control"))]), from: ver("3", "a"), to: ver("4", "a") }, 30);
+    expect(a.cursor).toBe(3);
+    expect.soft(await select("x")).toEqual(["m1", "m2"]);
+    expect(await select("control")).toEqual(["m1", "m2"]);
+    expect(await select("y")).toBeUndefined();
+    expect.soft(await select("y")).toEqual(["m1", "m2"]);
   });
 });

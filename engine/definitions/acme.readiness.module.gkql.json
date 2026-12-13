@@ -2,8 +2,8 @@
   "module": "acme.readiness",
   "version": "1.0.0",
   "imports": [
-    {"module": "sattle.infra", "alias": "infra", "version": "1.0.0", "digest": null},
-    {"module": "acme.ops", "alias": "ops", "version": "1.0.0", "digest": null}
+    {"module": "sattle.infra", "alias": "infra", "version": "1.0.0", "digest": "sha256:b563b1a98404e862c374c98eeeabacd78636ce9577cfaaeb3a6f53cdb9c2e93d"},
+    {"module": "acme.ops", "alias": "ops", "version": "1.0.0", "digest": "sha256:cb99ad2ef01db89b329f19f28adda74cd30ac72f0f2a3698650393376bd4f3f3"}
   ],
   "entities": [
     {"name": "Workload", "properties": [{"name": "site", "type": "Text"}, {"name": "namespace", "type": "Text"}, {"name": "name", "type": "Text", "label": true}, {"name": "replicas", "type": "Integer", "optional": true}, {"name": "readyInstances", "type": "Integer", "optional": true}, {"name": "state", "type": "Text", "optional": true, "roles": {"Ready": "ok", "NotReady": "danger"}}]}

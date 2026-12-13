@@ -594,6 +594,11 @@ public sealed class ProjectionChecker(Graph defs)
             var target = d.Text(a, "target") ?? Ids.Name(a); var fn = d.Text(a, "fn") ?? "";
             var ve = d.Children(a, "value").FirstOrDefault(); var we = d.Children(a, "order").FirstOrDefault();
             var v = ve is null ? null : Ex(ve, R); var w = we is null ? null : Ex(we, R);
+            if (fn == "last" && w is TCall { Fn: "Negate", Args: [var key], Type.Ty.Tag: Tag.Integer })
+            {
+                var wide = key.Type with { Ty = Ty.Dec(key.Type.Ty.Unit) };
+                w = new TCall("Negate", [new TCall("ToDecimal", [key], wide)], wide);
+            }
             if (ve is not null && v is null) continue;
             var row = d.Text(a, "row");
             if (row is not null && (fn != "last" || windows)) { Err("Aggregate", a, $"'row {row}' marks a last of a group: the last aggregates with one mark take their values from one row"); continue; }

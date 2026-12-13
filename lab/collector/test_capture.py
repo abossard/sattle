@@ -42,7 +42,7 @@ def meta(name, uid, namespace="shop", **more):
 
 
 POD = {"metadata": meta("web-7d9f-abcde", "pod-1", labels={"team": "checkout", "app": "web"},
-                        ownerReferences=[{"kind": "ReplicaSet", "name": "web-7d9f", "controller": True}]),
+                        ownerReferences=[{"kind": "ReplicaSet", "name": "web-7d9f", "uid": "rs-1", "controller": True}]),
        "spec": {"nodeName": "node-a", "serviceAccountName": "web"},
        "status": {"phase": "Running", "conditions": [{"type": "Ready", "status": "True"}],
                   "containerStatuses": [{"restartCount": 2}, {"restartCount": 1}]}}
@@ -54,11 +54,12 @@ SERVICE = {"metadata": meta("web", "svc-1"), "spec": {"type": "LoadBalancer", "c
 NODE = {"metadata": meta("node-a", "node-1", namespace=None, labels={"kubernetes.azure.com/agentpool": "system"}),
         "spec": {"providerID": "azure://" + SUB + "/resourceGroups/MC_EXAMPLE/providers/Microsoft.Compute/"
                  "virtualMachineScaleSets/aks-system/virtualMachines/0"}}
-SLICE = {"metadata": meta("web-x1", "slice-1", labels={"kubernetes.io/service-name": "web"}),
+SLICE = {"metadata": meta("web-x1", "slice-1", ownerReferences=[
+             {"kind": "Service", "name": "web", "uid": "svc-1", "controller": True}], labels={"kubernetes.io/service-name": "web"}),
          "endpoints": [{"addresses": ["10.1.0.4"], "targetRef": {"kind": "Pod", "uid": "pod-1"}},
                        {"addresses": ["10.1.0.5"]}]}
 REPLICA_SET = {"metadata": meta("web-7d9f", "rs-1", ownerReferences=[
-    {"kind": "Deployment", "name": "web", "controller": True}])}
+    {"kind": "Deployment", "name": "web", "uid": "dep-1", "controller": True}])}
 NAMESPACE = {"metadata": meta("shop", "ns-1", namespace=None)}
 NIC = {"id": GROUP + "/providers/Microsoft.Network/networkInterfaces/nic-a", "name": "nic-a",
        "type": "microsoft.network/networkinterfaces", "location": "westeurope", "resourceGroup": "rg-example",
@@ -78,38 +79,74 @@ FLOW = {"flow": {"uuid": "flow-1", "time": "2026-01-01T00:00:30.123456789Z", "ve
 
 
 class MappingTests(unittest.TestCase):
+    def test_controller_identity_and_selection(self):
+        for kind in ("Deployment", "ReplicaSet", "StatefulSet", "DaemonSet", "Job", "CronJob"):
+            with self.subTest(kind=kind):
+                spec = DEPLOYMENT["spec"]
+                if kind == "CronJob":
+                    spec = {"jobTemplate": {"spec": spec}}
+                obj = {"metadata": meta("app-v1", "owner"), "spec": spec}
+                child = {**POD, "metadata": meta("app-pod", "child", ownerReferences=[
+                    {"controller": True, "kind": kind, "name": "app-v1", "uid": "owner"}])}
+                records = converted(listed("Service", SERVICE), listed(kind, obj), listed("Pod", child))
+                values = rows(records)
+                self.assertEqual(values["KubernetesLinkRow/aks-example/owner"]["controllerKind"], kind)
+                self.assertEqual(values["KubernetesLinkRow/aks-example/child"]["targetUid"], "owner")
+                self.assertIsNone(values["PodRow/aks-example/child"].get("deployment"))
+                self.assertEqual(values["SelectsRow/aks-example/shop/svc-1/owner"]["targetKind"], kind)
+
+    def test_node_group_requires_one_observed_cluster_in_the_same_subscription(self):
+        for name in ("MC_my_app_rg_prodaks_eastus", "custom"):
+            cluster = {**NIC, "id": CLUSTER_ID, "type": "Microsoft.ContainerService/managedClusters",
+                       "properties": {"nodeResourceGroup": name.upper()}}
+            other = {**cluster, "id": CLUSTER_ID + "-other"}
+            delete = native("arg", {"properties": {"changeType": "Delete", "targetResourceId": other["id"]}},
+                            {"query": "resourcechanges"})
+            child = {**NIC, "resourceGroup": name}
+            for objects in [[child, cluster], [cluster, child]]:
+                events = [native("arg", row, {"query": "resources"}) for row in [*objects, other]]
+                results = list(capture.convert([*events, delete]))
+                self.assertEqual([rows(records)["ResourceRow/" + NIC_KEY]["parentId"]
+                                  for _, records in results[1:]], [CLUSTER_ID.lower(), None, CLUSTER_ID.lower()])
+            wrong = {**cluster, "subscriptionId": "other"}
+            self.assertIsNone(rows(converted(native("arg", wrong), native("arg", child)))["ResourceRow/" + NIC_KEY]["parentId"])
+
+
     def test_each_row_type_gets_its_values_and_key(self):
         cases = [
             ("PodRow", [listed("Pod", POD)], "PodRow/aks-example/pod-1",
              {"cluster": "aks-example", "uid": "pod-1", "namespace": "shop", "name": "web-7d9f-abcde",
               "phase": "Running", "teamLabel": "checkout", "nodeName": "node-a", "restarts": 3, "ready": True,
-              "serviceAccount": "web", "deployment": "web"}),
+              "serviceAccount": "web"}),
             ("DeploymentRow", [listed("Deployment", DEPLOYMENT)], "DeploymentRow/aks-example/dep-1",
-             {"cluster": "aks-example", "namespace": "shop", "name": "web", "replicas": 3}),
+             {"cluster": "aks-example", "namespace": "shop", "name": "web", "uid": "dep-1", "replicas": 3}),
             ("ServiceRow", [listed("Service", SERVICE)], "ServiceRow/aks-example/svc-1",
-             {"cluster": "aks-example", "namespace": "shop", "name": "web", "externalName": None,
+             {"cluster": "aks-example", "namespace": "shop", "name": "web", "uid": "svc-1", "externalName": None,
               "address": "198.18.0.5"}),
             ("NodeRow", [listed("Node", NODE)], "NodeRow/aks-example/node-1",
              {"cluster": "aks-example", "uid": "node-1", "name": "node-a",
               "resourceId": NODE["spec"]["providerID"][len("azure://"):], "pool": "system"}),
             ("EndpointRow", [listed("EndpointSlice", SLICE)], "EndpointRow/aks-example/slice-1/10.1.0.4",
              {"cluster": "aks-example", "namespace": "shop", "service": "web", "address": "10.1.0.4",
-              "podUid": "pod-1"}),
+              "podUid": "pod-1", "serviceUid": "svc-1"}),
             ("KubernetesLinkRow podOwner", [listed("Pod", POD)], "KubernetesLinkRow/aks-example/pod-1",
              {"cluster": "aks-example", "namespace": "shop", "kind": "podOwner", "uid": "pod-1", "name": "web-7d9f-abcde",
-              "target": "web-7d9f"}),
+              "target": "web-7d9f", "targetUid": "rs-1", "targetKind": "ReplicaSet", "controllerKind": None}),
             ("KubernetesLinkRow replicaSet", [listed("ReplicaSet", REPLICA_SET)], "KubernetesLinkRow/aks-example/rs-1",
              {"cluster": "aks-example", "namespace": "shop", "kind": "replicaSet", "uid": "rs-1", "name": "web-7d9f",
-              "target": "web"}),
+              "target": "web", "targetUid": "dep-1", "targetKind": "Deployment", "controllerKind": "ReplicaSet"}),
             ("KubernetesLinkRow azureHost", [listed("Node", NODE)], "KubernetesLinkRow/aks-example/node-1",
              {"cluster": "aks-example", "namespace": "", "kind": "azureHost", "uid": "node-1", "name": "node-a",
+              "targetUid": None, "targetKind": None, "controllerKind": None,
               "target": (SUB + "/resourceGroups/MC_EXAMPLE/providers/Microsoft.Compute/"
                          "virtualMachineScaleSets/aks-system").lower()}),
             ("KubernetesLinkRow namespace", [listed("Namespace", NAMESPACE)], "KubernetesLinkRow/aks-example/ns-1",
-             {"cluster": "aks-example", "namespace": "", "kind": "namespace", "uid": "ns-1", "name": "shop", "target": None}),
+             {"cluster": "aks-example", "namespace": "", "kind": "namespace", "uid": "ns-1", "name": "shop", "target": None,
+              "targetUid": None, "targetKind": None, "controllerKind": None}),
             ("SelectsRow", [listed("Service", SERVICE), listed("Deployment", DEPLOYMENT)],
-             "SelectsRow/aks-example/shop/web/web",
-             {"cluster": "aks-example", "namespace": "shop", "service": "web", "deployment": "web"}),
+             "SelectsRow/aks-example/shop/svc-1/dep-1",
+             {"cluster": "aks-example", "namespace": "shop", "service": "web", "deployment": "web",
+              "serviceUid": "svc-1", "targetUid": "dep-1", "targetKind": "Deployment"}),
             ("ResourceRow", [native("arg", NIC, {"query": "resources"})], "ResourceRow/" + NIC_KEY,
              {"id": NIC["id"], "name": "nic-a", "type": "microsoft.network/networkinterfaces",
               "location": "westeurope", "resourceGroup": "rg-example",
@@ -126,8 +163,7 @@ class MappingTests(unittest.TestCase):
               "name": "d", "type": "microsoft.compute/disks", "location": None,
               "resourceGroup": "MC_rg-example_aks-example_westeurope",
               "subscriptionId": "00000000-0000-0000-0000-000000000001",
-              "parentId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourcegroups/rg-example/providers/"
-                          "microsoft.containerservice/managedclusters/aks-example",
+              "parentId": None,
               "address": None, "linkedId": None, "clientId": None, "principalId": None, "scope": None, "roleDefinitionId": None}),
             ("AzureNetworkRow", [native("arg", NIC, {"query": "resources"})],
              "AzureNetworkRow/" + NIC_KEY + "/ip/10.2.0.4",
@@ -149,7 +185,11 @@ class MappingTests(unittest.TestCase):
                 self.assertEqual(rows(records)[key], values)
                 record = next(r for r in records if r["key"] == key)
                 self.assertEqual(record["capturedAt"], AT)
-                self.assertEqual(record["meta"], {"source": "capture:" + envelopes[-1]["source"], "position": AT})
+                meta = record["meta"]
+                self.assertEqual(meta["source"], "capture:" + envelopes[-1]["source"])
+                self.assertEqual((meta["position"], meta["sourceId"]), (AT, envelopes[-1]["key"]))
+                self.assertTrue(meta["receiptGroup"])
+                self.assertLess(meta["index"], meta["size"])
                 self.assertEqual(record["source"], "records:" + key.split("/")[0])
 
     def test_network_evidence_of_a_resource(self):
@@ -173,7 +213,7 @@ class MappingTests(unittest.TestCase):
              {"EndpointRow/aks-example/slice-1/10.1.0.5": "deleted"}),
             ("a template stops matching", [listed("Service", SERVICE), listed("Deployment", DEPLOYMENT),
                                            listed("Deployment", relabelled)],
-             {"SelectsRow/aks-example/shop/web/web": "deleted"}),
+             {"SelectsRow/aks-example/shop/svc-1/dep-1": "deleted"}),
             ("a pod is deleted", [listed("Pod", POD), deleted],
              {"PodRow/aks-example/pod-1": "deleted", "KubernetesLinkRow/aks-example/pod-1": "deleted"}),
             ("a resource is deleted", [native("arg", NIC, {"query": "resources"}), gone],

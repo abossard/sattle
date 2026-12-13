@@ -7,6 +7,175 @@ namespace Sattle.Tests;
 /// <summary>Theorem 9.7, lineage of lifted elements: an edge or node of a higher level names every lower element it is made of (complete, paged), and a lower element names the higher elements it is part of. `replay --out` writes the same answers as files.</summary>
 public class LineageTests
 {
+    static SourceFile[] Receipts(bool extend = false) =>
+    [
+        new("origin.module.gkql.json", """
+            {"module":"origin","version":"1.0.0","imports":[],
+             "entities":[{"name":"Item","properties":[{"name":"key","type":"Text"}]},
+                         {"name":"Summary","properties":[{"name":"name","type":"Text"},{"name":"detail","type":"Text","optional":true}]}],
+             "identities":[{"name":"item","type":"Item","components":[{"name":"key","type":"Text"}]},
+                           {"name":"summary","type":"Summary","components":[{"name":"name","type":"Text"}]}],
+             "rows":[{"name":"ItemRow","fields":[{"name":"key","type":"Text"},{"name":"$recordKey","type":"Text"}]},
+                     {"name":"OtherRow","fields":[{"name":"key","type":"Text"},{"name":"$recordKey","type":"Text"}]}],
+             "space":{"name":"s","sources":[{"name":"items","adapter":"record","rows":"ItemRow"},{"name":"other","adapter":"record","rows":"OtherRow"}],
+             "graphs":[{"name":"master","projection":"ingest","master":true,"inputs":{"items":"items"}},
+                       {"name":"mirror","projection":"mirror","inputs":{"items":"other"}},
+                       {"name":"rolled","projection":"roll","inputs":{"master":"master","mirror":"mirror"}}]}}
+            """),
+        new("origin.ingest.gkql.json", IngestText),
+        new("origin.mirror.gkql.json", IngestText.Replace("ingest", "mirror").Replace("ItemRow", "OtherRow")),
+        new("origin.roll.gkql.json", """
+            {"graph":"roll","ontology":"origin","inputs":[{"name":"master","ontology":"origin"},{"name":"mirror","ontology":"origin"}],"parameters":[],
+             "verbs":[{"id":"a","verb":"graph-match","graph":"master","pattern":{"nodes":[{"var":"i","label":"Item"}]}},
+                      {"id":"b","verb":"graph-match","graph":"mirror","pattern":{"nodes":[{"var":"i","label":"Item"}]}},
+                      {"id":"first","verb":"nodes","rule":"createSummary","target":{"nodes":[{"var":"x","label":"Summary","id":{"identity":"summary","args":[{"lit":"all"}]},"props":{"name":{"lit":"all"}}}]}},
+                      {"id":"second","verb":"nodes","rule":"secondSource","target":{"nodes":[{"var":"x","label":"Summary","id":{"identity":"summary","args":[{"lit":"all"}]},REMAINING}]}}],
+             "wires":[{"from":"a","to":"first"},{"from":"b","to":"second"}]}
+            """.Replace("REMAINING", extend ? """
+            "extend":true,"props":{"detail":{"ref":"i.key"}}
+            """ : """
+            "props":{"name":{"lit":"all"}}
+            """))
+    ];
+
+    const string IngestText = """
+        {"graph":"ingest","ontology":"origin","inputs":[{"name":"items","rows":"origin.ItemRow"}],"parameters":[],
+         "verbs":[{"id":"rows","verb":"rows","source":"items"},
+                  {"id":"item","verb":"nodes","rule":"observed","target":{"nodes":[{"var":"i","label":"Item",
+                        "id":{"identity":"item","args":[{"ref":"key"}]},"props":{"key":{"ref":"key"}}}]}}],
+         "wires":[{"from":"rows","to":"item"}]}
+        """;
+
+    static void Write(SpaceHost host, long seq, string source, string receipt, long weight, params string[] keys)
+    {
+        var writer = new RowWriter(host.RowLayout(source), host.Interner);
+        foreach (var key in keys)
+        {
+            writer.Begin(weight);
+            writer.Text("key", key);
+            writer.Text("$recordKey", receipt + key);
+        }
+        host.Ingest(source, writer.Build()!, seq);
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(500, false)]
+    [InlineData(1, true)]
+    public void Every_page_includes_the_sources_of_one_cut(int limit, bool extend)
+    {
+        using var h = new SpaceHost(Receipts(extend), new HostOptions { Projections = Repo.Projections });
+        Write(h, 1, "items", "A", 1, [.. Enumerable.Range(1, limit).Select(i => i.ToString())]);
+        var last = h.Snapshot("master", null)["extent"]!["entities"]!.AsArray().OrderBy(x => x!["id"].Id(), StringComparer.Ordinal).Last()!;
+        var key = last["properties"]![0]!["value"]!["value"]!.ToString();
+        Write(h, 2, "other", "B", 1, key);
+        var id = h.Snapshot("rolled", null)["extent"]!["entities"]![0]!["id"].Id();
+        var one = h.Lineage("rolled", id, limit);
+        Assert.Equal((limit + 1).ToString(), one["sourceCount"]!.ToString());
+        var next = one["next"]!.ToString();
+        var two = h.Lineage("rolled", id, limit, next);
+        var both = one["sources"]!.AsArray().Concat(two["sources"]!.AsArray()).ToArray();
+        Assert.Equal(limit + 1, both.Length);
+        Assert.Equal(["master", "mirror"], both.Where(s => s!["element"]!.ToString() == last["id"].Id()).Select(s => s!["graph"]!.ToString()).Order());
+        Assert.Null(two["next"]);
+        Write(h, 3, "other", "B", -1, key);
+        Assert.Equal(409, Assert.Throws<HostError>(() => h.Lineage("rolled", id, limit, next)).Status);
+        Assert.Equal(limit.ToString(), h.Lineage("rolled", id)["sourceCount"]!.ToString());
+    }
+
+    [Theory]
+    [InlineData("sqlite", "valid")]
+    [InlineData("memory", "valid")]
+    [InlineData("sqlite", "data")]
+    [InlineData("memory", "data")]
+    [InlineData("sqlite", "prefix")]
+    [InlineData("memory", "prefix")]
+    public void A_seal_must_match_the_journal_before_the_next_withdrawal(string kind, string fault)
+    {
+        var options = new HostOptions { Projections = Repo.Projections };
+        using var durable = new RestartTests.Durable(kind);
+        var store = durable.Open();
+        using var other = new InMemoryGraphStore();
+        using (var x = SpaceHost.OpenDurable(store, Receipts(), options))
+        using (var y = SpaceHost.OpenDurable(other, Receipts(), options))
+            foreach (var h in new[] { x, y })
+            {
+                Write(h, 1, "items", "A", 1, "1", "2");
+                Write(h, 2, "items", "B", 1, h == x ? "1" : "2");
+                h.Seal();
+            }
+        var seal = store.SealLatest()!;
+        var wrong = other.SealLatest()!;
+        Assert.Equal(seal.Position, wrong.Position);
+        if (fault == "data") store.SealPut(seal.Position, seal.Meta, [0xff]);
+        if (fault == "prefix") store.SealPut(wrong.Position, wrong.Meta, wrong.Data);
+        durable.Close();
+        store = durable.Open();
+        using (var check = SpaceHost.OpenDurable(store, null, options with { VerifyJournal = true }))
+            Assert.Equal(fault == "valid", check.Restart!.SealChecked);
+        using var restart = SpaceHost.OpenDurable(store, null, options);
+        Assert.Equal(fault == "valid", restart.Restart!.FromSeal);
+        Write(restart, 3, "items", "A", -1, "1");
+        Assert.Equal(2, restart.Engine.Master.State.EntityCount);
+        Write(restart, 4, "items", "B", -1, "1");
+        Assert.Equal(1, restart.Engine.Master.State.EntityCount);
+    }
+
+    [Theory]
+    [InlineData("resume")]
+    [InlineData("different")]
+    [InlineData("gap")]
+    public async Task A_socket_resumes_only_a_retained_prefix_of_the_same_run(string mode)
+    {
+        var options = new HostOptions { Projections = Repo.Projections, RetainEvents = mode == "gap" ? 1 : 20 };
+        using var first = new SpaceHost(Receipts(), options);
+        using var next = new SpaceHost(Receipts(), options);
+        Write(first, 1, "items", "A", 1, "1");
+        Write(next, 1, "items", "A", 1, "2");
+        Assert.Equal(first.Seq, next.Seq);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        async Task<JsonNode> Read(SpaceHost h, string? after)
+        {
+            return await ServerTests.Serving(h, async http =>
+            {
+                using var socket = new System.Net.WebSockets.ClientWebSocket();
+                await socket.ConnectAsync(new UriBuilder(http.BaseAddress!) { Scheme = "ws", Path = "/ws" }.Uri, deadline.Token);
+                async Task<JsonNode> Receive()
+                {
+                    var bytes = new byte[65536];
+                    var message = await socket.ReceiveAsync(new ArraySegment<byte>(bytes), deadline.Token);
+                    Assert.True(message.EndOfMessage);
+                    return JsonNode.Parse(bytes.AsSpan(0, message.Count))!;
+                }
+                var hello = await Receive();
+                Assert.Equal("hello", hello["type"]!.ToString());
+                Assert.Equal(h.Instance, hello["space"]!["run"]?.ToString());
+                var request = new JsonObject { ["op"] = "subscribe", ["graph"] = "master", ["run"] = first.Instance, ["after"] = after };
+                var body = System.Text.Encoding.UTF8.GetBytes(request.ToJsonString());
+                await socket.SendAsync(new ArraySegment<byte>(body), System.Net.WebSockets.WebSocketMessageType.Text, true, deadline.Token);
+                var response = await Receive();
+                if (after is not null && mode != "resume")
+                {
+                    Assert.Equal("gap", response["type"]!.ToString());
+                    response = await Receive();
+                }
+                await socket.CloseOutputAsync(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, "", deadline.Token);
+                return response;
+            });
+        }
+        var initial = await Read(first, null);
+        Assert.Equal("snapshot", initial["type"]!.ToString());
+        if (mode != "different") Write(first, 2, "items", "B", 1, "2");
+        if (mode == "gap") Write(first, 3, "items", "C", 1, "3");
+        var current = mode == "different" ? next : first;
+        var resumed = await Read(current, initial["seq"]!.ToString());
+        Assert.Equal(mode == "resume" ? "patch" : "snapshot", resumed["type"]!.ToString());
+        if (mode == "resume")
+            Assert.True(JsonNode.DeepEquals(current.Patches("master", 1).Single(), resumed["patch"]));
+        else
+            Assert.True(JsonNode.DeepEquals(current.Snapshot("master", null), resumed["snapshot"]));
+    }
+
     static string Estate => EstateTests.EstateDir;
     static List<SourceFile> EstateFiles() => Catalog.ReadDirectory(Repo.Definitions).ToList();
 

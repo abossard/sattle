@@ -430,7 +430,7 @@ public sealed class SqliteGraphStore : IDurableStore
                             return new CommitResult.Rejected($"edit {e.Key}: uniqueness violated (U): {ex.Message}");
                         }
                     }
-                    Exec("INSERT INTO \"commit\" VALUES($t,$g,$r,$f,$c,$e)", ("$t", b.Graph.Tenant), ("$g", b.Graph.GraphId), ("$r", rev), ("$f", ElementJson.EncodeFrontier(b.Frontiers[i])), ("$c", string.Join("\n", p.Cause.Inputs)), ("$e", ElementJson.EncodeEdits(edits)));
+                    Exec("INSERT INTO \"commit\" VALUES($t,$g,$r,$f,$c,$e)", ("$t", b.Graph.Tenant), ("$g", b.Graph.GraphId), ("$r", rev), ("$f", ElementJson.EncodeFrontier(b.Frontiers[i])), ("$c", "\u001e" + JsonSerializer.Serialize(p.Cause)), ("$e", ElementJson.EncodeEdits(edits)));
                 }
                 foreach (var bd in b.Bindings)
                     Exec("INSERT OR IGNORE INTO identity_binding VALUES($t,$d,$k,$r,$e,$c)", ("$t", b.Graph.Tenant), ("$d", bd.Domain), ("$k", bd.KeyHash), ("$r", head + b.Patches.Count), ("$e", bd.Entity), ("$c", bd.ComponentsJson));
@@ -486,7 +486,9 @@ public sealed class SqliteGraphStore : IDurableStore
             while (r.Read())
             {
                 var rev = r.GetInt64(0);
-                var cause = new Cause([.. r.GetString(2).Split('\n', StringSplitOptions.RemoveEmptyEntries)], "0");
+                var stored = r.GetString(2);
+                var cause = stored.StartsWith('\u001e') ? JsonSerializer.Deserialize<Cause>(stored[1..])!
+                    : new Cause([.. stored.Split('\n', StringSplitOptions.RemoveEmptyEntries)], "0");
                 res.Add(new CommittedPatch(new Patch(g.GraphId, rev - 1, rev, ElementJson.DecodeEdits(r.GetString(3)), cause), ElementJson.DecodeFrontier(r.GetString(1))));
             }
         }
@@ -767,6 +769,7 @@ public sealed class InMemoryWindowStore(int logCapacity = 4_000_000) : IWindowSt
         lock (gate)
         {
             var p = Get(g);
+            var partial = p.Partials.Where(kv => fromNs <= kv.Key && kv.Key < toNs).OrderBy(kv => kv.Key).FirstOrDefault().Value;
             var res = new List<SeriesRead>();
             foreach (var e in elements)
                 foreach (var pr in props)
@@ -779,7 +782,6 @@ public sealed class InMemoryWindowStore(int logCapacity = 4_000_000) : IWindowSt
                         for (var i = lo; i < end; i++) pts.Add(new SeriesPoint(ser.Start(i), ser.Value(i)));
                     }
                     else pts = [];
-                    var partial = p.Partials.Count == 0 ? default : pts.Select(x => p.Partials.GetValueOrDefault(x.WindowStart)).FirstOrDefault(x => x.Reason is not null);
                     res.Add(new SeriesRead(e, pr, pts, partial.Reason is null ? "Complete" : $"Partial({partial.Reason})"));
                 }
             return res;

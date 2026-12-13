@@ -5,13 +5,14 @@ namespace Sattle.Differential;
 /// <summary>T-INC and batch invariance per operator kind (Theorem 6.1, Theorem 6.2, obligation O6.1): on generated logs the engine's incremental result equals the reference evaluator's batch result after every batch, for every way of cutting the log. A failure prints the smallest log found.</summary>
 public class DifferentialTests
 {
+    const int SeedsPerWorld = 14;
     public static TheoryData<string> WorldNames => [.. Worlds.All.Select(w => w.Name)];
 
     [Theory, MemberData(nameof(WorldNames))]
-    public void The_engine_equals_the_reference_however_the_log_is_cut(string world) => Agrees(world, seeds: 12, length: 14, reordered: false);
+    public void The_engine_equals_the_reference_however_the_log_is_cut(string world) => Agrees(world, seeds: SeedsPerWorld, length: 14, reordered: false);
 
     [Theory, MemberData(nameof(WorldNames))]
-    public void The_engine_equals_the_reference_when_the_rows_of_a_batch_are_reordered(string world) => Agrees(world, seeds: 12, length: 14, reordered: true);
+    public void The_engine_equals_the_reference_when_the_rows_of_a_batch_are_reordered(string world) => Agrees(world, seeds: SeedsPerWorld, length: 14, reordered: true);
 
     [Theory, MemberData(nameof(WorldNames)), Trait("Category", "Slow")]
     public void The_engine_equals_the_reference_on_many_logs_however_they_are_cut(string world) => Agrees(world, seeds: 150, length: 20, reordered: false);
@@ -21,7 +22,7 @@ public class DifferentialTests
     public void The_generated_logs_exercise_the_world(string world)
     {
         var w = Worlds.All.Single(x => x.Name == world);
-        var results = Enumerable.Range(0, 12).Select(seed => Sattle.Reference.ReferenceEvaluator.Evaluate(w.Catalog, w.Catalog.Spaces.Keys.Single(), w.Log(seed, 14), new Sattle.Reference.Settings(WindowRetentionNs: w.RetentionNs))).ToArray();
+        var results = Enumerable.Range(0, SeedsPerWorld).SelectMany(seed => Sattle.Reference.ReferenceEvaluator.Prefixes(w.Catalog, w.Catalog.Spaces.Keys.Single(), w.Log(seed, 14), new Sattle.Reference.Settings(WindowRetentionNs: w.RetentionNs)).Skip(1)).ToArray();
         foreach (var graph in results[0].Graphs.Keys) Assert.Contains(results, r => r.Graphs[graph].Lines().Length > 0);
         var lines = results.SelectMany(r => r.Graphs.Values.SelectMany(g => g.Lines())).ToArray();
         Assert.All(w.Witnesses, witness => Assert.Contains(lines, l => l.Contains(witness, StringComparison.Ordinal)));
@@ -504,20 +505,13 @@ public class DifferentialTests
             Assert.Equal(expected, Shown(EngineRun.Final(w.Catalog, log, chunking)));
     }
 
-    /// <summary>#172 (Def. 6.7, #122 D32, replaces #151 D6): a window that leaves the look-back of its Series is dropped from the fold: its transitions stay and
-    /// the key goes on from its seed, the state after it. `fill and no data` (look-back 30 minutes): k1's record at 70 s; the window from 60 s closes at 300 s,
-    /// three silent windows make k1 silent by 540 s, and the window leaves the look-back after 1860 s, keeping k1 silent. `threshold over a short look-back`
-    /// (10 minutes, a window and its late horizon of three take four): two windows at 6, from 0 and 60 s, close at 240 and 300 s and turn k0 on; the first leaves
-    /// after 600 s and k0 stays on from its seed; at 720 s both have left and their transitions stay. With 660 s as the first clock, the window from 0 s has left
-    /// the series before any input had it, so the fold never reads it, and the window from 60 s alone leaves k0 off. The engine gives the reference's state
-    /// under every cut.</summary>
     [Theory]
     [InlineData("fill and no data", new[] { 120L, 540L }, "silent")]
     [InlineData("fill and no data", new[] { 120L, 300L, 360L, 540L }, "silent")]
     [InlineData("fill and no data", new[] { 120L, 540L, 1920L }, "silent")]
     [InlineData("threshold over a short look-back", new[] { 120L, 300L }, "on")]
     [InlineData("threshold over a short look-back", new[] { 120L, 240L, 300L, 660L }, "on")]
-    [InlineData("threshold over a short look-back", new[] { 660L }, "off")]
+    [InlineData("threshold over a short look-back", new[] { 660L }, "on")]
     [InlineData("threshold over a short look-back", new[] { 120L, 300L, 720L }, "on")]
     public void A_window_that_leaves_the_look_back_keeps_its_transitions(string world, long[] advances, string expected)
     {
@@ -536,12 +530,6 @@ public class DifferentialTests
         }
     }
 
-    /// <summary>#180 (Def. 6.7, Prop. 6.10 (5)): a key is dropped only at the first input with a clock or one that moves it, so how the rows between two moves
-    /// of the clock are cut does not change the seeded fold. `fill and no data`: k1's record at 70 s; by 1920 s its window from 60 s has left the look-back, and
-    /// k1 goes on from its seed, which turns silent at the window from 240 s. Its item is then withdrawn and given again at 1920 s. Cut one row per batch the
-    /// reference sees k1 with no row in between; the largest batch sums to nothing; reversed, the item is there twice in between. The clock does not move in
-    /// between, so k1 keeps its seed and is silent at 2400 s under every cut; dropped in between, it would start again from none and show only its first state,
-    /// off. The reference reads a batch as its sum; the engine runs the log cut so.</summary>
     [Theory]
     [InlineData("one row per batch")]
     [InlineData("largest batches")]
@@ -565,30 +553,39 @@ public class DifferentialTests
         Assert.True(engine == "silent", $"{chunking.Name}: engine {engine}, expected silent");
     }
 
-    /// <summary>Theorem 6.11 (2) on the reference: the seeded fold is not a function of the last input state. In `threshold over a short look-back`, k0 has two
-    /// windows at 6, from 0 and 60 s; the row at 0 s is withdrawn on time (at 120 s, within its lateness of 3 minutes), withdrawn after its window was dropped
-    /// (at 720 s both windows have left), or never there. All three logs end with the same sources, and the fold reads the same rows. A withdrawal on time reaches the fold, which reads k0 from
-    /// its present rows, one window at 6: k0 is off, as when the row was never there. A withdrawal after the drop is late, and the rows input leaves it out; the
-    /// fold has kept the transitions of both windows, and k0 stays on.</summary>
     [Theory]
-    [InlineData("withdrawn on time", "off")]
-    [InlineData("withdrawn after the window was dropped", "on")]
-    [InlineData("never there", "off")]
-    public void Two_logs_that_end_in_one_state_can_give_two_seeded_folds(string when, string expected)
+    [InlineData(599)] [InlineData(600)] [InlineData(601)] [InlineData(720)]
+    public void A_withdrawal_revises_the_fold_until_the_evidence_expires(int second)
     {
-        var w = Worlds.All.Single(x => x.Name == "threshold over a short look-back");
-        static Sattle.Reference.Input At(long seconds) => new Sattle.Reference.AdvanceInput(Logs.Origin + seconds * Logs.Second);
-        var early = PlainRow("b", 1, "k0", "g0", 6, 0);
-        var withdrawn = PlainRow("b", -1, "k0", "g0", 6, 0);
-        Sattle.Reference.Input[] rows = [PlainRow("a", 1, "k0", "g0", 1, 0), PlainRow("b", 1, "k0", "g0", 6, 60)];
-        Sattle.Reference.Input[] log = when switch
-        {
-            "withdrawn after the window was dropped" => [.. rows, early, At(120), At(300), At(720), withdrawn],
-            "withdrawn on time" => [.. rows, early, At(120), withdrawn, At(300), At(720)],
-            _ => [.. rows, At(120), At(300), At(720)],
-        };
-        static string States(Sattle.Reference.SpaceFacts f) => string.Join(" ", f.Graphs["view"].Entities.Values.SelectMany(e => e.Props).Where(kv => kv.Key.EndsWith("prop:state", StringComparison.Ordinal)).Select(kv => kv.Value is TextValue t ? t.S : "-").Order(StringComparer.Ordinal));
-        Assert.Equal(expected, States(Sattle.Reference.ReferenceEvaluator.Evaluate(w.Catalog, w.Catalog.Spaces.Keys.Single(), log)));
+        var w = Worlds.Hysteresis with { RetentionNs = 15 * Logs.Minute };
+        var first = PlainRow("b", 1, "k0", "g0", 6, 0);
+        var control = PlainRow("b", 1, "k1", "g1", 6, 0);
+        using var engine = new Engine(w.Catalog, w.Catalog.Spaces.Keys.Single(), new EngineOptions { WindowRetentionNs = w.RetentionNs });
+        long seq = 0;
+        void At(int t) => engine.Advance(Logs.Origin + t * Logs.Second, ++seq);
+        string[] States() => [.. engine.Graph("view").State.Entities.OrderBy(e => e.Props.Text("d:w.view/prop:k"), StringComparer.Ordinal)
+            .Select(e => e.Props.Text("d:w.view/prop:state")!)];
+        At(0);
+        EngineRun.Ingest(engine, [PlainRow("a", 1, "k0", "g0", 1, 0), PlainRow("a", 1, "k1", "g1", 1, 0)], ++seq);
+        EngineRun.Ingest(engine, [first, control, PlainRow("b", 1, "k0", "g0", 6, 60), PlainRow("b", 1, "k1", "g1", 6, 60)], ++seq);
+        At(120);
+        At(300);
+        Assert.Equal(["on", "on"], States());
+        At(second);
+        EngineRun.Ingest(engine, [first with { Weight = -1 }], ++seq);
+        Assert.Equal(["off", "on"], States());
+        EngineRun.Ingest(engine, [first], ++seq);
+        Assert.Equal(["on", "on"], States());
+        At(959);
+        Assert.Equal(["on", "on"], States());
+        At(960);
+        Assert.Equal(["off", "off"], States());
+        At(1020);
+        Assert.Empty(States());
+        Assert.All(engine.Graphs, graph => Assert.Empty(engine.Windows.PartialWindows(graph.Key)));
+        EngineRun.Ingest(engine, [first with { Weight = -1 }], ++seq);
+        Assert.Empty(States());
+        Assert.All(engine.Graphs, graph => Assert.Equal("historyUnavailable", engine.Windows.PartialWindows(graph.Key)[Logs.Origin].Reason));
     }
 
     /// <summary>The worked example after paper Def. 6.7, with its numbers, on the reference's fold (#172 A5). A tick is a minute: hourly windows (width and hop
@@ -692,12 +689,12 @@ public class DifferentialTests
     /// <summary>#177 A3 (Def. 6.3, Theorem 6.8; gkql conformance note, windowed summarize), world `fold transitions as nodes by key and window`: windows of 60 s,
     /// lateness 3m, a fold that turns on at hits of 2 or more and off at 1 or less, each after one window. Item k0 has hits 1 in windows 0, 1 and 3 and 5 in window
     /// 2, from a row of time 130 s that enters after the row of window 3, at the clock `enters`. At 195, in window 3, and at 310, its time plus the lateness, it is on
-    /// time and stays in window 2: the master's window 2 holds 5, and the fold turns on at window 2 and off at window 3. At 315 it is late (Def. 6.1) and left out.
+    /// time and stays in window 2: the master's window 2 holds 5, and the fold turns on at window 2 and off at window 3. At 315 it is late. Its window is still retained.
     /// Windows as minute:hits, transitions as minute:from>to.</summary>
     [Theory]
     [InlineData(195L, "0:1 1:1 2:5 3:1", "0:off>off 2:off>on 3:on>off")]
     [InlineData(310L, "0:1 1:1 2:5 3:1", "0:off>off 2:off>on 3:on>off")]
-    [InlineData(315L, "0:1 1:1 3:1", "0:off>off")]
+    [InlineData(315L, "0:1 1:1 2:5 3:1", "0:off>off 2:off>on 3:on>off")]
     public void A_row_that_arrives_after_its_window_ends_stays_in_its_window(long enters, string windows, string transitions)
     {
         var w = Worlds.FoldTransitionNodes;
@@ -799,6 +796,227 @@ public class DifferentialTests
         }
     }
 
+    [Theory]
+    [InlineData(299, false)] [InlineData(300, false)] [InlineData(360, false)] [InlineData(361, false)]
+    [InlineData(299, true)] [InlineData(300, true)] [InlineData(360, true)] [InlineData(361, true)]
+    public void A_change_of_either_input_revises_the_join_while_the_window_is_retained(int second, bool withdraw)
+    {
+        var w = Worlds.LatenessPerInput;
+        var a = PlainRow("a", 1, "k", "g", 1, 0);
+        var b = PlainRow("b", 1, "k", "g", 2, 120);
+        static Sattle.Reference.AdvanceInput At(long t) => new(Logs.Origin + t * Logs.Second);
+        Sattle.Reference.Input[] log = withdraw
+            ? [At(0), a, At(120), b, At(second), b with { Weight = -1 }, At(361)]
+            : [At(0), a, At(second), b, At(361)];
+        using var engine = new Engine(w.Catalog, w.Catalog.Spaces.Keys.Single());
+        long clock = 0, left = 0, right = 0, seq = 0, revision = 0;
+        var samples = new Dictionary<Sattle.Reference.WindowId, decimal>();
+        Element? replica = null;
+        engine.Committed += commit =>
+        {
+            Assert.Equal("master", commit.GraphId);
+            if (commit.Patch is { } patch)
+            {
+                Assert.Equal("master", patch.GraphId);
+                Assert.Equal(revision, patch.From);
+                Assert.Equal(++revision, patch.To);
+                Assert.Equal($"b#{seq}", Assert.Single(patch.Cause.Inputs));
+                var edit = Assert.Single(patch.Edits);
+                Assert.Equal(replica, edit.Before);
+                replica = edit.After;
+            }
+            foreach (var (key, old, next) in commit.Windows)
+            {
+                var sample = new Sattle.Reference.WindowId(commit.Interner.Get(key.Element), commit.Interner.Get(key.Prop), key.WindowStart);
+                Assert.Equal(old, samples.Remove(sample, out var previous) ? previous : (decimal?)null);
+                if (next is { } value) samples.Add(sample, value);
+            }
+        };
+        foreach (var input in log)
+        {
+            if (input is Sattle.Reference.AdvanceInput tick)
+            {
+                clock = tick.Frontier;
+                engine.Advance(clock, ++seq);
+            }
+            else
+            {
+                var row = (Sattle.Reference.RowInput)input;
+                if (row.Source == "a") left += row.Weight; else right += row.Weight;
+                EngineRun.Ingest(engine, [row], ++seq);
+            }
+            var pairs = clock >= Logs.Origin + Logs.Minute ? left * right : 0;
+            var facts = EngineRun.FactsOf(engine);
+            Assert.Equal(clock, facts.Frontier);
+            var graph = facts.Graphs["master"];
+            Assert.Equal(revision, engine.Master.Head);
+            Assert.Equal(replica, engine.Master.State.Entities.SingleOrDefault());
+            Assert.Equal(graph.Windows.Count, samples.Count);
+            Assert.All(samples, sample => Assert.Equal(sample.Value, graph.Windows[sample.Key]));
+            Assert.Equal(pairs, graph.Entities.Count);
+            Assert.Equal(2 * pairs, graph.Windows.Count);
+            if (pairs > 0)
+            {
+                var node = Assert.Single(graph.Entities.Values);
+                Assert.Equal("k", Assert.IsType<TextValue>(node.Props["d:w/prop:k"]).S);
+                Assert.Equal(pairs, graph.Windows[new(node.Id, "d:w/prop:pairs", Logs.Origin)]);
+                Assert.Equal((1 + 2) * pairs, graph.Windows[new(node.Id, "d:w/prop:total", Logs.Origin)]);
+            }
+        }
+        Assert.Equal(second > 120 + 240 ? 1 : 0, engine.Counters().LateRows);
+        Assert.Null(Differential.FirstMismatch(w, log, 1, reordered: false)?.ToString());
+    }
+
+    [Fact]
+    public void A_source_supplies_every_bound_port()
+    {
+        var files = Worlds.LatenessPerInput.Files.Select(f => f with
+        {
+            Text = f.Text.Replace("""{"a": "a", "b": "b"}""", """{"a": "a", "b": "a"}""", StringComparison.Ordinal)
+        });
+        var catalog = EngineRun.Load(files);
+        var a = PlainRow("a", 1, "k", "g", 1, 0);
+        using var engine = new Engine(catalog, catalog.Spaces.Keys.Single());
+        EngineRun.Ingest(engine, [a], 1);
+        engine.Advance(Logs.Origin + 61 * Logs.Second, 2);
+        var graph = EngineRun.FactsOf(engine).Graphs["master"];
+        var id = Assert.Single(graph.Entities.Values).Id;
+        Assert.Equal(1m, graph.Windows[new(id, "d:w/prop:pairs", Logs.Origin)]);
+        Assert.Equal(2m, graph.Windows[new(id, "d:w/prop:total", Logs.Origin)]);
+        EngineRun.Ingest(engine, [a with { Weight = -1 }], 3);
+        Assert.Empty(EngineRun.FactsOf(engine).Graphs["master"].Windows);
+        Assert.Equal(1, engine.Counters().LateRows);
+    }
+
+    static Sattle.Language.Catalog FillCatalog()
+    {
+        var files = Worlds.Files("fill-and-no-data").Select(f =>
+        {
+            var doc = System.Text.Json.Nodes.JsonNode.Parse(f.Text)!;
+            if (f.Path == "w.base.module.gkql.json")
+            {
+                var rows = doc["rows"]!.AsArray();
+                var item = rows[0]!.DeepClone();
+                item["name"] = "ItemRow";
+                rows.Add(item);
+            }
+            if (f.Path == "w.base.ingest.gkql.json") doc["inputs"]![0]!["rows"] = "w.base.ItemRow";
+            if (f.Path == "w.space.module.gkql.json") doc["space"]!["sources"]![0]!["rows"] = "base.ItemRow";
+            return f with { Text = doc.ToJsonString() };
+        });
+        return EngineRun.Load(files);
+    }
+
+    [Theory]
+    [InlineData(1)] [InlineData(50)] [InlineData(2000)]
+    public void A_loss_applies_only_to_the_source_and_windows_that_feed_a_fill(int chunk)
+    {
+        var catalog = FillCatalog();
+        var (id, space) = catalog.Spaces.Single();
+        using var engine = new Engine(catalog, id);
+        var replay = new Replay(engine, space, [new RecordAdapter(catalog, space)],
+            new ReplayOptions { ChunkRows = chunk, LatenessNs = 0 });
+        long seq = 0;
+        void Send(string at, string type, string payload)
+        {
+            using var env = CaptureReader.Parse($$"""{"source":"records:{{type}}","capturedAt":"2026-01-01T00:{{at}}Z","payload":{{payload}}}""",
+                "synthetic", ++seq)!;
+            Assert.True(replay.Process(env));
+            replay.FlushPending();
+        }
+        const string loss = """{"lost":1,"time":"2026-01-01T00:01:30Z"}""";
+        Send("01:00", "ItemRow", """{"key":"K","values":{"k":"K","g":"G","n":1,"t":"2026-01-01T00:01:00Z"}}""");
+        Send("02:00", "R", "{}");
+        Send("05:00", "EdgeRow", "{}");
+        Assert.Empty(engine.Graph("view").State.Entities);
+        Send("05:00", "R", """{"coverage":{"from":"2026-01-01T00:01:30Z","until":"2026-01-01T00:02:00Z"}}""");
+        Assert.Empty(engine.Graph("view").State.Entities);
+        Send("05:00", "R", """{"coverage":{"from":"2026-01-01T00:01:00Z","until":"2026-01-01T00:01:30Z"}}""");
+        Assert.Equal("off", Assert.Single(engine.Graph("view").State.Entities).Props.Text("d:w.view/prop:state"));
+        Send("05:01", "EdgeRow", loss);
+        Assert.Equal("off", Assert.Single(engine.Graph("view").State.Entities).Props.Text("d:w.view/prop:state"));
+        Send("05:02", "R", """{"lost":1,"time":"2026-01-01T00:02:00Z"}""");
+        Assert.Equal("off", Assert.Single(engine.Graph("view").State.Entities).Props.Text("d:w.view/prop:state"));
+        Send("05:03", "R", loss);
+        Assert.Empty(engine.Graph("view").State.Entities);
+        Assert.Equal(0, replay.Stats.Rejected);
+        Assert.Equal(3, replay.Stats.LostEvents);
+        Assert.All(engine.Graphs, graph => Assert.Equal(2, engine.Windows.PartialWindows(graph.Key).Count));
+    }
+
+    [Theory]
+    [InlineData(1, 0)] [InlineData(50, 0)] [InlineData(2000, 0)]
+    [InlineData(1, 1)] [InlineData(50, 1)] [InlineData(2000, 1)]
+    public void A_keyed_correction_replaces_both_signs_at_the_lateness_limit(int chunk, int delay)
+    {
+        var catalog = FillCatalog();
+        var (id, space) = catalog.Spaces.Single();
+        using var engine = new Engine(catalog, id);
+        var replay = new Replay(engine, space, [new RecordAdapter(catalog, space)],
+            new ReplayOptions { ChunkRows = chunk, AdvanceEveryNs = 1, LatenessNs = 0 });
+        long seq = 0;
+        void Send(string at, string type, string payload)
+        {
+            using var env = CaptureReader.Parse($$"""{"key":"{{type}}/K","source":"records:{{type}}","capturedAt":"2026-01-01T00:{{at}}Z","payload":{{payload}}}""",
+                "synthetic", ++seq)!;
+            Assert.True(replay.Process(env));
+        }
+        Send("01:00", "ItemRow", """{"key":"K","values":{"k":"K","g":"G","n":1,"t":"2026-01-01T00:01:00Z"}}""");
+        Send("02:00", "R", """{"key":"K","values":{"k":"K","g":"G","n":5,"t":"2026-01-01T00:01:30Z"}}""");
+        Send($"04:30.{delay:D9}", "R", """{"key":"K","values":{"k":"K","g":"G","n":1,"t":"2026-01-01T00:01:31Z"}}""");
+        Send("05:00", "EdgeRow", "{}");
+        replay.FlushPending();
+        Assert.Equal(0, replay.Stats.Rejected);
+        Assert.Equal(delay, engine.Counters().LateRows);
+        Assert.Equal(1m, Assert.Single(EngineRun.FactsOf(engine).Graphs["master"].Windows).Value);
+        Assert.Equal("off", Assert.Single(engine.Graph("view").State.Entities).Props.Text("d:w.view/prop:state"));
+        Send("05:01", "R", """{"key":"K","deleted":true}""");
+        replay.FlushPending();
+        Assert.Empty(EngineRun.FactsOf(engine).Graphs["master"].Windows);
+        Assert.Equal(1 + delay, engine.Counters().LateRows);
+    }
+
+    [Theory]
+    [InlineData(0)] [InlineData(1)]
+    public void A_signed_replacement_keeps_only_the_new_row(int delay)
+    {
+        var w = Worlds.Windowed;
+        var old = PlainRow("a", 1, "k", "g", 2, 1);
+        var replacement = PlainRow("a", 1, "k", "g", 3, 2);
+        Sattle.Reference.Input[] log = [new Sattle.Reference.AdvanceInput(Logs.Origin + Logs.Second), old,
+            new Sattle.Reference.AdvanceInput(Logs.Origin + 181 * Logs.Second + delay), old with { Weight = -1 },
+            replacement, new Sattle.Reference.AdvanceInput(Logs.Origin + 182 * Logs.Second)];
+        foreach (var batch in new[] { Chunking.OneByOne, Chunking.Largest, Chunking.Reversed })
+        {
+            var current = EngineRun.Final(w.Catalog, log, batch).Graphs["master"];
+            var id = Assert.Single(current.Entities.Values).Id;
+            Assert.Equal(1m, current.Windows[new(id, "d:w/prop:hits", Logs.Origin)]);
+            Assert.Equal(3m, current.Windows[new(id, "d:w/prop:total", Logs.Origin)]);
+        }
+        Assert.Null(Differential.FirstMismatch(w, log, 1, reordered: false)?.ToString());
+    }
+
+    [Fact]
+    public void An_expired_window_cannot_support_a_current_element()
+    {
+        var w = Worlds.Windowed with { RetentionNs = 3 * Logs.Minute };
+        var row = PlainRow("a", 1, "k", "g", 5, 10);
+        var expires = Logs.Origin + Logs.Minute + w.RetentionNs;
+        using var engine = new Engine(w.Catalog, w.Catalog.Spaces.Keys.Single(), new EngineOptions { WindowRetentionNs = w.RetentionNs });
+        EngineRun.Ingest(engine, [row], 1);
+        engine.Advance(expires - 1, 2);
+        Assert.Single(engine.Master.State.Entities);
+        engine.Advance(expires, 3);
+        Assert.Empty(engine.Master.State.Entities);
+        Assert.Empty(engine.Windows.PartialWindows(engine.Master.Key));
+        EngineRun.Ingest(engine, [row with { Weight = -1 }], 4);
+        Assert.Empty(engine.Master.State.Entities);
+        Assert.Empty(EngineRun.FactsOf(engine).Graphs["master"].Windows);
+        Assert.Equal("historyUnavailable", engine.Windows.PartialWindows(engine.Master.Key)[Logs.Origin].Reason);
+        Sattle.Reference.Input[] log = [row, new Sattle.Reference.AdvanceInput(expires - 1), new Sattle.Reference.AdvanceInput(expires), row with { Weight = -1 }];
+        Assert.Null(Differential.FirstMismatch(w, log, 1, reordered: false)?.ToString());
+    }
+
     /// <summary>`!m` moves the clock to minute m; `+a:k@m` or `-b:k@m` adds or withdraws a row of source a or b with key k and time minute m.</summary>
     static Sattle.Reference.Input LatenessInput(string change)
     {
@@ -808,18 +1026,15 @@ public class DifferentialTests
         return new Sattle.Reference.RowInput(source, Logs.Row(("k", Value.Text(k)), ("g", Value.Text("g0")), ("n", Value.Integer(1)), ("d", Value.Null), ("t", Value.Instant(minute * Logs.Minute))), change[0] == '+' ? 1 : -1);
     }
 
-    /// <summary>#159 A7 (Ch. 6, Def. 6.1, Thm. 6.3, Cor. 6.5): a join of `a` (lateness 1 minute) and `b` (lateness 4 minutes). Each row is late or on time by
-    /// its own input's lateness, and a window of the joined rows stays revisable for the larger lateness after its end, not for the host's 3 widths. The pairs
-    /// per window as `minute=count`, equal in the reference and in the engine under every cut, and the late rows the engine counted.</summary>
     [Theory]
     [InlineData("both on time", "!10 +a:k0@9 +b:k0@9", "9=1", 0)]
-    [InlineData("a row of a 2 minutes late is left out", "!10 +a:k0@8 +b:k0@8", "", 1)]
+    [InlineData("a is late by 1 minute", "!10 +a:k0@8 +b:k0@8", "8=1", 1)]
     [InlineData("a row of b 4 minutes late is on time", "!10 +a:k0@9 +b:k0@6", "9=1", 0)]
-    [InlineData("a row of b 5 minutes late is left out", "!10 +a:k0@9 +b:k0@5", "", 1)]
+    [InlineData("b is late by 1 minute", "!10 +a:k0@9 +b:k0@5", "9=1", 1)]
     [InlineData("a row is judged by the clock when it arrives", "+a:k0@8 !10 +b:k0@8", "8=1", 0)]
     [InlineData("a window revises within the larger lateness", "+a:k0@8 !12 +b:k0@9", "8=1", 0)]
-    [InlineData("a window is final at its end plus the larger lateness", "+a:k0@8 !13 +b:k0@9", "", 1)]
-    [InlineData("a late withdrawal of a is left out", "+a:k0@9 +b:k0@9 !11 -a:k0@9", "9=1", 1)]
+    [InlineData("a retained window accepts a change at the later limit", "+a:k0@8 !13 +b:k0@9", "8=1", 0)]
+    [InlineData("a late withdrawal of a removes the pair", "+a:k0@9 +b:k0@9 !11 -a:k0@9", "", 1)]
     [InlineData("an on-time withdrawal of b removes the pair", "+a:k0@9 +b:k0@9 !11 -b:k0@9", "", 0)]
     public void Each_input_is_late_by_its_own_lateness(string name, string changes, string expected, long late)
     {
@@ -845,22 +1060,18 @@ public class DifferentialTests
         Files = [.. w.Files.Select(f => f with { Text = f.Text.Replace("\"lateness\": \"3m\"", $"\"lateness\": \"{minutes}m\"", StringComparison.Ordinal) })],
     };
 
-    /// <summary>#169 A3 (Ch. 6, Def. 6.1, Cor. 6.5): window 0 ([0, 1m)) of `a` with a declared lateness λ. Its state is held while the clock is below its end plus λ
-    /// and no longer, whatever order the rows arrive in: a row of minute 0 that arrives at the last clock before that revises it, one that arrives at that clock is
-    /// late and left out. `{e}` is the clock 1m + λ − 1m. The reference agrees with the engine under every cut and with the rows of each batch reversed.</summary>
     [Theory]
     [MemberData(nameof(LatenessAndArrival))]
-    public void A_window_is_held_until_its_end_plus_the_declared_lateness_and_no_longer(int lambda, string order, string changes, long late)
+    public void A_window_is_revisable_until_its_end_plus_retention(int lambda, string order, string changes, long late)
     {
         Assert.NotEmpty(order);
-        var w = WithLateness(Worlds.Windowed, lambda);
+        var w = WithLateness(Worlds.Windowed, lambda) with { RetentionNs = (lambda + 2) * Logs.Minute };
         var e = lambda;                                                         // the last clock (in minutes) below end + λ = 1 + λ
         Sattle.Reference.Input[] log = [.. changes.Replace("{e+1}", (e + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{e}", e.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal).Split(' ').Select(LatenessInput)];
         Assert.Null(Differential.FirstMismatch(w, log, 1, reordered: false));
         Assert.Null(Differential.FirstMismatch(w, log, 1, reordered: true));
         using var engine = new Engine(w.Catalog, w.Catalog.Spaces.Keys.Single(), new EngineOptions { WindowRetentionNs = w.RetentionNs });
-        // the windows whose state the windowed Group holds: its open ones and its closed ones within the lateness
         var group = engine.Master.Plan.Ops.Single(o => o.GetType().Name == "WindowedGroupOp");
         var field = group.GetType().GetField("windows", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
         int Held() => ((System.Collections.ICollection)field.GetValue(group)!).Count;
@@ -870,11 +1081,20 @@ public class DifferentialTests
             if (input is Sattle.Reference.AdvanceInput a)
             {
                 engine.Advance(a.Frontier, ++seq);
-                Assert.True(Held() == (rowsIn && a.Frontier < (1 + lambda) * Logs.Minute ? 1 : 0), $"clock {a.Frontier / Logs.Minute}m: {Held()} windows held");
+                Assert.True(Held() == (rowsIn && a.Frontier < Logs.Minute + w.RetentionNs ? 1 : 0), $"clock {a.Frontier / Logs.Minute}m: {Held()} windows held");
             }
             else { EngineRun.Ingest(engine, [(Sattle.Reference.RowInput)input], ++seq); rowsIn = true; }
         }
         Assert.Equal(late, engine.Counters().LateRows);
+        Assert.Equal(4, EngineRun.FactsOf(engine).Graphs["master"].Windows.Count);
+        engine.Advance(Logs.Minute + w.RetentionNs - 1, ++seq);
+        Assert.Equal(1, Held());
+        engine.Advance(Logs.Minute + w.RetentionNs, ++seq);
+        Assert.Equal(0, Held());
+        EngineRun.Ingest(engine, [(Sattle.Reference.RowInput)LatenessInput("+a:k2@0")], ++seq);
+        Assert.Equal(0, Held());
+        Assert.Empty(EngineRun.FactsOf(engine).Graphs["master"].Windows);
+        Assert.Equal(late + 1, engine.Counters().LateRows);
     }
 
     public static TheoryData<int, string, string, long> LatenessAndArrival()
@@ -885,7 +1105,7 @@ public class DifferentialTests
             data.Add(lambda, "on time, then the clock passes the close", "+a:k0@0 +a:k1@0 !{e} !{e+1}", 0);
             data.Add(lambda, "a row at the last clock before the close revises", "+a:k1@0 !{e} +a:k0@0 !{e+1}", 0);
             data.Add(lambda, "the clock first, then both rows at the last clock", "!{e} +a:k0@0 +a:k1@0 !{e+1}", 0);
-            data.Add(lambda, "a row at the close is late and left out", "+a:k1@0 !{e+1} +a:k0@0 !{e+1}", 1);
+            data.Add(lambda, "a late row at the close revises the result", "+a:k1@0 !{e+1} +a:k0@0 !{e+1}", 1);
         }
         return data;
     }

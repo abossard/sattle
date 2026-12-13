@@ -16,7 +16,7 @@ export function checkWindowsLine(x: unknown): { ok: true; batch: WindowBatch } |
   if (!Array.isArray(o.values) || !o.values.every((v) => typeof v === "number")) e.push("values must be an array of numbers");
   else if (Array.isArray(o.ids) && o.ids.length !== o.values.length) e.push("ids and values differ in length");
   if (e.length) return { ok: false, errors: e };
-  return { ok: true, batch: { graph: o.graph as string, tick: o.tick as number, t: o.t as number, target: o.target as "node" | "edge", property: o.property as string, ids: o.ids as string[], values: Float32Array.from(o.values as number[]) } };
+  return { ok: true, batch: { graph: o.graph as string, tick: o.tick as number, t: o.t as number, target: o.target as "node" | "edge", property: o.property as string, ids: o.ids as string[], values: Float64Array.from(o.values as number[]) } };
 }
 
 export function parseWindowsNdjson(text: string, source: string, reject: (r: Rejection) => void): WindowBatch[] {

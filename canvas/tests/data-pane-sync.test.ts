@@ -180,8 +180,8 @@ describe("a pane after a patch draws what a fresh pane draws from the same graph
   });
 });
 
-const files = import.meta.glob("/public/demo/estate/*.{json,ndjson,md}", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-const fetcher = async (url: string) => { const t = files[`/public${new URL(url).pathname}`]; if (t === undefined) throw new Error(url); return t; };
+const files = import.meta.glob("/tests/fixtures/workload/*.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const fetcher = async (url: string) => { const t = files[`/tests/fixtures/workload/${new URL(url).pathname.split("/").at(-1)}`]; if (t === undefined) throw new Error(url); return t; };
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 async function load(graph: string): Promise<{ info: GraphInfo; history: () => History }> {

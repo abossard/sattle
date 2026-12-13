@@ -358,7 +358,7 @@ public static class Denotation
     /// Def. 7.15: a read with a fill also holds its fill value in every window of the look-back that is covered for the element (it starts at or after `since` of the element, ends at or before `covered` of the read and contains no time of `lost`) and has no stored value.
     /// Def. 7.16: with a time to live, an element for which the later of its `since` and the end of its newest record lies more than the time to live before the frontier has one more record, at the grid window that holds that later time plus the time to live, marked no data and without values.
     /// </summary>
-    public static Relation Series(TSeries s, Relation rows, GraphFacts g, long? frontier, IReadOnlyDictionary<string, long> since, IReadOnlyList<long?> covered, IReadOnlyList<long> lags, IReadOnlySet<long> lost)
+    public static Relation Series(TSeries s, Relation rows, GraphFacts g, long? frontier, IReadOnlyDictionary<string, long> since, IReadOnlyList<long?> covered, IReadOnlyList<long> lags, IReadOnlySet<long> lost, IReadOnlySet<string>? unknownOnset = null)
     {
         long Floor(long t) => t - ((t % s.PeriodNs) + s.PeriodNs) % s.PeriodNs;
         var result = new List<(ImmutableArray<Value>, long)>();
@@ -369,7 +369,7 @@ public static class Denotation
             long? started = since.TryGetValue(id, out var from) ? from : null;
             decimal? At(int i, long start) =>
                 g.Windows.TryGetValue(new WindowId(id, s.Reads[i].PropId, start), out var stored) ? stored
-                : s.Reads[i].Fill is { } fill && started is { } k && start >= k && frontier is { } f && start + s.PeriodNs <= f && covered[i] is { } c && start + s.PeriodNs + lags[i] <= c
+                : s.Reads[i].Fill is { } fill && unknownOnset?.Contains(id) != true && started is { } k && start >= k && frontier is { } f && start + s.PeriodNs <= f && covered[i] is { } c && start + s.PeriodNs + lags[i] <= c
                     && !lost.Any(t => t >= start && t < start + s.PeriodNs + lags[i]) ? fill       // a window ends `Lag` after its grid window (a hop window); one in which the source lost events is not covered
                 : null;
             IEnumerable<long> Grid(long lo, long hi) { for (var a = Floor(lo + s.PeriodNs - 1); a + s.PeriodNs <= hi; a += s.PeriodNs) yield return a; }
@@ -425,7 +425,7 @@ public static class Denotation
     /// input, if the fold has none before it), their transitions are kept, and the state after them is the key's new seed; then, at the first input with a clock or one that moves it, a key with no
     /// policy row and no window row in the look-back is dropped (#180). The result is the kept rows and the transitions of the windows in the look-back, stepped from the seeds with this input's rows.
     /// </summary>
-    public static (Relation Result, Carried Carried) Fold(TFold t, Relation rows, Relation policy, long width, long hop, long lateness, long lookback, long? before, long? frontier, Carried carried)
+    public static (Relation Result, Carried Carried) Fold(TFold t, Relation rows, Relation policy, long width, long hop, long lateness, long lookback, long? before, long? frontier, Carried carried, List<string>? policyIssues = null, bool retainSeed = true)
     {
         Int128 Close(long a) => (Int128)a + width + lateness;
         Int128 Floor(Int128 x) => x - ((x % hop) + hop) % hop;
@@ -527,7 +527,7 @@ public static class Denotation
         var kept = carried.Kept;
         if (frontier is not { } now) return (new Relation(Names(t), ZSet.Empty), carried with { Policies = policies, Left = left, Before = rows });
         var first = Floor((Int128)now - lookback) + hop;       // first(τ): the least start a with leave(a) = a + lookback > τ
-        if (carried.First is not { } firstBefore || first > firstBefore)
+        if (retainSeed && (carried.First is not { } firstBefore || first > firstBefore))
         {
             // the windows from the first window before up to the new one are dropped: stepped from the seeds with what the input before read (this input, if none)
             var (ws, pols) = carried.Before is { } b ? (Windows(b), carried.Policies) : (windows, policies);
@@ -553,6 +553,21 @@ public static class Denotation
         {
             var had = seeds.TryGetValue(key, out var s) ? s : ((ImmutableArray<Value> Values, ImmutableSortedDictionary<string, Value>? State)?)null;
             var values = had?.Values ?? windows.First(w => w.Key.Key == key && w.Key.Start >= first).Value[0].Values;
+            if (windows.Keys.Where(w => w.Key == key && w.Start >= first && w.Start <= last).Select(w => (long?)w.Start).Max() is { } observed)
+            {
+                var applicable = policies.Values.Where(p => p.Key == key && p.Since < Close(observed)).ToArray();
+                var since = applicable.Select(p => (long?)p.Since).Max();
+                var alternatives = applicable.Where(p => p.Since == since)
+                    .Select(p => System.Text.Json.JsonSerializer.Serialize(t.Policy.Zip(p.Policy, (c, v) => (c.Name, Value: Norm.Text(v))).ToDictionary()))
+                    .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+                if (alternatives.Count != 1)
+                {
+                    var kind = since is null ? "missingPolicy" : "policy";
+                    var subject = t.Name + System.Text.Json.JsonSerializer.Serialize(values.Select(Norm.Text));
+                    policyIssues?.Add($"{kind} {subject}  {observed}: {string.Join(" | ", alternatives)}");
+                    continue;
+                }
+            }
             selected = selected.Plus(Steps(windows, policies, key, values, had?.State, first, last).Moves);
         }
         return (new Relation(Names(t), selected), new Carried(policies, left, rows, first, seeds, kept));

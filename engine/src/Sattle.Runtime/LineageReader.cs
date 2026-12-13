@@ -23,8 +23,9 @@ public sealed class LineageReader(Engine engine)
     {
         if (l is null) return ([], false, 0);
         var list = l.Sources.Select(s => new Source(s.Role, s.IsRel, UpstreamName(rt, s.GraphPort), It.Get(s.Handle)));
-        if (l.FromRows) return ([.. list.Distinct().OrderBy(s => s.Role, StringComparer.Ordinal).ThenBy(s => s.Element, StringComparer.Ordinal)], true, l.Contributions);
-        var last = list.ToList();
+        var last = list.Distinct().OrderBy(s => s.Role, StringComparer.Ordinal).ThenBy(s => s.Element, StringComparer.Ordinal)
+            .ThenBy(s => s.GraphId, StringComparer.Ordinal).ThenBy(s => s.IsRel).ToList();
+        if (l.FromRows) return (last, true, l.Contributions);
         return (last, l.Total == 0 ? rt.Ingests : last.Count > 0, last.Count);
     }
 
@@ -41,22 +42,41 @@ public sealed class LineageReader(Engine engine)
         var info = l?.Sink is null ? null : l;
         var typed = rt.Typed;
         var ops = new List<string>(); var inputRows = new List<string>();
+        var properties = new JsonArray();
+        var records = new JsonArray();
         if (info is not null)
         {
-            var cur = typed.Ops.First(o => o.Name == info.Sink);
+            var rowPorts = new HashSet<string>(StringComparer.Ordinal);
             var seen = new HashSet<string>();
             void Walk(Sattle.Language.TOp o)
             {
                 if (!seen.Add(o.Name)) return;
                 foreach (var (_, src) in o.Inputs)
-                    if (src.IsPort) { if (typed.Port(src.Name).Kind == "rows") inputRows.Add(Ids.Name(typed.Port(src.Name).RowTypeId!)); }
+                    if (src.IsPort) { if (typed.Port(src.Name).Kind == "rows")
+                        {
+                            rowPorts.Add(UpstreamName(rt, src.Name));
+                            inputRows.Add(Ids.Name(typed.Port(src.Name).RowTypeId!));
+                        } }
                     else Walk(typed.Ops.First(x => x.Name == src.Name));
                 ops.Add(o.Name);
             }
-            Walk(cur);
+            foreach (var origin in info.Origins)
+            {
+                var cur = typed.Ops.First(o => o.Name == origin.Sink);
+                seen.Clear(); rowPorts.Clear();
+                Walk(cur);
+                var fields = cur switch { Sattle.Language.TEmitEntity e => e.Sets, Sattle.Language.TEmitRel r => r.Sets, _ => [] };
+                foreach (var set in fields)
+                    properties.Add(new JsonObject { ["property"] = set.PropId, ["rule"] = origin.Rule, ["sink"] = origin.Sink, ["extension"] = origin.Update });
+                foreach (var r in info.Records.Where(x => x.Sink == origin.Sink).OrderBy(x => It.Get(x.Key), StringComparer.Ordinal).ThenBy(x => x.Version))
+                    records.Add(new JsonObject { ["source"] = rowPorts.Count == 1 ? rowPorts.Single() : "unknown",
+                        ["key"] = It.Get(r.Key), ["version"] = r.Version == long.MinValue ? "unknown" : Norm.Instant(r.Version) });
+            }
         }
         var (all, complete, contributions) = SourcesOf(rt, l);
-        var page = all.Where(s => after is null || string.CompareOrdinal(Cursor(s), after) > 0).Take(Math.Max(limit, 1) + 1).ToList();
+        var start = after is null ? 0 : all.FindIndex(s => Cursor(s) == after) + 1;
+        if (after is not null && start == 0) throw new HostError("StaleCursor", "The source is not in this cut.", 409);
+        var page = all.Skip(start).Take(Math.Clamp(limit, 1, int.MaxValue - 1) + 1).ToList();
         var more = page.Count > Math.Max(limit, 1);
         if (more) page.RemoveAt(page.Count - 1);
         var rule = info?.Rule;
@@ -64,14 +84,16 @@ public sealed class LineageReader(Engine engine)
         return new JsonObject
         {
             ["graph"] = rt.Name, ["element"] = element, ["kind"] = isRel ? "relationship" : "entity", ["projection"] = typed.Name, ["sink"] = info?.Sink, ["rule"] = rule,
-            ["direction"] = cls ?? (typed.Forward ? "forward" : null), ["operators"] = new JsonArray([.. ops.Select(o => (JsonNode)o)]), ["sources"] = new JsonArray([.. page.Select(SourceJson)]),
+            ["direction"] = cls ?? (typed.Forward ? "forward" : null), ["operators"] = new JsonArray([.. ops.Distinct().Select(o => (JsonNode)o)]), ["sources"] = new JsonArray([.. page.Select(SourceJson)]),
             ["sourceCount"] = Rev(all.Count), ["contributions"] = Rev(contributions), ["complete"] = info is not null && complete,
             ["next"] = more ? Cursor(page[^1]) : null,
+            ["projectionDigest"] = rt.Plan.Info.Digest, ["propertySources"] = properties, ["records"] = records,
+            ["rules"] = new JsonArray([.. (info?.Origins ?? []).Select(x => x.Rule ?? x.Sink).Distinct().Order(StringComparer.Ordinal).Select(x => (JsonNode)x)]),
             ["inputs"] = new JsonArray([.. inputRows.Distinct().Select(x => (JsonNode)x)]), ["groupKey"] = null,
         };
     }
 
-    static string Cursor(Source s) => s.Role + "\u001f" + s.Element;
+    static string Cursor(Source s) => System.Text.Json.JsonSerializer.Serialize(s);
 
     // ---- reverse ----
 
@@ -80,7 +102,7 @@ public sealed class LineageReader(Engine engine)
     /// <summary>For every graph, the elements of the other graphs that name one of its elements as a source: graph, element id, then the parts.</summary>
     (Dictionary<string, Dictionary<string, List<Part>>> ByGraph, Dictionary<string, HashSet<string>> Incomplete) ReverseIndex()
     {
-        var version = engine.Graphs.Sum(g => g.Head) * 1_000_003 + engine.Graphs.Sum(g => g.Out.Lineage.Size);
+        var version = engine.Epochs;
         if (reverse.Version == version) return (reverse.ByGraph, reverse.Incomplete);
         var by = new Dictionary<string, Dictionary<string, List<Part>>>(StringComparer.Ordinal);
         var incomplete = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
@@ -118,8 +140,11 @@ public sealed class LineageReader(Engine engine)
     {
         var (by, incomplete) = ReverseIndex();
         var parts = by.GetValueOrDefault(rt.Name)?.GetValueOrDefault(element) ?? [];
-        var ordered = parts.OrderBy(p => p.GraphId, StringComparer.Ordinal).ThenBy(p => p.Element, StringComparer.Ordinal).ThenBy(p => p.Role, StringComparer.Ordinal).Select(p => (Key: p.GraphId + "\u001f" + p.Element + "\u001f" + p.Role, P: p)).ToList();
-        var page = ordered.Where(x => after is null || string.CompareOrdinal(x.Key, after) > 0).Take(Math.Max(limit, 1) + 1).ToList();
+        var ordered = parts.OrderBy(p => p.GraphId, StringComparer.Ordinal).ThenBy(p => p.Element, StringComparer.Ordinal).ThenBy(p => p.Role, StringComparer.Ordinal).ThenBy(p => p.IsRel).ThenBy(p => p.Sink, StringComparer.Ordinal).ThenBy(p => p.Rule, StringComparer.Ordinal)
+            .Select(p => (Key: System.Text.Json.JsonSerializer.Serialize(p), P: p)).ToList();
+        var start = after is null ? 0 : ordered.FindIndex(x => x.Key == after) + 1;
+        if (after is not null && start == 0) throw new HostError("StaleCursor", "The result is not in this cut.", 409);
+        var page = ordered.Skip(start).Take(Math.Clamp(limit, 1, int.MaxValue - 1) + 1).ToList();
         var more = page.Count > Math.Max(limit, 1);
         if (more) page.RemoveAt(page.Count - 1);
         return new JsonObject

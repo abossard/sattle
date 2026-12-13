@@ -43,6 +43,32 @@ public class RecordEnvelopeTests
     static HostOptions KilnOptions => new() { SpaceName = "kiln", Projections = Repo.Projections };
     static readonly long AtNs = Norm.TryParseInstant(At, out var ns) ? ns : throw new InvalidOperationException();
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(50)]
+    [InlineData(2000)]
+    public void One_delivery_key_does_not_hide_a_dispute(int chunk)
+    {
+        using var host = new SpaceHost(Catalog.ReadDirectory(Kiln), KilnOptions);
+        host.StartLive(new ReplayOptions { LatenessNs = 0, ChunkRows = chunk });
+        var line = $$$$"""{"v":1,"source":"records:Dependency","capturedAt":"{{{{At}}}}","seq":1,"key":"same","payload":{"key":"firing line","values":{"consumer":"firing line","probe":"chamber","role":"controls firing","metric":"kiln temperature"}}}""";
+        var changed = line.Replace("chamber", "sensor");
+        Assert.Equal(SpaceHost.LiveResult.Consumed, host.LiveEnvelope("feed", line, "1"));
+        Assert.Equal(SpaceHost.LiveResult.Duplicate, host.LiveEnvelope("feed", line, "2"));
+        host.LiveFlush();
+        var count = host.Engine.Master.State.EntityCount;
+        Assert.True(count > 0);
+        Assert.NotEqual(SpaceHost.LiveResult.Duplicate, host.LiveEnvelope("feed", changed, "3"));
+        host.LiveFlush();
+        Assert.Equal(0, host.Engine.Master.State.EntityCount);
+        host.LiveEnvelope("feed", line, "4");
+        host.LiveFlush();
+        Assert.Equal(0, host.Engine.Master.State.EntityCount);
+        host.LiveEnvelope("feed", changed.Replace(At, "2026-01-01T10:00:01Z"), "5");
+        host.LiveFlush();
+        Assert.Equal(count, host.Engine.Master.State.EntityCount);
+    }
+
     static string CaptureDirectory()
     {
         var dir = Path.Combine(AppContext.BaseDirectory, "capture-lines-" + Guid.NewGuid().ToString("N"));
@@ -61,7 +87,7 @@ public class RecordEnvelopeTests
     [InlineData("""{"values":{"a":1}}""", 1, -1L, null)]                                                  // values without a key
     [InlineData("""{"key":"","values":{}}""", 1, -1L, null)]
     [InlineData("""{"lost":3}""", 1, -1L, null, "Undeclared")]                                          // a loss of a row type the space does not read
-    [InlineData("{}", 0, -1L, null, "Undeclared")]                                                       // a heartbeat of a row type the space does not read: progress of no source
+    [InlineData("{}", 1, -1L, null, "Undeclared")]
     public void A_record_without_a_key_is_a_heartbeat_or_a_loss_mark(string payload, int rejections, long lost, string? reason, string type = "Reading")
     {
         var line = $$"""{"v":1,"source":"records:{{type}}","capturedAt":"{{At}}","seq":1,"key":"k","payload":{{payload}}}""";

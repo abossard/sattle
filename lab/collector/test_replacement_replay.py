@@ -10,7 +10,7 @@ import sys
 import unittest
 
 import capture
-from test_capture import POD, native, listed
+from test_capture import DEPLOYMENT, POD, REPLICA_SET, SERVICE, SLICE, listed, meta, native
 from test_relist import C, PODS, marker, relist, replace_uid, watch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -81,6 +81,81 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "conflicting Hubble"):
             list(capture.convert(ordered(flow(2), flow(2, reply=True))))
 
+    def test_a_complete_relist_gives_one_identified_group(self):
+        *_, (_, records) = capture.convert(ordered(listed("Pod", OLD), *relist(NEW)))
+        self.assertEqual(len(records), 4)
+        self.assertEqual(len({r["meta"]["receiptGroup"] for r in records}), 1)
+        self.assertEqual([r["meta"]["index"] for r in records], list(range(4)))
+        for r in records:
+            self.assertEqual(r["meta"]["size"], 4)
+            self.assertEqual(r["meta"]["listVersion"], "42")
+            self.assertEqual(r["meta"]["position"], time(3))
+
+        start, item, end = relist(deepcopy(OLD))
+        item["key"] = "object@12"
+        item["payload"]["metadata"]["resourceVersion"] = "12"
+        *_, (_, records) = capture.convert(ordered(start, item, end))
+        self.assertTrue(all(r["meta"]["sourceId"] == "object@12" and r["meta"]["sourceVersion"] == "12"
+                            and r["meta"]["listVersion"] == "42" for r in records))
+        *_, (_, [complete]) = capture.convert(ordered(listed("Pod", OLD), start, item, end))
+        self.assertEqual(complete["payload"], {})
+        self.assertEqual(complete["meta"]["listVersion"], "42")
+        with TemporaryDirectory() as tmp:
+            records = write_records(ordered(listed("Pod", OLD), *relist(NEW)), tmp)
+            self.assertEqual([r["meta"]["index"] for r in records[-4:]], [0, 1, 2, 3])
+            self.assertEqual(records[-4]["source"], records[-3]["source"])
+            self.assertEqual(records[-2]["source"], records[-1]["source"])
+
+    def test_disputed_versions_are_independent_of_delivery_order(self):
+        one = deepcopy(OLD)
+        one["metadata"]["resourceVersion"] = "43"
+        two = deepcopy(one)
+        two["status"]["conditions"][0]["status"] = "False"
+        for a, b in [(one, two), (two, one)]:
+            with self.subTest(first=a["status"]["conditions"][0]["status"]):
+                messages = [watch(x, "MODIFIED") for x in (a, a, b)]
+                with self.assertRaisesRegex(ValueError, "conflict"):
+                    list(capture.convert(ordered(*messages)))
+
+    def test_unknown_scope_invalidates_bindings(self):
+        gap = native("sattle-forwarder", {"event": "watch-expired"})
+        *_, (_, [record]) = capture.convert(ordered(listed("Pod", CLIENT), listed("Pod", OLD), gap, flow(3)))
+        self.assertIsNone(record["payload"]["values"]["dstUid"])
+
+    def test_missing_positions_give_a_gap(self):
+        first, start, _, end = wrapped("normal")
+        *_, (_, records) = capture.convert([first, start, end])
+        self.assertTrue(any(r["payload"].get("reason") == "sequenceGap" for r in records))
+
+        wrong = deepcopy(first)
+        wrong["payload"]["payload"] = NEW
+        with self.assertRaisesRegex(ValueError, "conflict"):
+            list(capture.convert([first, wrong]))
+        for field in ("partitionId", "sequenceNumber"):
+            absent = deepcopy(first)
+            del absent["meta"][field]
+            [(_, [mark])] = capture.convert([absent])
+            self.assertEqual(mark["payload"]["reason"], "sequenceGap")
+
+    def test_a_file_name_cannot_order_a_flow_and_a_replacement(self):
+        for suffix, expected in [("000000000", None), ("000000001", "new")]:
+            for name in ("a", "z"):
+                with self.subTest(suffix=suffix, file=name), TemporaryDirectory() as tmp:
+                    src, dst = Path(tmp)/"input", Path(tmp)/"output"
+                    src.mkdir()
+                    old, other, new = ordered(listed("Pod", OLD), listed("Pod", CLIENT), listed("Pod", NEW))
+                    new["capturedAt"] = f"2026-01-01T00:00:02.{suffix}Z"
+                    packet = flow(2)
+                    at = "2026-01-01T00:00:02.000000002Z" if expected else time(2)
+                    packet["capturedAt"] = packet["payload"]["flow"]["time"] = at
+                    (src/"k.ndjson").write_text("".join(json.dumps(x)+"\n" for x in [old, other, new]))
+                    file = name + ".ndjson"
+                    (src/file).write_text(json.dumps(packet)+"\n")
+                    capture.main([str(src), str(dst)])
+                    row = json.loads((dst/file).read_text())
+                    self.assertEqual(row["payload"]["values"]["dstUid"], expected)
+                    self.assertEqual(row["payload"]["values"]["srcUid"], "client")
+
     def test_nanos_before_binding_are_not_current(self):
         event = flow(1)
         event["payload"]["flow"]["time"] = "2026-01-01T00:00:00.000000001Z"
@@ -127,7 +202,21 @@ class ReplayTests(unittest.TestCase):
     def test_current_identity_and_flow_retraction(self):
         base = [listed("Pod", CLIENT), listed("Pod", OLD)]
         replacement = [*base, flow(2), *relist(CLIENT, NEW)]
+        target = deepcopy(OLD)
+        target["metadata"]["ownerReferences"] = [dict(kind="StatefulSet", uid="db", name="db", controller=True)]
+        controllers = [listed("Deployment", DEPLOYMENT), listed("ReplicaSet", REPLICA_SET),
+                       listed("Service", SERVICE), listed("EndpointSlice", SLICE),
+                       listed("StatefulSet", dict(metadata=meta("db", "db"), spec=DEPLOYMENT["spec"])),
+                       listed("DaemonSet", dict(metadata=meta("worker", "agent"))),
+                       listed("CronJob", dict(metadata=meta("timer", "cron"))),
+                       listed("Job", dict(metadata=meta("tick", "job", ownerReferences=[
+                           dict(kind="CronJob", uid="cron", name="timer", controller=True)]))),
+                       listed("Pod", CLIENT), listed("Pod", target), flow(10)]
+        changed = [*controllers, listed("ReplicaSet", replace_uid(REPLICA_SET, "other")),
+                   listed("Service", replace_uid(SERVICE, "other-service"))]
         cases = [
+            ("controllers", ordered(*controllers), {"client", "pod-1"}, True),
+            ("new-controller", ordered(*changed), {"client", "pod-1"}, True),
             ("tied", wrapped("tied"), {"new"}, False),
             ("descending", wrapped("descending"), {"new"}, False),
             ("delete", ordered(base[1], watch(OLD, "DELETED"), listed("Pod", NEW)), {"new"}, False),
@@ -140,7 +229,7 @@ class ReplayTests(unittest.TestCase):
         ]
         identities = {}
         for case, events, expected, called in cases:
-            for chunk in (1, 50):
+            for chunk in (1, 50, 2000):
                 with self.subTest(case=case, chunk=chunk), TemporaryDirectory() as tmp:
                     write_records(events, tmp)
                     run = subprocess.run(["dotnet", CLI, "replay", str(Path(tmp)/"output"), "--defs",
@@ -162,6 +251,20 @@ class ReplayTests(unittest.TestCase):
                     calls = [(e["source"]["value"], e["target"]["value"]) for e in graph["relationships"]
                              if e["type"]["value"] == "PodCalls"]
                     self.assertEqual(calls, [(pods["client"], pods.get("new", pods.get("pod-1")))] if called else [])
+                    if case in ("controllers", "new-controller"):
+                        before = case == "controllers"
+                        edges = [e["type"]["value"] for e in graph["relationships"]]
+                        self.assertEqual(edges.count("PodOwnedBy"), int(before))
+                        self.assertEqual(edges.count("BacksService"), int(before))
+                        self.assertEqual(edges.count("ControllerOwner"), 2)
+                        workloads = json.loads((Path(tmp)/"result/workloads.final.snapshot.json").read_text())["extent"]
+                        ids = {p["value"]["value"]: e["id"]["value"] for e in workloads["entities"]
+                               if e["type"]["value"] == "Controller" for p in e["properties"]
+                               if p["property"]["value"] == "uid"}
+                        self.assertEqual(set(ids), {"rs-1" if before else "other", "dep-1", "db", "agent", "cron", "job"})
+                        traffic = [(e["source"]["value"], e["target"]["value"]) for e in workloads["relationships"]
+                                   if e["type"]["value"] == "ControllerTraffic"]
+                        self.assertEqual(traffic, [(ids["rs-1"], ids["db"])] if before else [])
         self.assertNotEqual(identities["pod-1"], identities["new"])
 
 

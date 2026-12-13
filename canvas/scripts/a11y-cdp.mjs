@@ -127,15 +127,25 @@ for (const theme of ["light", "dark", "contrast"]) {
   await runAxe(`document/${theme}`);
 }
 // value roles (engine 3.2): a graph whose ontology declares roles is colored by them with no user action, in each theme. The engine's graph
-// (A11Y_ROLES_GRAPH, default workload) is looked at in a real screenshot: every legend color of a role shows as pixels in the canvas, every element
+// (A11Y_ROLES_GRAPH, default readiness) is looked at in a real screenshot: every legend color of a role shows as pixels in the canvas, every element
 // of a type that carries a hinted property has a role, and the legend in the panel names each role.
-const ROLES_GRAPH = process.env.A11Y_ROLES_GRAPH ?? "workload";
+const ROLES_GRAPH = process.env.A11Y_ROLES_GRAPH ?? "readiness";
 const rgb = (hex) => { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex); return m ? [1, 2, 3].map((i) => parseInt(m[i], 16)) : null; };
 for (const theme of ["light", "dark", "contrast"]) {
   const name = `roles ${ROLES_GRAPH}/${theme}`;
   await open(ENGINE, "data", theme);
   if (!(await evaluate(`window.__sattle.ws.info.graphs.some((g) => g.id === ${JSON.stringify(ROLES_GRAPH)})`))) { results.axe.push({ name, skipped: `the engine has no graph ${ROLES_GRAPH}` }); continue; }
   await dispatch({ type: "ui/activeGraph", graph: ROLES_GRAPH });
+  if (ROLES_GRAPH === "readiness") {
+    const t = await evaluate(`(() => {
+      const ws = window.__sattle.ws, h = ws.history("readiness");
+      for (let i = h.length; i > 0; i--) {
+        if (new Set([...h.graphAt(i).entities()].map(e => e.props.state?.value)).size > 1) return ws.patchTimes("readiness").times[i - 1];
+      }
+    })()`);
+    if (t === undefined) die("Use the deploy-health fixture for the two readiness states.");
+    await dispatch({ type: "time/seek", t });
+  }
   await showGraphTab();
   await sleep(3000); await settle();
   const info = JSON.parse(await evaluate(`(() => {
@@ -171,8 +181,7 @@ for (const theme of ["light", "dark", "contrast"]) {
 }
 // the default source: the engine's output on the estate (static files, `npm run demo`). The master and every projection are drawn with their
 // edges; selecting a lifted edge highlights what it aggregates below it in other graphs, selecting a master node what it is part of above it;
-// a projection without edges says so; the supporting elements of the workload health are collapsed onto what they support.
-const HAS_EDGES = ["master", "serviceTree", "capabilities", "deploymentHealth", "treeStructure", "treeRollup", "healthTree", "workloadStructure", "workload"];
+const HAS_EDGES = ["master", "authored", "serviceTree", "capabilities", "readiness"];
 for (const theme of ["light", "dark", "contrast"]) {
   const name = `default source/${theme}`;
   await open("demo", "space", theme);
@@ -180,7 +189,7 @@ for (const theme of ["light", "dark", "contrast"]) {
   const sizes = JSON.parse(await evaluate(`JSON.stringify(window.__sattle.store.getState().graphs.map((g) => [g.id, g.nodes, g.edges]))`));
   for (const id of HAS_EDGES) { const g = sizes.find((x) => x[0] === id); if (!g || !(g[2] > 0)) fail.push(`${name}: ${id} has ${g ? g[2] : "no"} edges`); }
   const notices = JSON.parse(await evaluate(`JSON.stringify([...document.querySelectorAll('[role=group]')].filter((g) => /^Graph [A-Za-z]+$/.test(g.getAttribute("aria-label") ?? "") && /no edges\\. Its ontology/.test(g.textContent)).map((g) => g.getAttribute("aria-label")))`));
-  if (JSON.stringify(notices) !== JSON.stringify(["Graph treeSignals"])) fail.push(`${name}: the notice of a projection without edges is on ${JSON.stringify(notices)}, expected only Graph treeSignals`);
+  if (notices.length) fail.push(`${name}: unexpected warnings for graphs without edges ${JSON.stringify(notices)}`);
   await runAxe(name);
   if (theme !== "light") continue;
   const reach = async (sel) => {
@@ -194,16 +203,16 @@ for (const theme of ["light", "dark", "contrast"]) {
   if (!(down.serviceTree > 0 && down.master > 0)) fail.push(`${name}: selecting a lifted edge highlights ${JSON.stringify(down)}, expected elements in serviceTree and master`);
   const service = await evaluate(`[...window.__sattle.ws.history("master").graph.entities()].find((e) => e.type === "Service")?.id ?? ""`);
   const up = await reach({ graph: "master", kind: "entity", id: service });
-  for (const g of ["serviceTree", "workloadStructure", "workload"]) if (!(up[g] > 0)) fail.push(`${name}: selecting a master service highlights ${up[g] ?? 0} elements in ${g}`);
+  for (const g of ["serviceTree", "capabilities"]) if (!(up[g] > 0)) fail.push(`${name}: selecting a master service highlights ${up[g] ?? 0} elements in ${g}`);
   results.keyboard.push({ name: "abstraction highlight", lifted: down, service: up, ok: true });
   await dispatch({ type: "select/element", selection: null });
-  await dispatch({ type: "ui/view", view: "data" }); await dispatch({ type: "ui/activeGraph", graph: "workload" });
+  await dispatch({ type: "ui/view", view: "data" }); await dispatch({ type: "ui/activeGraph", graph: "master" });
   await showGraphTab();
   await sleep(2500);
   // the ontology declares which edges are support (engine 3.17): the elements that only support others are left out and counted on what they support
-  const grouped = JSON.parse(await evaluate(`(() => { const p = window.__sattle.ws.pane("workload"); return JSON.stringify({ hiddenKinds: p ? [...p.hiddenKinds()] : [], counted: p ? p.labelsShown().filter((l) => /\\(\\+\\d+\\)/.test(l)).length : 0 }); })()`));
-  if (!grouped.hiddenKinds.includes("support") || !(grouped.counted > 0)) fail.push(`${name}: the supporting elements of workload are not left out and counted (${JSON.stringify(grouped)})`);
-  await runAxe(`${name} workload collapsed`);
+  const grouped = JSON.parse(await evaluate(`(() => { const p = window.__sattle.ws.pane("master"); return JSON.stringify({ hiddenKinds: p ? [...p.hiddenKinds()] : [], counted: p ? p.labelsShown().filter((l) => /\\(\\+\\d+\\)/.test(l)).length : 0 }); })()`));
+  if (!grouped.hiddenKinds.includes("support") || !(grouped.counted > 0)) fail.push(`${name}: the supporting elements of master are not left out and counted (${JSON.stringify(grouped)})`);
+  await runAxe(`${name} master collapsed`);
   // windows of the default source (static meters and windows): the lifted edges carry callDropRatio, the panel offers it
   await dispatch({ type: "ui/activeGraph", graph: "capabilities" }); await sleep(1500);
   await clickText("button", "Windows"); await sleep(600);
@@ -212,7 +221,7 @@ for (const theme of ["light", "dark", "contrast"]) {
   await runAxe(`${name} windows`);
   // a selection whose lineage is partial says so in the Inspector, and a complete one does not
   await dispatch({ type: "ui/view", view: "space" });
-  const partialSel = { graph: "treeStructure", kind: "entity", id: await evaluate(`(async () => { const ws = window.__sattle.ws; for (const e of ws.history("treeStructure").graph.entities()) { const l = await ws.source.lineage("treeStructure", e.id); if (l && l.complete === false) return e.id; } return ""; })()`) };
+  const partialSel = { graph: "readiness", kind: "relationship", id: await evaluate(`(async () => { const ws = window.__sattle.ws; for (const e of ws.history("readiness").graph.relationships()) { const l = await ws.source.lineage("readiness", e.id); if (l && l.complete === false) return e.id; } return ""; })()`) };
   await dispatch({ type: "select/element", selection: partialSel }); await sleep(2500);
   const inspector = await evaluate(`document.querySelector('aside[aria-label="Inspector"]')?.textContent ?? ""`);
   if (!partialSel.id || !/The highlight is partial/.test(inspector)) fail.push(`${name}: the Inspector does not say the highlight is partial for ${partialSel.id || "(none found)"}`);
@@ -223,8 +232,8 @@ for (const theme of ["light", "dark", "contrast"]) {
 // a hierarchical graph (engine 3.14: the ontology marks its hierarchy): the Tree tab in each theme, and the keyboard model of a tree (arrows, Home, End, collapse)
 for (const theme of ["light", "dark", "contrast"]) {
   const name = `tree/${theme}`;
-  await open(ENGINE, "data", theme);
-  const treeGraphId = await evaluate(`window.__sattle.ws.info.graphs.find((g) => g.tree && g.id === "healthTree")?.id ?? window.__sattle.ws.info.graphs.find((g) => g.tree)?.id ?? ""`);
+  await open("demo", "data", theme);
+  const treeGraphId = await evaluate(`window.__sattle.ws.info.graphs.find((g) => g.tree && g.id === "serviceTree")?.id ?? window.__sattle.ws.info.graphs.find((g) => g.tree)?.id ?? ""`);
   if (!treeGraphId) { results.axe.push({ name, skipped: "no graph of the engine marks a hierarchy" }); continue; }
   await dispatch({ type: "ui/activeGraph", graph: treeGraphId });
   for (let i = 0; i < 50 && !(await evaluate(`!!document.querySelector('[role=tree]')`)); i++) await sleep(200);
@@ -254,11 +263,13 @@ for (const dialog of ["shortcuts", "rejections"]) { await dispatch({ type: "ui/d
 await open(SOURCE, "data", "light");
 const order = [];
 for (let i = 0; i < 5; i++) { await key("Tab"); order.push(await who()); if (!(await focusVisible())) fail.push(`focus not visible on "${order[i]}"`); }
-const expected = ["Skip to the main view", "Data graph", "Data source", "Rejected: 0", "Filters"];
+const expected = ["Skip to the main view", "Data graph", "Data source", "Developer guide", "Filters"];
 results.keyboard.push({ name: "header tab order", order, ok: JSON.stringify(order) === JSON.stringify(expected) });
 if (JSON.stringify(order) !== JSON.stringify(expected)) fail.push(`header tab order: ${order.join(" > ")}`);
 // the application toolbar is one tab stop; arrows move inside it
-await evaluate(`[...document.querySelectorAll('[role=toolbar] button')].find(b=>b.textContent.includes('Rejected')).focus()`);
+await evaluate(`document.getElementById("open-developer-guide").focus()`);
+await key("ArrowRight");
+if (await who() !== "Rejected: 0") fail.push("The toolbar did not select the rejected records.");
 await key("ArrowRight");
 const tb = await who();
 results.keyboard.push({ name: "toolbar arrow", focus: tb, ok: tb === "Keyboard shortcuts" });
@@ -300,9 +311,9 @@ else {
   else { await sleep(500); await runAxe("editor GKQL text"); }
   await clickText("[aria-label='GKQL views'] [role=tab]", "Operation");
 }
-if (!(await clickText("[role=tab]", "Definitions"))) fail.push("editor: no Definitions tab");
+if (!(await clickText("[role=tab]", "Module GKQL"))) fail.push("editor: no Module GKQL tab");
 await sleep(500);
-await runAxe("editor definitions");
+await runAxe("editor module GKQL");
 await evaluate(`document.querySelector('[aria-label="Draft details"] [role=tab]')?.focus()`);
 await key("s", { ctrl: true }); await sleep(500);
 const commit = await evaluate(`!!document.querySelector('[role=dialog]') && document.activeElement.closest('[role=dialog]') !== null`);

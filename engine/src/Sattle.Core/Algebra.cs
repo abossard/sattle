@@ -35,6 +35,9 @@ public sealed class Patch : IEquatable<Patch>
     public Patch? Then(Patch q)
     {
         if (GraphId != q.GraphId || To != q.From) return null;
+        var intermediate = new HashSet<(string, string, string)>();
+        foreach (var state in Edits.Select(e => e.After).Concat(q.Edits.Where(e => !byKey.ContainsKey(e.Key)).Select(e => e.Before)))
+            if (state is Rel r && !intermediate.Add((r.Source, r.Target, r.Type))) return null;
         var merged = new List<Edit>();
         foreach (var e in Edits)
         {
@@ -97,11 +100,12 @@ public sealed class Delta : IEquatable<Delta>
     public void Add(Fact f, long weight)
     {
         if (weight == 0) return;
-        var n = w.GetValueOrDefault(f) + weight;
+        if (f.Key != f.State.Key) throw new ArgumentException("The fact key must identify the state.", nameof(f));
+        var n = checked(w.GetValueOrDefault(f) + weight);
         if (n == 0) w.Remove(f); else w[f] = n;
     }
     public static Delta operator +(Delta a, Delta b) { var r = a.Copy(); foreach (var (f, x) in b.w) r.Add(f, x); return r; }
-    public static Delta operator -(Delta a) { var r = new Delta(); foreach (var (f, x) in a.w) r.Add(f, -x); return r; }
+    public static Delta operator -(Delta a) { var r = new Delta(); foreach (var (f, x) in a.w) r.Add(f, checked(-x)); return r; }
     public static Delta operator -(Delta a, Delta b) => a + -b;
     public Delta Copy() { var r = new Delta(); foreach (var (f, x) in w) r.w[f] = x; return r; }
 

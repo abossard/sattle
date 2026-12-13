@@ -16,7 +16,36 @@ public class SilenceTests
     static ProgressInput Reported(long seconds) => new("b", Origin + seconds * Second);
     static LossInput Lost(long seconds) => new(Origin + seconds * Second);
 
-    static readonly Input[] On = [Item("k0"), Hits("k0", 5, 10), Advance(60), Advance(240)];       // one window of 5, folded at 240 s: on. The item has existed since the advance to 60
+    static readonly Input[] On = [Advance(60), Item("k0"), Hits("k0", 5, 10), Advance(240)];
+
+    [Theory]
+    [InlineData(true, false, 0)]
+    [InlineData(false, false, 0)]
+    [InlineData(true, true, 1)]
+    public void A_clock_step_cannot_supply_a_missing_onset(bool intermediate, bool known, int fills)
+    {
+        var w = Worlds.Fill;
+        Input[] before = known ? [Advance(60), Item("k0")] : intermediate ? [Item("k0"), Advance(60)] : [Item("k0")];
+        Input[] log = [.. before, Advance(120), Reported(120), Advance(300)];
+        using var engine = new Engine(w.Catalog, w.Catalog.Spaces.Keys.Single(),
+            new EngineOptions { TraceGraphs = new HashSet<string> { "view" } });
+        long seq = 0;
+        foreach (var input in log)
+        {
+            switch (input)
+            {
+                case AdvanceInput tick: engine.Advance(tick.Frontier, ++seq); break;
+                case RowInput row: EngineRun.Ingest(engine, [row], ++seq); break;
+                case ProgressInput report:
+                    engine.Progress(report.Source, report.Until, ++seq);
+                    var series = engine.Graph("view").Plan.Ops.Single(op => op.Typed is TSeries);
+                    Assert.Equal(fills, engine.Traced.GetValueOrDefault("view")?.GetValueOrDefault(series.Name)?.Count ?? 0);
+                    break;
+            }
+        }
+        Assert.Equal(fills, engine.Graph("view").State.EntityCount);
+        Assert.Null(Differential.FirstMismatch(w, log, 1, reordered: false)?.ToString());
+    }
 
     public static TheoryData<string, Input[], string> Cases => new()
     {

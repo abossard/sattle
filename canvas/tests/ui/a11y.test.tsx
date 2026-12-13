@@ -77,9 +77,9 @@ describe("the application has no axe violations in any view, theme, dialog or pa
     ["the space of the default source with a tile for every graph", "demo", "space", async () => {
       for (const g of runtime.ws!.info.graphs) await screen.findByRole("group", { name: `Graph ${g.id}` });
     }],
-    ["the workload of the default source as a tree", "demo", "data", () => {
-      dispatch({ type: "ui/activeGraph", graph: "workload" });
-      return screen.findByRole("tree", { name: "Tree of workload" }, { timeout: 10000 });
+    ["the service tree in the default source", "demo", "data", () => {
+      dispatch({ type: "ui/activeGraph", graph: "serviceTree" });
+      return screen.findByRole("tree", { name: "Tree of serviceTree" }, { timeout: 10000 });
     }],
     ["the tree view with rows", "tree-test", "data", () => screen.findByRole("tree", { name: "Tree of tree" })],
   ])("%s", async (_, source, view, show) => {

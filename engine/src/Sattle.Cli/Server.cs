@@ -118,7 +118,7 @@ public static class Server
             {
                 if (!Allowed(origin, named)) { await Json(new HostError("ForbiddenOrigin", $"origin {origin} is not allowed (--allow-origin)", 403).ToJson(), 403).ExecuteAsync(ctx); return; }
                 ctx.Response.Headers["Access-Control-Allow-Origin"] = origin; ctx.Response.Headers.Vary = "Origin";
-                ctx.Response.Headers["Access-Control-Allow-Headers"] = "content-type"; ctx.Response.Headers["Access-Control-Allow-Methods"] = "GET,POST,DELETE,OPTIONS";
+                ctx.Response.Headers["Access-Control-Allow-Headers"] = "content-type"; ctx.Response.Headers["Access-Control-Allow-Methods"] = "GET,POST,PUT,DELETE,OPTIONS";
             }
             if (ctx.Request.Method == "OPTIONS") { ctx.Response.StatusCode = 204; return; }
             // an unknown graph is answered here, so no other missing key is mistaken for one
@@ -130,6 +130,7 @@ public static class Server
         app.UseWebSockets();
 
         app.MapGet("/space", (HttpContext c) => Guard(() => Cached(c, host, "space", Cache.Head, () => JsonP(host.SpaceInfo()))));
+        app.MapGet("/evidence", () => Guard(() => Json(host.Evidence())));
         app.MapGet("/health", (HttpContext c) => Guard(() => { c.Response.Headers.CacheControl = "no-store"; return Json(host.Liveness()); }));
         app.MapGet("/graphs/{g}/descriptor", (string g) => Guard(() => Json(host.Descriptor(g))));
         app.MapGet("/graphs/{g}/snapshot", (HttpContext c, string g, string? revision, bool? references) => Guard(() =>
@@ -139,8 +140,9 @@ public static class Server
             c.Response.Headers["X-Revision"] = head.ToString(); c.Response.Headers["X-Seq"] = seq.ToString(); c.Response.Headers["Content-Location"] = $"/graphs/{g}/snapshot?revision={head}";
             return Cached(c, host, $"snap-{g}-head-{head}-{references ?? true}", Cache.Head, () => JsonP(host.Snapshot(g, head, references ?? true)));
         }));
-        app.MapGet("/graphs/{g}/references", (HttpContext c, string g, string? revision, int? limit, string? after) => Guard(() =>
+        app.MapGet("/graphs/{g}/references", (HttpContext c, string g, string? revision, int? limit, string? after, string? run) => Guard(() =>
         {
+            if (run is not null) return Json(host.References(g, Rev(revision), limit ?? 1000, after, run));
             if (Rev(revision) is { } r) return Cached(c, host, $"refs-{g}-{r}-{limit}-{after}", Cache.Revision, () => JsonP(host.References(g, r, limit ?? 1000, after)));
             var head = host.Head(g);
             return Cached(c, host, $"refs-{g}-head-{head}-{limit}-{after}", Cache.Head, () => JsonP(host.References(g, head, limit ?? 1000, after)));
@@ -168,8 +170,8 @@ public static class Server
         app.MapGet("/graphs/{g}/meters", (HttpContext c, string g) => Guard(() => Cached(c, host, $"meters-{g}", Cache.Head, () => JsonP(host.Meters(g)))));
         app.MapGet("/graphs/{g}/windows", (HttpContext c, string g, string? from, string? to, string? property, string? element, string? format) =>
             Guard(() => Cached(c, host, $"tele-{g}-{Hash(c.Request.QueryString.Value)}", Cache.Head, () => format == "batches" ? NdjsonP(host.Windows(g, Instant(from), Instant(to), property, element, true).AsArray().Select(x => x!)) : JsonP(host.Windows(g, Instant(from), Instant(to), property, element, false)))));
-        app.MapGet("/graphs/{g}/lineage", (string g, string element, int? limit, string? after) => Guard(() => Json(host.Lineage(g, element, limit ?? LineageReader.DefaultLimit, after))));
-        app.MapGet("/graphs/{g}/lineage/reverse", (string g, string element, int? limit, string? after) => Guard(() => Json(host.LineageReverse(g, element, limit ?? LineageReader.DefaultLimit, after))));
+        app.MapGet("/graphs/{g}/lineage", (string g, string element, int? limit, string? after, string? run, string? cut) => Guard(() => Json(host.Lineage(g, element, limit ?? LineageReader.DefaultLimit, after, run ?? host.Instance, Rev(cut)))));
+        app.MapGet("/graphs/{g}/lineage/reverse", (string g, string element, int? limit, string? after, string? run, string? cut) => Guard(() => Json(host.LineageReverse(g, element, limit ?? LineageReader.DefaultLimit, after, run ?? host.Instance, Rev(cut)))));
         app.MapGet("/graphs/{g}/editability", (string g) => Guard(() => Json(host.Editability(g))));
         app.MapGet("/definitions", (HttpContext c) => Guard(() => Cached(c, host, "defs", Cache.Head, () => JsonP(host.Definitions()))));
         app.MapGet("/definitions/{m}", (string m) => Guard(() => Results.Text(host.Definition(m), "text/plain")));
@@ -219,7 +221,7 @@ public static class Server
                                 {
                                     if (sub is not null) host.Unsubscribe(sub);
                                     var gs = msg!["graphs"]?.AsArray().Select(x => x!.GetValue<string>()).ToList() ?? (graphId is null ? null : [graphId]);
-                                    sub = host.Subscribe(gs, msg["drafts"]?.GetValue<bool>() ?? false, Rev(msg["after"]?.GetValue<string>()));
+                                    sub = host.Subscribe(gs, msg["drafts"]?.GetValue<bool>() ?? false, Rev(msg["after"]?.GetValue<string>()), msg["run"]?.GetValue<string>());
                                     var s = sub;
                                     _ = Task.Run(async () => { try { await foreach (var m in s.Messages.Reader.ReadAllAsync()) await Send(m); } catch (Exception) { /* closed */ } });
                                     break;

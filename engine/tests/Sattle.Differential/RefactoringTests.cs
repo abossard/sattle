@@ -12,6 +12,57 @@ namespace Sattle.Differential;
 /// </summary>
 public class RefactoringTests
 {
+    [Theory]
+    [InlineData("arg_max", 1, 1)]
+    [InlineData("arg_min", long.MinValue, 1)]
+    public void One_order_selects_one_input_row(string function, long first, long second)
+    {
+        var files = Worlds.Files("group-last-of-one-row").Select(f => f with
+        {
+            Text = f.Text.Replace("arg_max", function).Replace("""{"ref": "n"}, {"ref": "k"}""", """{"ref":"n"}, {"ref": "k"}""")
+        });
+        var catalog = EngineRun.Load(files);
+        static RowInput Item(string k, long n, decimal value) => new("a", Row(("k", Value.Text(k)), ("g", Value.Text("G")),
+            ("n", Value.Integer(n)), ("d", Value.Decimal(value)), ("t", Value.Instant(0))), 1);
+        var a = Item("A", first, 2);
+        var b = Item("B", second, 1);
+        foreach (Input[] log in new Input[][] { [a, b], [b, a] })
+        foreach (var result in new[] { ReferenceEvaluator.Evaluate(catalog, catalog.Spaces.Keys.Single(), log),
+            EngineRun.Final(catalog, log, Chunking.OneByOne), EngineRun.Final(catalog, log, Chunking.Largest) })
+        {
+            var props = Assert.Single(result.Graphs["master"].Entities.Values).Props;
+            Assert.Equal("A", Assert.IsType<TextValue>(props["d:w/prop:v"]).S);
+            Assert.Equal(2m, Assert.IsType<DecimalValue>(props["d:w/prop:w"]).Q);
+        }
+    }
+
+    [Theory]
+    [InlineData("t")]
+    [InlineData("t:")]
+    public void Two_text_tuples_remain_distinct_in_the_trace_and_group_count(string tag)
+    {
+        var files = Worlds.Files("group-count").Select(f => f with { Text = f.Text
+            .Replace("""{"id": "a", "verb": "rows", "source": "a"}""",
+                     """{"id": "a", "verb": "rows", "source": "a"}, {"id": "forward", "verb":"project", "columns":{"k":{"ref":"k"},"g":{"ref":"g"}}}""")
+            .Replace("""{"from": "a", "to": "agg_1"}""", """{"from": "a", "to": "forward"}, {"from":"forward","to":"agg_1"}""") });
+        var catalog = EngineRun.Load(files);
+        static RowInput Item(string k, string g) => new("a", Row(("k", Value.Text(k)), ("g", Value.Text(g)),
+            ("n", Value.Integer(1)), ("d", Value.Null), ("t", Value.Instant(1))), 1);
+        var sep = "\u001f" + tag;
+        var a = Item("a" + sep + "b", "c");
+        var b = Item("a", "b" + sep + "c");
+        var space = catalog.Spaces.Keys.Single();
+        using var engine = new Sattle.Runtime.Engine(catalog, space, new Sattle.Runtime.EngineOptions { TraceGraphs = new HashSet<string> { "master" } });
+        EngineRun.Ingest(engine, [a, b], 1);
+        Assert.Equal(2, engine.Traced["master"]["forward_1"].Count);
+        foreach (var result in new[] { ReferenceEvaluator.Evaluate(catalog, space, [a, b]), EngineRun.Final(catalog, [a, b], Chunking.Largest) })
+        {
+            var entities = result.Graphs["master"].Entities.Values;
+            Assert.Equal(2, entities.Count());
+            Assert.All(entities, e => Assert.Equal(Value.Integer(1), e.Props["d:w/prop:v"]));
+        }
+    }
+
     // ---- the master: items of `a`, their hits per window from `b`, edges between items ----
 
     static SourceSpec Bag(string name) => new(name, (r, now) => Row(

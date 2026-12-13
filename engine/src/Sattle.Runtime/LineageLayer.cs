@@ -3,10 +3,11 @@ using Sattle.Core;
 namespace Sattle.Runtime;
 
 /// <summary>What one emit says about where its elements come from, fixed per sink: its name and rule, whether it creates or updates, the element columns of its input rows, and the group whose output it reads, if it reads one.</summary>
-sealed record LineageOrigin(string Sink, string? Rule, bool Update, (string Role, int Col, bool IsRel, string Port)[] Cols, (string Group, int[] KeyCols)? Group);
+sealed record LineageOrigin(string Sink, string? Rule, bool Update, (string Role, int Col, bool IsRel, string Port)[] Cols, (string Group, int[] KeyCols)? Group, int RecordKey, int RecordVersion);
 
 /// <summary>Where an element comes from: the sink and rule that emitted it and the input elements it is made of. With `FromRows` the sources are every input element of the rows that hold it up, and `Contributions` is the weight of those rows; without, they are the elements of the last row that emitted it, and `Total` is how many element columns such a row has.</summary>
-sealed record ElementLineage(string? Sink, string? Rule, IReadOnlyList<LineageSource> Sources, bool FromRows, long Contributions, long Total);
+sealed record ElementLineage(string? Sink, string? Rule, IReadOnlyList<LineageSource> Sources, bool FromRows, long Contributions, long Total,
+    IReadOnlyList<LineageOrigin> Origins, IReadOnlyList<(string Sink, int Key, long Version)> Records);
 
 /// <summary>Where the elements of a projection come from. The emits tell it per row (`Support`), a `Group` tells it the rows of each of its groups (`Member`), a merge moves what is known about one element to another (`Move`), and `Of` answers for one element. It keeps only the rows that hold something up, as Z-sets of handles (#40): per emit a table of (element, group key, the handle of each element column) arranged by element, per `Group` a table of (group key, member handles) arranged by key. A handle is an interner code in 4 bytes, -1 when its column is absent; a group key part takes 8. A row at weight zero is gone, so nothing outlives what it supports. The sink and rule of an element are read from the element layer when asked. Nothing outside reads its state.</summary>
 sealed class LineageLayer(ElementLayer elements)
@@ -16,7 +17,9 @@ sealed class LineageLayer(ElementLayer elements)
     {
         public readonly LineageOrigin Origin = origin;
         public readonly int KeyWidth = origin.Group?.KeyCols.Length ?? 0;
-        public readonly Table Rows = new([.. Widths(1, origin.Group?.KeyCols.Length ?? 0, origin.Cols.Length), 8], 2 + (origin.Group?.KeyCols.Length ?? 0) + origin.Cols.Length);
+        public readonly Table Rows = new([.. Widths(1, origin.Group?.KeyCols.Length ?? 0, origin.Cols.Length),
+            .. origin.RecordKey < 0 ? Array.Empty<int>() : [4, 8], 8],
+            2 + (origin.Group?.KeyCols.Length ?? 0) + origin.Cols.Length + (origin.RecordKey < 0 ? 0 : 2));
         public Arrangement? byElem;
         public Arrangement ByElem => byElem ??= Rows.Arrange(0);
     }
@@ -79,12 +82,18 @@ sealed class LineageLayer(ElementLayer elements)
     public void Support(int sink, int elem, long own, Batch b, int row, long w)
     {
         var s = sinks[sink]!;
-        if (s.Origin.Update || w == 0) return;
+        if (w == 0) return;
         Span<long> key = stackalloc long[s.Rows.Columns]; key.Clear();
         key[0] = elem;
         if (s.Origin.Group is { } gr) for (var i = 0; i < gr.KeyCols.Length; i++) key[1 + i] = b.Cols[gr.KeyCols[i]].L[row];
         key[^1] = own;
-        if (Handles(s.Origin.Cols, b, row, key, 1 + s.KeyWidth) || s.Origin.Group is not null) s.Rows.Add(key, w);
+        var any = Handles(s.Origin.Cols, b, row, key, 1 + s.KeyWidth);
+        if (s.Origin.RecordKey >= 0)
+        {
+            key[^3] = b.Cols[s.Origin.RecordKey].Present(row) ? b.Cols[s.Origin.RecordKey].L[row] : -1;
+            key[^2] = s.Origin.RecordVersion >= 0 && b.Cols[s.Origin.RecordVersion].Present(row) ? b.Cols[s.Origin.RecordVersion].L[row] : long.MinValue;
+        }
+        if (any || s.Origin.Group is not null || s.Origin.RecordKey >= 0 || s.Origin.Update) s.Rows.Add(key, w);
     }
 
     /// <summary>What is known about `from` is now known about `to`: its rows add to those of `to`, a row under the own ids `from` implies now under `implied`. A merge of two identities calls this for every element whose rows moved, so the survivor has the lineage of the element that lost.</summary>
@@ -126,6 +135,9 @@ sealed class LineageLayer(ElementLayer elements)
     {
         var create = elements.CreateSink(elem);
         var info = create >= 0 && create < sinks.Count ? sinks[create]?.Origin : null;
+        var origins = new List<LineageOrigin>();
+        if (info is not null) origins.Add(info);
+        var records = new List<(string Sink, int Key, long Version)>();
         var sources = new HashSet<LineageSource>(); long rows = 0, members = 0;
         var memberSources = new HashSet<LineageSource>(); var keys = new HashSet<(string, string)>();
         foreach (var s in sinks)
@@ -134,22 +146,30 @@ sealed class LineageLayer(ElementLayer elements)
             var key = new long[s.KeyWidth];
             for (var r = s.ByElem.First([elem]); r >= 0; r = s.ByElem.Next(r))
             {
+                if (s.Rows.Weight(r) <= 0) continue;
+                if (!origins.Contains(s.Origin)) origins.Add(s.Origin);
+                if (s.Origin.RecordKey >= 0 && s.Rows.Get(r, s.Rows.Columns - 3) is var keyId and >= 0)
+                    records.Add((s.Origin.Sink, (int)keyId, s.Rows.Get(r, s.Rows.Columns - 2)));
                 var any = false;
                 foreach (var x in Sources(s.Origin.Cols, s.Rows, r, 1 + s.KeyWidth)) { sources.Add(x); any = true; }
-                if (any) rows += s.Rows.Weight(r);
+                if (any && !s.Origin.Update) rows += s.Rows.Weight(r);
                 if (s.Origin.Group is not { } gr || !groups.TryGetValue(gr.Group, out var m)) continue;
                 for (var i = 0; i < key.Length; i++) key[i] = s.Rows.Get(r, 1 + i);
                 if (!keys.Add((gr.Group, string.Join(',', key.ToArray())))) continue;
                 for (var mr = m.ByKey.First(key); mr >= 0; mr = m.ByKey.Next(mr))
                 {
-                    members += m.Rows.Weight(mr);
+                    if (!s.Origin.Update) members += m.Rows.Weight(mr);
                     foreach (var x in Sources(m.Cols, m.Rows, mr, m.KeyWidth)) memberSources.Add(x);
                 }
             }
         }
-        if (members != 0) return new(info?.Sink, info?.Rule, [.. memberSources], true, members, info?.Cols.Length ?? 0);
-        if (rows != 0 && sources.Count > 0) return new(info?.Sink, info?.Rule, [.. sources], true, rows, info?.Cols.Length ?? 0);
-        return info is null ? null : new(info.Sink, info.Rule, [], false, 0, info.Cols.Length);
+        if (members != 0)
+        {
+            sources.UnionWith(memberSources);
+            return new(info?.Sink, info?.Rule, [.. sources], true, members, info?.Cols.Length ?? 0, origins, records);
+        }
+        if (sources.Count > 0) return new(info?.Sink, info?.Rule, [.. sources], true, rows, info?.Cols.Length ?? 0, origins, records);
+        return info is null ? null : new(info.Sink, info.Rule, [], false, 0, info.Cols.Length, origins, records);
     }
 
     /// <summary>The elements that some row holds up.</summary>

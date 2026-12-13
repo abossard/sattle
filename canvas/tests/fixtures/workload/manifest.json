@@ -1,0 +1,10 @@
+{
+  "space": "space.json",
+  "graphs": {
+    "workload": {
+      "ontology": "workload.ontology.json",
+      "snapshot": "workload.snapshot.json",
+      "patches": "workload.patches.json"
+    }
+  }
+}

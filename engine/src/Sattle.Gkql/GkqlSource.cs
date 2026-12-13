@@ -606,7 +606,7 @@ public static class Lowering
                 next.Cols.Add(name);
                 if (e is Ref { Path: var path } && r.Types.TryGetValue(path, out var t)) next.Types[name] = t;
             }
-            var rows = new Dictionary<string, string>(StringComparer.Ordinal);
+            var rows = new List<(string Function, JsonElement Order, string Name)>();
             foreach (var (name, x) in v.Aggregates ?? throw new Refused(v.Id, "summarize names its aggregates"))
             {
                 Column(v.Id, name);
@@ -634,8 +634,13 @@ public static class Lowering
                         Lit { V: DecimalValue { Q: var q } } when q >= 0 && q <= 100 => q,
                         _ => throw new Refused(v.Id, "the p of a percentile is a literal number from 0 to 100, {\"lit\": 95}"),
                     })));
-                var sameRow = fn + ":" + (order is null ? "" : x.GetProperty("args")[0].GetRawText());
-                if (order is not null) props.Add(("row", T(rows.TryGetValue(sameRow, out var row) ? row : rows[sameRow] = name)));
+                if (order is not null)
+                {
+                    var expression = x.GetProperty("args")[0];
+                    var row = rows.FirstOrDefault(r => r.Function == fn && JsonElement.DeepEquals(r.Order, expression)).Name;
+                    if (row is null) rows.Add((fn, expression, name));
+                    props.Add(("row", T(row ?? name)));
+                }
                 var agg = B.Contain(op, "agg", name, "Aggregate", null, [.. props]);
                 if (value is not null) Write(v.Id, r, value, agg, "value", 0);
                 if (order is not null) Write(v.Id, r, order, agg, "order", 0);

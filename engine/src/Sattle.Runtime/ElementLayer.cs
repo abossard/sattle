@@ -18,7 +18,7 @@ public sealed class FragmentShape
 }
 
 /// <summary>Which elements the rows of a projection say exist, with which type, endpoints and properties. Per (element, fragment) it keeps the summed weight of the rows that say it; `Flush` gives the edits that bring the graph to what the touched elements resolve to (Def. 6.4). Nothing outside reads its tables.</summary>
-sealed class ElementLayer(Interner it, ConflictSet conflicts)
+sealed class ElementLayer(Interner it, ConflictSet conflicts, OntologyView? ontology = null)
 {
     readonly Dictionary<int, Func<string, string, string>> relSinks = [];
     /// <summary>The relationship id function of a sink (the id hashes its endpoints), needed to re-key relationships when an identity merges.</summary>
@@ -487,6 +487,7 @@ sealed class ElementLayer(Interner it, ConflictSet conflicts)
                 conflicts.Note($"property {id} {k}", new Conflict("property", id, k, null, [.. all.Where(c => c.Weight > 0).SelectMany(c => c.F.Props.Items).Where(x => x.Key == k).Select(x => Canonical(x.Value)).Distinct().Order(StringComparer.Ordinal)]));
             }
         }
+        if (conflicting is not null && ontology is not null && conflicting.Any(k => ontology.PropsOf(first.Type).GetValueOrDefault(k))) return null;
         var props = Props.Of(values);
         return rels.Has(elem) ? new Rel(id, first.Source!, first.Target!, first.Type, props) : new Entity(id, first.Type, props);
     }

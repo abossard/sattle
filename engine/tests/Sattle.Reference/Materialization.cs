@@ -54,7 +54,7 @@ public static class Materialization
         $"{kind} {element} {property} {windowStart}: {string.Join(" | ", values.Distinct().Order(StringComparer.Ordinal))}";
     static string Plain(Value v) => v switch { DecimalValue d => Norm.Decimal(d.Q), IntegerValue i => i.N.ToString(System.Globalization.CultureInfo.InvariantCulture), TextValue t => t.S, BooleanValue b => b.B ? "true" : "false", InstantValue n => Norm.Instant(n.Ns), EntityValue e => e.Id, _ => Canon.Of(v) };
 
-    public static GraphFacts Of(IEnumerable<(Fragment Fragment, long Weight)> fragments, long? frontier = null, long retention = long.MaxValue)
+    public static GraphFacts Of(IEnumerable<(Fragment Fragment, long Weight)> fragments, long? frontier = null, long retention = long.MaxValue, OntologyView? ontology = null)
     {
         var positive = fragments.GroupBy(f => f.Fragment.Text, StringComparer.Ordinal).Where(g => g.Sum(f => f.Weight) > 0).Select(g => g.First().Fragment).ToImmutableArray();
         var conflicts = ImmutableSortedSet.CreateBuilder<string>(StringComparer.Ordinal);
@@ -79,6 +79,8 @@ public static class Materialization
             var shapes = creates.Select(f => (f.Type, f.Source, f.Target)).Distinct().ToArray();
             if (shapes.Length > 1) { conflicts.Add(Conflict("element", element.Key.Id, null, null, shapes.Select(s => $"{s.Type} {s.Source} -> {s.Target}"))); continue; }
             var props = Merge(element.Key.Id, element);
+            if (ontology is not null && element.SelectMany(f => f.Props.Keys).Any(k =>
+                !props.ContainsKey(k) && ontology.PropsOf(shapes[0].Type).GetValueOrDefault(k))) continue;
             if (element.Key.IsRel) rels = rels.SetItem(element.Key.Id, new RelFact(element.Key.Id, shapes[0].Type, shapes[0].Source!, shapes[0].Target!, props));
             else entities = entities.SetItem(element.Key.Id, new EntityFact(element.Key.Id, shapes[0].Type, props));
         }

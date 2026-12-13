@@ -44,7 +44,8 @@ public closed record Entry
     /// <summary>A source has reported everything up to `Until`.</summary>
     public sealed record Progress(string Source, long Until, long Seq) : Entry;
     /// <summary>A source lost `Count` records at `Time`.</summary>
-    public sealed record Loss(long Time, long Count, string Reason) : Entry;
+    public sealed record Coverage(string Source, long From, long Until) : Entry;
+    public sealed record Loss(long Time, long Count, string Reason, string? Source = null) : Entry;
     /// <summary>The input has ended.</summary>
     public sealed record Finish : Entry;
     /// <summary>A live input starts, with the options its envelopes are read with.</summary>
@@ -78,7 +79,8 @@ public closed record Entry
         Rows r => BatchCodec.Encode(r.Source, r.Seq, r.Batch, it),
         Advance a => $"{{\"k\":\"a\",\"l\":{a.Lambda.ToString(CultureInfo.InvariantCulture)},\"q\":{a.Seq.ToString(CultureInfo.InvariantCulture)}}}",
         Progress g => new JsonObject { ["k"] = "g", ["s"] = g.Source, ["u"] = g.Until, ["q"] = g.Seq }.ToJsonString(),
-        Loss l => new JsonObject { ["k"] = "l", ["t"] = l.Time, ["n"] = l.Count, ["r"] = l.Reason }.ToJsonString(),
+        Coverage v => new JsonObject { ["k"] = "v", ["s"] = v.Source, ["f"] = v.From, ["u"] = v.Until }.ToJsonString(),
+        Loss l => new JsonObject { ["k"] = "l", ["t"] = l.Time, ["n"] = l.Count, ["r"] = l.Reason, ["s"] = l.Source }.ToJsonString(),
         Finish => "{\"k\":\"f\"}",
         LiveStart s => new JsonObject { ["k"] = "L", ["o"] = OptionsText(s.Options) }.ToJsonString(),
         Envelope e => new JsonObject { ["k"] = "e", ["s"] = e.Source, ["t"] = e.Body, ["p"] = e.After }.ToJsonString(),
@@ -111,7 +113,8 @@ public closed record Entry
             'h' => new Header(S("tenant"), S("space"), S("mode"), ParseFiles(JsonNode.Parse(text)!["files"]!), DurableGraphKeyMapping.Parse(JsonNode.Parse(text)!["keys"])),
             'a' => new Advance(N("l"), N("q")),
             'g' => new Progress(S("s"), N("u"), N("q")),
-            'l' => new Loss(N("t"), N("n"), S("r")),
+            'v' => new Coverage(S("s"), N("f"), N("u")),
+            'l' => new Loss(N("t"), N("n"), S("r"), r.S("s")),
             'f' => new Finish(),
             'L' => new LiveStart(ParseOptions(S("o"))),
             'e' => new Envelope(S("s"), S("t"), S("p")),

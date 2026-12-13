@@ -34,6 +34,11 @@ for (const [name, polls, expected] of [
     response('/r2', { cpu: [[t(0), 1]] }),
     response('/r1', { cpu: [[t(0), 1], [t(1), 2]], mem: [[t(0), 7]] }),
   ], [['cpu@' + t(0), 'mem@' + t(0)], ['cpu@' + t(0)], ['cpu@' + t(1)]]],
+  ['a change at the same instant replaces the previous value once', [
+    response('/r1', { cpu: [[t(0), 1200634]] }),
+    response('/r1', { cpu: [[t(0), 1200634]] }),
+    response('/r1', { cpu: [[t(0), 1000000]] }),
+  ], [['cpu@' + t(0)], [], ['cpu@' + t(0)]]],
   ['a poll with nothing new sends nothing', [
     response('/r1', { cpu: [[t(0), 1]] }),
     response('/r1', { cpu: [[t(0), 1]] }),

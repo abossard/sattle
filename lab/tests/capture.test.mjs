@@ -8,11 +8,11 @@ import { drainState } from '../capture/lib/drain.mjs';
 import { clusterName, envelope, withCluster } from '../capture/lib/envelope.mjs';
 
 // ---------- a stand-in for the Event Hubs producer: batches of at most `capacity` events, sends can fail ----------
-function fakeClient({ capacity = 100, failOnSend = [] } = {}) {
+function fakeClient({ capacity = 100, failOnSend = [], refuse = () => false } = {}) {
   const sent = []; let sends = 0;
   return {
     sent,
-    createBatch: async () => { const items = []; return { items, get count() { return items.length; }, tryAdd: (e) => (items.length < capacity ? (items.push(e), true) : false) }; },
+    createBatch: async () => { const items = []; return { items, get count() { return items.length; }, tryAdd: (e) => (!refuse(e) && items.length < capacity ? (items.push(e), true) : false) }; },
     sendBatch: async (b) => { if (failOnSend.includes(sends++)) throw new Error('hub unreachable'); sent.push(...b.items); },
   };
 }
@@ -21,6 +21,20 @@ const ns = (events) => events.filter((e) => !JSON.parse(e.body).event).map((e) =
 const markerBody = ({ count, from, to, seq }) => JSON.stringify({ event: 'dropped', reason: 'queue-full', count, from, to, seq });
 
 // ---------- finding: dropped events are the oldest, the marker must stand where they were, with their time span ----------
+test('a refusal in an empty batch keeps the unsent suffix for retry', async () => {
+  let blocked = true;
+  const client = fakeClient({ refuse: (e) => blocked && e.seq === 1 });
+  const q = sink(client, '0');
+  for (let i = 0; i < 3; i++) q.add(ev(i));
+  await assert.rejects(q.flush(), /empty batch/);
+  assert.deepEqual(ns(client.sent), [0]);
+  assert.equal(q.stats().queued, 2);
+  blocked = false;
+  await q.flush();
+  assert.deepEqual(ns(client.sent), [0, 1, 2]);
+  assert.equal(q.stats().queued, 0);
+});
+
 test('a full queue drops the oldest events and puts one marker at the head, with the span of what was lost', async () => {
   const client = fakeClient();
   const q = sink(client, '0', { maxBytes: 450, marker: markerBody });
