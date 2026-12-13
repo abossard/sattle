@@ -139,13 +139,46 @@ See `.work/phase-4/scale/` for `input.sha256`, `files.sha256`, `admission.log`, 
 
 ### Repeated values
 
-[Level 2] With the same 742,927 input records, the [window store](engine/src/Sattle.Runtime/Stores.cs) used 4.6 megabytes instead of 26.2 megabytes.
+[Level 2] With the same 742,927 input records, the memory estimate for the [window store](engine/src/Sattle.Runtime/Stores.cs) fell from 26.2 to 4.6 megabytes.
 Total live memory fell from 112 to 91 megabytes. The counts and state digest matched.
 The 99th percentile of the next 100 closes fell from 90 to 82 milliseconds. Total collection pauses increased from 0.09 to 0.14 seconds.
 
 [Level 2] The 69 selected engine tests and 44 differential tests passed.
 Ten controls checked removal, insertion, late replacement, decimal values and expiry after 101 equal samples.
 The logs are in `.work/phase-4/memory/steady/`. Use `control.log`, `series.log`, `series-tests.log`, `series-diff.log` and `controls.log`.
+
+[Level 2] An independent check on [the new store](https://github.com/abossard/sattle/commit/a3de1c439ce80da87c8fbb4f2ca451aac0bfa211) compared window order and the exact decimal values after 864 operations and 123 snapshot restores. All comparisons passed. See `.work/phase-4/audit/windows/audit.log`.
+
+[Level 2] In a clean checkout of the same commit, 110 selected engine checks passed. The selection included the window store, retention, seals, snapshots, restart and record envelopes. See `.work/phase-4/release/store-tests.log`.
+
+[Level 1] The [browser checks](#phase-4-browser-checks) passed again with the new store. The test compared 35 cuts and ran ten browser scenarios.
+
+[Level 2] The [GitHub checks](https://github.com/abossard/sattle/actions/runs/49111134767) passed for the engine and Canvas at `a3de1c4`.
+
+### Repeat the scale test
+
+[Level 2] Use Bash on macOS from the root of the clean checkout. The seven generated files require about 27 gigabytes. The engine also uses temporary storage.
+Check all 19 source counts and the final admission totals before the timed replay. Compare the graph counts and the state digest with the [first measurement](#first-phase-4-scale-test).
+
+```sh
+set -euo pipefail
+export DOTNET_PROCESSOR_COUNT=2 DOTNET_gcServer=1 DOTNET_GCHeapHardLimit=0x300000000
+d=$(mktemp -d)
+export TMPDIR="$d"
+dotnet build engine -c Release
+dotnet build lab/sattle-lab -c Release
+lab=lab/sattle-lab/bin/Release/net11.0/sattle-lab.dll
+cli=engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll
+dotnet "$cli" check --defs engine/definitions --plan
+nice -n 9 dotnet "$lab" bench gen-estate --format operations --nodes 1000000 --minutes 101 --out "$d/million"
+(cd "$d" && shasum -a 256 million/*/*.ndjson > input.sha256 && shasum -a 256 input.sha256)
+nice -n 9 dotnet "$lab" bench gen-estate --format operations --nodes 1000000 --minutes 101 --preflight "$d/million" --defs engine/definitions | tee "$d/admission.log"
+grep -Fx 'records 74320054 rows 74320054 skipped 0 rejected 0 unbound 0 late 0' "$d/admission.log"
+/usr/bin/time -l nice -n 9 dotnet "$cli" bench phases --defs engine/definitions --timing-only --graph-workers 4 --capture "$d/million"
+```
+
+[Level 2] The digest of `input.sha256` was `f443546714f0e0753ca3bd58998a068b6ba7e3e576b0ff3632b6fbd47dabe6ab`.
+The graph space digest was `sha256:27401a328a07f5b35716d24e63886e60db3b42d63f3eac7036e18eee97bb9c20`.
 
 ## Phase 3
 

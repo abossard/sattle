@@ -38,6 +38,8 @@ See the [pod replacement test](research/phase-2/replacement.md).
 | CLI | A part of a computer program that receives text commands. |
 | HTTP | The rules for requests and responses between a web client and a server. |
 | Byte | A group of 8 bits. A bit has the value 0 or 1. |
+| Megabyte | One million bytes. |
+| Gigabyte | One billion bytes. |
 | Integer | A number without a fractional part. The numbers −1, 0 and 1 are integers. |
 | String | A sequence of characters. A string of digits can be an ID. |
 | Metadata | Data that give information about other data. |
@@ -124,6 +126,7 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Name slot | A name in a specified scope. Different incarnations can have this name at different times. |
 | Binding | A connection between two identifiers or between a source and a port. Give the applicable time interval. |
 | Key | One or more fields that together identify an item. |
+| Record key | A key that identifies a record within one source. A correction can keep the same key. |
 | Field | A part of a record that has a name and a specified type of value. |
 | Identity key | The key that a rule uses to identify one entity. |
 | Identity merge | A change that puts two groups of identifiers in one group for the same entity. |
@@ -215,6 +218,9 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Arrival time | The logical time at which a row becomes part of the input. |
 | Frontier | The logical time at the last clock advance. The frontier does not give evidence of full coverage. |
 | Window | A time interval for a calculation. It includes its start time. It does not include its end time. |
+| Window close | The calculation that completes a window when the logical clock reaches or passes its end. A later change can require a new calculation. |
+| Millisecond | One thousandth of a second. |
+| Microsecond | One millionth of a second. |
 | Lateness | The permitted interval between event time and arrival time for a row. |
 | Late row | A row with an arrival time after the event time plus the specified lateness. |
 | Cut | A specified point in an input history. It identifies the available evidence and the logical time. |
@@ -321,6 +327,12 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Conformance | Agreement with specified rules. |
 | Processor | The part of a computer that does calculations and controls operations. |
 | Processor core | A part of a processor that can do a sequence of instructions. |
+| Processor time | The sum of the time that the processor cores spend on a task. |
+| Compaction | An operation that moves data in memory to reduce the spaces between the items that remain in use. |
+| Live memory | The memory that the measured program still uses for its data after collection and compaction. |
+| Peak resident memory | The largest amount of physical memory that a process used during a measurement. |
+| Percentile | A value at a specified percentage position in an ordered set of measurements. |
+| Overflow | A calculation result outside the range of the type that must hold it. |
 | Nanocore | A unit of processor use. One billion nanocores are equivalent to the use of one full processor core. |
 | Arithmetic mean | The sum of the values divided by the number of values. The number of values must be more than zero. |
 | Poll overlap | A time interval before the last source position that a collector examines again. |

@@ -157,6 +157,7 @@ Each task needs the result of the previous task. Independent agents can examine 
 | [x] | Reduce memory allocation for a join | The [overflow cases](EVIDENCE.md#calculation-and-recovery) and a known unique key | [Compare both plans](EVIDENCE.md#join-keys) at each input. Keep the checks for repeated keys and rejected changes. |
 | [x] | Check the playground | Verified engine and public data | [Run the dashboard and game](EVIDENCE.md#playground). Check keyboard access and accessibility. |
 | [x] | Measure the first Phase 4 build | Seven input files and the [original limits](research/phase-0/runtime.md#scale-evidence) | [Compare all six graphs](EVIDENCE.md#first-phase-4-scale-test). Measure memory, processor use and window close times. Keep both failures. |
+| [x] | Keep repeated values through a restart | Closed windows and a change to a previous sample | [Compare sample order and values](EVIDENCE.md#repeated-values) before and after a snapshot restore. Repeat the browser tests from GitHub. |
 | [ ] | Meet the release limits | Reproduce the live memory and time failures | Check memory use during series growth. Repeat the 101-minute workload. Require identical results, at most 8 gigabytes live, 12 gigabytes peak, 37 microseconds per record and 5 seconds at the 99th percentile for window closes. |
 | [ ] | Verify the release | Reviewed changes on GitHub | Repeat the release checks from clean files. Resolve independent review findings. Report unmet [release criteria](CHARTER.md#3-the-playground) before Phase 5. |
 
