@@ -21,7 +21,12 @@ export function sink(client, partitionId, { maxBytes = Number(process.env.QUEUE_
     const commit = async () => { if (batch.count) { await client.sendBatch(batch); accepted += inBatch; sent += batch.count; } };
     try {
       for (const e of items) {
-        if (!batch.tryAdd(e)) { await commit(); batch = await client.createBatch({ partitionId }); inBatch = 0; batch.tryAdd(e); }
+        if (!batch.tryAdd(e)) {
+          await commit();
+          batch = await client.createBatch({ partitionId });
+          inBatch = 0;
+          if (!batch.tryAdd(e)) throw new Error('The event does not fit in an empty batch.');
+        }
         inBatch++;
       }
       await commit();

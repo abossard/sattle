@@ -11,18 +11,20 @@ export const watchPaths = new Map([
   ['/api/v1/namespaces', 'NamespaceList'], ['/api/v1/nodes', 'NodeList'],
   ['/api/v1/pods', 'PodList'], ['/api/v1/services', 'ServiceList'], ['/api/v1/events', 'EventList'],
   ['/apis/apps/v1/deployments', 'DeploymentList'], ['/apis/apps/v1/replicasets', 'ReplicaSetList'],
+  ['/apis/apps/v1/statefulsets', 'StatefulSetList'], ['/apis/apps/v1/daemonsets', 'DaemonSetList'],
+  ['/apis/batch/v1/jobs', 'JobList'], ['/apis/batch/v1/cronjobs', 'CronJobList'],
   ['/apis/discovery.k8s.io/v1/endpointslices', 'EndpointSliceList'],
 ]);
 
 export function checkList(path, list) {
   if (!watchPaths.has(path) || list?.kind !== watchPaths.get(path) || !Array.isArray(list.items)
       || typeof list.metadata?.resourceVersion !== 'string' || !list.metadata.resourceVersion
-      || list.metadata.continue) {
+      || list.metadata.continue || list.metadata.remainingItemCount) {
     throw new Error('wrong kind or incomplete Kubernetes list');
   }
 }
 
-export async function watchKind({ path, kubeconfig, emit, marker, isStopping, register, watchSeconds = 300, startRv }) {
+export async function watchKind({ path, kubeconfig, emit, marker, isStopping, register, watchSeconds = 300, refresh = false, startRv }) {
   const env = { ...process.env, KUBECONFIG: kubeconfig };
   let rv = startRv ?? null; // startRv is a test knob: a bogus value provokes the expiry path
   let reason = 'start';
@@ -38,9 +40,10 @@ export async function watchKind({ path, kubeconfig, emit, marker, isStopping, re
       onLine: (line) => {
         let ev;
         try { ev = JSON.parse(line); } catch { expired = true; return; }
-        if (ev.type === 'ERROR') { expired ||= ev.object?.code === 410 || EXPIRED.test(ev.object?.message ?? ''); return; }
-        const next = ev.object?.metadata?.resourceVersion;
-        if (next) rv = next;
+        const next = ev?.object?.metadata?.resourceVersion;
+        if (expired || !['ADDED', 'MODIFIED', 'DELETED', 'BOOKMARK'].includes(ev?.type)
+            || typeof next !== 'string' || !next) { expired = true; return; }
+        rv = next;
         emit('kubernetes-watch', ev, { path, startResourceVersion: startRv0 });
       },
     });
@@ -49,7 +52,7 @@ export async function watchKind({ path, kubeconfig, emit, marker, isStopping, re
     if (isStopping()) return;
     if (expired || EXPIRED.test(stderr)) { rv = null; reason = 'expired'; marker({ event: 'watch-expired', path, lastResourceVersion: startRv0 }); continue; }
     if (code !== 0) { marker({ event: 'watch-error', path, code, stderr: stderr.slice(-200) }); await sleep(backoff); backoff = Math.min(backoff * 2, 30_000); }
-    // exit 0 is the server-side timeout: resume from the latest resourceVersion
+    else if (refresh) { rv = null; reason = 'confirm'; }
   }
 
   // List current state into the stream between markers. Returns the list's resourceVersion, or null on failure.

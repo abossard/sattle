@@ -2,7 +2,7 @@
 // Nothing here reads files. Every alias is an HMAC of the lower-cased input under a secret salt, so the same real
 // value gets the same alias in every source and in every spelling (upper or lower case), and an alias keeps the
 // shape of its input (a GUID stays a GUID, an e-mail stays an e-mail).
-import { createHmac } from 'node:crypto';
+import { opaqueId } from './opaque.mjs';
 import { actionFor } from './rules.mjs';
 
 // ---------- shapes ----------
@@ -48,7 +48,7 @@ export const variantsOf = (name) => {
 
 // ---------- aliases ----------
 export function aliases(salt) {
-  const h = (kind, s) => createHmac('sha256', salt).update(`${kind}:${lc(s)}`).digest('hex');
+  const h = (kind, s) => opaqueId(salt, `${kind}:${lc(s)}`);
   const bare = (s) => lc(s).replaceAll('-', '');
   return {
     // a GUID and the same 32 digits without dashes share one alias, written in the shape they came in

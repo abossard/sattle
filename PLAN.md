@@ -145,6 +145,7 @@ Each task needs the result of the previous task. Independent agents can examine 
 | Done | Outcome | Prerequisite | Acceptance test |
 | --- | --- | --- | --- |
 | [x] | Confirm the [starting point](EVIDENCE.md#phase-4) | Phase 3 results and user review | Match GitHub, the protected changes, both result files and seven browser tests. |
+| [x] | Keep source records through a retry | Recorded inputs and local test sources | [Check](EVIDENCE.md#source-delivery) a refused send, the next page of results and a partial list. Keep the unsent records. |
 | [ ] | Correct the engine results | Existing engine changes and failing cases | Reproduce and correct the group and rollup failures. Compare the engine with the independent calculation. Check changes after restart. |
 | [ ] | Show the effect of late changes | [User decisions](DECISIONS.md#user-decisions-for-phase-4) and the recorded measurement | Show `Unknown` while a valid late change prevents a result. Verify the corrected result and the withdrawal. |
 | [ ] | Show gaps and previous results | Recorded loss and withdrawal | In Canvas, keep the supported result and show the gap on each affected graph. Select the earlier revision. Verify the reading, rule, withdrawal and time. |

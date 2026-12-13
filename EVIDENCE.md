@@ -10,6 +10,13 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 2] At `bebdf19ae91110d6ca88691f907f35a0673af2b5`, the saved test logs in `.work/accept/bebdf19/` show two failures in `default.log` for group limits and one in `slow-differential.log` for a rollup of three levels. These logs apply to that revision only.
 
+### Source delivery
+
+[Level 2] All 178 checks passed with `node --test lab/tests/{capture,hooks,metrics-poll,scrub,tutorial-fixtures,consumer}.test.mjs` in Bash.
+The [sender test](lab/tests/capture.test.mjs) verifies that a retry sends the remaining records once.
+The [page test](lab/tests/hooks.test.mjs) verifies the second page with a continuation marker.
+The [tutorial checks](lab/tests/tutorial-fixtures.test.mjs) use local data.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.

@@ -6,8 +6,8 @@
 
 [Level 4] The user selected [three Phase 4 requirements](DECISIONS.md#user-decisions-for-phase-4) for late changes, coverage and lineage.
 
-[Level 2] The [starting checks](EVIDENCE.md#phase-4) reproduced the Phase 3 results. Two test suites failed on the separate implementation branch.
-Check the group and rollup failures before accepting the engine changes.
+[Level 2] The [starting checks](EVIDENCE.md#phase-4) reproduced the Phase 3 results. The [source delivery checks](EVIDENCE.md#source-delivery) passed.
+Check the engine and Canvas changes together. Keep the previous edits in the working tree separate.
 
 ## Phase 3 results
 
