@@ -152,7 +152,9 @@ Each task needs the result of the previous task. Independent agents can examine 
 | [x] | Show the effect of late changes | [User decisions](DECISIONS.md#user-decisions-for-phase-4) and the recorded measurement | Show `Unknown` while a valid late change prevents a result. Verify the [corrected result and the withdrawal](EVIDENCE.md#phase-4-browser-checks). |
 | [x] | Show gaps and previous results | Recorded loss and withdrawal | Keep the supported result and show the gap on each affected graph. Check the start and end of a failed poll. Select the earlier revision. Verify the [reading, rule, withdrawal and capture time](EVIDENCE.md#phase-4-browser-checks). |
 | [x] | Verify the editor and public data | Recorded measurement and local engine | [Check](EVIDENCE.md#phase-4-browser-checks) preview, commit, restore, undo, redo and reconnect. Regenerate all six graphs and compare every file. |
-| [ ] | Check the playground | Verified engine and public data | Run the tutorial, dashboard and game. Check recovery, keyboard access and accessibility. |
+| [x] | Run the public tutorial | Public example and local engine | [Compare](EVIDENCE.md#public-tutorial) two policy settings in the tutorial and the kiln. Check the first change and recovery. |
+| [x] | Check a restart after the process stops | Matching files from a clean build | [Run the four interruption cases](EVIDENCE.md#engine-tests) with the same runtime in both processes. Check that a saved seal works. |
+| [ ] | Check the playground | Verified engine and public data | Run the dashboard and game. Check keyboard access and accessibility. |
 | [ ] | Check release limits | Correct results on the same build | Measure memory, processor use and window close times with the [original workload and limits](research/phase-0/runtime.md#scale-evidence). Record failures and missing evidence. |
 | [ ] | Verify the release | Reviewed changes on GitHub | Repeat the release checks from clean files. Resolve independent review findings. Report unmet [release criteria](CHARTER.md#3-the-playground) before Phase 5. |
 

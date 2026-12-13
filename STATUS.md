@@ -10,6 +10,8 @@
 
 [Level 1] The [browser checks](EVIDENCE.md#phase-4-browser-checks) passed for all three requirements. A result with a pending late change shows `Unknown`. The earlier value remains available under **Previous properties**.
 
+[Level 2] The [default engine tests](EVIDENCE.md#engine-tests) passed with two skips. All four process restart checks passed with matching builds. The [public tutorial](EVIDENCE.md#public-tutorial) runs without a private capture.
+
 Complete the remaining engine, playground and scale checks. Check the logs in `.work/phase-4` and the active processes before repeating a test.
 The scale test uses `.work/phase-4/scale`. Check `start.log`, `admission.log` and `replay.log`. An incomplete log cannot establish a pass.
 

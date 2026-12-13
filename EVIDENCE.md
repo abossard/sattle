@@ -78,6 +78,24 @@ npm install --prefix "$d/browser" --ignore-scripts --no-save playwright@1.65.2
 NODE_PATH="$d/browser/node_modules" python3 -B research/release/measurement.py --pictures "$d/screens"
 ```
 
+### Engine tests
+
+[Level 2] The [engine change](https://github.com/abossard/sattle/commit/03e8037dbcf7e4912225bcd268e785bb2669787f) passed 958 engine tests and 784 differential tests.
+Two tests need a Cosmos emulator and did not run. Use `dotnet build engine -c Release`, then `cd engine` and `dotnet test -c Release --no-build`.
+
+[Level 2] Two [process restart tests](engine/tests/Sattle.Tests/ProcessKillTests.cs) rejected seals from another build. A concurrent Canvas test had rebuilt the command-line program.
+The two copies of `Sattle.Runtime.dll` had different digests. All four cases passed in a clean checkout of [the next commit](https://github.com/abossard/sattle/commit/64d39fcd389818127c8847f1c0bb0a876cbbcd3f).
+Run `dotnet test tests/Sattle.Tests -c Release --no-build --settings tests/all.runsettings --filter FullyQualifiedName~.ProcessKillTests.` from `engine` before another build.
+
+### Public tutorial
+
+[Level 2] From a clean checkout, run `./scripts/tutorial.sh prepare`, `./scripts/tutorial.sh verify` and `./scripts/tutorial.sh compare-health`.
+The [public example](engine/examples/tutorial/) gave 13 records with no rejection. Two high windows gave `Degraded`. Four gave `Healthy`.
+The plan gave `EndpointDeferred` warnings for `CpuFromSignal`, `ReadinessFromPod` and `IngressFromMeter`. The check cannot establish that each target exists.
+
+[Level 2] With `python3 scripts/kiln-guide.py compare`, the [kiln](engine/examples/kiln/) gave `Hot` at 10:01 for two windows and 10:03 for four.
+Both settings gave `Ready` at 10:06 and `No reading` at 10:08.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.
