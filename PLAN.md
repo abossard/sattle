@@ -146,9 +146,10 @@ Each task needs the result of the previous task. Independent agents can examine 
 | --- | --- | --- | --- |
 | [x] | Confirm the [starting point](EVIDENCE.md#phase-4) | Phase 3 results and user review | Match GitHub, the protected changes, both result files and seven browser tests. |
 | [x] | Keep source records through a retry | Recorded inputs and local test sources | [Check](EVIDENCE.md#source-delivery) a refused send, the next page of results and a partial list. Keep the unsent records. |
+| [x] | Preserve the result of a poll | Source records and the local engine | [Compare both orders](EVIDENCE.md#collector) of a disputed value. Verify a gap, the other reading and the tutorial data. |
 | [ ] | Correct the engine results | Existing engine changes and failing cases | Reproduce and correct the group and rollup failures. Compare the engine with the independent calculation. Check changes after restart. |
 | [ ] | Show the effect of late changes | [User decisions](DECISIONS.md#user-decisions-for-phase-4) and the recorded measurement | Show `Unknown` while a valid late change prevents a result. Verify the corrected result and the withdrawal. |
-| [ ] | Show gaps and previous results | Recorded loss and withdrawal | In Canvas, keep the supported result and show the gap on each affected graph. Select the earlier revision. Verify the reading, rule, withdrawal and time. |
+| [ ] | Show gaps and previous results | Recorded loss and withdrawal | Keep the supported result and show the gap on each affected graph. Check the start and end of a failed poll. Select the earlier revision. Verify the reading, rule, withdrawal and capture time. |
 | [ ] | Check the playground | Verified engine and public data | Run the editor, preview, restore, tutorial, dashboard and game. Check recovery, keyboard access and accessibility. |
 | [ ] | Check release limits | Correct results on the same build | Measure memory, processor use and window close times with the [original workload and limits](research/phase-0/runtime.md#scale-evidence). Record failures and missing evidence. |
 | [ ] | Verify the release | Reviewed changes on GitHub | Repeat the release checks from clean files. Resolve independent review findings. Report unmet [release criteria](CHARTER.md#3-the-playground) before Phase 5. |

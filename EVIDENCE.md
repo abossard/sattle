@@ -17,6 +17,16 @@ The [sender test](lab/tests/capture.test.mjs) verifies that a retry sends the re
 The [page test](lab/tests/hooks.test.mjs) verifies the second page with a continuation marker.
 The [tutorial checks](lab/tests/tutorial-fixtures.test.mjs) use local data.
 
+### Collector
+
+[Level 2] Set `SATTLE_TEST_CLI` to the absolute path of the release build of `sattle.dll`. Run `python3 -B -m unittest discover -s lab/collector`.
+All 60 tests passed with the local tutorial data and the Phase 4 engine. The [optional test](lab/collector/test_capture.py) first found conflicting parent values for the same resource and time.
+The local input had 22 such conflicts. With the cluster information available first at the same capture time, the count fell to zero.
+
+[Level 2] In the [poll test](lab/collector/test_collect.py), two different values for the same key and position give a gap in either order.
+In a separate check, an unrelated value of 3 remained available. Equal values produced one reading.
+The [overlap limit](research/phase-3/controls.md#results) still applies. A change outside the overlap gives a gap. The engine cannot recalculate from a change that it did not receive.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.

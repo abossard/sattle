@@ -19,10 +19,11 @@ import json
 from pathlib import Path
 import sys
 
-from sources import compact, instant, iso
+from sources import compact, digest, instant, iso
 
 Line = namedtuple("Line", "path envelope")
-Labelled = namedtuple("Labelled", "kind name labels")  # a Service selector or a Deployment's pod template labels
+Labelled = namedtuple("Labelled", "kind uid name labels")
+CONTROLLERS = {"Deployment", "ReplicaSet", "StatefulSet", "DaemonSet", "Job", "CronJob"}
 
 
 # Calculations: reading native JSON
@@ -123,10 +124,10 @@ def kubernetes_object(env):
     return cluster, kind, deleted, obj
 
 
-def owner(obj, kind, controller):
-    for ref in items(at(obj, "metadata", "ownerReferences")):
-        if text(ref, "kind") == kind and (not controller or at(ref, "controller") is True):
-            return text(ref, "name")
+def owner(obj):
+    refs = [r for r in items(at(obj, "metadata", "ownerReferences")) if at(r, "controller") is True]
+    if len(refs) == 1 and text(refs[0], "kind") in CONTROLLERS:
+        return refs[0]
     return None
 
 
@@ -142,15 +143,6 @@ def restarts_of(pod):
     if not isinstance(statuses, list):
         return None
     return sum(c["restartCount"] for c in statuses if isinstance(c, dict) and number(c.get("restartCount")))
-
-
-def deployment_of(pod):
-    """The Deployment behind a pod: its ReplicaSet is named after the Deployment and a pod-template hash."""
-    for ref in items(at(pod, "metadata", "ownerReferences")):
-        name = text(ref, "name")
-        if text(ref, "kind") == "ReplicaSet" and name and name.rfind("-") > 0:
-            return name[:name.rfind("-")]
-    return None
 
 
 def address_of(svc):
@@ -175,13 +167,12 @@ def azure_host(node):
     return rid[:instance] if instance > 0 and "/virtualmachinescalesets/" in rid else rid
 
 
-def link_of(cluster, ns, kind, name, obj):
-    """The KubernetesLinkRow an object declares, if any."""
-    if kind == "Pod":
-        target = owner(obj, "ReplicaSet", True)
-        return None if target is None else ("podOwner", target)
-    if kind == "ReplicaSet":
-        return "replicaSet", owner(obj, "Deployment", True)
+def link_of(kind, obj):
+    ref = owner(obj)
+    if kind == "Pod" and ref:
+        return "podOwner", text(ref, "name")
+    if kind in CONTROLLERS:
+        return ("replicaSet" if kind == "ReplicaSet" else "controller"), text(ref, "name")
     if kind == "Node":
         host = azure_host(obj)
         return None if host is None else ("azureHost", host)
@@ -201,13 +192,13 @@ def kubernetes_rows(cluster, kind, obj):
             "cluster": cluster, "uid": uid, "namespace": ns, "name": name, "phase": text(obj, "status", "phase"),
             "teamLabel": text(obj, "metadata", "labels", "team"), "nodeName": text(obj, "spec", "nodeName"),
             "restarts": restarts_of(obj), "ready": ready_of(obj),
-            "serviceAccount": text(obj, "spec", "serviceAccountName"), "deployment": deployment_of(obj)}
+            "serviceAccount": text(obj, "spec", "serviceAccountName")}
     elif kind == "Deployment":
         replicas = at(obj, "spec", "replicas")
-        rows["DeploymentRow", key] = {"cluster": cluster, "namespace": ns, "name": name,
+        rows["DeploymentRow", key] = {"uid": uid, "cluster": cluster, "namespace": ns, "name": name,
                                       "replicas": int(replicas) if number(replicas) else None}
     elif kind == "Service":
-        rows["ServiceRow", key] = {"cluster": cluster, "namespace": ns, "name": name,
+        rows["ServiceRow", key] = {"uid": uid, "cluster": cluster, "namespace": ns, "name": name,
                                    "externalName": text(obj, "spec", "externalName"), "address": address_of(obj)}
     elif kind == "Node":
         provider = text(obj, "spec", "providerID")
@@ -217,23 +208,28 @@ def kubernetes_rows(cluster, kind, obj):
             "pool": text(obj, "metadata", "labels", "kubernetes.azure.com/agentpool")
             or text(obj, "metadata", "labels", "agentpool")}
     elif kind == "EndpointSlice":
+        owners = [text(ref, "uid") for ref in items(at(obj, "metadata", "ownerReferences"))
+                  if text(ref, "kind") == "Service" and at(ref, "controller") is True]
+        service_uid = owners[0] if len(owners) == 1 else None
         service = text(obj, "metadata", "labels", "kubernetes.io/service-name")
         for ep in items(at(obj, "endpoints")) if service is not None else []:
             pod_uid = text(ep, "targetRef", "uid") if text(ep, "targetRef", "kind") == "Pod" else None
             for a in items(at(ep, "addresses")):
                 if isinstance(a, str):
                     rows["EndpointRow", key + "/" + a] = {"cluster": cluster, "namespace": ns, "service": service,
-                                                          "address": a, "podUid": pod_uid}
-    link = link_of(cluster, ns, kind, name, obj)
+                                                          "address": a, "podUid": pod_uid, "serviceUid": service_uid}
+    link = link_of(kind, obj)
     if link:
+        ref = owner(obj)
         rows["KubernetesLinkRow", key] = {"cluster": cluster, "namespace": ns, "kind": link[0], "name": name,
-                                          "target": link[1], "uid": uid}
+                                          "target": link[1], "uid": uid, "targetUid": text(ref, "uid"),
+                                          "targetKind": text(ref, "kind"),
+                                          "controllerKind": kind if kind in CONTROLLERS else None}
     return rows
 
 
 def labelled(cluster, kind, deleted, obj):
-    """((cluster, namespace), uid, Labelled or None) for a Service or Deployment; None for other kinds."""
-    if kind not in ("Service", "Deployment"):
+    if kind not in CONTROLLERS and kind not in ("Service", "Pod"):
         return None
     scope = (cluster, text(obj, "metadata", "namespace") or "")
     uid, name = obj["metadata"]["uid"], obj["metadata"]["name"]
@@ -241,40 +237,32 @@ def labelled(cluster, kind, deleted, obj):
         return scope, uid, None
     if kind == "Service":
         labels = () if text(obj, "spec", "type") == "ExternalName" else labels_of(at(obj, "spec", "selector"))
+    elif kind == "Pod":
+        labels = labels_of(at(obj, "metadata", "labels"))
     else:
-        labels = labels_of(at(obj, "spec", "template", "metadata", "labels"))
-    return scope, uid, Labelled(kind, name, labels)
+        spec = at(obj, "spec", "jobTemplate", "spec") if kind == "CronJob" else at(obj, "spec")
+        labels = labels_of(at(spec, "template", "metadata", "labels"))
+    return scope, uid, Labelled(kind, uid, name, labels)
 
 
 def selects(scope, objects):
-    """The SelectsRow rows of one namespace: a Service selects a Deployment whose pod template labels hold every
-    pair of its non-empty selector."""
     cluster, ns = scope
     services = [o for o in objects if o.kind == "Service" and o.labels]
-    deployments = [o for o in objects if o.kind == "Deployment"]
-    return {("SelectsRow", "/".join((cluster, ns, s.name, d.name))):
-            {"cluster": cluster, "namespace": ns, "service": s.name, "deployment": d.name}
-            for s in services for d in deployments if set(s.labels) <= set(d.labels)}
+    targets = [o for o in objects if o.kind != "Service" and o.labels]
+    return {("SelectsRow", "/".join((cluster, ns, s.uid, d.uid))):
+            {"cluster": cluster, "namespace": ns, "service": s.name, "serviceUid": s.uid,
+             "targetUid": d.uid, "targetKind": d.kind, "deployment": d.name if d.kind == "Deployment" else None}
+            for s in services for d in targets if set(s.labels) <= set(d.labels)}
 
 
 # Calculations: Azure Resource Graph
-
-def managed_cluster(row):
-    """The AKS cluster of a resource in its node resource group, mc_{group}_{cluster}_{region}."""
-    rg, sub = text(row, "resourceGroup"), text(row, "subscriptionId")
-    if rg is None or sub is None or not rg.lower().startswith("mc_"):
-        return None
-    parts = rg.split("_")
-    return (f"/subscriptions/{sub}/resourcegroups/{parts[1]}/providers/microsoft.containerservice/managedclusters/"
-            f"{parts[2]}") if len(parts) == 4 else None
-
 
 def resource_values(row):
     rid, name, kind = text(row, "id"), text(row, "name"), text(row, "type")
     p = at(row, "properties") if isinstance(at(row, "properties"), dict) else None
     v = {"id": rid, "name": name, "type": kind, "location": filled(text(row, "location")),
          "resourceGroup": filled(text(row, "resourceGroup")), "subscriptionId": filled(text(row, "subscriptionId")),
-         "parentId": managed_cluster(row), "address": None, "linkedId": None, "clientId": None, "principalId": None,
+         "parentId": None, "address": None, "linkedId": None, "clientId": None, "principalId": None,
          "scope": None, "roleDefinitionId": None}
     kind = kind.lower()
     if kind == "microsoft.network/privateendpoints":
@@ -543,6 +531,8 @@ LIST_KINDS = {
     "/api/v1/namespaces": "Namespace", "/api/v1/nodes": "Node",
     "/api/v1/pods": "Pod", "/api/v1/services": "Service",
     "/apis/apps/v1/deployments": "Deployment", "/apis/apps/v1/replicasets": "ReplicaSet",
+    "/apis/apps/v1/statefulsets": "StatefulSet", "/apis/apps/v1/daemonsets": "DaemonSet",
+    "/apis/batch/v1/jobs": "Job", "/apis/batch/v1/cronjobs": "CronJob",
     "/apis/discovery.k8s.io/v1/endpointslices": "EndpointSlice",
 }
 
@@ -558,23 +548,40 @@ class KubernetesInventory:
         self.labels = {}
         self.cluster = None  # legacy forwarder markers only carried cluster on process start
         self.starting = set()
-        self.completed = set()
-        self.watch_versions = set()
+        self.completed = {}
+        self.watch_versions = {}
+        self.latest = {}
+        self.list_versions = {}
         self.retired = set()  # a Kubernetes UID cannot be reused in this capture
         self.pods = {}       # (cluster, uid) -> (binding observed since, addresses)
         self.gaps = set()
+        self.tied = ()
 
     def pod_uid(self, cluster, endpoint, address, time, captured):
         """Current binding only. No backdating across replacement, missing coverage or an IP change."""
         scope = (cluster, "Pod")
-        if scope in self.pending or scope in self.gaps:
+        slot = cluster, text(endpoint, "namespace"), text(endpoint, "pod_name")
+        if scope in self.pending or scope in self.gaps or slot in self.tied or cluster in self.tied or None in self.tied:
             return None
-        uid = self.occupant.get((*scope, text(endpoint, "namespace"), text(endpoint, "pod_name")))
+        uid = self.occupant.get((*scope, *slot[1:]))
         if uid:
             since, ips = self.pods[cluster, uid]
             if ip(address) in ips and since <= event_order(time) <= event_order(captured):
                 return uid
         return None
+
+    def older(self, scope, version, slot=None):
+        if not version or not version.isascii() or not version.isdecimal():
+            return False
+        digits = version.lstrip("0") or "0"
+        current = len(digits), digits
+        if slot is None:
+            return current < self.latest.get(scope, current)
+        if current < max(self.list_versions.get(scope, current), self.latest.get(slot, current)):
+            return True
+        self.latest[slot] = current
+        self.latest[scope] = max(self.latest.get(scope, current), current)
+        return False
 
     def apply(self, env, scope, removed, objects):
         cluster, kind = scope
@@ -583,7 +590,7 @@ class KubernetesInventory:
         out = []
 
         def set_labels(ns, uid, entry):
-            if kind not in ("Deployment", "Service"):
+            if kind not in CONTROLLERS and kind not in ("Service", "Pod"):
                 return
             group = (cluster, ns)
             labels = self.labels.setdefault(group, {})
@@ -629,16 +636,17 @@ class KubernetesInventory:
             label = labelled(cluster, kind, False, obj)
             if label:
                 set_labels(slot[0], uid, label[2])
-        # A selection key uses names. Diff once to avoid delete/add at the same instant.
         for group, old in before.items():
             out += changes(env, old, selects(group, self.labels[group].values()))
         if text(env, "payload", "event") == "relist-end":
             self.gaps.discard(scope)
         return out
 
-    def interrupt(self):
-        self.gaps.update(self.live)
-        self.pending.clear()
+    def interrupt(self, cluster=None, kind=None):
+        for scope in self.live.keys() | self.pending.keys():
+            if (not cluster or scope[0] == cluster) and (not kind or scope[1] == kind):
+                self.gaps.add(scope)
+                self.pending.pop(scope, None)
         self.starting.clear()
 
     def step(self, env):
@@ -659,10 +667,12 @@ class KubernetesInventory:
             kind = LIST_KINDS.get(path)
             if kind and not cluster and event == "relist-start" and text(data, "reason") == "start":
                 self.starting.add(kind)
+                if not self.cluster:
+                    return []
             cluster = cluster or filled(text(data, "cluster")) or self.cluster
-            if not kind:
-                return []
-            if not cluster:
+            if not kind or not cluster:
+                if event in ("watch-expired", "watch-error", "relist-failed", "relist-end", "relist-start"):
+                    self.interrupt(cluster, kind)
                 return []
             scope = (cluster, kind)
             if event == "relist-start":
@@ -678,23 +688,39 @@ class KubernetesInventory:
                 reason, entries, incomplete = self.pending.pop(scope)
                 count, version = at(data, "count"), filled(text(data, "resourceVersion"))
                 if (type(count) is not int or count != len(entries) or not version
-                        or text(data, "reason") != reason or at(data, "continue")
-                        or any(rv != version for rv, obj in entries.values())):
+                        or text(data, "reason") != reason or at(data, "continue") or at(data, "remainingItemCount")
+                        or any(rv != version for rv, obj, key in entries.values())):
                     return []
                 # A retry can have a different outer sequence number. Never reapply an
                 # earlier snapshot over a subsequent watch change.
-                receipt = (scope, version, env.get("key"))
+                receipt = scope, version
+                objects = {uid: obj for uid, (_, obj, _) in entries.items()}
+                digest = hashlib.sha256(json.dumps(objects, sort_keys=True).encode()).digest()
                 if receipt in self.completed:
+                    if self.completed[receipt] != digest:
+                        raise ValueError("conflicting Kubernetes list version")
                     if not incomplete:
                         self.gaps.discard(scope)
                     return []
-                objects = {uid: obj for uid, (rv, obj) in entries.items()}
                 slots = {(text(obj, "metadata", "namespace") or "", obj["metadata"]["name"])
                          for obj in objects.values()}
-                if len(slots) != count:
+                if len(slots) != count or self.older(scope, version):
                     return []
-                self.completed.add(receipt)
-                return self.apply(env, scope, self.live.get(scope, {}).keys() - objects.keys(), objects)
+                records = self.apply(env, scope, self.live.get(scope, {}).keys() - objects.keys(), objects)
+                if scope not in self.gaps:
+                    self.completed[receipt] = digest
+                    if version.isascii() and version.isdecimal():
+                        digits = version.lstrip("0") or "0"
+                        self.list_versions[scope] = self.latest[scope] = len(digits), digits
+                    if not records:
+                        records.append(envelope(env, "KubernetesLinkRow", "complete/" + env["key"], {}))
+                for record in records:
+                    uid = (text(record, "payload", "key") or "").removeprefix(cluster + "/").split("/", 1)[0]
+                    if uid in entries and record["source"] != "records:SelectsRow":
+                        record["meta"].update(sourceId=entries[uid][2],
+                                              resourceVersion=text(objects[uid], "metadata", "resourceVersion"))
+                    record["meta"].update(cluster=cluster, path=path)
+                return records
             return []
 
         seen = kubernetes_object(env)
@@ -704,12 +730,13 @@ class KubernetesInventory:
             if scope not in self.pending:
                 return []  # missing start or interrupted snapshot
             reason, entries, _ = self.pending[scope]
-            if not seen or seen[1] != scope[1] or text(meta, "relist") != reason or at(meta, "list", "continue"):
+            if (not seen or seen[1] != scope[1] or text(meta, "relist") != reason
+                    or at(meta, "list", "continue") or at(meta, "list", "remainingItemCount")):
                 self.pending.pop(scope)
                 return []
-            item = (text(meta, "list", "resourceVersion"), data)
+            item = text(meta, "list", "resourceVersion"), data, env["key"]
             uid = data["metadata"]["uid"]
-            if uid in entries and entries[uid] != item:
+            if uid in entries and entries[uid][:2] != item[:2]:
                 self.pending.pop(scope)
             else:
                 entries[uid] = item
@@ -719,42 +746,88 @@ class KubernetesInventory:
         cluster, kind, deleted, obj = seen
         scope = (cluster, kind)
         uid = obj["metadata"]["uid"]
+        slot = (text(obj, "metadata", "namespace") or "", obj["metadata"]["name"])
         rv = text(obj, "metadata", "resourceVersion")
         if source == "kubernetes-watch" and rv:
-            identity = (scope, uid, rv, data["type"])
+            identity = scope, uid, rv
+            value = hashlib.sha256(json.dumps([deleted, obj], sort_keys=True).encode()).digest()
             if identity in self.watch_versions:
+                if self.watch_versions[identity] != value:
+                    raise ValueError("conflicting Kubernetes watch version")
                 return []
-            self.watch_versions.add(identity)
+            self.watch_versions[identity] = value
+            if self.older(scope, rv, (*scope, *slot)):
+                return []
         self.pending.pop(scope, None)  # never overwrite a newer watch with an unfinished list
         if deleted:
             return self.apply(env, scope, {uid}, {})
-        slot = (text(obj, "metadata", "namespace") or "", obj["metadata"]["name"])
         old = self.occupant.get((*scope, *slot))
         return self.apply(env, scope, {old} if old and old != uid else set(), {uid: obj})
 
 
-def convert(envelopes):
+def resource_updates(env, name, now, held, clusters):
+    group = text(env, "payload", "properties", "nodeResourceGroup")
+    sub = text(env, "payload", "subscriptionId")
+    old = clusters.pop(name, None)
+    if group and sub and (text(env, "payload", "type") or "").lower() == "microsoft.containerservice/managedclusters":
+        clusters[name] = sub.lower(), group.lower()
+    changed = {old, clusters.get(name)} - {None}
+    updates = {name: now}
+    if changed:
+        for other, rows in held.items():
+            if other != name and other.startswith("arg/"):
+                values = rows["ResourceRow", other[4:]]
+                scope = (values["subscriptionId"] or "").lower(), (values["resourceGroup"] or "").lower()
+                if scope in changed:
+                    updates[other] = rows.copy()
+    for key, rows in updates.items():
+        if rows:
+            row = "ResourceRow", key[4:]
+            values = rows[row]
+            if values["type"].lower() not in ("microsoft.network/privateendpoints", "microsoft.apimanagement/service/backends"):
+                scope = (values["subscriptionId"] or "").lower(), (values["resourceGroup"] or "").lower()
+                parents = [k[4:] for k, group in clusters.items() if group == scope and k != key]
+                rows[row] = {**values, "parentId": parents[0] if len(parents) == 1 else None}
+        yield key, rows
+
+
+def convert(envelopes, ambiguous=None):
     """(native envelope, its records) for native envelopes in capture order. The rows each owner gives and the
     labels of each namespace are local to this fold."""
     held = {}
+    clusters = {}
     inventory = KubernetesInventory()
     last_sequence = {}
+    delivered = {}
     last_change = None
     changed_keys = set()
     flow_keys = {}
     for original in envelopes:
         env = original
+        gap = []
         if env.get("source") == "eventhub:sattle-ingest":
-            partition = text(env, "meta", "partitionId")
+            partition = filled(text(env, "meta", "partitionId"))
             seq = at(env, "meta", "sequenceNumber")
-            if partition is not None and type(seq) is int:
-                previous = last_sequence.get(partition)
-                if previous is not None and seq <= previous:
+            stream = text(env, "meta", "namespace"), partition
+            previous = last_sequence.get(stream)
+            valid = partition is not None and type(seq) is int and seq >= 0
+            if valid:
+                body_hash = hashlib.sha256(json.dumps(env.get("payload"), sort_keys=True).encode()).digest()
+                if (stream, seq) in delivered:
+                    if delivered[stream, seq] != body_hash:
+                        raise ValueError("conflicting broker sequence")
                     yield original, []
                     continue
-                if previous is not None and seq != previous + 1:
-                    inventory.interrupt()
-                last_sequence[partition] = seq
+                delivered[stream, seq] = body_hash
+            if not valid or previous is not None and seq != previous + 1:
+                inventory.interrupt()
+                mark = envelope(env, "FlowRow", "gap/" + env["key"], {"lost": 0, "reason": "sequenceGap"})
+                mark["meta"].update(countKnown=False, previous=previous, partitionId=partition, sequenceNumber=seq)
+                gap.append(mark)
+            if valid and (previous is None or seq > previous):
+                last_sequence[stream] = seq
+            else:
+                env = {**env, "payload": None}
             body = env.get("payload")
             # Only the forwarder supplies cluster-qualified Kubernetes observations here.
             # Do not import duplicate copies of direct metric, inventory or Hubble streams.
@@ -767,20 +840,17 @@ def convert(envelopes):
             if out:
                 # RecordAdapter versions keyed values by capturedAt. A hub batch can
                 # have one physical timestamp for several successive state changes.
-                observed = instant(env["capturedAt"])
+                observed = event_order(env["capturedAt"])
                 keys = {r["key"] for r in out}
                 if last_change is not None and (observed < last_change or
                                                 observed == last_change and keys & changed_keys):
-                    observed = last_change + timedelta(microseconds=1)
+                    observed = last_change[0] + timedelta(microseconds=1), 0
                     for record in out:
-                        record["capturedAt"] = iso(observed)
+                        record["capturedAt"] = iso(observed[0])
                 if observed != last_change:
                     changed_keys.clear()
                 changed_keys.update(keys)
                 last_change = observed
-                if original is not env:
-                    for record in out:
-                        record["meta"].update(partitionId=partition, sequenceNumber=seq)
         if env.get("source") == "hubble" and at(env, "payload", "flow") is not None:
             # Compare source contents, not redelivery time or a later identity mapping.
             key = text(env, "payload", "flow", "uuid") or env["key"]
@@ -791,17 +861,42 @@ def convert(envelopes):
                 yield original, []
                 continue
             flow_keys[key] = value
-        for name, now in observations(env, inventory):
+        inventory.tied = ambiguous.get(id(original), ()) if ambiguous else ()
+        updates = observations(env, inventory)
+        if env.get("source") == "arg" and updates:
+            updates = resource_updates(env, *updates[0], held, clusters)
+        for name, now in updates:
             out += changes(env, held.get(name, {}), now)
             if name is not None and now:
                 held[name] = now
             elif name is not None:
                 held.pop(name, None)
-        yield original, out + losses(env)
+        records = gap + out + losses(env)
+        if records:
+            source = env.get("source")
+            obj = at(env, "payload", "object") if source == "kubernetes-watch" else env.get("payload")
+            version = text(obj, "metadata", "resourceVersion")
+            listing = (text(env, "payload", "resourceVersion") if text(env, "payload", "event") == "relist-end"
+                       else text(env, "meta", "list", "resourceVersion"))
+            group = digest([original["source"], original["key"], original.get("seq"), original["capturedAt"],
+                            original.get("meta"), env.get("key"), listing])
+            for index, record in enumerate(records):
+                meta = record["meta"]
+                meta.update(receiptGroup=group, index=index, size=len(records))
+                meta.setdefault("sourceId", env.get("key"))
+                meta["sourceVersion"] = meta.get("resourceVersion", version or listing)
+                if listing:
+                    meta["listVersion"] = listing
+                if original is not env:
+                    meta.update(deliveryId=original["key"], partitionId=partition, sequenceNumber=seq)
+        yield original, records
 
 
 def capture_order(line):
-    return instant(line.envelope["capturedAt"]), str(line.path), line.envelope.get("seq", 0)
+    env = line.envelope
+    owns_group = (env["source"] == "arg" and (text(env, "payload", "type") or "").lower()
+                  == "microsoft.containerservice/managedclusters" and text(env, "payload", "properties", "nodeResourceGroup"))
+    return event_order(env["capturedAt"]), not owns_group, str(line.path), env.get("seq", 0)
 
 
 # Actions
@@ -818,9 +913,34 @@ def main(argv):
     a = parser.parse_args(argv)
     capture, out = a.capture, a.out
     lines = sorted(read(capture), key=capture_order)
+    mutations = {}
+    for line in lines:
+        env = line.envelope
+        if env["source"] == "eventhub:sattle-ingest" and isinstance(env.get("payload"), dict):
+            env = env["payload"]
+        seen = kubernetes_object(env) if env.get("source") in ("kubernetes-list", "kubernetes-watch") else None
+        if seen and seen[1] == "Pod":
+            slot = seen[0], text(seen[3], "metadata", "namespace"), text(seen[3], "metadata", "name")
+        elif env.get("source") == "sattle-forwarder" and text(env, "payload", "event") in (
+                "start", "stop", "dropped", "relist-end", "relist-start", "watch-expired", "watch-error"):
+            if LIST_KINDS.get(text(env, "payload", "path")) not in ("Pod", None):
+                continue
+            slot = text(env, "meta", "cluster")
+        else:
+            continue
+        mutations.setdefault(event_order(line.envelope["capturedAt"]), []).append((line.path, slot))
+    ambiguous = {}
+    for line in lines:
+        if line.envelope["source"] == "hubble":
+            tied = mutations.get(event_order(line.envelope["capturedAt"]), ())
+            if tied:
+                ambiguous[id(line.envelope)] = {slot for path, slot in tied if path != line.path}
     order_partitions(lines)
     files = {f.relative_to(capture): [] for f in capture.rglob("*.ndjson")}
-    for line, (_, records) in zip(lines, convert(line.envelope for line in lines)):
+    for line, (_, records) in zip(lines, convert((line.envelope for line in lines), ambiguous)):
+        records.sort(key=lambda row: row["source"])
+        for i, record in enumerate(records):
+            record["meta"]["index"] = i
         files[line.path] += records
     for path, records in files.items():
         (out / path).parent.mkdir(parents=True, exist_ok=True)
