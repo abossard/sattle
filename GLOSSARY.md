@@ -403,3 +403,4 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | AMQP | Advanced Message Queuing Protocol. A protocol for message transfer and settlement. |
 | Workload identity | An identity that software uses to obtain access to a service. |
 | Fixpoint | A state that does not change when the same rule is applied again. |
+| ETag | An identifier that an HTTP server can assign to a version of a resource. |

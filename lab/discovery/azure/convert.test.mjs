@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { envelope } from '../../capture/lib/envelope.mjs';
+import { flowReader } from '../monitor/flows.mjs';
 import { createDiscovery } from '../convert.mjs';
 
 const root = resolve(import.meta.dirname, '../../..');
@@ -27,6 +28,46 @@ const flow = (tuples, n = 1, meta) => send('vnet-flow-log', {
   flowRecords: { flows: [{ aclID: 'private', flowGroups: [{ rule: 'private', flowTuples: tuples }] }] },
 }, n, meta);
 const tuple = '1794306078045,192.0.2.1,192.0.2.2,40000,443,6,I,E,NX,3,9007199254740993,1,64';
+
+test('a private flow reader follows an opaque marker and reports an interrupted read', async () => {
+  const account = 'sattlecontrol1', records = [], calls = [];
+  const credentials = { getToken: async () => ({ token: 'private' }) };
+  let mode = 'initial';
+  const read = flowReader({ account, credentials,
+    emit: (source, payload, meta) => records.push(send(source, payload, records.length + 1, meta)),
+    request: async (url, options) => {
+      calls.push([new URL(url), options]);
+      if (url.includes('comp=list')) {
+        const more = url.includes('marker=');
+        if (mode === 'failure' && more) return new Response('private', { status: 403 });
+        if (mode === 'invalid') return new Response('<EnumerationResults/>');
+        const name = more ? 'x%2Fy%3Dz' : 'folder/p&amp;q';
+        const marker = more && mode !== 'cycle' ? '' : 'a+/&amp;=';
+        return new Response('<EnumerationResults><Blobs><Blob><Name Encoded="' + more + '">' + name +
+          '</Name></Blob></Blobs><NextMarker>' + marker + '</NextMarker></EnumerationResults>');
+      }
+      if (options.headers['If-None-Match']) return new Response(null, { status: 304 });
+      const row = flow([tuple]).payload;
+      if (url.endsWith('y%3Dz')) row.macAddress = '000011112222';
+      return Response.json({ records: [row] }, { headers: { etag: '"private"' } });
+    },
+  });
+  await read();
+  assert.equal(calls[2][0].searchParams.get('marker'), 'a+/&=');
+  assert.ok(calls[1][0].pathname.endsWith('/folder/p%26q'));
+  assert.ok(calls[3][0].pathname.endsWith('/x/y%3Dz'));
+  assert.ok(calls.every(([url, options]) => url.hostname === account + '.blob.core.windows.net' && options.redirect === 'error'));
+  await read();
+  assert.equal(records.length, 2);
+  for (mode of ['failure', 'cycle', 'invalid']) {
+    await read();
+    assert.equal(records.at(-1).payload.lost, 0);
+  }
+  const result = values(records);
+  assert.equal(result.filter(r => r.kind === 'Flow').length, 2);
+  assert.equal(result.filter(r => r.kind === 'Gap').length, 3);
+  assert.doesNotMatch(JSON.stringify(result), /private|p&q|y=z|192\.0\.2/);
+});
 
 test('network tuples keep wire direction, native counters and time without asserting receipt', () => {
   const input = flow([tuple, tuple.replace('I,E,NX,3,9007199254740993,1,64', 'O,B,NX,,,,'), tuple.replace(',I,E,', ',I,D,')]);
@@ -88,7 +129,7 @@ test('weighted samples, grouped calls and incomplete queries cannot yield indivi
   assert.deepEqual([result.kind, result.count, result.value, result.grain], ['Aggregate', 42, 6, 'PT300S']);
   assert.equal(result.binding, undefined);
   const polls = readFileSync(join(root, 'lab/collector/recordings/app-requests.ndjson'), 'utf8').trim().split('\n').map(s => JSON.parse(s));
-  const records = values(polls.map((p, i) => send(p.stream, p.response, i)));
+  const records = values(polls.map(p => envelope({ source: p.stream, capturedAt: p.capturedAt, payload: p.response, seq: 0 })));
   assert.equal(records.length, 11);
   assert.ok(records.every(r => r.kind === 'Request' && r.reason === 'unlinked' && !r.operation));
   assert.doesNotMatch(JSON.stringify(records), /res-|GET|_ItemId/);
@@ -161,11 +202,28 @@ test('the engine checks both receipts and versions after corrections, ambiguity 
       assert.deepEqual(reverse, []);
     }
     const network = graph('network');
+    if (name === 'recorded-requests') {
+      assert.equal(network.entities.length, 0);
+      assert.equal(graph('connections').relationships.length, 0);
+      const points = graph('master').entities.map(item => Object.fromEntries(
+        item.properties.map(p => [p.property.value.split('.').at(-1), p.value.value])));
+      assert.equal(points.length, 11);
+      assert.ok(points.every(item => item.kind === 'Request' && item.reason === 'unlinked'
+        && item.unit === 'milliseconds' && item.status === 'Succeeded'));
+      assert.deepEqual(points.map(item => Number(item.value)).sort((a, b) => a - b), [...Array(10).fill(1), 6]);
+      return [];
+    }
     assert.equal(network.relationships.length, 2);
     const f = properties(network.entities.find(e => e.type.value === 'NetworkFlow'));
     assert.deepEqual([f.bytesSent, f['discovery.direction'], f.userOutcome, f.operationReceipt], ['9007199254740993', 'INGRESS', 'Unknown', 'Unknown']);
     return operations.entities.filter(e => e.type.value === 'Operation').map(properties);
   };
+  const real = readFileSync(join(root, 'lab/collector/recordings/app-requests.ndjson'), 'utf8').trim().split('\n')
+    .map((line, seq) => {
+      const { stream, response, capturedAt } = JSON.parse(line);
+      return envelope({ source: stream, capturedAt, payload: response, seq });
+    });
+  assert.deepEqual(replay('recorded-requests', convert(real)), []);
   const events = [flow([tuple]), app, request()];
   const rows = convert(events);
   const [initial] = replay('first', rows, true);

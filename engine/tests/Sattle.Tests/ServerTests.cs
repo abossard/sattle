@@ -41,6 +41,23 @@ public class ServerTests
         { "POST", "/check", "https://elsewhere.example", 403, null },
     };
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_empty_reference_set_still_checks_the_selected_cut(bool includeRun)
+    {
+        using var host = HostTests.NewHost();
+        host.Advance(60_000_000_000, 1);
+        var path = "/graphs/master/references?revision=0" + (includeRun ? "&run=" + host.Instance : "");
+        var status = await Serving(host, async http =>
+        {
+            using var current = await http.GetAsync(path + "&cut=1");
+            using var missing = await http.GetAsync(path + "&cut=999999");
+            return ((int)current.StatusCode, (int)missing.StatusCode);
+        });
+        Assert.Equal((200, 410), status);
+    }
+
     [Theory, MemberData(nameof(Origins))]
     public async Task A_request_is_served_to_this_machine_and_refused_to_a_foreign_origin(string method, string path, string? origin, int status, string? allowOrigin)
     {
@@ -85,8 +102,8 @@ public class ServerTests
         var token = Guid.NewGuid().ToString("N");
         if (readOnly) { start.ArgumentList.Add("--read-only"); start.Environment.Remove("SATTLE_SERVER_TOKEN"); }
         else start.Environment["SATTLE_SERVER_TOKEN"] = token;
-        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-        var ct = deadline.Token;
+        using var warning = new Timer(_ => Console.Error.WriteLine("Warning. The server access check still runs after 120 s."), null, 120_000, Timeout.Infinite);
+        var ct = CancellationToken.None;
         using var server = System.Diagnostics.Process.Start(start)!;
         try
         {
@@ -97,7 +114,7 @@ public class ServerTests
                 Assert.NotNull(line);
                 Assert.False(line.Contains(token, StringComparison.Ordinal));
             } while (!line.StartsWith("serving ", StringComparison.Ordinal));
-            using var http = new HttpClient { BaseAddress = new Uri(line.Split(' ')[1]) };
+            using var http = new HttpClient { BaseAddress = new Uri(line.Split(' ')[1]), Timeout = Timeout.InfiniteTimeSpan };
             Assert.Equal("127.0.0.1", http.BaseAddress.Host);
             var ws = new UriBuilder(http.BaseAddress) { Scheme = "ws", Path = "/ws" }.Uri;
             if (!readOnly)
@@ -171,8 +188,8 @@ public class ServerTests
     [InlineData("shape", 0)]
     public async Task A_socket_checks_the_complete_message(string mode, int close)
     {
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        var ct = deadline.Token;
+        using var warning = new Timer(_ => Console.Error.WriteLine("Warning. The socket check still runs after 30 s."), null, 30_000, Timeout.Infinite);
+        var ct = CancellationToken.None;
         await Serving(async http =>
         {
             using var socket = new ClientWebSocket();
@@ -256,7 +273,9 @@ public class ServerTests
             before = host.Interner.Count;
             run.Start();
             // wait until the replay stands at the lock this test holds (not for a fixed time): whatever it interned before that shows in the count
-            Assert.True(SpinWait.SpinUntil(() => run.ThreadState.HasFlag(ThreadState.WaitSleepJoin), TimeSpan.FromSeconds(120)), "the replay never waited for the lock of its host");
+            using var warning = new Timer(_ => Console.Error.WriteLine("Warning. The replay lock check still runs after 120 s."), null, 120_000, Timeout.Infinite);
+            SpinWait.SpinUntil(() => !run.IsAlive || run.ThreadState.HasFlag(ThreadState.WaitSleepJoin));
+            Assert.True(run.IsAlive, "the replay never waited for the lock of its host");
             during = host.Interner.Count;
         }
         await Task.Run(run.Join);

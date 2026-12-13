@@ -24,6 +24,7 @@
               "family": {"ref": "family"},
               "kind": {"ref": "kind"},
               "at": {"ref": "at"},
+              "minute": {"ref": "minute"},
               "receipt": {"ref": "receipt"},
               "version": {"ref": "version"},
               "scope": {"ref": "scope"},
@@ -33,6 +34,10 @@
               "binding": {"ref": "binding"},
               "srcBinding": {"ref": "srcBinding"},
               "dstBinding": {"ref": "dstBinding"},
+              "srcOwnerBinding": {"ref": "srcOwnerBinding"},
+              "dstOwnerBinding": {"ref": "dstOwnerBinding"},
+              "srcRootBinding": {"ref": "srcRootBinding"},
+              "dstRootBinding": {"ref": "dstRootBinding"},
               "category": {"ref": "category"},
               "role": {"ref": "role"},
               "principal": {"ref": "principal"},
@@ -185,7 +190,7 @@
         {"ref": "verified"},
         {"fn": "!=", "args": [{"ref": "podBinding"}, {"lit": ""}]},
         {"fn": "!=", "args": [{"ref": "podVersion"}, {"lit": ""}]},
-        {"fn": "==", "args": [{"ref": "podVersion"}, {"ref": "fromVersion"}]}
+        {"fn": "!=", "args": [{"ref": "fromVersion"}, {"lit": ""}]}
       ]}
     },
     {
@@ -220,7 +225,7 @@
         {"ref": "verified"},
         {"fn": "!=", "args": [{"ref": "podBinding"}, {"lit": ""}]},
         {"fn": "!=", "args": [{"ref": "podVersion"}, {"lit": ""}]},
-        {"fn": "==", "args": [{"ref": "podVersion"}, {"ref": "toVersion"}]}
+        {"fn": "!=", "args": [{"ref": "toVersion"}, {"lit": ""}]}
       ]}
     },
     {

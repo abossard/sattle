@@ -61,15 +61,16 @@ class EvaluationTests(unittest.TestCase):
 
     def test_queue(self):
         t = 10 * NS
+        order = dict(customerId='abc', items=[dict(productId=1, quantity=2, price=9.99)])
         first = dict(link='l', ordinal=1, consumer='a', received=t+11*NS,
                      outcome='release', settled=t+12*NS)
         second = dict(link='l', ordinal=2, consumer='b', received=t+13*NS,
                       outcome='accepted', settled=t+30*NS)
-        transfer = dict(producer='p', ordinal=1, accepted=True, at=t+10*NS,
+        transfer = dict(**order, producer='p', ordinal=1, accepted=True, at=t+10*NS,
                         deliveries=[first, second])
         rejected = dict(producer='p', ordinal=2, accepted=False, at=t+10*NS, deliveries=[])
-        doc = dict(id='d', at=t+30*NS, transfer=['p', 1], delivery=['l', 2], writer='b')
-        evidence = dict(transfers=[transfer, rejected], documents=[doc],
+        doc = dict(**order, id='d', at=t+30*NS, transfer=['p', 1], delivery=['l', 2], writer='b')
+        evidence = dict(**order, transfers=[transfer, rejected], documents=[doc],
                         through={k: t+300*NS for k in ('publish', 'delivery', 'settlement', 'storage')})
         result = queue(t, evidence)
         self.assertTrue(all(result[k] for k in ('accepted', 'delivered', 'settled', 'inserted', 'unique')))
@@ -89,6 +90,15 @@ class EvaluationTests(unittest.TestCase):
                                       'documents': []})
         self.assertIsNone(result['transfers'][0]['delivered'])
         self.assertIsNone(queue(t, evidence | {'documents': [doc | {'writer': 'a'}]})['inserted'])
+        trial = dict(id='t', start=t, window=0, phase='treatment', block='consumer-down', **{'class':'direct'})
+        for change in ({}, {'items':[]}, {'customerId':'bad'}, {'items':[dict(productId=True, quantity=2, price=9.99)]}):
+            broker = evidence | {'transfers':[transfer | {'deliveries':[first | {'consumer':None}, second]}],
+                                 'documents':[doc | change]}
+            labels = list(trial_roster([trial], {'t':order | {'queue':broker}}, {}))
+            self.assertEqual([r['value'] for r in labels if r['target']=='outcome'], ['release','accepted'])
+            self.assertEqual([r['value'] for r in labels if r['target']=='consumer'], [None,'b'])
+            for stage in ('inserted', 'transfer-inserted', 'unique'):
+                self.assertIs(next(r['value'] for r in labels if r['target']==stage), None if change else True)
         self.assertFalse(queue(t, evidence | {'transfers': [rejected], 'documents': []})['accepted'])
         for invalid in [{'transfers': [transfer, transfer]}, {'documents': [doc, doc]},
                         {'transfers': [transfer | {'deliveries': [first, first]}]},
@@ -335,6 +345,24 @@ class EvaluationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 numeric([((1, 1), value)], 'latency')
 
+        trials = [r for r in schedule(31, 0) if r['block']=='slow' and r['phase']!='recovery']
+        observations = {r['id']: dict(launch=r['start'], result=r['start']+NS, source='client',
+                                      receipt=r['id'], sources='KN') for r in trials}
+        roster = [r for r in trial_roster(trials, observations, {}) if r['target']=='latency']
+        claims = [dict(id=r['id'], target='latency', source='client', receipt=r['receipt'], cut=i,
+                       at=r['start']+3*NS, value=2 if r['class']=='product' and 450 <= i < 477 else 1)
+                  for i,r in enumerate(roster)]
+        scores = evaluate(roster, claims)
+        for cut in ('first', 'deadline'):
+            self.assertTrue(scores[cut]['latency']['meets_rates'])
+            for name in ('class/product', 'treatment/slow', 'sources/KN/treatment/slow'):
+                self.assertTrue(scores['strata'][name][cut]['latency']['meets_rates'])
+            for name in ('class/product/treatment/slow', 'class/product/phase/treatment',
+                         'class/product/sources/KN/treatment/slow'):
+                subgroup = scores['strata'][name][cut]['latency']
+                self.assertEqual((subgroup['N'], subgroup['p95'], subgroup['p95_disagreement']), (150, 1, 1))
+                self.assertFalse(subgroup['meets_rates'])
+
     def test_lags(self):
         for publications, delay, false in [
             ([(10, False)], 0, 0),
@@ -360,6 +388,10 @@ class EvaluationTests(unittest.TestCase):
         self.assertFalse(result['meets_rates'])
         result = lag([(0, True), ((10*NS, 11*NS), False)], [((10*NS, 12*NS), False)], 300*NS, initial=True)
         self.assertEqual(result['delays'], [None])
+        for at, end in [(None, 300*NS), ((NS, None), 300*NS), (NS, None)]:
+            result = lag([(0, True), (at, False)], [], end, initial=True)
+            self.assertTrue(result['incomplete'])
+            self.assertIsNone(result['meets_rates'])
         changes = [(0, True), (120*NS, False), (300*NS, True)]
         alerts = [(10*NS, False), (20*NS, True), (130*NS, False), (310*NS, True)]
         for end, expected in [(600*NS, False), (12000*NS-1, False), (12000*NS, True)]:
@@ -394,6 +426,43 @@ class EvaluationTests(unittest.TestCase):
         for reason in ('arms', 'calibration', 'treatments', 'transitions', 'overhead',
                        'lineage', 'freeze', 'comparison', 'coverage', 'receivers', 'variation'):
             self.assertIn(reason, limits)
+        frozen = {k: hashlib.sha256(k.encode()).hexdigest() for k in
+                  ('workload', 'inference', 'evaluation', 'calibration')}
+        calibration = dict(version=2, live_calibration=True, workload=frozen['workload'], evidence=frozen['calibration'])
+        offline = json.loads(subprocess.check_output([sys.executable, '-B', Path(__file__).parent/'queue/calibrate.py']))
+        self.assertIsNone(offline['field_result'])
+        objectives = {'product/client', 'direct/client', 'checkout/client', 'checkout/inserted',
+                      'checkout/unique', 'direct/inserted', 'direct/unique'}
+        pair = dict(off_p95=1, on_p95=1, off_success=1, on_success=1, first=900,
+                    cost=9, peak_cpu=.1, peak_memory=.1, teardown=True)
+        times = lag([(0, True), (NS, False)], [(2*NS, False)], 300*NS, initial=True)
+        transitions = dict.fromkeys(('health', 'feed', 'generation'), times)
+        reports, comparison = {}, {}
+        for target in ('received', 'health'):
+            comparison[target] = {}
+            for cut in ('first', 'deadline'):
+                digest = hashlib.sha256((target+cut).encode()).hexdigest()
+                reports.setdefault(cut, {})[target] = dict(N=2, K=2, roster_digest=digest)
+                comparison[target][cut] = dict(advantage=False, point=0, interval=[-.1,.1], rosters={'0':digest})
+        control = runs[0] | dict(arms={'G':reports}, freeze=frozen, calibration=calibration,
+                                 transitions=transitions, overhead=dict.fromkeys(objectives, pair),
+                                 comparison=comparison)
+        prerequisites = {'freeze', 'calibration', 'transitions', 'overhead', 'comparison'}
+        self.assertFalse(prerequisites.intersection(study_limits([control])))
+        for name, invalid in [
+            ('freeze', frozen | {'workload':None}), ('freeze', frozen | {'evaluation':'missing'}),
+            ('calibration', offline), ('calibration', True), ('calibration', calibration | {'live_calibration':None}),
+            ('calibration', calibration | {'workload':frozen['inference']}),
+            ('calibration', calibration | {'evidence':frozen['workload']}),
+            ('overhead', dict.fromkeys(objectives)), ('overhead', control['overhead'] | {'product/client':pair | {'first':None}}),
+            ('transitions', transitions | {'feed':None}), ('transitions', transitions | {'health':[]}),
+            ('transitions', transitions | {'generation':times | {'incomplete':True}}),
+            ('comparison', comparison | {'received':None}),
+            ('comparison', comparison | {'received':comparison['health']}),
+            ('comparison', comparison | {'health':comparison['health'] | {'deadline':None}}),
+        ]:
+            with self.subTest(section=name):
+                self.assertIn(name, study_limits([control | {name:invalid}]))
         self.assertIn('campaigns', study_limits(runs[:-1]+[runs[-1] | {'teardown':False}]))
         self.assertFalse(population(runs[:1])['schedule_complete'])
         for field, value in [('day','0'),('cluster','0'),('scheduled',16199),('verified',list(BLOCKS)[:-1]),
@@ -413,20 +482,60 @@ class EvaluationTests(unittest.TestCase):
         none = binary([(True, False), (False, False)])
         for report in (both, one, none):
             report['roster_digest'] = 'same'
-        baselines = {'G':both, 'N':one, 'I':none, 'N+K':one, 'constant/a':one, 'constant/b':none}
-        baselines['G-Q'] = both
-        result = paired_gain({i: baselines for i in range(30)}, 'received')
+            report['comparison_key'] = ['health', 'all', 'first']
+        reports, mapping = {}, {}
+        for i in range(30):
+            ids = [f'{i}.{k}' for k in 'abc']
+            lives = [dict(uid=u, kind='controller', scope='s', start=0, end=60*NS) for u in ids]
+            edges = [dict(target='received', source=u, destination=ids[(j+1)%3], at=NS) for j, u in enumerate(ids)]
+            census = {('received', a, b, 0) for a in ids for b in ids if a != b}
+            roster = [r for r in graph_roster([0], lives, edges, census) if r['target'] == 'received']
+            def assess(values):
+                claims = [dict(id=str(j), target='received', source=r['source'], receipt=r['receipt'],
+                               at=2*NS, cut=1, value=v) for j, (r,v) in enumerate(zip(roster, values, strict=True))]
+                return evaluate(roster, claims)['first']['received']
+            panel = dict(G=assess([r['value'] for r in roster]), N=assess([True]*6), I=assess([False]*6))
+            panel['N+K'] = panel['N']
+            panel['G-Q'] = panel['G']
+            for uid in ids:
+                panel['constant/' + uid] = assess([r['destination'] == uid for r in roster])
+            mapping[i] = dict(zip(ids, 'abc'))
+            reports[i] = panel
+        local = paired_gain(reports, 'received')
+        self.assertIsNone(local['advantage'])
+        self.assertAlmostEqual(local['campaign_sensitivity']['point'], .6)
+        result = paired_gain(reports, 'received', correspondence=mapping)
         self.assertTrue(result['advantage'])
         self.assertAlmostEqual(result['point'], 1/3)
-        tied = baselines | {'constant/b': both}
-        self.assertFalse(paired_gain({i: tied for i in range(30)}, 'received')['advantage'])
+        tied = {i: panel | {'N':panel['G']} for i, panel in reports.items()}
+        self.assertFalse(paired_gain(tied, 'received', correspondence=mapping)['advantage'])
+        omitted = {i: {k:s for k,s in panel.items() if k != 'constant/' + str(i) + '.b'}
+                   for i, panel in reports.items()}
+        first = reports[0]
+        for invalid in [omitted, reports | {0:first | {'constant/0.b':first['constant/0.a']}},
+                        reports | {0:first | {'G':first['G'] | {'constant_receivers':None}}},
+                        reports | {0:first | {'N':reports[1]['N']}}]:
+            with self.assertRaises(ValueError):
+                paired_gain(invalid, 'received')
+        for invalid in [{}, mapping | {0:{}}, mapping | {0:mapping[0] | {'0.b':'a'}},
+                        mapping | {0:mapping[0] | {'0.b':'other'}}]:
+            with self.assertRaises(ValueError):
+                paired_gain(reports, 'received', correspondence=invalid)
         health = {'G':both, 'healthy':one, 'unhealthy':none, 'conventional':one}
         self.assertEqual(paired_gain({i: health for i in range(30)}, 'health')['point'], .5)
+        for arm, change in [('healthy', none), ('unhealthy', one), ('unhealthy', none | {'issued':0})]:
+            with self.subTest(arm=arm), self.assertRaises(ValueError):
+                paired_gain({i: health | {arm:change} for i in range(30)}, 'health')
+        for group, cut in [('class/product', 'first'), ('all', 'deadline')]:
+            mixed = {i: health for i in range(30)}
+            mixed[0] = {k:s | {'comparison_key':['health', group, cut]} for k,s in health.items()}
+            with self.assertRaises(ValueError):
+                paired_gain(mixed, 'health')
         with self.assertRaises(ValueError):
             paired_gain({i: health for i in range(30)}, 'received')
-        misaligned = baselines | {'G': both | {'roster_digest':'other'}}
+        misaligned = health | {'G': both | {'roster_digest':'other'}}
         with self.assertRaises(ValueError):
-            paired_gain({i: misaligned for i in range(30)}, 'received')
+            paired_gain({i: misaligned for i in range(30)}, 'health')
         roles = {'a':'front', 'b':'order'}
         known = binary([('a', 'a'), ('b', 'b')], roles=roles)
         rare = binary([('a', 'a'), ('b', 'b'), ('b', 'b')], roles=roles)
@@ -447,6 +556,7 @@ class EvaluationTests(unittest.TestCase):
         runs = [dict(on_p95=1.05, off_p95=1, on_success=.99, off_success=1,
                      cost=9, first=900, peak_cpu=.10, peak_memory=.10, teardown=True)] * 30
         self.assertTrue(overhead(runs)['meets_rates'])
+        self.assertIsNone(overhead([runs[0] | {'first': None}])['meets_rates'])
         for key, value in [('first',901), ('peak_cpu',.101), ('peak_memory',.101),
                            ('cost',9.34), ('teardown', False), ('cost',None)]:
             self.assertFalse(overhead(runs[:-1] + [runs[-1] | {key:value}])['meets_rates'])

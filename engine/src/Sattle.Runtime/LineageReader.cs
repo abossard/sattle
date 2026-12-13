@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Sattle.Core;
+using Sattle.Language;
 
 namespace Sattle.Runtime;
 
@@ -17,6 +18,43 @@ public sealed class LineageReader(Engine engine)
     GraphRuntime GraphOf(string g) => engine.Graphs.FirstOrDefault(x => x.Name == g) ?? throw new HostError("UnknownGraph", $"no graph {g}", 404);
 
     string UpstreamName(GraphRuntime rt, string port) => rt.PortSources.GetValueOrDefault(port) ?? port;
+
+    (string? Source, bool Version) RecordOrigin(GraphRuntime rt, Src input)
+    {
+        var typed = rt.Typed;
+        var unions = new Dictionary<(string Op, string Key, string? Version), (string? Source, bool Version)>();
+        Schema? Rows(Src src) => src.IsPort ? typed.Port(src.Name).Rows : typed.Ops.First(o => o.Name == src.Name).Out;
+        (string? Source, bool Version) Trace(Src src, string key, string? version)
+        {
+            if (src.IsPort)
+                return key == "$recordKey" && Rows(src)?.Has(key) == true
+                    ? (UpstreamName(rt, src.Name), version == "$recordVersion" && Rows(src)!.Has(version)) : default;
+            var op = typed.Ops.First(o => o.Name == src.Name);
+            if (!op.Out.Has(key)) return default;
+            if (op is TJoin)
+            {
+                var left = op.Inputs["left"];
+                var side = Rows(left)!.Has(key) ? left : op.Inputs["right"];
+                return Trace(side, key, version is not null && Rows(side)!.Has(version) ? version : null);
+            }
+            if (op is TUnion)
+            {
+                var id = (src.Name, key, version);
+                if (unions.TryGetValue(id, out var saved)) return saved;
+                var a = Trace(op.Inputs["in0"], key, version);
+                var b = Trace(op.Inputs["in1"], key, version);
+                return unions[id] = (a.Source == b.Source ? a.Source : null, a.Version && b.Version);
+            }
+            if (!op.Inputs.TryGetValue("in", out var prior)) return default;
+            if (op is TFilter or TDistinct or TRetain or TWindow or TTraverse or TSeries)
+                return Trace(prior, key, version);
+            var fields = op switch { TMap m => m.Assigns, TGroup g => g.Keys, TRollup r => r.Keys, _ => null };
+            if (fields is null || fields.FirstOrDefault(c => c.Name == key).Value is not TField field) return default;
+            var stamp = fields.FirstOrDefault(c => c.Name == version).Value as TField;
+            return Trace(prior, field.Name, stamp?.Name);
+        }
+        return Trace(input, "$recordKey", "$recordVersion");
+    }
 
     /// <summary>The input elements of one emitted element: the complete set when its rows are known, else the group-key elements of its last row.</summary>
     (List<Source> Sources, bool Complete, long Contributions) SourcesOf(GraphRuntime rt, ElementLineage? l)
@@ -46,34 +84,31 @@ public sealed class LineageReader(Engine engine)
         var records = new JsonArray();
         if (info is not null)
         {
-            var rowPorts = new HashSet<string>(StringComparer.Ordinal);
             var path = new List<string>();
             var seen = new HashSet<string>();
-            void Walk(Sattle.Language.TOp o)
+            void Walk(TOp o)
             {
                 if (!seen.Add(o.Name)) return;
                 foreach (var (_, src) in o.Inputs)
-                    if (src.IsPort) { if (typed.Port(src.Name).Kind == "rows")
-                        {
-                            if (typed.Port(src.Name).Rows?.Has("$recordKey") == true) rowPorts.Add(UpstreamName(rt, src.Name));
-                            inputRows.Add(Ids.Name(typed.Port(src.Name).RowTypeId!));
-                        } }
-                    else Walk(typed.Ops.First(x => x.Name == src.Name));
+                    if (!src.IsPort) Walk(typed.Ops.First(x => x.Name == src.Name));
+                    else if (typed.Port(src.Name) is { Kind: "rows" } port) inputRows.Add(Ids.Name(port.RowTypeId!));
                 path.Add(o.Name);
             }
             foreach (var origin in info.Origins)
             {
                 var cur = typed.Ops.First(o => o.Name == origin.Sink);
-                seen.Clear(); rowPorts.Clear(); path.Clear();
+                seen.Clear(); path.Clear();
                 Walk(cur);
                 if (origin.Sink == info.Sink) ops.AddRange(path);
-                var fields = cur switch { Sattle.Language.TEmitEntity e => e.Sets, Sattle.Language.TEmitRel r => r.Sets, _ => [] };
+                var fields = cur switch { TEmitEntity e => e.Sets, TEmitRel r => r.Sets, _ => [] };
                 foreach (var set in fields)
                     properties.Add(new JsonObject { ["property"] = set.PropId, ["rule"] = origin.Rule, ["sink"] = origin.Sink, ["extension"] = origin.Update,
                         ["operators"] = new JsonArray([.. path.Select(x => (JsonNode)x)]) });
+                if (origin.RecordKey < 0) continue;
+                var record = RecordOrigin(rt, cur.Inputs["in"]);
                 foreach (var r in info.Records.Where(x => x.Sink == origin.Sink).OrderBy(x => It.Get(x.Key), StringComparer.Ordinal).ThenBy(x => x.Version))
-                    records.Add(new JsonObject { ["source"] = rowPorts.Count == 1 ? rowPorts.Single() : "unknown",
-                        ["key"] = It.Get(r.Key), ["version"] = r.Version == long.MinValue ? "unknown" : Norm.Instant(r.Version) });
+                    records.Add(new JsonObject { ["source"] = record.Source ?? "unknown",
+                        ["key"] = It.Get(r.Key), ["version"] = !record.Version || r.Version == long.MinValue ? "unknown" : Norm.Instant(r.Version) });
             }
         }
         var (all, complete, contributions) = SourcesOf(rt, l);

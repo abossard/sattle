@@ -66,6 +66,28 @@ node plan.mjs plan "$group" "$before" "$policy" > "$private/plan.json"
 node plan.mjs parameters "$group" "$before" "$policy" > "$private/parameters.json"
 ```
 
+## Collector identity
+
+[3] For the [observer chart](../../deploy/README.md#configuration-and-isolation), give the policy a `collectorCluster` object.
+Supply only `group` and `name` for a separate authorized AKS cluster.
+Check that [workload identity and the OIDC issuer](https://learn.microsoft.com/en-us/azure/aks/workload-identity-overview) are available.
+The [template](main.bicep) reads the issuer from the named cluster.
+It does not change that cluster or take an issuer URL from the operator.
+Omit `collectorCluster` for a workspace without a federated credential.
+
+[3] For the [pilot](../../pilot/README.md#resource-boundaries), the newly created observer cluster supplies the group and name.
+Both paths use the same credential definition.
+Its audience is `api://AzureADTokenExchange`. Its subject is `system:serviceaccount:sattle-<run>:collector`.
+The outputs `workspaceId`, `readerClientId` and `readerPrincipalId` are empty when the template is inactive.
+When active, use the first two for the chart. Compare the principal ID with the actual role assignments.
+Keep all three values private.
+
+[3] When federation is enabled, record `observer.federation` in the installed inventory.
+Give the reader name in `principal`, the cluster reference in `cluster`, the `audience` and the `subject`.
+Set `issuerVerified` to true only after an independent comparison with the actual cluster issuer.
+A missing credential or a different subject prevents acceptance. Verify removal with the identity.
+The file comparison cannot establish token exchange or runtime access.
+
 ## Offline capacity and cost check
 
 [2] The [preflight](preflight.mjs) compares private files only.
@@ -86,7 +108,9 @@ Record all permitted locations in the private file. The report identifies each o
   Bound `setupMinutes`, `executionMinutes` and `teardownMinutes` separately.
   The stop time includes removal. For `campaign: true`, include the [registered observation intervals](../../../../research/phase-1/protocol.md#population-and-timing).
 * Use integer millionths of a US dollar for `dailyLimitMicros` and all amounts.
-  Set the limit only in the private request.
+  Set the limit only in the private request. Use `totalLimitMicros` for an additional total cap.
+  A matched pilot with `matched: true` needs at least 560 minutes for the two sequential conditions.
+  Add time for calibration, setup, all resets and removal. Include all retention costs in the total.
   A [budget alert](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/tutorial-acm-create-budgets)
   cannot stop consumption. A [workspace cap](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/daily-cap)
   can interrupt measurements and can permit excess charges.
@@ -106,7 +130,12 @@ Use the [synthetic control](infra.test.mjs) for the field structure.
   use `kind=capacity`, the number of available instances and the expiry minute `until`.
   A price discount gives no capacity evidence.
   Only an allocation with `kind=allocation`, the same `run` and `state=Succeeded` gives `allocated=true`.
-  It establishes only the reported allocation. No receipt means unverified capacity.
+  For each size the successful receipts must be distinct and their counts must sum to the requested count.
+  One failed allocation for this run and size prevents acceptance, even for fewer instances.
+  The check establishes only the reported allocation. No receipt means unverified capacity.
+  For subsequent steps, set `quota.includesRun` to true only if current usage includes these allocations.
+  Give the original inventory as `inventory` and the installed configuration as `installed`.
+  Recheck the selected assignments, observation time, available budget and cost evidence at each step.
 * Supply `inventory` in the format above. Add the run of origin and the configuration digest as `run` and `digest` for each target resource.
   Use independent records of origin. Do not add tags to the workload.
   Give `inventory.deployments` for all affected groups. Each entry has `group`, `name`, `run` and `digest`.

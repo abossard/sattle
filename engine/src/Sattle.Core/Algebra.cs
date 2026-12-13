@@ -32,7 +32,7 @@ public sealed class Patch : IEquatable<Patch>
     public bool TryGet(ElementKey k, out Edit e) => byKey.TryGetValue(k, out e!);
     public bool IsEmpty => Edits.Length == 0;
 
-    /// <summary>Def. 4.2. Undefined (null) unless to(p) = from(q) and every shared key composes. Guard-only results are kept.</summary>
+    /// <summary>Def. 4.2. Require adjacent revisions, compatible edits and unique relationships before, between and after the changes. Keep guards.</summary>
     public Patch? Then(Patch q)
     {
         if (GraphId != q.GraphId || To != q.From) return null;
@@ -51,13 +51,17 @@ public sealed class Patch : IEquatable<Patch>
             else merged.Add(e);
         }
         foreach (var f in q.Edits) if (!byKey.ContainsKey(f.Key)) merged.Add(f);
-        intermediate.UnionWith(RequiredVacancies);
-        intermediate.UnionWith(q.RequiredVacancies);
+        var initial = new HashSet<(string, string, string)>();
+        var final = new HashSet<(string, string, string)>();
         foreach (var e in merged)
         {
-            if (e.Before is Rel a) intermediate.Remove((a.Source, a.Target, a.Type));
-            if (e.After is Rel b) intermediate.Remove((b.Source, b.Target, b.Type));
+            if (e.Before is Rel a && !initial.Add((a.Source, a.Target, a.Type))) return null;
+            if (e.After is Rel b && !final.Add((b.Source, b.Target, b.Type))) return null;
         }
+        intermediate.UnionWith(RequiredVacancies);
+        intermediate.UnionWith(q.RequiredVacancies);
+        intermediate.ExceptWith(initial);
+        intermediate.ExceptWith(final);
         return new Patch(GraphId, From, q.To, merged, new Cause([.. Cause.Inputs, .. q.Cause.Inputs], q.Cause.Configuration))
             { RequiredVacancies = [.. intermediate] };
     }

@@ -2,9 +2,9 @@
 
 ## Implementation
 
-[2] Branch `research/charter-implementation` in `.work/research/charter-implementation`. GitHub main and the protected checkout are at `28833115d5eb27fa849842e956d37daa88b34127`. The last reviewed candidate is `c278dd198caab3b3025c04f9c9237c11a504bb40`. Use `git log -1 --format=%H -- STATUS.md` for the exact revision of this checkpoint.
+[2] Branch `research/charter-implementation` in `.work/research/charter-implementation`. GitHub main and the protected checkout are at `28833115d5eb27fa849842e956d37daa88b34127`. The last reviewed candidate is `1381a4b33c97fc6dcb160c15bae96cb11f751aef`. Use `git log -1 --format=%H -- STATUS.md` for the exact revision of this checkpoint.
 
-[2] [One checklist](PLAN.md#implementation-checklist) · [Third integration](EVIDENCE.md#third-integration) · [Full review](research/release/reviews/c278dd19.md) · [13 dispositions](research/release/reviews/verification-c278dd19.md). Corrections need the full clean review and GitHub checks. Remaining questions include the temporal game, broad rollback, performance, browser focus outside the page, GQL packaging, field evidence and newcomer sessions.
+[2] [One checklist](PLAN.md#implementation-checklist) · [Fourth integration](EVIDENCE.md#fourth-integration) · [Full review](research/release/reviews/1381a4b3.md) · [11 dispositions](research/release/reviews/verification-1381a4b3.md). Repeat the clean checks and full review after integration. The 101-minute admission ran out of memory. Keep the raw failure. General rollback, field attribution, actual isolation, deployment and human newcomer tasks remain unverified.
 
 [4] Calibration and one matched pilot only. No Azure resources created or changed by this work. No live faults, charges or publication. Confirm actual time, data handling, isolation, faults and removal before live operations. Check private capacity and spend evidence. The full study and site publication have no approval.
 

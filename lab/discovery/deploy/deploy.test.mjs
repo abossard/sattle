@@ -7,10 +7,11 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { watchPaths } from '../../capture/lib/watch.mjs';
 import { poll } from '../monitor/query.mjs';
+import { observe } from './observe.mjs';
 import { createDiscovery } from '../convert.mjs';
 import { reviewSettings } from './restoration.mjs';
 
-const run = 'control';
+const run = 'control1';
 const id = '11111111-1111-1111-1111-111111111111';
 const namespace = 'sattle-' + run;
 const settings = {
@@ -66,7 +67,11 @@ test('the target has only the read permissions for the watched kinds', () => {
 });
 
 test('the engine cannot mount credentials, write observations or use the collector network policy', () => {
-  for (const inputs of [{}, { relay }, { metrics }, { relay, metrics }, { monitor }, { monitor, apiAddress: "" }]) {
+  for (const inputs of [{}, { relay }, { metrics }, { relay, metrics }, { monitor }, { monitor, apiAddress: '' },
+    { monitor: { ...monitor, blobAddress: '192.0.2.6' }, apiAddress: '' },
+    { metrics, apiAddress: '' }, { monitor, metrics, apiAddress: '' },
+    { monitor: { ...monitor, blobAddress: '192.0.2.6' },
+      metrics: { ...metrics, identityAddress: '192.0.2.7', clientId: id.replaceAll('1', '2') } }]) {
     const objects = manifests({ ...settings, ...inputs });
     assert.equal(objects.length, 8);
     assert.ok(objects.every(o => o.metadata.namespace === namespace));
@@ -78,7 +83,8 @@ test('the engine cannot mount credentials, write observations or use the collect
     assert.deepEqual(sources.podSelector.matchLabels, { app: 'collector' });
     const egress = sources.egress.flatMap(r => r.to.map(p => p.ipBlock?.cidr).filter(Boolean));
     const expected = [inputs.apiAddress ?? settings.apiAddress, inputs.relay?.address, inputs.metrics?.hubAddress,
-      inputs.monitor?.address, inputs.metrics?.identityAddress ?? inputs.monitor?.identityAddress];
+      inputs.monitor?.address, inputs.monitor?.blobAddress,
+      ...new Set([inputs.metrics?.identityAddress, inputs.monitor?.identityAddress])];
     assert.deepEqual(egress, expected.filter(Boolean).map(ip => ip + '/32'));
     const observer = find('Deployment', 'engine').template.spec;
     const reader = find('Deployment', 'collector').template.spec;
@@ -99,8 +105,22 @@ test('the engine cannot mount credentials, write observations or use the collect
     assert.equal(reader.volumes.some(v => v.name === 'identity'), !!(inputs.metrics || inputs.monitor));
     assert.equal(reader.volumes.some(v => v.name === 'target'), inputs.apiAddress !== '');
     assert.equal(reader.containers[0].env.find(e => e.name === 'MONITOR_WORKSPACE')?.value, inputs.monitor?.workspace);
+    assert.equal(reader.containers[0].env.find(e => e.name === 'FLOW_STORAGE')?.value,
+      inputs.monitor?.blobAddress ? 'sattle' + run : undefined);
     assert.ok(reader.volumes.every(v => v.name !== 'state'));
     const container = reader.containers[0];
+    const env = Object.fromEntries(container.env.map(e => [e.name, e.value]));
+    assert.equal(env.MONITOR_CLIENT_ID, inputs.monitor?.clientId);
+    assert.equal(env.MONITOR_TENANT_ID, inputs.monitor?.tenantId);
+    assert.equal(env.METRICS_CLIENT_ID, inputs.metrics?.clientId);
+    assert.equal(env.METRICS_TENANT_ID, inputs.metrics?.tenantId);
+    assert.equal(env.METRICS_NAMESPACE, inputs.metrics?.namespace);
+    assert.ok(!env.AZURE_CLIENT_ID && !env.AZURE_TENANT_ID);
+    if (inputs.metrics || inputs.monitor) {
+      const [token] = reader.volumes.find(v => v.name === 'identity').projected.sources;
+      assert.equal(token.serviceAccountToken.audience, 'api://AzureADTokenExchange');
+      assert.equal(env.AZURE_FEDERATED_TOKEN_FILE, '/identity/token');
+    } else assert.equal(env.AZURE_FEDERATED_TOKEN_FILE, undefined);
     const aliases = reader.volumes.find(v => v.name === 'aliases');
     assert.equal(aliases.secret.secretName, namespace + '-aliases');
     assert.equal(aliases.secret.defaultMode, 0o440);
@@ -116,13 +136,18 @@ test('the engine cannot mount credentials, write observations or use the collect
     assert.ok(observer.containers[0].args.includes('/rows/input.ndjson'));
     assert.ok(observer.containers[0].args.includes('--read-only'));
   }
-  for (const invalid of [{ monitor: { ...monitor, workspace: 'https://unapproved.invalid' } }, { monitor, metrics },
+  for (const invalid of [{ monitor: { ...monitor, workspace: 'https://unapproved.invalid' } },
+                          { monitor, metrics: { ...metrics, clientId: '' } },
+                          { metrics, monitor: { ...monitor, tenantId: '' } },
+                          { monitor: { ...monitor, blobAddress: '192.0.2.6', enabled: false } },
                           { monitor, relay, apiAddress: '' }, { plane: 'target' }, { apiAddress: '0.0.0.0/0' }, { apiAddress: '192.0.2.256' },
                           { images: { ...settings.images, engine: 'local:latest' } }, { relay: { enabled: true } },
                           { metrics: { ...metrics, namespace: 'sattle-other-run' } }]) {
     assert.notEqual(render({ ...settings, ...invalid }).status, 0);
   }
   assert.notEqual(render(settings, 'default').status, 0);
+  const short = command('helm', ['template', 'sattle-short01', 'chart', '--namespace', 'sattle-short01', '-f', '-'], JSON.stringify(settings));
+  assert.notEqual(short.status, 0);
 });
 
 test('the Azure Monitor reader reports incomplete queries without exposing the private input', async () => {
@@ -180,9 +205,13 @@ test('the compiled templates separate hub reception from diagnostic setup', () =
   assert.match(access.scope, /Microsoft.EventHub\/namespaces\/eventhubs/);
   assert.match(access.properties.roleDefinitionId, /variables\('receiver'\)/);
   const trust = find('Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials');
-  assert.match(trust.properties.subject, /:collector/);
+  assert.match(trust.properties.subject, /system:serviceaccount:.*:collector/);
+  assert.match(trust.properties.issuer, /Microsoft.ContainerService\/managedClusters.*oidcIssuerProfile.issuerURL/);
+  assert.deepEqual(trust.properties.audiences, ['api://AzureADTokenExchange']);
+  assert.equal(sink.parameters.run.minLength, 8);
   assert.doesNotMatch(JSON.stringify(sink), /listKeys|connectionString/i);
   const setup = compile('diagnostics');
+  assert.equal(setup.parameters.run.minLength, 8);
   assert.equal(setup.resources.length, 1);
   const [resource] = setup.resources;
   assert.equal(resource.type, 'Microsoft.Insights/diagnosticSettings');
@@ -259,7 +288,7 @@ test('a run keeps opaque identities across processes and detaches old evidence a
   assert.deepEqual(subjects(first), subjects(second));
   assert.notEqual(first[0].payload.values.active, second[0].payload.values.active);
   assert.ok(second.some(r => r.payload.reason === 'collectorRestart' && r.payload.lost === 0));
-  assert.notDeepEqual(subjects(first), subjects(invoke(inventory(4), 'sattle-other01', ['--observer'], key)));
+  assert.notDeepEqual(subjects(first), subjects(invoke(inventory(4), 'sattle-other001', ['--observer'], key)));
   assert.notDeepEqual(subjects(first), subjects(invoke(inventory(4), namespace, ['--observer'], randomBytes(32))));
   assert.notDeepEqual(subjects(invoke(inventory(0), namespace, [], key)), subjects(invoke(inventory(0), namespace, [], key)));
   assert.equal(invoke(initial, namespace, ['--observer'], randomBytes(31)), null);
@@ -279,4 +308,80 @@ test('a run keeps opaque identities across processes and detaches old evidence a
     assert.equal(graph.entities.length, 2);
     assert.equal(graph.relationships.length, count);
   }
+});
+
+test('one collector sends Monitor diagnostics, flow blobs and Event Hubs metrics to one graph space', async t => {
+  const machines = manifests({ ...settings, apiAddress: '',
+    monitor: { ...monitor, blobAddress: '192.0.2.6' }, metrics: { ...metrics, clientId: id.replaceAll('1', '2') } });
+  const pod = machines.find(r => r.kind === 'Deployment' && r.metadata.name === 'collector').spec.template.spec;
+  const env = Object.fromEntries(pod.containers[0].env.map(entry => [entry.name, entry.value]));
+  const credentials = [], scopes = [], records = [];
+  const shutdown = new AbortController();
+  const timer = setTimeout(() => t.diagnostic('Warning. The collector check still runs after 5 s.'), 5000);
+  t.after(() => clearTimeout(timer));
+  const at = new Date().toISOString();
+  const load = name => {
+    if (name === '@azure/identity') return {
+      WorkloadIdentityCredential: function (options) {
+        credentials.push(options);
+        return {
+          client: options.clientId,
+          async getToken(scope) { scopes.push([options.clientId, scope]); return { token: options.clientId }; },
+        };
+      },
+    };
+    assert.equal(name, '@azure/event-hubs');
+    return { EventHubConsumerClient: function (group, host, hub, identity) {
+      assert.deepEqual([group, host, hub, identity.client],
+        ['sattle-collector', metrics.namespace + '.servicebus.windows.net', 'metrics', env.METRICS_CLIENT_ID]);
+      return { subscribe(partition, handler) {
+        assert.equal(partition, '0');
+        const body = { records: [{ metricName: 'UsageNanoCores', time: at, resourceId: 'private', timeGrain: 'PT1M', total: 27 }] };
+        handler.processEvents([{ body, sequenceNumber: 1, enqueuedTimeUtc: new Date() }]);
+        return { close() {} };
+      } };
+    } };
+  };
+  await assert.rejects(observe({ env: { ...env, MONITOR_CLIENT_ID: '', AZURE_CLIENT_ID: env.METRICS_CLIENT_ID },
+    load, signal: shutdown.signal }), /Missing collector identity/);
+  const request = async (url, options) => {
+    assert.equal(options.headers.Authorization, 'Bearer ' + env.MONITOR_CLIENT_ID);
+    if (options.method === 'POST') {
+      const { query } = JSON.parse(options.body);
+      const row = { TimeGenerated: at, _ResourceId: 'private', _ItemId: 'record-private', Category: 'platform',
+        OperationName: 'operation', ResultType: 'Success', DurationMs: 4 };
+      return Response.json({ tables: [{ name: 'PrimaryResult', columns: Object.keys(row).map(name => ({ name })),
+        rows: query.startsWith('AzureDiagnostics ') ? [Object.values(row)] : [] }] });
+    }
+    if (url.includes('?restype=')) return new Response('<EnumerationResults><Blobs><Blob><Name>part</Name></Blob></Blobs><NextMarker/></EnumerationResults>');
+    const flowTuples = [Date.parse(at) + ',192.0.2.1,192.0.2.2,40000,443,6,O,B,NX,,,,'];
+    return Response.json({ records: [{ time: at, flowLogVersion: 4, category: 'FlowLogFlowEvent',
+      macAddress: '001122334455', targetResourceID: 'private', flowRecords: { flows: [{ flowGroups: [{ flowTuples }] }] } }] },
+    { headers: { etag: 'record-version' } });
+  };
+  await observe({ env, write: row => {
+    records.push(row);
+    if (records.length === 6) shutdown.abort();
+  }, signal: shutdown.signal, load, request });
+  assert.equal(records.length, 6);
+  assert.deepEqual(credentials.map(c => c.clientId), [env.MONITOR_CLIENT_ID, env.METRICS_CLIENT_ID]);
+  assert.ok(credentials.every(c => c.tokenFilePath === '/identity/token' && c.tenantId === id));
+  assert.ok(scopes.every(([client]) => client === env.MONITOR_CLIENT_ID));
+  assert.equal(scopes.filter(([, scope]) => scope === 'https://storage.azure.com/.default').length, 2);
+  assert.equal(scopes.filter(([, scope]) => scope === 'https://api.loganalytics.azure.com/.default').length, 3);
+  const rows = records.flatMap(createDiscovery());
+  assert.doesNotMatch(JSON.stringify(rows), /private|192\.0\.2\./);
+  const dir = mkdtempSync(join(tmpdir(), 'one-observer-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const input = join(dir, 'input'), output = join(dir, 'output');
+  mkdirSync(input);
+  writeFileSync(join(input, 'rows.ndjson'), rows.map(row => JSON.stringify(row)).join('\n') + '\n');
+  const cli = resolve(process.env.SATTLE_TEST_CLI ?? join(import.meta.dirname, '../../../engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll'));
+  const replay = spawnSync('dotnet', [cli, 'replay', input, '--defs', join(import.meta.dirname, '../definitions'), '--space',
+    'discovery', '--chunk', '1', '--no-flush', '--out', output], { cwd: dir, encoding: 'utf8' });
+  assert.equal(replay.status, 0, replay.stderr);
+  assert.match(replay.stdout, /rejected records: 0 /);
+  const graph = JSON.parse(readFileSync(join(output, 'master.final.snapshot.json'))).extent;
+  const kinds = graph.entities.flatMap(e => e.properties.filter(p => p.property.value === 'discovery.kind').map(p => p.value.value));
+  assert.deepEqual(kinds.sort(), ['Diagnostic', 'Flow', 'Measurement']);
 });

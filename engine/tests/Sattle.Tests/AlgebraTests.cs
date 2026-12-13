@@ -205,6 +205,34 @@ public class AlgebraTests
     }
 
     [Theory]
+    [InlineData("t", false)]
+    [InlineData("v", true)]
+    public void Composition_requires_a_possible_predecessor_and_result(string target, bool possible)
+    {
+        var a = new Rel("a", "s", "t", "Edge", Props.Empty);
+        var b = new Rel("b", "s", target, "Edge", Props.Empty);
+        var add = new Patch("g", 0, 1, [Edit.Create(a)]);
+        var both = add.Then(new Patch("g", 1, 2, [Edit.Create(b)]));
+        Assert.Equal(possible, both is not null);
+        if (both is not null) Assert.Equal(both.Epsilon(), both.Then(both.Inverse()));
+
+        var keep = add.Inverse().Epsilon();
+        var move = new Patch("g", 1, 2, [Edit.Change(a, a with { Target = "u" })]);
+        var remove = new Patch("g", 2, 3, [Edit.Remove(b)]);
+        var left = keep.ThenOrThrow(move).Then(remove);
+        var right = move.Then(remove) is { } tail ? keep.Then(tail) : null;
+        Assert.Equal(possible, left is not null);
+        Assert.Equal(left, right);
+        Assert.Equal(possible, Delta.Squash([keep, move, remove]) is not null);
+        if (both is not null)
+        {
+            var before = both.ApplyTo(new Graph())!;
+            var expected = remove.ApplyTo(move.ApplyTo(before)!)!;
+            Assert.True(expected.SameAs(left!.ApplyTo(before)!));
+        }
+    }
+
+    [Theory]
     [InlineData(long.MaxValue, 1)]
     [InlineData(long.MinValue, -1)]
     public void A_delta_requires_a_matching_key_and_representable_weight(long first, long next)

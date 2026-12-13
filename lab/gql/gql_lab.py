@@ -200,13 +200,11 @@ def raw_category(envelope):
         if isinstance(payload, dict) and payload == {}:
             return "source_marker"
         row_type = source.partition(":")[2]
+        if isinstance(payload, dict) and "lost" in payload:
+            return "network_loss" if row_type in ("FlowRow", "AzureNetworkRow") else "capture_loss"
         if row_type in ("MetricRow", "ResourceMetricRow", "SampleRow", "UsageRow"):
             return "metric"
-        if row_type == "FlowRow" and isinstance(payload, dict) and "lost" not in payload:
-            return "network_trace"
-        if row_type == "FlowRow":
-            return "network_loss"
-        if row_type == "AzureNetworkRow":
+        if row_type in ("FlowRow", "AzureNetworkRow"):
             return "network_trace"
         if row_type == "RequestRow":
             return "application_request"
@@ -605,7 +603,8 @@ class GqlHealthLab:
             raise LabError(f"{source} from {entry.path}:{entry.line} has no values object")
         values = {} if operation == "delete" else values
         record_key = str(payload.get("key") or record.get("key") or "")
-        event_at = self._event_at(row_type, values, record.get("capturedAt"))
+        event_at = (payload.get("time", record.get("capturedAt")) if operation == "loss" else
+                    self._event_at(row_type, values, record.get("capturedAt")))
         event_ns = instant_ns(event_at)
         fact = metric_facts.get(record.get("key"), {})
         metric = self._metric_context(row_type, values, record_key, fact)

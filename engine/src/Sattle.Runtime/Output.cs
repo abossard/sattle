@@ -145,7 +145,8 @@ sealed class SeriesOp : PhysOp
     bool Covered(int i, long start)
     {
         var end = (Int128)start + period + Lag[i];
-        if (lost[i].Count > 0 && lost[i].GetViewBetween(start, OpContext.Clamp(end - 1)).Count > 0) return false;
+        if (lost[i].Count > 0 && (lost[i].Min == long.MinValue ||
+            lost[i].GetViewBetween(start, OpContext.Clamp(end - 1)).Count > 0)) return false;
         return Feeding[i].All(source => coverage[source].Any(span => span.From <= start && end <= span.Until));
     }
 
@@ -303,7 +304,7 @@ sealed class SeriesOp : PhysOp
             if (frontier != long.MinValue && hi.Max() != long.MinValue)
             {
                 var from = Math.Max(edge, ep.Loss?.Time ?? ep.Coverage!.Value.From);
-                var until = Math.Min(hi.Max(), ep.Loss?.Time ?? ep.Coverage!.Value.Until);
+                var until = ep.Loss?.Time == long.MinValue ? hi.Max() : Math.Min(hi.Max(), ep.Loss?.Time ?? ep.Coverage!.Value.Until);
                 for (var a = Floor(from) - reachBack; a <= until && a + period <= hi.Max(); a += period) starts.Add(a);
             }
             var held = arrangement.Where(x => x.Value.Count > 0 && starts.Count > 0)
@@ -374,7 +375,7 @@ sealed class SeriesOp : PhysOp
             unknownOnset.RemoveWhere(e => !arrangement.ContainsKey(e));
             foreach (var (elem, list) in arrangement) if (list.Count > 0) since.TryAdd(elem, ep.Lambda);
             frontier = ep.Lambda;
-            for (var i = 0; i < lost.Length; i++) lost[i].RemoveWhere(m => (Int128)m + period + Lag[i] <= edgeAfter);
+            for (var i = 0; i < lost.Length; i++) lost[i].RemoveWhere(m => m != long.MinValue && (Int128)m + period + Lag[i] <= edgeAfter);
             foreach (var sourceId in coverage.Keys.ToArray())
                 if (coverage[sourceId].RemoveAll(span => span.Until <= edgeAfter) > 0 && coverage[sourceId].Count == 0) coverage.Remove(sourceId);
         }

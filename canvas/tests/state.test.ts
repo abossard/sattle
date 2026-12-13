@@ -223,7 +223,7 @@ describe("a source replaced by another, or read again after a resync, leaves the
     expect(runtime.ws, "the workspace is still the fast one").toBe(fast);
     expect(fast.history("tree")!.patches.length, "the old source delivered a second copy of its patch into the new workspace").toBe(own);
     expect(useStore.getState().rejections.length, "and the second copy is reported as a rejection").toBe(0);
-  }, 30000);
+  });
 
   it("a resync does not drop the author's editor session without a word", async () => {
     SOURCES.push({ id: "resync-tree", label: "resync", make: () => new TreeSource() });
@@ -234,5 +234,5 @@ describe("a source replaced by another, or read again after a resync, leaves the
     dispatch({ type: "feed/resync", reason: "event gap" });
     await settle(300);
     expect(runtime.session, "the draft is orphaned on the engine, and the author is not told").toBe(session);
-  }, 30000);
+  });
 });

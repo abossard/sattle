@@ -57,7 +57,7 @@ public closed record Entry
     /// <summary>One envelope of a live source, and the position of the source after it.</summary>
     public sealed record Envelope(string Source, string Body, string After) : Entry;
     /// <summary>An envelope of a live source that was not consumed (a duplicate, or not an envelope): only the position of the source after it.</summary>
-    public sealed record Skipped(string Source, string After) : Entry;
+    public sealed record Skipped(string Source, string After, bool Invalid = false) : Entry;
     /// <summary>The pending rows of the live input go to the engine here.</summary>
     public sealed record Flush : Entry;
     /// <summary>An event that is not stored used a sequence number (a draft event).</summary>
@@ -94,6 +94,7 @@ public closed record Entry
         AdapterState a => new JsonObject { ["k"] = "b", ["records"] = a.Records }.ToJsonString(),
         LiveStart s => new JsonObject { ["k"] = "L", ["o"] = OptionsText(s.Options) }.ToJsonString(),
         Envelope e => new JsonObject { ["k"] = "e", ["s"] = e.Source, ["t"] = e.Body, ["p"] = e.After }.ToJsonString(),
+        Skipped { Invalid: true } p => new JsonObject { ["k"] = "p", ["s"] = p.Source, ["p"] = p.After, ["invalid"] = true }.ToJsonString(),
         Skipped p => new JsonObject { ["k"] = "p", ["s"] = p.Source, ["p"] = p.After }.ToJsonString(),
         Flush => "{\"k\":\"F\"}",
         SequenceStep => "{\"k\":\"s\"}",
@@ -136,7 +137,7 @@ public closed record Entry
             'b' => new AdapterState(S("records")),
             'L' => new LiveStart(ParseOptions(S("o"))),
             'e' => new Envelope(S("s"), S("t"), S("p")),
-            'p' => new Skipped(S("s"), S("p")),
+            'p' => new Skipped(S("s"), S("p"), r.P("invalid") is { ValueKind: JsonValueKind.True }),
             'F' => new Flush(),
             's' => new SequenceStep(),
             'c' => new Commit(N("e"), r.GetProperty("t").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString()), DurableGraphKeyMapping.Parse(JsonNode.Parse(text)!["keys"])),

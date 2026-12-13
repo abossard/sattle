@@ -31,6 +31,7 @@ public sealed class CompiledProjection
     public required TypedProjection Typed { get; init; }
     public required IReadOnlyList<PhysOp> Ops { get; init; }
     public required PlanInfo Info { get; init; }
+    internal bool NestedProduct { get; init; }
     public Layout PortLayout(string port) => Layout.Of(Typed.Port(port).Rows!);
 }
 
@@ -152,6 +153,8 @@ public static class PlanCompiler
         }
         var sink = 0;
         var sources = new Dictionary<string, Sources>();
+        var products = new HashSet<string>(StringComparer.Ordinal);
+        var nestedProduct = false;
         var references = tp.Ops.OfType<TMatch>().ToDictionary(m => m.Name, m => m.References(held[m.GraphPort], catalog.OntologyOf(tp.Port(m.GraphPort).ExpectsModule!).IsSubtype));
         // the input whose graph holds what a pattern variable binds: the pattern's own, and for a reference the first other input whose graph holds its type
         string? GraphOf(TMatch m, string v) => !references[m.Name].Contains(v) ? m.GraphPort
@@ -162,6 +165,21 @@ public static class PlanCompiler
             var inSchema = !t.Inputs.TryGetValue("in", out var inSrc) ? null : inSrc.IsPort ? tp.Port(inSrc.Name).Rows : tp.Ops.First(o => o.Name == inSrc.Name).Out;
             var from = inSrc is null ? null : inSrc.IsPort ? (inSchema is null ? null : new Sources(ElementCols(tp, inSchema, GraphOf), null)) : sources[inSrc.Name];
             (sources[t.Name], var carry) = SourcesOf(tp, t, inSchema, from, GraphOf);
+            var upstream = t.Inputs.Values.Count(s => !s.IsPort && products.Contains(s.Name));
+            if (t is TJoin join)
+            {
+                bool Unique(string side, IEnumerable<TExpr> keys)
+                {
+                    var source = join.Inputs[side];
+                    if (source.IsPort || sources[source.Name].Group is not { } group) return false;
+                    var columns = tp.Ops.First(o => o.Name == source.Name).Out.Cols;
+                    return group.KeyCols.All(i => i < columns.Count && keys.OfType<TField>().Any(k => k.Name == columns[i].Name));
+                }
+                if (upstream == 2) nestedProduct = true;
+                if (upstream > 0 || !Unique("left", join.Keys.Select(k => k.Left)) && !Unique("right", join.Keys.Select(k => k.Right)))
+                    products.Add(t.Name);
+            }
+            else if (upstream > 0 && t is not (TGroup or TDistinct)) products.Add(t.Name);
             VExpr Compile(TExpr e)
             {
                 VExpr IdC(TId id)
@@ -259,7 +277,7 @@ public static class PlanCompiler
         }
         var digest = Digests.Of("[\"" + EngineVersion + "\",\"" + catalog.Modules.GetValueOrDefault(tp.Module)?.Digest + "\",\"" + tp.Id + "\"]");
         var bound = "Series and Rollup keep the look-back for each key. A Series that feeds only folds keeps inputs until window expiry. Group keeps open and retained windows. Fold keeps policy rows and retained windows for each key.";
-        return new CompiledProjection { Typed = tp, Ops = ops, Info = new PlanInfo(tp.Name, digest, strategies, chains, bound) };
+        return new CompiledProjection { Typed = tp, Ops = ops, NestedProduct = nestedProduct, Info = new PlanInfo(tp.Name, digest, strategies, chains, bound) };
     }
 }
 
@@ -309,6 +327,7 @@ public sealed class Engine : IDisposable, IEngineInput
     internal long ConfigurationRevision { get; set; }
     readonly EngineOptions options;
     readonly IGraphStore store;
+    readonly (Catalog Catalog, string Space)? preflight;
     readonly Dictionary<string, GraphRuntime> byName = [];
     readonly List<GraphRuntime> graphs = [];
     readonly Dictionary<string, (string GraphId, List<string> Ports)> sourcePorts = new(StringComparer.Ordinal);
@@ -406,9 +425,11 @@ public sealed class Engine : IDisposable, IEngineInput
             foreach (var (port, from) in next.Bindings) gr.PortSources[port] = from;
             graphs.Add(gr); byName[next.Name] = gr;
             gr.Head = store.Head(key).Head;
+            if (!gr.Ingests && gr.Plan.NestedProduct) preflight = (catalog, spaceId);
             if (gr.Ingests)
                 foreach (var (port, from) in next.Bindings)
                 {
+                    if (tp.Port(port).Kind != "rows") { preflight = (catalog, spaceId); continue; }
                     if (!sourcePorts.TryGetValue(from, out var binding)) sourcePorts[from] = binding = (next.Name, []);
                     binding.Ports.Add(port);
                 }
@@ -461,12 +482,45 @@ public sealed class Engine : IDisposable, IEngineInput
     /// <summary>Ingests one batch of source rows (an ordered input). Deterministic: the same ordered inputs give the same graphs.</summary>
     public void Ingest(string source, Batch rows, long seq)
     {
+        if (preflight is not null)
+        {
+            IngestGroup(new EngineInput.Group([new EngineInput.Rows(source, rows, seq)], null));
+            return;
+        }
         var ep = new Epoch { Id = ++epochId };
         var graph = BindRows(ep.Rows, source, rows);
         Run(ep, seq, source, graph);
     }
 
     public void IngestGroup(EngineInput.Group group)
+    {
+        if (preflight is { } plan)
+        {
+            try
+            {
+                var snapshot = StateSnapshot.Open(StateSnapshot.Save(StateRootOf()));
+                var texts = new Interner();
+                texts.ReplaceAll(snapshot.Texts);
+                using var trial = new Engine(plan.Catalog, plan.Space, options with
+                {
+                    StoreFactory = _ => new HeadOnlyGraphStore(),
+                    WindowStoreFactory = () => new InMemoryWindowStore()
+                }, texts);
+                var root = trial.StateRootOf();
+                StateSnapshot.Load(snapshot, root);
+                trial.AdoptState(root);
+                trial.ApplyGroup(group);
+            }
+            catch
+            {
+                foreach (var row in group.Members) Interner.Release(row.Batch);
+                throw;
+            }
+        }
+        ApplyGroup(group);
+    }
+
+    void ApplyGroup(EngineInput.Group group)
     {
         var ep = new Epoch { Id = ++epochId };
         if (group.Clock is { } clock && clock > lambda)
@@ -539,7 +593,7 @@ public sealed class Engine : IDisposable, IEngineInput
     public void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null)
     {
         MarkPartial(source, timeNs, reason, count);
-        if (WantsProgress) Run(new Epoch { Id = ++epochId, Progress = true, Loss = (source, timeNs) }, 0, "loss");
+        if (WantsProgress) Run(new Epoch { Id = ++epochId, Progress = true, Loss = (source, reason == "unlocatedInput" ? long.MinValue : timeNs) }, 0, "loss");
     }
 
     void MarkPartial(string? source, long timeNs, string reason, long count)
@@ -551,8 +605,9 @@ public sealed class Engine : IDisposable, IEngineInput
             if (source is not null && source != graph.Name && !graph.PortSources.Values.Any(affected.Contains)) continue;
             affected.Add(graph.Name);
             var period = graph.Typed.Ops.SelectMany(o => o switch { TEmitEntity e => e.Sets, TEmitRel r => r.Sets, _ => [] })
-                .Where(x => x.Events).Select(x => x.Period).DefaultIfEmpty(60_000_000_000).Min();
-            var ws = timeNs - ((timeNs % period) + period) % period;
+                .Where(x => x.Events).Select(x => x.Period).DefaultIfEmpty(60_000_000_000)
+                .Aggregate((a, b) => (long)System.Numerics.BigInteger.GreatestCommonDivisor(a, b));
+            var ws = OpContext.Clamp((Int128)timeNs - ((timeNs % period) + period) % period);
             Windows.MarkPartial(graph.Key, ws, reason, count);
         }
     }
@@ -588,29 +643,19 @@ public sealed class Engine : IDisposable, IEngineInput
         var deltas = new Dictionary<string, GraphDelta>();          // one per graph that stepped, shared by every graph that reads it: so is its index of changes
         foreach (var g in graphs)
         {
-            Epoch ep;
             var filling = master.Progress && g.Plan.Ops.OfType<SeriesOp>().Any(s => s.Fills);
-            if (master.Progress && g.Ingests && !filling) continue;       // the progress of a source concerns the graphs that fill
-            if (g.Ingests)
-            {
-                // every graph that ingests steps with the master, after it: a merge the master's link makes in this step reaches their sinks before the views read them
-                ep = new Epoch { Id = master.Id, HasAdvance = master.HasAdvance, Lambda = master.Lambda, Progress = master.Progress, Coverage = master.Coverage, Loss = master.Loss };
-                var inputs = g.Name == rowsFor ? master.Rows : grouped?.GetValueOrDefault(g.Name);
-                if (inputs is not null) foreach (var (port, b) in inputs) ep.Rows[port] = b;
-            }
-            else
-            {
-                ep = new Epoch { Id = master.Id, HasAdvance = master.HasAdvance, Lambda = master.Lambda, Progress = master.Progress, Coverage = master.Coverage, Loss = master.Loss };
-                var any = master.HasAdvance || filling;
-                foreach (var (port, from) in g.PortSources)
-                    if (results.TryGetValue(from, out var r))
-                    {
-                        if (!deltas.TryGetValue(from, out var d)) deltas[from] = d = new GraphDelta(r.Patch, byName[from].State, r.Windows);
-                        ep.Graphs[port] = d;
-                        any |= r.Patch is not null || r.Windows.Count > 0;
-                    }
-                if (!any) continue;
-            }
+            var ep = new Epoch { Id = master.Id, HasAdvance = master.HasAdvance, Lambda = master.Lambda, Progress = master.Progress, Coverage = master.Coverage, Loss = master.Loss };
+            var inputs = g.Name == rowsFor ? master.Rows : grouped?.GetValueOrDefault(g.Name);
+            if (inputs is not null) foreach (var (port, b) in inputs) ep.Rows[port] = b;
+            var any = master.HasAdvance || filling || g.Ingests && !master.Progress;
+            foreach (var (port, from) in g.PortSources)
+                if (results.TryGetValue(from, out var r))
+                {
+                    if (!deltas.TryGetValue(from, out var d)) deltas[from] = d = new GraphDelta(r.Patch, byName[from].State, r.Windows);
+                    ep.Graphs[port] = d;
+                    any |= r.Patch is not null || r.Windows.Count > 0;
+                }
+            if (!any) continue;
             if (preparation.Workers > 1) ep.Preparation = preparation;
             results[g.Name] = Execute(g, ep, seq, cause);
             if (ep.MissingHistory is { } gaps)
@@ -651,6 +696,7 @@ public sealed class Engine : IDisposable, IEngineInput
                 Trace(g, op, output);
             }
             ep.StoreJoins();
+            ep.StoreRetained?.Invoke();
         }
         finally
         {

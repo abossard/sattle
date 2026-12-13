@@ -22,8 +22,11 @@ node --test lab/discovery/deploy/*.test.mjs
 ```
 
 [2] The [configuration tests](deploy.test.mjs) compile both Bicep files with `--no-restore`.
-They render the target permissions and six observer configurations locally.
+They render the target permissions and ten observer configurations locally.
 They reject missing image digests, a different namespace and a network range in an endpoint field.
+[1] One collector received synthetic Log Analytics, blob and Event Hubs responses.
+The release engine received a diagnostic record, a flow and a metric in one graph space.
+The test used simulated identities and network requests. It did not use a live token.
 The [browser test](live.test.mjs) uses the [converter](../convert.mjs) and the [forwarder](../../capture/eh-forward.mjs) separately.
 The forwarder uses `--discovery --stdin` only. The observer image uses the converter.
 The test supplies synthetic records, uses a local file for delivery and examines the edge and its sources in Chrome.
@@ -35,20 +38,25 @@ See `.work/inspection.png` and `.work/application-insights.png` in this director
 
 ## Configuration and isolation
 
-[3] Use a new run ID of 6 to 16 lower case letters or digits.
+[3] Use a new run ID of 8 to 16 lower case letters or digits.
 Use `sattle-` followed by this ID as the release name and as the name of a new, empty observer namespace.
 Use separate clusters for the target and the observer. Keep the evaluator on a separate system.
 The [values](chart/values.yaml) have no workload names, image digests or credentials.
 
 * For [Azure Monitor](../monitor/README.md) alone, set `monitor.enabled` to true and leave `apiAddress` empty.
-  Use the workspace ID, the private query endpoint address and the approved reader identity.
-  Supply the tenant and client IDs and the address for the identity service.
+  Use the [Monitor template outputs](../monitor/infra/README.md#collector-identity).
+  Set `monitor.workspace` to `workspaceId` and `monitor.clientId` to `readerClientId`.
+  Supply the private query address, `monitor.tenantId` and `monitor.identityAddress`.
   Verify access to the workspace and the federation for the collector service account.
   The [reader](../monitor/query.mjs) uses the [Log Analytics endpoint](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/access-api).
   It reads three platform tables each minute with five minutes of overlap.
   A late change outside the overlap can be missing. Coverage remains unknown.
   This configuration requires no Kubernetes credentials from the target.
-  Keep the separate Event Hubs metric input disabled.
+  Leave `metrics.enabled` false unless the separate Event Hubs input is approved.
+* To collect virtual network flow logs, also set `monitor.blobAddress` to the private address of the new storage endpoint.
+  The storage account name is `sattle` followed by the run ID.
+  The reader needs access to blobs in this account only. The engine and Canvas have no storage credentials.
+  See [flow collection and limits](../monitor/README.md#virtual-network-flow-logs).
 * Use `plane=target` only to prepare the [read permissions](chart/templates/target.yaml).
   The approved group ID in `readerGroup` gets only list and watch access for the specified Kubernetes types.
   The definition adds no application, diagnostic setting, environment variable or workload change.
@@ -74,8 +82,13 @@ The [values](chart/values.yaml) have no workload names, image digests or credent
   No permission to read Secrets from the target cluster is necessary.
   Without this source, this installation cannot give an observed transport edge.
 * `metrics.enabled` adds Azure Monitor metric records from the dedicated event hub.
-  Supply its namespace and private address, the approved identity endpoint address and the tenant and client IDs.
-  The collector gets one identity token. The engine gets none.
+  Use `namespaceName` and `clientId` from [sink.bicep](sink.bicep) for `metrics.namespace` and `metrics.clientId`.
+  Supply the private hub address, `metrics.identityAddress` and `metrics.tenantId`.
+  Enable both readers in the same chart for one collector.
+  Each reader needs its own explicit [identity settings](https://learn.microsoft.com/en-us/javascript/api/%40azure/identity/workloadidentitycredentialoptions?view=azure-node-latest).
+  The templates give separate identities the minimum roles for their sources.
+  Do not use the same client ID in both settings unless the same identity has both approved grants.
+  Only the collector gets the projected token. The engine gets none.
   The [field restrictions](../README.md#meaning-of-the-result) still apply.
   This installation does not read Azure Resource Graph or application logs.
 
@@ -117,7 +130,8 @@ Check the actual image and tool versions before a live test. Do not publish imag
 ## Optional diagnostics and removal
 
 [3] Use the [sink](sink.bicep) only for a new observer resource group.
-It needs a private subnet, a private DNS zone and the issuer of the observer cluster.
+It needs a private subnet, a private DNS zone and the same authorized observer cluster as the Monitor reader.
+Supply `observerClusterGroup` and `observerClusterName`. The template reads the issuer from that cluster.
 The namespace has one partition in the metrics hub, 24 hours of retention and no local authentication.
 Only the collector service account can use the specified identity.
 Its role is Event Hubs Data Receiver on the metrics hub.
@@ -155,8 +169,9 @@ Check the actual inventory and final charges against the original state. Do not 
 
 [2] The local build check used the input files in the Dockerfile, the macOS arm64 host and the local package caches.
 The engine publish step, the definition check, the Vite production build and the collector imports passed.
-An additional npm check for Linux x64 could not get the optional native packages for Rolldown, Lightning CSS and TypeScript.
-The registry connection failed. Verify the Linux build before use.
+A separate check installed the locked packages for Linux x64 through a package mirror.
+It included Rolldown, Lightning CSS and TypeScript. The Docker daemon was unavailable.
+This check did not run the Linux binaries or the images.
 
 [3] The local tests do not build or run container images. They do not contact Kubernetes or Azure.
 Verify API access, image admission, credential renewal, actual isolation, network policy enforcement, available metric categories,

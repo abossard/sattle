@@ -31,7 +31,7 @@ python3 -B research/release/evaluation/queue/test_calibrate.py -v
 python3 -B research/release/evaluation/queue/calibrate.py
 python3 -B lab/discovery/monitor/test_collect_monitor.py
 node --test lab/tests/*.test.mjs
-node --test --test-concurrency=1 lab/discovery/discovery.test.mjs lab/discovery/activity.test.mjs lab/discovery/azure/*.test.mjs lab/discovery/deploy/*.test.mjs lab/discovery/monitor/infra/*.test.mjs
+node --test --test-concurrency=1 lab/discovery/discovery.test.mjs lab/discovery/activity.test.mjs lab/discovery/azure/*.test.mjs lab/discovery/deploy/*.test.mjs lab/discovery/monitor/infra/*.test.mjs lab/discovery/pilot/*.test.mjs
 (cd engine && dotnet test -c Release --no-build)
 (cd engine && dotnet test tests/Sattle.Tests -c Release --no-build --settings tests/all.runsettings --filter 'FullyQualifiedName~.RestartTests.|FullyQualifiedName~.SourceProgressTests.|FullyQualifiedName~LiveResumeTests|FullyQualifiedName~.SealTests.|FullyQualifiedName~.DraftTests.')
 npm --prefix canvas run demo
@@ -43,7 +43,30 @@ git status --short
 
 [3] The [measurement check](measurement.py) compares all 17 input files with their previous SHA-256 values before engine replay. Read each output line with the case name, cut, active measurements, time, row count, late count, input digest and graph digest. The [browser check](canvas.mjs) records the displayed state and selection. These results apply to the tested cuts. A successful measurement check gives no result for the full study.
 
-[3] Use the [game instructions](../../engine/examples/rattle/README.md) to test changing inputs and the [observer check](../../lab/discovery/deploy/README.md) to test the separate discovery process. Use the [scorer](evaluation/README.md) with an independent roster. Do not count a local simulation as a field campaign. The [scale report](scale/report.md) uses a separate historical commit. The [current six graphs](scale/operations/README.md) use a different generator and admission check.
+[3] Use the [game instructions](../../engine/examples/rattle/README.md) to test changing inputs and the [observer check](../../lab/discovery/deploy/README.md) to test the separate discovery process. Use the [scorer](evaluation/README.md) with an independent roster. Check the [traffic client](evaluation/client/README.md) against the pinned application and the [isolated pilot](../../lab/discovery/pilot/README.md) with synthetic configuration. Do not count a local simulation as a field campaign. The [scale report](scale/report.md) uses a separate historical commit. The [current six graphs](scale/operations/README.md) use a different generator and admission check.
+
+## Learning guides
+
+[2] Use a disposable clone for the generators. Use the [pinned GQL packages](../../lab/gql/requirements.txt).
+The four recorded outputs use the historical revision that the [Pages workflow](../../.github/workflows/pages.yml) fetches.
+These commands build and check local files only.
+
+```sh
+set -euo pipefail
+d=$(mktemp -d)
+python3 -m venv "$d/gql"
+"$d/gql/bin/python" -m pip install -r lab/gql/requirements.txt
+npm --prefix docs/learn/gql ci --ignore-scripts
+"$d/gql/bin/python" -B lab/gql/test_gql.py
+PATH="$d/gql/bin:$PATH" node --test docs/learn/tests/*.test.*
+python3 -B brainstorm/tools/package-design.py
+python3 -B brainstorm/tools/build-atlas.py
+node --test brainstorm/tests/atlas.test.cjs brainstorm/tests/content-projection.test.cjs docs/learn/tests/graph-journey.test.cjs
+python3 -B docs/learn/tests/test_walkthroughs.py
+"$d/gql/bin/python" -B scripts/package-learn.py brainstorm/dist "https://github.com/abossard/sattle/blob/$(git rev-parse HEAD)/"
+node --test docs/learn/tests/gql-replay.test.mjs
+git diff --exit-code -- brainstorm/dist/adrs.json
+```
 
 ## Version map
 
@@ -59,4 +82,11 @@ git status --short
 
 ## Independent checks
 
-[3] The [first review](reviews/28833115.md) and [coordinator checks](reviews/verification.md) distinguish code inspection, measurements and open questions. The field result, actual newcomer experience and untested systems remain open. See [status](../../STATUS.md).
+[2] Read each review with its checks. The [status](../../STATUS.md) gives the next action.
+
+| Revision | Review | Coordinator checks |
+| --- | --- | --- |
+| 28833115 | [Report](reviews/28833115.md) | [12 findings](reviews/verification.md) |
+| ddd74907 | [Report](reviews/ddd74907.md) | [11 findings](reviews/verification-ddd74907.md) |
+| c278dd19 | [Report](reviews/c278dd19.md) | [13 findings](reviews/verification-c278dd19.md) |
+| 1381a4b3 | [Report](reviews/1381a4b3.md) | [11 findings](reviews/verification-1381a4b3.md) and [scale results](scale/1381a4b3/README.md) |

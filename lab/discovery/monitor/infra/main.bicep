@@ -17,6 +17,15 @@ param workspaceDays int
 @minValue(1)
 param dailyQuotaGb int
 
+@sealed()
+type observerCluster = {
+  @minLength(1)
+  group: string
+  @minLength(1)
+  name: string
+}
+param collectorCluster observerCluster?
+
 type setting = {
   path: string
   logs: string[]
@@ -51,6 +60,22 @@ resource reader 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = 
   name: '${prefix}-reader'
   location: region
   tags: { run: run }
+}
+
+resource issuer 'Microsoft.ContainerService/managedClusters@2025-05-01' existing = if (permitted && collectorCluster != null) {
+  name: collectorCluster.?name ?? prefix
+  scope: resourceGroup(collectorCluster.?group ?? networkGroup)
+}
+
+@onlyIfNotExists()
+resource federation 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = if (permitted && collectorCluster != null) {
+  parent: reader
+  name: 'collector'
+  properties: {
+    issuer: issuer!.properties.oidcIssuerProfile.issuerURL
+    audiences: ['api://AzureADTokenExchange']
+    subject: 'system:serviceaccount:${prefix}:collector'
+  }
 }
 
 resource workspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' = if (permitted) {
@@ -209,3 +234,7 @@ module diagnostics 'setting.json' = [for (choice, i) in settings: if (permitted 
   }
   dependsOn: [monitorZones, readLogs]
 }]
+
+output workspaceId string = permitted ? workspace!.properties.customerId : ''
+output readerClientId string = permitted ? reader!.properties.clientId : ''
+output readerPrincipalId string = permitted ? reader!.properties.principalId : ''

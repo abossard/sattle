@@ -1,13 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cases, edit } from "./cases.ts";
+import { cases } from "./cases.ts";
 import { at, changes } from "./world.ts";
 
 const entities = {
   Atom: ["tag", "rank", "symbol", "mass?"], Water: ["tag"], Molecule: ["tag", "formula"],
   Animal: ["tag", "rank", "groupTag", "sex"], Species: ["tag", "total?", "females?", "males?"],
   Report: ["tag", "rank", "groupTag", "sex"], Loan: ["tag", "groupTag", "tick", "status"], Book: ["tag", "status"],
-  Weight: ["tag", "groupTag", "tick", "amount", "hour"], Wind: ["tag", "groupTag", "tick", "amount"],
+  Weight: ["tag", "groupTag", "tick", "amount", "at"], Wind: ["tag", "groupTag", "tick", "amount", "at"], Scale: ["tag", "grams?"],
   Clock: ["tag", "tick", "hour"], Hive: ["tag", "gain?", "status?"], Beacon: ["tag", "status"],
   Letter: ["tag", "leftTag", "rightTag"], Resident: ["tag", "street"], Street: ["tag"],
   Station: ["tag", "amount", "blame?"],
@@ -19,20 +19,22 @@ const pairs = {
 const numeric = new Set(["rank", "mass", "total", "females", "males", "tick", "amount", "gain", "hour"]);
 const field = prop => {
   const name = prop.replace("?", "");
-  return { name, type: numeric.has(name) ? "Integer" : "Text", ...(prop.endsWith("?") ? { optional: true } : {}) };
+  return { name, type: name === "at" ? "Instant" : numeric.has(name) || name === "grams" ? "Integer" : "Text",
+    ...(name === "grams" ? { events: { temporality: "gauge", combine: "max", period: "1m" } } : {}), ...(prop.endsWith("?") ? { optional: true } : {}) };
 };
-const fields = ["kind", "tag", "symbol", "rank", "groupTag", "sex", "leftTag", "rightTag", "tick", "amount", "status", "hour", "street"];
+const fields = ["kind", "tag", "symbol", "rank", "groupTag", "sex", "leftTag", "rightTag", "tick", "amount", "status", "hour", "street", "at"];
+const sources = { facts: "Fact", weights: "WeightRow", winds: "WindRow" };
 const domain = type => type.toLowerCase();
 const module = {
   module: "rattle", version: "1.0.0", imports: [],
-  space: { name: "rattle", sources: [{ name: "facts", adapter: "record", rows: "Fact" }], graphs: [] },
+  space: { name: "rattle", sources: Object.entries(sources).map(([name, rows]) => ({ name, adapter: "record", rows })), graphs: [] },
   identities: Object.keys(entities).map(type => ({ name: domain(type), type, components: [field("tag")] })),
   entities: Object.entries(entities).map(([name, properties]) => ({
     name, properties: properties.map(p => ({ ...field(p), ...(p === "tag" ? { label: true } : {}) })),
   })),
   relationships: Object.entries(pairs).map(([name, [from, to]]) =>
     ({ name, from, to, ...(name === "Writes" ? { properties: [field("total")] } : {}) })),
-  rows: [{ name: "Fact", fields: fields.map(field) }],
+  rows: Object.values(sources).map(name => ({ name, fields: (name === "Fact" ? fields : ["groupTag", "amount", "tick", "at"]).map(field) })),
 };
 const ref = ref => ({ ref }), lit = lit => ({ lit }), fn = (fn, ...args) => ({ fn, args });
 const eq = (a, b) => fn("==", a, b);
@@ -44,14 +46,14 @@ const programs = [];
 function projection(graph, ports = ["world"]) {
   const program = {
     graph, ontology: "rattle", history: 120, parameters: [],
-    inputs: ports.map(name => name === "facts" ? { name, rows: "rattle.Fact" } : { name, ontology: "rattle" }),
+    inputs: ports.map(name => sources[name] ? { name, rows: "rattle." + sources[name], time: "at", lateness: name === "winds" ? "0s" : "2h" } : { name, ontology: "rattle" }),
     verbs: [], wires: [],
   };
   programs.push(program);
   module.space.graphs.push({ name: graph, projection: graph, master: graph === "world", inputs: Object.fromEntries(ports.map(p => [p, p])) });
   const add = (id, verb, settings, ...from) => {
-    program.verbs.push({ id, verb, ...(ports[0] === "facts" && (verb === "nodes" || verb === "edges") ? { rule: id } : {}), ...settings });
-    from.forEach((f, i) => program.wires.push({ from: f, to: id, ...(verb === "join" ? { port: i ? "right" : "left" } : {}) }));
+    program.verbs.push({ id, verb, ...(sources[ports[0]] && (verb === "nodes" || verb === "edges") ? { rule: id } : {}), ...settings });
+    from.forEach((f, i) => program.wires.push({ from: f, to: id, ...(verb === "join" ? { port: i ? "right" : "left" } : i ? { port: verb === "fold" ? "policy" : "edges" } : {}) }));
     return id;
   };
   const match = (id, label, variable, graph = "world") =>
@@ -77,12 +79,18 @@ function projection(graph, ports = ["world"]) {
 }
 
 {
-  const { add, where, node, edge } = projection("world", ["facts"]);
+  const { add, where, summarize, node, edge } = projection("world", ["facts"]);
   add("inputs", "rows", { source: "facts" });
   for (const label of ["Resident", "Atom", "Animal", "Report", "Loan", "Weight", "Wind", "Letter", "Clock", "Station", "Bond", "SameAs", "Eats", "Track"]) {
     const rows = where("read" + label, "inputs", eq(ref("kind"), lit(label)));
     if (pairs[label]) edge("write" + label, rows, label, ref("leftTag"), ref("rightTag"));
     else node("write" + label, rows, label, refs("", entities[label].filter(n => !n.endsWith("?"))));
+    if (label === "Weight") {
+      const minutes = add("scaleMinutes", "window", { window: { time: "at", period: "1m" } }, rows);
+      const measured = summarize("grams", minutes, { tag: ref("groupTag"), windowStart: ref("windowStart") },
+        { grams: fn("max", ref("amount")) });
+      node("scales", measured, "Scale", refs("", ["tag", "grams"]));
+    }
     if (label === "Animal") node("writeSpecies", rows, "Species", { tag: ref("groupTag") });
   }
 }
@@ -169,37 +177,58 @@ for (const n of [7, 8]) {
 }
 
 {
-  const { match, summarize, node, project, joinRows, where } = projection("case11");
-  const readings = project("values", match("scales", "Weight", "a"), { ...refs("a.", ["groupTag", "hour", "tick", "amount"]), all: lit(1) });
-  const clock = project("now", match("clock", "Clock", "c"), { current: ref("c.hour"), one: lit(1) });
-  const closed = where("closed", joinRows("hours", readings, clock, ["all", "one"]), fn("<", ref("hour"), ref("current")));
-  const difference = summarize("weights", closed, { tag: ref("groupTag"), hourNumber: ref("hour") }, {
+  const { add, summarize, node } = projection("case11", ["weights"]);
+  const readings = add("scales", "rows", { source: "weights" });
+  const hours = add("hours", "window", { window: { time: "at", period: "1h" } }, readings);
+  const difference = summarize("weights", hours, { tag: ref("groupTag"), windowStart: ref("windowStart") }, {
     first: fn("arg_min", ref("tick"), ref("amount")), last: fn("arg_max", ref("tick"), ref("amount")),
   });
   node("gains", difference, "Hive", { tag: ref("tag"), gain: fn("-", ref("last"), ref("first")) });
 }
 
 {
-  const { match, project, joinRows, where, summarize, node } = projection("case12");
-  const readings = match("wind", "Wind", "a");
-  const atOffset = (name, n) => project(name, readings, { [name + "Key"]: ref("a.groupTag"), [name + "At"]: fn("+", ref("a.tick"), lit(n)), [name]: ref("a.amount") });
-  const recent = joinRows("two", atOffset("now", 0), atOffset("last", 1), ["nowKey", "lastKey"], ["nowAt", "lastAt"]);
-  const triple = joinRows("three", recent, atOffset("first", 2), ["nowKey", "firstKey"], ["nowAt", "firstAt"]);
-  const all = (op, value) => ["now", "last", "first"].map(k => fn(op, ref(k), lit(value))).reduce((a, b) => fn("and", a, b));
-  const classified = project("classify", triple, { tag: ref("nowKey"), tick: ref("nowAt"), storm: all(">", 60), calm: all("<", 40) });
-  const events = where("changes", classified, fn("or", ref("storm"), ref("calm")));
-  const current = summarize("latest", events, { beacon: ref("tag") }, { flag: fn("arg_max", ref("tick"), choose(ref("storm"), lit("storm"), lit("calm"))) });
-  node("beacons", current, "Beacon", { tag: ref("beacon"), status: ref("flag") });
+  const { add, summarize, node } = projection("case12", ["winds"]);
+  const readings = add("wind", "rows", { source: "winds" });
+  const minutes = add("minutes", "window", { window: { time: "at", period: "1m" } }, readings);
+  const samples = summarize("samples", minutes, { tag: ref("groupTag"), windowStart: ref("windowStart") },
+    { speed: fn("max", ref("amount")) });
+  const policy = add("thresholds", "values", { values: {
+    columns: { tag: "Text", high: "Integer", low: "Integer", required: "Integer" },
+    rows: [{ tag: "west", high: 60, low: 40, required: 3 }],
+  } });
+  const streak = (name, test, limit) => choose(fn(test, fn("coalesce", ref("v"), ref(limit)), ref(limit)),
+    fn("+", ref(name), lit(1)), lit(0));
+  const up = streak("up", ">", "high"), down = streak("down", "<", "low");
+  const changes = add("weather", "fold", { fold: {
+    by: ["tag"], observe: { v: fn("max", ref("speed")) }, policy: ["high", "low", "required"],
+    state: {
+      up: { start: lit(0), next: up }, down: { start: lit(0), next: down },
+      flag: { start: lit("calm"), next: choose(fn(">=", up, ref("required")), lit("storm"),
+        choose(fn(">=", down, ref("required")), lit("calm"), ref("flag"))) },
+    }, show: "flag",
+  } }, samples, policy);
+  const current = summarize("latest", changes, { tag: ref("tag") }, { flag: fn("arg_max", ref("windowStart"), ref("to")) });
+  node("beacons", current, "Beacon", { tag: ref("tag"), status: ref("flag") });
 }
 
 {
-  const { match, project, summarize, joinRows, node } = projection("case13", ["world", "case11"]);
-  const latest = summarize("latest", match("weights", "Weight", "a"), { tag: ref("a.groupTag"), one: lit(1) }, { last: fn("max", ref("a.tick")) });
-  const clock = project("now", match("clock", "Clock", "c"), { current: ref("c.tick"), all: lit(1) });
-  const status = choose(fn(">=", fn("-", ref("current"), ref("last")), lit(5)), lit("No data"), lit("Reported"));
+  const { add, match, project, summarize, joinRows, node } = projection("case13", ["world", "case11"]);
+  const labels = project("names", match("scales", "Scale", "s"), { s: ref("s"), tag: ref("s.tag") });
+  const readings = add("readings", "series", { graph: "world", series: {
+    element: "s", property: "grams", lookback: "1h", lateness: "0s", freshness: "5m",
+  } }, labels);
+  const policy = add("limit", "values", { values: { columns: { tag: "Text", gap: "Integer" }, rows: [{ tag: "fern", gap: 5 }] } });
+  const missing = choose(eq(ref("n"), lit(0)), fn("+", ref("missing"), lit(1)), lit(0));
+  const states = add("freshness", "fold", { fold: {
+    by: ["tag"], observe: { n: fn("count", ref("grams")) }, policy: ["gap"],
+    state: {
+      missing: { start: lit(0), next: missing },
+      flag: { start: lit("Reported"), next: choose(fn(">=", missing, ref("gap")), lit("No data"), lit("Reported")) },
+    }, show: "flag",
+  } }, readings, policy);
+  const latest = summarize("latest", states, { tag: ref("tag") }, { status: fn("arg_max", ref("windowStart"), ref("to")) });
   const gains = project("gains", match("hives", "Hive", "h", "case11"), { hive: ref("h.tag"), gain: ref("h.gain") });
-  const current = joinRows("status", latest, clock, ["one", "all"]);
-  node("scales", joinRows("report", current, gains, ["tag", "hive"]), "Hive", { tag: ref("tag"), gain: ref("gain"), status });
+  node("report", joinRows("combine", latest, gains, ["tag", "hive"]), "Hive", refs("", ["tag", "gain", "status"]));
 }
 
 {
@@ -226,26 +255,58 @@ for (const n of [7, 8]) {
 }
 
 {
-  const { match, walk, summarize, node } = projection("case16");
-  const network = walk("routes", match("stations", "Station", "a"), "Track", 0, 16);
-  const worst = summarize("worst", network, { tag: ref("a.tag") }, {
-    amount: fn("max", ref("b.amount")), station: fn("arg_max", ref("b.amount"), ref("b.tag")),
-  });
-  node("status", worst, "Station", { tag: ref("tag"), amount: ref("amount"), blame: choose(eq(ref("amount"), lit(0)), lit(""), ref("station")) });
+  const { add, match, matchEdge, project, joinRows, walk, summarize, node } = projection("case16");
+  const stations = match("stations", "Station", "a");
+  const tracks = project("links", matchEdge("tracks", "Track"), { src: ref("a.tag"), dst: ref("b.tag"), kind: lit("track") });
+  const order = Array.from({ length: 18 }, (_, i) => i);
+  const propagate = (id, key, value, threshold) => {
+    const own = project(id, stations, { [key]: ref("a.tag"), [value]: choose(fn(">=", ref("a.amount"), lit(threshold)), lit(17), lit(0)) });
+    return add(id + "Routes", "fixpoint", { fixpoint: { key, value, order, edges: { from: "src", to: "dst" },
+      through: { by: "kind", maps: { track: order.map(i => Math.max(0, i - 1)) } } } }, own, tracks);
+  };
+  const severe = propagate("severe", "tag", "red", 2);
+  const warning = propagate("warning", "station", "amber", 1);
+  const levels = joinRows("levels", severe, warning, ["tag", "station"]);
+  const amount = choose(fn(">", ref("red"), lit(0)), lit(2), choose(fn(">", ref("amber"), lit(0)), lit(1), lit(0)));
+  const paths = walk("routes", stations, "Track", 0, 16);
+  const blame = summarize("blame", paths, { origin: ref("a.tag") }, { culprit: fn("arg_max", ref("b.amount"), ref("b.tag")) });
+  node("status", joinRows("combine", levels, blame, ["tag", "origin"]), "Station",
+    { tag: ref("tag"), amount, blame: choose(eq(amount, lit(0)), lit(""), ref("culprit")) });
 }
 
 const folder = process.argv[2];
 mkdirSync(folder, { recursive: true });
 mkdirSync(join(folder, "definitions"));
 mkdirSync(join(folder, "capture"));
-for (const program of [module, ...programs]) {
+for (const original of [module, ...programs]) {
+  const program = structuredClone(original);
   const filename = "rattle." + (program.graph ?? "module") + ".gkql.json";
   const item = program.graph?.startsWith("case") && cases[Number(program.graph.slice(4))];
-  writeFileSync(join(folder, "definitions", filename), item ? edit(structuredClone(program), item, item.start) : JSON.stringify(program, null, 2) + "\n");
+  if (item) {
+    const verb = program.verbs.find(v => v.id === item.operation);
+    for (const path of item.field.split(" ")) {
+      const steps = path.split(".");
+      const name = steps.pop();
+      const owner = steps.reduce((obj, k) => obj[k], verb);
+      owner[name] = item.start === "count_distinct" ? fn(item.start, ref("rightTag")) : item.start;
+    }
+  }
+  writeFileSync(join(folder, "definitions", filename), JSON.stringify(program, null, 2) + "\n");
 }
-const records = changes().flatMap((facts, minute) => facts.map(fact => {
-  const key = fact.kind + "/" + fact.tag;
-  const values = Object.fromEntries(fields.map(k => [k, fact[k] ?? (numeric.has(k) ? 0 : "")]));
-  return JSON.stringify({ v: 1, source: "records:Fact", capturedAt: at(minute), key, payload: fact.removed ? { key, deleted: true } : { key, values } });
-}));
+const records = changes().flatMap((facts, minute) => {
+  const capture = at(minute);
+  const group = facts.flatMap(fact => {
+    const event = fact.kind === "Weight" || fact.kind === "Wind";
+    const at = event ? new Date(Date.UTC(2026, 0, 1, 0, fact.tick)).toISOString() : capture;
+    const key = fact.kind + "/" + fact.tag;
+    const values = Object.fromEntries(fields.map(k => [k, k === "at" ? at : fact[k] ?? (numeric.has(k) ? 0 : "")]));
+    const entries = [{ source: "records:Fact", key, payload: fact.removed ? { key, deleted: true } : { key, values } }];
+    if (event) entries.push({ source: "records:" + fact.kind + "Row", key: "sample/" + key,
+      payload: { key, values: { groupTag: fact.groupTag, amount: fact.amount, tick: fact.tick, at } } });
+    return entries;
+  });
+  return group.map((row, index) => JSON.stringify({ v: 1, capturedAt: capture, ...row,
+    meta: { receiptGroup: "stage" + minute, index, size: group.length } }));
+});
+records.unshift(JSON.stringify({ v: 1, source: "records:Fact", capturedAt: "2026-01-01T00:00:00Z", key: "start", payload: {} }));
 writeFileSync(join(folder, "capture", "facts.ndjson"), records.join("\n") + "\n");

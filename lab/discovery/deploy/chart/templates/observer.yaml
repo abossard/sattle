@@ -1,5 +1,5 @@
-{{- if not (regexMatch "^sattle-[a-z0-9]{6,16}$" .Release.Name) }}
-{{- fail "Use sattle- and the run ID as the release name." }}
+{{- if not (regexMatch "^sattle-[a-z0-9]{8,16}$" .Release.Name) }}
+{{- fail "Use sattle- and 8 to 16 lower case letters or digits." }}
 {{- end }}
 {{- if not (has .Values.plane (list "observer" "target")) }}
 {{- fail "Select observer or target." }}
@@ -13,9 +13,9 @@
 {{- $metrics := .Values.metrics }}
 {{- $monitor := .Values.monitor }}
 {{- $cluster := ne .Values.apiAddress "" }}
-{{- if and (not $cluster) (or $relay.enabled (not $monitor.enabled)) }}{{ fail "Supply the target API address or select Azure Monitor only." }}{{ end }}
-{{- if and $metrics.enabled $monitor.enabled }}{{ fail "Use one approved reader identity and source configuration." }}{{ end }}
-{{- $identity := ternary $monitor $metrics $monitor.enabled }}
+{{- $identity := or $monitor.enabled $metrics.enabled }}
+{{- if and (not $cluster) (or $relay.enabled (not $identity)) }}{{ fail "Select a source. Hubble also needs the target API." }}{{ end }}
+{{- $identityAddresses := list }}
 {{- range $key := list "collector" "engine" "canvas" }}
 {{- if not (regexMatch "^[a-z0-9._/-]+@sha256:[a-f0-9]{64}$" (index $.Values.images $key)) }}
 {{- fail "Supply the image digests for this release." }}
@@ -31,13 +31,20 @@
 {{- $addresses = append (append $addresses $metrics.hubAddress) $metrics.identityAddress }}
 {{- if not (regexMatch (printf "^%s-[a-z0-9]+$" $run) $metrics.namespace) }}{{ fail "Supply the new Event Hubs namespace." }}{{ end }}
 {{- end }}
+{{- if $monitor.blobAddress }}
+{{- if not $monitor.enabled }}{{ fail "Enable Azure Monitor for flow logs." }}{{ end }}
+{{- $addresses = append $addresses $monitor.blobAddress }}
+{{- end }}
 {{- if $monitor.enabled }}
 {{- $addresses = append (append $addresses $monitor.address) $monitor.identityAddress }}
 {{- if not (regexMatch "^[a-fA-F0-9]{8}-([a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}$" $monitor.workspace) }}{{ fail "Supply the workspace ID." }}{{ end }}
 {{- end }}
-{{- if $identity.enabled }}
-{{- range $id := list $identity.clientId $identity.tenantId }}
-{{- if not (regexMatch "^[a-fA-F0-9]{8}-([a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}$" $id) }}{{ fail "Supply the two identity IDs." }}{{ end }}
+{{- range $source := list $metrics $monitor }}
+{{- if $source.enabled }}
+{{- $identityAddresses = append $identityAddresses $source.identityAddress }}
+{{- range $id := list $source.clientId $source.tenantId }}
+{{- if not (regexMatch "^[a-fA-F0-9]{8}-([a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}$" $id) }}{{ fail "Supply the client and tenant IDs for each source." }}{{ end }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- range $address := $addresses }}
@@ -113,9 +120,14 @@ spec:
         - ipBlock: {cidr: {{ $monitor.address }}/32}
       ports: [{protocol: TCP, port: 443}]
     {{- end }}
-    {{- if $identity.enabled }}
+    {{- if $monitor.blobAddress }}
     - to:
-        - ipBlock: {cidr: {{ $identity.identityAddress }}/32}
+        - ipBlock: {cidr: {{ $monitor.blobAddress }}/32}
+      ports: [{protocol: TCP, port: 443}]
+    {{- end }}
+    {{- range $address := uniq $identityAddresses }}
+    - to:
+        - ipBlock: {cidr: {{ $address }}/32}
       ports: [{protocol: TCP, port: 443}]
     {{- end }}
     - to:
@@ -184,13 +196,18 @@ spec:
             {{- end }}
             {{- if $metrics.enabled }}
             - {name: METRICS_NAMESPACE, value: {{ $metrics.namespace | quote }}}
+            - {name: METRICS_CLIENT_ID, value: {{ $metrics.clientId | quote }}}
+            - {name: METRICS_TENANT_ID, value: {{ $metrics.tenantId | quote }}}
             {{- end }}
             {{- if $monitor.enabled }}
             - {name: MONITOR_WORKSPACE, value: {{ $monitor.workspace | quote }}}
+            - {name: MONITOR_CLIENT_ID, value: {{ $monitor.clientId | quote }}}
+            - {name: MONITOR_TENANT_ID, value: {{ $monitor.tenantId | quote }}}
+            {{- if $monitor.blobAddress }}
+            - {name: FLOW_STORAGE, value: {{ replace "-" "" $run | quote }}}
             {{- end }}
-            {{- if $identity.enabled }}
-            - {name: AZURE_CLIENT_ID, value: {{ $identity.clientId | quote }}}
-            - {name: AZURE_TENANT_ID, value: {{ $identity.tenantId | quote }}}
+            {{- end }}
+            {{- if $identity }}
             - {name: AZURE_FEDERATED_TOKEN_FILE, value: /identity/token}
             {{- end }}
           volumeMounts:
@@ -203,7 +220,7 @@ spec:
             {{- if $relay.enabled }}
             - {name: relay, mountPath: /relay, readOnly: true}
             {{- end }}
-            {{- if $identity.enabled }}
+            {{- if $identity }}
             - {name: identity, mountPath: /identity, readOnly: true}
             {{- end }}
           {{- else }}
@@ -249,7 +266,7 @@ spec:
         - name: relay
           secret: {secretName: relay-client, defaultMode: 288}
         {{- end }}
-        {{- if $identity.enabled }}
+        {{- if $identity }}
         - name: identity
           projected:
             defaultMode: 288

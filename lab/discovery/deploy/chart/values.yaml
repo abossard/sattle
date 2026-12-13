@@ -25,6 +25,7 @@ metrics:
 monitor:
   enabled: false
   workspace: ""
+  blobAddress: ""
   address: ""
   identityAddress: ""
   tenantId: ""

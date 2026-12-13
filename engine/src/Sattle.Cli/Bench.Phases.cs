@@ -222,8 +222,9 @@ static partial class Bench
             // the unit of the per-node figures: the master entities, or with `--unit-types A,B` those of these types
             var types = o.Get("unit-types")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
             var units = types is null ? engine.Master.State.EntityCount : engine.Master.State.Entities.LongCount(x => types.Contains(Ids.Name(x.Type)));
-            Census.Run($"after the replay, per master node = per {(types is null ? "master entity" : string.Join(", ", types.Order(StringComparer.Ordinal)))} ({units:N0})", Census.EngineRoots(engine), units, engine.Master.State.RelCount, Console.Out);
+            Census.Run($"after the replay, per master node = per {(types is null ? "master entity" : string.Join(", ", types.Order(StringComparer.Ordinal)))} ({units:N0})", Census.EngineRoots(engine, ("adapters", adapters)), units, engine.Master.State.RelCount, Console.Out);
         }
+        GC.KeepAlive(replay);
         engine.Dispose();
         return 0;
     }

@@ -63,7 +63,16 @@ export function prepare(group, input, policy) {
   requireValue(Number.isInteger(workspaceDays) && workspaceDays >= 30 && workspaceDays <= 730 &&
     Number.isInteger(dailyQuotaGb) && dailyQuotaGb > 0, 'Invalid retention or daily quota.');
   const resources = inventory(group, input);
-  requireValue(!input.observer.resources.length && !input.observer.grants.length, 'The observer group is not empty.');
+  requireValue(!input.observer.resources.length && !input.observer.grants.length && !input.observer.federation,
+    'The observer group is not empty.');
+  requireValue(!('observerIssuer' in policy) && !('issuer' in policy), 'Use a cluster reference only.');
+  const collectorCluster = policy.collectorCluster ?? null;
+  if (collectorCluster !== null) {
+    requireValue(Object.keys(collectorCluster).length === 2 &&
+      [collectorCluster.group, collectorCluster.name].every(x => typeof x === 'string' && token.test(x)) &&
+      ![targetGroup.toLowerCase(), observerGroup.toLowerCase()].includes(collectorCluster.group.toLowerCase()),
+    'Use the separate observer cluster.');
+  }
   const workspace = 'sattle-' + run;
   const storage = 'sattle' + run;
   const permissions = unique(allow, rule => rule.type);
@@ -101,7 +110,7 @@ export function prepare(group, input, policy) {
   settings.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   requireValue(settings.length <= 800, 'Too many diagnostic settings.');
   const parameters = { activate: false, run, observerGroup, targetGroup, region, networkGroup, observerNetwork, subnet,
-    dnsGroup, workspaceDays, dailyQuotaGb, settings, flowEnabled: false };
+    dnsGroup, workspaceDays, dailyQuotaGb, collectorCluster, settings, flowEnabled: false };
   const observer = {
     resources: [
       { type: 'Microsoft.ManagedIdentity/userAssignedIdentities', name: workspace + '-reader', run },
@@ -110,6 +119,10 @@ export function prepare(group, input, policy) {
       { type: 'Microsoft.Network/privateEndpoints', name: workspace + '-monitor', run },
     ],
     grants: [{ principal: workspace + '-reader', role: 'Log Analytics Data Reader', scope: workspace }],
+  };
+  if (collectorCluster) observer.federation = {
+    principal: workspace + '-reader', cluster: collectorCluster, issuerVerified: true,
+    subject: 'system:serviceaccount:' + workspace + ':collector', audience: 'api://AzureADTokenExchange',
   };
   let recording;
   if (flow) {
@@ -166,6 +179,8 @@ export function verify(group, before, policy, current, stage) {
     const key = field === 'resources' ? resourcePath : item => item.role + '/' + item.scope;
     requireValue(isDeepStrictEqual(unique(current.observer[field], key), unique(expected[field], key)), 'Observer resources or grants differ.');
   }
+  requireValue(isDeepStrictEqual(current.observer.federation ?? null, expected.federation ?? null),
+    'Collector federation differs.');
   if (plan.recording) {
     const wanted = structuredClone(before.watcher);
     if (present) wanted.flows.push(plan.recording);

@@ -112,3 +112,9 @@ Keep the product unchanged for user review.
 [3] Use the six current operations graphs for the public static replay. Keep the 13-graph measurements and examples identified by their original versions. Keep the [94 decisions](brainstorm/dist/adrs.json) at their current path. [The path comparison](research/release/baseline.md) shows that PR 232 overlaps all 496 previous local changes.
 
 [3] Use protocol 3 with the [engine 0.2 additions](engine/PROTOCOL.md#evidence-in-engine-02). A new host must start a new inspection run. Keep the graph sequence separate from the evidence cut. This permits an explanation to change without an edit. Preserve the old [static example](https://github.com/abossard/sattle/tree/28833115d5eb27fa849842e956d37daa88b34127/canvas/public/demo/estate) in Git. Its tree ID is `bbf77ce39d7efe328e398a3d40133b837d8bfa2d`.
+
+[4] If a test time limit is missing or the test takes more time, give a warning. Keep the measured result. Test the content independently. An interrupted test has no verified result. The [study](research/phase-1/protocol.md) still measures responses against its objectives. A warning cannot authorize a deployment.
+
+[3] Use [active identity intervals](lab/discovery/README.md) to resolve network observations. Keep a reported server result separate from the client result. Keep application instrumentation in the assisted comparison. Reject a claim of a specific receiver if the only evidence is transport.
+
+[3] Check nested join products and mixed graph and row inputs before publication. The [regression tests](engine/tests/Sattle.Differential/WeightAndFragmentTests.cs) check rejection, retry and withdrawal. A validation copy can increase memory use. Reassess this choice with the cost of large affected graphs.

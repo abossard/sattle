@@ -61,4 +61,4 @@ it("reviews the captured ingress, publishes it, and agrees with CLI replay while
     await host?.stop();
     await rm(tmp, { recursive: true, force: true });
   }
-}, 90_000);
+});

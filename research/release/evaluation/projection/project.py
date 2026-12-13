@@ -124,7 +124,9 @@ def answers(get, run, cut, graphs, parties):
     return current
 
 
-def project(get, digest, bindings=None):
+def project(get, digest, bindings=None, *, transport_proxy=False):
+    if bindings is not None and transport_proxy:
+        raise ValueError('Do not combine the transport proxy and assisted evidence')
     space = get('space')
     run = space['run']
     document = get('evidence')
@@ -161,6 +163,11 @@ def project(get, digest, bindings=None):
             revisions[graph] = revision
             graphs[graph] = snapshot['extent']
         current = answers(get, run, cut, graphs, None if bindings is None else bindings['parties'])
+        if transport_proxy:
+            for target, source, receipt in list(current):
+                if target == 'transport':
+                    _, sender, recipient, minute = json.loads(receipt)
+                    current['received', source, key('received', sender, recipient, minute)] = True
         delivered = time_ns()
         if events and events[-1]['at'] > delivered:
             raise ValueError('The delivery clock moved back')
@@ -196,7 +203,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('port', type=int)
     parser.add_argument('digest')
-    parser.add_argument('--assisted', type=Path)
+    evidence = parser.add_mutually_exclusive_group()
+    evidence.add_argument('--assisted', type=Path)
+    evidence.add_argument('--transport-proxy', action='store_true')
     args = parser.parse_args()
     print(json.dumps(project(local_reader(args.port), args.digest,
-                             json.loads(args.assisted.read_text()) if args.assisted else None)))
+                             json.loads(args.assisted.read_text()) if args.assisted else None,
+                             transport_proxy=args.transport_proxy)))

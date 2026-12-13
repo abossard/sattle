@@ -42,7 +42,7 @@ try {
   process.env.ENGINE_PORT = String(port);
   vite = await createServer({ root, server: { host: "127.0.0.1", port: 0, hmr: false }, logLevel: "error" });
   await vite.listen();
-  browser = await chromium.launch({ channel: "chrome" });
+  browser = await chromium.launch({ timeout: 0, channel: "chrome" });
   const page = await browser.newPage({ viewport: { width: 1680, height: 1100 }, reducedMotion: "reduce" });
   page.setDefaultTimeout(0);
   const subscriptions = [];

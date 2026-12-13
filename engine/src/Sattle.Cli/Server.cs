@@ -189,7 +189,7 @@ public static class Server
         }));
         app.MapGet("/graphs/{g}/references", (HttpContext c, string g, string? revision, int? limit, string? after, string? run, string? cut) => Guard(() =>
         {
-            if (run is not null) return Json(host.References(g, Rev(revision), limit ?? 1000, after, run, Rev(cut)));
+            if (run is not null || cut is not null) return Json(host.References(g, Rev(revision), limit ?? 1000, after, run, Rev(cut)));
             if (Rev(revision) is { } r) return Cached(c, host, $"refs-{g}-{r}-{limit}-{after}", Cache.Revision, () => JsonP(host.References(g, r, limit ?? 1000, after)));
             var head = host.Head(g);
             return Cached(c, host, $"refs-{g}-head-{head}-{limit}-{after}", Cache.Head, () => JsonP(host.References(g, head, limit ?? 1000, after)));

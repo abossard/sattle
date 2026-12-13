@@ -15,6 +15,7 @@ Keep the raw inputs and all private results outside Git.
 dotnet build engine/src/Sattle.Cli -c Release
 export SATTLE_TEST_CLI="$PWD/engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll"
 dotnet "$SATTLE_TEST_CLI" check --plan --defs lab/discovery/definitions --space discovery
+npm --prefix lab/capture ci --ignore-scripts
 node --test lab/discovery/discovery.test.mjs lab/discovery/activity.test.mjs lab/discovery/azure/convert.test.mjs
 ```
 
@@ -40,13 +41,14 @@ dotnet "$SATTLE_TEST_CLI" replay "$records" --defs lab/discovery/definitions --s
 A new run uses new IDs. An observer restart with the same run key keeps the subject IDs.
 It changes the epoch, removes old support and records a gap. The collector needs the start and all subsequent changes in order.
 The first packet supplies two addresses. The collector withholds the link until a complete pod list starts after the packet arrives.
-The addresses must each map to one pod in the same cluster. Both pod IDs, versions and bindings must agree with the earlier observations.
+The addresses must each map to one pod in the same cluster. The pod IDs, addresses and owner bindings must stay consistent. A change to readiness alone does not end a binding.
+Keep the versions at packet observation separately from later versions. A packet that arrives during a list needs another complete list.
 A missing or changed binding prevents the claim. The observer requests a fresh list after a 15 s pod watch.
 An incomplete interval cannot establish that there was no traffic.
 
 [3] The [connection rules](definitions/discovery.connections.gkql.json) require two current pod generations and their direct controller UIDs.
 A forwarded TCP SYN at the source with negative reply and ACK flags supports a transport attempt for 60 seconds.
-The [activity rules](definitions/discovery.activity.gkql.json) use both ownership paths through ReplicaSets to Deployments.
+The [activity rules](definitions/discovery.activity.gkql.json) follow ownership through ReplicaSets to Deployments and directly to StatefulSets.
 Recent packets can support activity after an earlier attempt expires.
 An ACK alone cannot establish a new initiation.
 An address, a grant or a readiness state alone cannot support this edge.
@@ -72,3 +74,20 @@ A resource measurement does not specify a user objective. A server duration does
 [1] The [independent comparison](../../research/release/evaluation/projection/README.md) reads published cuts from a running host.
 The [browser check](deploy/README.md#offline-check) follows the sources of a transport attempt and an assisted operation.
 The endpoint checks use synthetic records. The CPU totals come from a [recorded response](../collector/recordings/app-metrics.ndjson).
+
+## Reported operations in one minute
+
+[1] In the [signals graph](definitions/discovery.signals.gkql.json), select a `DiagnosticMinute` and inspect its sources.
+Use UTC. A report covers the same resource, operation and category from the start of the minute up to the next minute.
+It counts the available records, known outcomes, successes and reported durations. Unknown outcomes stay out of the success fraction.
+A zero duration counts. An absent duration stays out of the mean. A zero denominator gives no value.
+
+[3] The rule `reportedResults` gives **Failure observed** if any known result failed.
+With no failure and at least one unknown result, it gives **Incomplete**.
+Otherwise it gives **Reported success**. Collection coverage stays unknown.
+The result concerns the diagnostic records. It cannot establish user health or prove complete delivery.
+
+[2] The [correction test](discovery.test.mjs) starts with three records, two reported outcomes and two durations.
+The success fraction is 0.5. The mean of 0 and 32.5 ms is 16.25 ms.
+A correction changes the mean to 20 ms and the fraction to 1.
+The result is still Incomplete until withdrawal of the record with the unknown outcome.

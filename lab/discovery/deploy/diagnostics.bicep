@@ -1,4 +1,4 @@
-@minLength(6)
+@minLength(8)
 @maxLength(16)
 param run string
 param targetCluster string

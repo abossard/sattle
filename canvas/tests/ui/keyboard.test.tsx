@@ -24,7 +24,7 @@ describe("the viewer works with the keyboard only", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(useStore.getState().dialog).toBeNull();
-  }, 20000);
+  });
 
   it("the element list selects with the keyboard and the inspector follows (the canvas alternative)", async () => {
     const user = userEvent.setup();
@@ -42,7 +42,7 @@ describe("the viewer works with the keyboard only", () => {
     expect(screen.getByText(sel.id)).toBeTruthy();
     // the row stays selected when the selection comes from elsewhere
     expect(within(grid).getAllByRole("row").some((r) => r.getAttribute("aria-selected") === "true")).toBe(true);
-  }, 30000);
+  });
 
   it("connections in the inspector are a tree that navigates with Enter", async () => {
     const user = userEvent.setup();
@@ -61,5 +61,5 @@ describe("the viewer works with the keyboard only", () => {
     items[1].focus();
     await user.keyboard("{Enter}");
     await waitFor(() => expect(useStore.getState().selection!.id).not.toBe(before));
-  }, 30000);
+  });
 });

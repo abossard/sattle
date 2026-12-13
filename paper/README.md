@@ -16,6 +16,12 @@ After withdrawal, the deadline answer was unknown. Changing only the independent
 The [queue control](../research/release/evaluation/queue/README.md#two-possible-insertion-histories) gives a second limit.
 Two histories have identical final documents and broker events. The document associated with the failed acknowledgement differs.
 
+[1] The [recorded request test](../lab/discovery/azure/README.md#recorded-requests) retained 11 distinct server observations from 18 rows.
+No item supplied the identifiers to match a calling span. All 11 reported success.
+In a separate [test with the actual store front end](../research/release/evaluation/client/README.md),
+a simulated HTTP 200 still displayed a success message. The specified checkout objective requires 201.
+A server result, a user interface message and a validated purchase are three different observations.
+
 ## What is established
 
 [3] Let O map a possible workload history to the permitted observations at a cut. Let q give the true answer for a specified subject and time interval. A deterministic calculation f can give the correct answer for every history only if

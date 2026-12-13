@@ -177,12 +177,177 @@
           }
         ]
       }
+    },
+    {
+      "id": "scoped",
+      "verb": "where",
+      "condition": {
+        "fn": "and",
+        "args": [
+          {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "r.scope"}, {"lit": ""}]}, {"lit": ""}]},
+          {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "r.operation"}, {"lit": ""}]}, {"lit": ""}]},
+          {"fn": "!=", "args": [{"fn": "coalesce", "args": [{"ref": "r.category"}, {"lit": ""}]}, {"lit": ""}]}
+        ]
+      }
+    },
+    {
+      "id": "outcomeCounts",
+      "verb": "summarize",
+      "by": {
+        "scope": {"fn": "coalesce", "args": [{"ref": "r.scope"}, {"lit": ""}]},
+        "operation": {"fn": "coalesce", "args": [{"ref": "r.operation"}, {"lit": ""}]},
+        "category": {"fn": "coalesce", "args": [{"ref": "r.category"}, {"lit": ""}]},
+        "minute": {"fn": "coalesce", "args": [{"ref": "r.minute"}, {"ref": "r.at"}]}
+      },
+      "aggregates": {
+        "reports": {"fn": "count"},
+        "outcomes": {
+          "fn": "sum",
+          "args": [
+            {
+              "fn": "iff",
+              "args": [
+                {
+                  "fn": "or",
+                  "args": [
+                    {
+                      "fn": "==",
+                      "args": [{"fn": "coalesce", "args": [{"ref": "r.status"}, {"lit": ""}]}, {"lit": "Succeeded"}]
+                    },
+                    {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "r.status"}, {"lit": ""}]}, {"lit": "Failed"}]}
+                  ]
+                },
+                {"lit": 1},
+                {"lit": 0}
+              ]
+            }
+          ]
+        },
+        "succeeded": {
+          "fn": "sum",
+          "args": [
+            {
+              "fn": "iff",
+              "args": [
+                {"fn": "==", "args": [{"fn": "coalesce", "args": [{"ref": "r.status"}, {"lit": ""}]}, {"lit": "Succeeded"}]},
+                {"lit": 1},
+                {"lit": 0}
+              ]
+            }
+          ]
+        },
+        "durations": {
+          "fn": "sum",
+          "args": [
+            {
+              "fn": "iff",
+              "args": [
+                {"fn": ">=", "args": [{"fn": "coalesce", "args": [{"ref": "r.value"}, {"lit": -1.0}]}, {"lit": 0.0}]},
+                {"lit": 1},
+                {"lit": 0}
+              ]
+            }
+          ]
+        },
+        "sumMs": {"fn": "sum", "args": [{"fn": "coalesce", "args": [{"ref": "r.value"}, {"lit": 0.0}]}]}
+      }
+    },
+    {
+      "id": "reportedResults",
+      "verb": "nodes",
+      "rule": "reportedResults",
+      "target": {
+        "nodes": [
+          {
+            "var": "s",
+            "label": "DiagnosticMinute",
+            "id": {
+              "identity": "diagnosticMinute",
+              "args": [{"ref": "scope"}, {"ref": "operation"}, {"ref": "category"}, {"ref": "minute"}]
+            },
+            "props": {
+              "scope": {"ref": "scope"},
+              "operation": {"ref": "operation"},
+              "category": {"ref": "category"},
+              "minute": {"ref": "minute"},
+              "reports": {"ref": "reports"},
+              "outcomes": {"ref": "outcomes"},
+              "succeeded": {"ref": "succeeded"},
+              "durations": {"ref": "durations"},
+              "sumMs": {"ref": "sumMs"},
+              "result": {
+                "fn": "iff",
+                "args": [
+                  {"fn": "<", "args": [{"ref": "succeeded"}, {"ref": "outcomes"}]},
+                  {"lit": "Failure observed"},
+                  {
+                    "fn": "iff",
+                    "args": [
+                      {"fn": "<", "args": [{"ref": "outcomes"}, {"ref": "reports"}]},
+                      {"lit": "Incomplete"},
+                      {"lit": "Reported success"}
+                    ]
+                  }
+                ]
+              },
+              "coverage": {"lit": "Unknown"}
+            }
+          }
+        ]
+      }
+    },
+    {"id": "hasdurations", "verb": "where", "condition": {"fn": ">", "args": [{"ref": "durations"}, {"lit": 0}]}},
+    {
+      "id": "reportedmeanMs",
+      "verb": "nodes",
+      "rule": "reportedmeanMs",
+      "target": {
+        "nodes": [
+          {
+            "var": "s",
+            "label": "DiagnosticMinute",
+            "id": {
+              "identity": "diagnosticMinute",
+              "args": [{"ref": "scope"}, {"ref": "operation"}, {"ref": "category"}, {"ref": "minute"}]
+            },
+            "extend": true,
+            "props": {"meanMs": {"fn": "/", "args": [{"ref": "sumMs"}, {"ref": "durations"}]}}
+          }
+        ]
+      }
+    },
+    {"id": "hasoutcomes", "verb": "where", "condition": {"fn": ">", "args": [{"ref": "outcomes"}, {"lit": 0}]}},
+    {
+      "id": "reportedsuccessFraction",
+      "verb": "nodes",
+      "rule": "reportedsuccessFraction",
+      "target": {
+        "nodes": [
+          {
+            "var": "s",
+            "label": "DiagnosticMinute",
+            "id": {
+              "identity": "diagnosticMinute",
+              "args": [{"ref": "scope"}, {"ref": "operation"}, {"ref": "category"}, {"ref": "minute"}]
+            },
+            "extend": true,
+            "props": {"successFraction": {"fn": "/", "args": [{"ref": "succeeded"}, {"ref": "outcomes"}]}}
+          }
+        ]
+      }
     }
   ],
   "wires": [
     {"from": "measurement", "to": "showMeasurement"},
     {"from": "diagnostic", "to": "showDiagnostic"},
     {"from": "activity", "to": "showActivity"},
-    {"from": "pod", "to": "showPod"}
+    {"from": "pod", "to": "showPod"},
+    {"from": "diagnostic", "to": "scoped"},
+    {"from": "scoped", "to": "outcomeCounts"},
+    {"from": "outcomeCounts", "to": "reportedResults"},
+    {"from": "outcomeCounts", "to": "hasdurations"},
+    {"from": "hasdurations", "to": "reportedmeanMs"},
+    {"from": "outcomeCounts", "to": "hasoutcomes"},
+    {"from": "hasoutcomes", "to": "reportedsuccessFraction"}
   ]
 }

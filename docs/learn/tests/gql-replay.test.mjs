@@ -1,11 +1,24 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import test from "node:test";
 
-const dist = new URL("../../../brainstorm/dist/docs/learn/gql/", import.meta.url);
-const read = (file, encoding) => readFile(new URL(file, dist), encoding);
-
-test("the Pages replay projects the normalized capture with the lab's GQL", async () => {
+test("the Pages replay projects the normalized capture with the lab's GQL", async t => {
+  const root = new URL("../../../", import.meta.url);
+  let dist = new URL("brainstorm/dist/docs/learn/gql/", root);
+  if (!existsSync(dist)) {
+    const dir = await mkdtemp(join(tmpdir(), "sattle-gql-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    execFileSync("python3", ["-B", "-c",
+      "from pathlib import Path; import runpy,sys; runpy.run_path('scripts/package-learn.py')['package_gql'](Path(sys.argv[1]))",
+      dir], { cwd: root });
+    dist = pathToFileURL(join(dir, "docs/learn/gql/"));
+  }
+  const read = (file, encoding) => readFile(new URL(file, dist), encoding);
   const { openReplay } = await import(new URL("replay.mjs", dist));
   const seed = JSON.parse(await read("replay.json", "utf8"));
   const query = await readFile(new URL("../../../lab/gql/projection.gql", import.meta.url), "utf8");

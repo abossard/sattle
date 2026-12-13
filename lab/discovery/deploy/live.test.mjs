@@ -116,7 +116,7 @@ for (const [source, script] of [
   };
   await snapshot(assisted ? 2 : 1);
   assert.doesNotMatch(readFileSync(records, 'utf8'), /private|192\.0\.2\./);
-  browser = await chromium.launch({ channel: 'chrome' });
+  browser = await chromium.launch({ timeout: 0, channel: 'chrome' });
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));

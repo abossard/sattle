@@ -107,4 +107,4 @@ it("checks, previews, commits and reloads an edited GKQL projection after restar
     await host?.stop();
     await rm(directory, { recursive: true, force: true });
   }
-}, 120_000);
+});

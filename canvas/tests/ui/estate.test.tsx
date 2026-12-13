@@ -29,14 +29,14 @@ describe("the default source shows the master and every projection of the estate
       const header = within(screen.getByRole("group", { name: `Graph ${id}` })).getByText(/ nodes · .* edges/).textContent ?? "";
       expect(Number(/· ([\d,]+) edges/.exec(header)?.[1].replace(",", "")), `${id}: ${header}`).toBeGreaterThan(0);
     }
-  }, 30000);
+  });
 
   it("shows the report without an empty graph warning", async () => {
     await openApp("demo", "space");
     const t = await tile("readinessReport");
     expect(t.querySelector("canvas")).toBeNull();
     for (const id of GRAPHS) expect(within(await tile(id)).queryByText(/and no edges/)).toBeNull();
-  }, 30000);
+  });
 
   it("a lifted edge stands for the lower edges and nodes down to the master, and a master node is part of what is above it", async () => {
     await openApp("demo", "space");
@@ -55,7 +55,7 @@ describe("the default source shows the master and every projection of the estate
     ws.select(node);
     await vi.waitFor(() => expect(["serviceTree", "capabilities"].filter((g) => !(ws.closure(node).upper.get(g)?.size))).toEqual([]));
     dispatch({ type: "select/element", selection: null });
-  }, 30000);
+  });
 
   it("says where the highlight is partial and not where it is complete", async () => {
     await openApp("demo", "space");
@@ -72,12 +72,12 @@ describe("the default source shows the master and every projection of the estate
     await vi.waitFor(() => expect(ws.closure(edge).lower.get("master")?.size ?? 0).toBeGreaterThan(0));
     expect(ws.partialOf(edge)).toEqual({ below: [], aboveIn: [], cutOff: false });
     dispatch({ type: "select/element", selection: null });
-  }, 30000);
+  });
 
   it("shows the service group and its three services at the last revision", async () => {
     await openApp("demo", "data");
     dispatch({ type: "ui/activeGraph", graph: "serviceTree" });
-    const tree = await screen.findByRole("tree", { name: "Tree of serviceTree" }, { timeout: 10000 });
+    const tree = await screen.findByRole("tree", { name: "Tree of serviceTree" });
     const items = within(tree).getAllByRole("treeitem");
     expect(items.every(r => r.getAttribute("aria-level") && r.textContent)).toBe(true);
     for (const name of ["shop", "web", "api", "database"]) expect(tree.textContent).toContain(name);
@@ -92,7 +92,7 @@ describe("the default source shows the master and every projection of the estate
       });
     }
     expect(within(screen.getByRole("tablist", { name: "How to show this graph" })).getAllByRole("tab")[0].textContent).toBe("Tree");
-  }, 30000);
+  });
 
   it("opening a document graph from its tile shows the document view with the report, the graph is the other tab", async () => {
     await openApp("demo", "space");
@@ -101,8 +101,8 @@ describe("the default source shows the master and every projection of the estate
     expect(useStore.getState().activeGraph).toBe("readinessReport");
     expect((await screen.findByRole("tab", { name: "Document" })).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("tab", { name: "Graph" }).getAttribute("aria-selected")).toBe("false");
-    expect((await screen.findByLabelText("Document readinessReport", {}, { timeout: 10000 })).textContent).toMatch(/Unit readiness/);
-  }, 30000);
+    expect((await screen.findByLabelText("Document readinessReport", {})).textContent).toMatch(/Unit readiness/);
+  });
 });
 
 describe("a tile of the default source says what its graph is in words a person reads, never an internal id", () => {
@@ -119,7 +119,7 @@ describe("a tile of the default source says what its graph is in words a person 
     const labels = [...g.entities()].map((e) => g.label(e));
     expect(labels.length).toBeGreaterThan(0);
     for (const l of labels) { expect(l.trim(), id).not.toBe(""); expect(isInternalId(l), `${id}: ${l}`).toBe(false); }
-  }, 30000);
+  });
 
   it("a document graph shows the document: its title and figures, not its blocks as nodes", async () => {
     await openApp("demo", "space");
@@ -128,5 +128,5 @@ describe("a tile of the default source says what its graph is in words a person 
     expect(within(t).getByText("Units: 2")).toBeTruthy();
     expect(t.querySelector("canvas"), "a document tile draws no graph").toBeNull();
     expect(isInternalId(t.textContent ?? "")).toBe(false);
-  }, 30000);
+  });
 });

@@ -36,6 +36,14 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [2] The third integration changed the sequence of causes for replacements. The receipt precedes one group input with its new logical time. The 35 expected cuts passed after checking this cause. The original 17 input digests did not change. The earlier Chrome test waited for a receipt at the new time. Its recorded cut was at the previous time. The corrected retained-history test passed. Rerun all checks together.
 
+### Fourth integration
+
+[2] The [fourth full review](research/release/reviews/1381a4b3.md) and [11 independent checks](research/release/reviews/verification-1381a4b3.md) used `1381a4b33c97fc6dcb160c15bae96cb11f751aef`. The [raw scale results](research/release/scale/1381a4b3/README.md) include a failed admission for 101 minutes of input. Both ten-minute replays gave the same six graphs and digest. Nine subsequent closes cannot establish the population percentile.
+
+[1] On working builds, Chrome submitted changed GKQL in all [17 cases](engine/examples/rattle/README.md) and checked 119 results. The [independent client](research/release/evaluation/client/README.md) tested the pinned frontend in Chrome with synthetic responses. The initial nine controls and eight further controls checked the recorded traffic. A delayed response can miss the objective while the replay test passes.
+
+[2] The [source comparisons](research/release/evaluation/projection/README.md) include an incorrect receiver prediction from a correct transport edge. The [observer tests](lab/discovery/deploy/deploy.test.mjs) used simulated input from Monitor, flow storage and Event Hubs. The [pilot templates](lab/discovery/pilot/README.md) do not prove actual isolation or permission. A field test still needs separate evidence for settlement, insertion and the receiver identity.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.

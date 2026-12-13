@@ -1,7 +1,10 @@
-@minLength(6)
+@minLength(8)
 @maxLength(16)
 param run string
-param observerIssuer string
+@minLength(1)
+param observerClusterGroup string
+@minLength(1)
+param observerClusterName string
 param privateSubnetId string
 param privateDnsZoneId string
 
@@ -52,11 +55,16 @@ resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' 
   tags: tags
 }
 
+resource issuer 'Microsoft.ContainerService/managedClusters@2025-05-01' existing = {
+  name: observerClusterName
+  scope: resourceGroup(observerClusterGroup)
+}
+
 resource trust 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
   parent: identity
   name: 'collector'
   properties: {
-    issuer: observerIssuer
+    issuer: issuer.properties.oidcIssuerProfile.issuerURL
     audiences: ['api://AzureADTokenExchange']
     subject: 'system:serviceaccount:${observer}:collector'
   }

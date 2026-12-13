@@ -5,7 +5,8 @@
   "description": "Envelope writer and Event Hubs consumer/forwarder for the Sattle Azure lab",
   "dependencies": {
     "@azure/event-hubs": "^6.0.0",
-    "@azure/identity": "^4.5.0"
+    "@azure/identity": "^4.5.0",
+    "saxes": "6.0.0"
   },
   "scripts": {
     "test": "node --test ../tests/*.test.mjs"

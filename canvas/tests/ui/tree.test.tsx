@@ -41,7 +41,7 @@ describe("a graph whose ontology marks a hierarchy opens as a tree a person read
     const tabNames = within(tabs).getAllByRole("tab").map((t) => t.textContent ?? "");
     expect([tabNames.length, tabNames[0], tabNames[1].startsWith("Graph")]).toEqual([2, "Tree", true]);
     expect(names(tree)).toEqual(["Estate", "Region A", "api", "db", "Region B", "web", "cache", "Region C"]);
-  }, 30000);
+  });
 
   it("a row is named by what it shows: its text and the words that stand for its glyphs, with no separate label that could differ (WCAG 2.5.3)", async () => {
     const tree = await open();
@@ -50,7 +50,7 @@ describe("a graph whose ontology marks a hierarchy opens as a tree a person read
     expect(text).toMatch(/^api Component.*state Unhealthy, danger/);
     // the glyphs are drawn and hidden from readers: the words stand for them
     expect([...row(tree, "api").querySelectorAll('[aria-hidden="true"]')].map((x) => x.textContent).join("")).toMatch(/✖/);
-  }, 30000);
+  });
 
   it("says the level and position of a row, and its state in words as well as color", async () => {
     const tree = await open();
@@ -59,7 +59,7 @@ describe("a graph whose ontology marks a hierarchy opens as a tree a person read
     expect(api.textContent).toMatch(/2 supporting.*1 link.*state Unhealthy, danger/);
     expect(row(tree, "Estate").textContent).toMatch(/1 Unhealthy.*1 Degraded.*1 Unknown/);
     expect(api.textContent).toMatch(/✖ state Unhealthy, danger/);
-  }, 30000);
+  });
 
   it("collapses and expands with the arrow keys, and moves with the arrows, Home and End over the whole list", async () => {
     const user = userEvent.setup();
@@ -75,7 +75,7 @@ describe("a graph whose ontology marks a hierarchy opens as a tree a person read
     await waitFor(() => expect(labelOf(document.activeElement as HTMLElement)).toBe("Region C"));
     await user.keyboard("{Home}");
     await waitFor(() => expect(labelOf(document.activeElement as HTMLElement)).toBe("Estate"));
-  }, 30000);
+  });
 
   it("a click selects a row and the chevron opens and closes it", async () => {
     const user = userEvent.setup();
@@ -86,7 +86,7 @@ describe("a graph whose ontology marks a hierarchy opens as a tree a person read
     await user.click(row(tree, "Region A").querySelector(".fui-TreeItemLayout__expandIcon")!);
     await waitFor(() => expect(names(tree)).not.toContain("api"));
     dispatch({ type: "select/element", selection: null });
-  }, 30000);
+  });
 
   it("type-ahead moves to the next row that starts with the typed letters", async () => {
     const user = userEvent.setup();
@@ -94,14 +94,14 @@ describe("a graph whose ontology marks a hierarchy opens as a tree a person read
     act(() => row(tree, "Estate").focus());
     await user.keyboard("we");
     await waitFor(() => expect(labelOf(document.activeElement as HTMLElement)).toBe("web"));
-  }, 30000);
+  });
 
   it("only where something is wrong keeps the paths to the wrong nodes", async () => {
     const user = userEvent.setup();
     const tree = await open();
     await user.click(screen.getByRole("switch", { name: "Only where something is wrong" }));
     await waitFor(() => expect(names(tree)).toEqual(["Estate", "Region A", "api", "db", "Region B", "web"]));
-  }, 30000);
+  });
 
   it("a search shows the path to a match and the count of what it found", async () => {
     const user = userEvent.setup();
@@ -109,7 +109,7 @@ describe("a graph whose ontology marks a hierarchy opens as a tree a person read
     await user.type(screen.getByRole("searchbox", { name: "Find in the tree" }), "cache");
     await waitFor(() => expect(names(tree)).toEqual(["Estate", "Region B", "cache"]));
     expect(screen.getByText(/· 1 found/)).toBeTruthy();
-  }, 30000);
+  });
 
   it("sorts children by name on request", async () => {
     const user = userEvent.setup();
@@ -118,7 +118,7 @@ describe("a graph whose ontology marks a hierarchy opens as a tree a person read
     // by severity web comes before cache; by name cache comes first
     await waitFor(() => expect(names(tree)).toEqual(["Estate", "Region A", "api", "db", "Region B", "cache", "web", "Region C"]));
     await user.selectOptions(screen.getByRole("combobox", { name: "Sort children" }), "severity");
-  }, 30000);
+  });
 
   it("selecting a row is the shared selection: a click, and Enter from the keyboard", async () => {
     const user = userEvent.setup();
@@ -130,7 +130,7 @@ describe("a graph whose ontology marks a hierarchy opens as a tree a person read
     expect(useStore.getState().selection).toEqual({ graph: "tree", kind: "entity", id: "db" });
     expect(row(tree, "db").getAttribute("aria-selected")).toBe("true");
     dispatch({ type: "select/element", selection: null });
-  }, 30000);
+  });
 
   it("the Inspector says why a row has its state: what drives the roll-up, what supports it, what depends on it", async () => {
     const user = userEvent.setup();
@@ -145,7 +145,7 @@ describe("a graph whose ontology marks a hierarchy opens as a tree a person read
     expect(within(within(inspector).getByRole("list", { name: "Supporting elements" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringContaining("restart"), expect.stringContaining("oom")]);
     expect(within(within(inspector).getByRole("list", { name: "Links to other nodes" })).getByText("web")).toBeTruthy();
     dispatch({ type: "select/element", selection: null });
-  }, 30000);
+  });
 
   it("marks the rows that changed in the revision the timeline shows, and moves back with the timeline", async () => {
     const tree = await open();
@@ -156,7 +156,7 @@ describe("a graph whose ontology marks a hierarchy opens as a tree a person read
     await act(async () => { dispatch({ type: "time/seek", t: useStore.getState().time.first }); });
     await waitFor(() => expect(row(tree, "db").textContent).toMatch(/state Healthy, ok/));
     expect(row(tree, "db").textContent).not.toMatch(/in this revision/);
-  }, 30000);
+  });
 
   it.each([["no row was touched: the rows are those of the revision", false], ["the reader closed a row: it stays closed", true]])("after a scrub to the first revision and back, %s", async (_, touch) => {
     const user = userEvent.setup();
@@ -167,7 +167,7 @@ describe("a graph whose ontology marks a hierarchy opens as a tree a person read
     await act(async () => { dispatch({ type: "time/seek", t: useStore.getState().time.first }); });
     await act(async () => { dispatch({ type: "time/seek", t: useStore.getState().time.last }); });
     await waitFor(() => expect(names(tree)).toEqual(touch ? shown : before));
-  }, 30000);
+  });
 
   it("curated rows say so: the record, critical, hidden behind a switch, and the policy in the Inspector", async () => {
     const user = userEvent.setup();
@@ -183,5 +183,5 @@ describe("a graph whose ontology marks a hierarchy opens as a tree a person read
     const inspector = await screen.findByRole("complementary", { name: "Inspector" });
     await waitFor(() => expect(within(inspector).getByRole("list", { name: "Roll-up policy and curation" }).textContent).toMatch(/share \(share 0\.5\).*Curated by record cur-7/));
     dispatch({ type: "select/element", selection: null });
-  }, 30000);
+  });
 });

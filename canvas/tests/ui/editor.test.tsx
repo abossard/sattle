@@ -63,7 +63,7 @@ describe("the Text tab sends what is typed to the engine", () => {
     await user.click(screen.getByRole("tab", { name: "Problems" }));          // blur, well inside the debounce
     await new Promise((r) => setTimeout(r, 900));
     expect(eng.calls.checkText, "the blur cancelled the pending check: the edit never reached the engine").toBeGreaterThan(0);
-  }, 30000);
+  });
 });
 
 describe("the new projection dialog writes the projection's GKQL program and binds its graph in the module's space, or says why it cannot", () => {
@@ -74,7 +74,7 @@ describe("the new projection dialog writes the projection's GKQL program and bin
     const dialog = await findDialog();
     await user.type(within(dialog).getByLabelText(/^Name/), "serviceView");
     expect((within(dialog).getByLabelText(/^Graph it produces in the space/) as HTMLInputElement).value).toBe("serviceView");
-  }, 30000);
+  });
 
   it("stores the projection's program in the draft, then binds its graph in the module's space", async () => {
     const user = userEvent.setup();
@@ -103,7 +103,7 @@ describe("the new projection dialog writes the projection's GKQL program and bin
     await waitFor(() => expect(JSON.parse(eng.files.get("m")!).space.graphs).toEqual([{ name: "serviceView", projection: "serviceView", inputs: { master: "master" } }]));
     expect(readGkql(eng.files.get("m.serviceView.gkql.json")!)).toMatchObject({ graph: "serviceView", ontology: "m", history: 4, inputs: [{ name: "master", ontology: "m" }], parameters: [{ name: "minReady", kind: "Integer", default: 0 }] });
     expect(useStore.getState().editor.projection).toBe("d:m/projection:serviceView");
-  }, 30000);
+  });
 
   it("a graph name the space has already says why it cannot be made and stores nothing", async () => {
     const user = userEvent.setup();
@@ -116,7 +116,7 @@ describe("the new projection dialog writes the projection's GKQL program and bin
     await user.click(within(dialog).getByRole("button", { name: "Create projection" }));
     expect(await within(dialog).findByText("graph master already exists in the space")).toBeDefined();
     expect(eng.files.size).toBe(0);
-  }, 30000);
+  });
 });
 
 describe("the Editor tab on a source without the engine says why it cannot open", () => {
@@ -125,8 +125,8 @@ describe("the Editor tab on a source without the engine says why it cannot open"
     runtime.session = null;
     dispatch({ type: "editor/open" });
     dispatch({ type: "ui/view", view: "editor" });
-    await waitFor(() => expect(useStore.getState().editor.phase.t).not.toBe("opening"), { timeout: 3000 });
+    await waitFor(() => expect(useStore.getState().editor.phase.t).not.toBe("opening"));
     const phase = useStore.getState().editor.phase;
     expect(phase.t === "failed" ? phase.message : phase.t, "the error is overwritten and the tab spins forever").toMatch(/engine/i);
-  }, 30000);
+  });
 });

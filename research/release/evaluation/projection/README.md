@@ -25,6 +25,37 @@ A subsequent withdrawal removes that answer. Changing only the independent recei
 An absent, expired or ambiguous binding cannot supply a receiver.
 All four tests leave client latency, quality, health and the user outcome unknown.
 
+## Remove one source at a time
+
+[1] The [source selection](conditions.mjs) starts a new converter and host for each replay.
+The comparison uses the same roster and input stream. The first two rows below are controls.
+The inventory column gives the number of correct identities out of four.
+The transport and receipt columns give correct positive answers out of one each.
+These are final answers on synthetic input. Use live reader times for deadline measurements.
+
+| Selection | Inventory | Transport | Receipt |
+| --- | ---: | ---: | ---: |
+| Inventory and permissions only | 4 | 0 | 0 |
+| Network only | 0 | 0 | 0 |
+| Combined | 4 | 1 | 0 |
+| Without Kubernetes | 0 | 0 | 0 |
+| Without network, Hubble or owner links, each tested separately | 4 | 0 | 0 |
+| Without VNet | 4 | 1 | 0 |
+| Without declarations or with stricter removal | 4 | 1 | 0 |
+| Network and Kubernetes, with transport as a proxy for receipt | 4 | 1 | 1 |
+
+[2] The last rule also predicts receipt when the independent label changes to false. That gives one false positive.
+Use `--transport-proxy` only for this comparison. It cannot be combined with application evidence.
+The input has no separate Azure resource inventory, role assignment, metric, platform log or managed queue record.
+Removing each of these five sources gave the same result as the combined test.
+This test gives no estimate of their value when available.
+
+[2] The [constant controls](controls.py) calculate the unknown, negative, healthy, unhealthy, all-pairs and fixed-receiver answers.
+They use receipt keys and eligibility, never the truth values. A missing link stays unanswered.
+The two-controller control has one positive and one negative direction.
+One constant receiver gives both correct answers. The other gives one false positive and one missed positive.
+A comparison must include both. These controls give no evidence about live publication.
+
 ## Read a local run
 
 [3] Use a local read-only host with the [discovery definitions](../../../../lab/discovery/definitions).

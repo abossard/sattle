@@ -1,71 +1,157 @@
 {
   "graph": "activity",
   "ontology": "discovery",
-  "description": "Show forwarded packets between two Deployments during the last 60 seconds. The direction is the direction of the packet.",
+  "description": "Show forwarded packets between Deployments and StatefulSets during the last 60 seconds. The direction is the direction of the packet.",
   "history": 120,
   "inputs": [{"name": "master", "ontology": "discovery"}],
   "parameters": [],
   "verbs": [
     {
-      "id": "paths",
+      "id": "deployments",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {
+        "nodes": [
+          {"var": "pod", "label": "Observation", "props": {"kind": {"lit": "Pod"}}},
+          {"var": "replica", "label": "Observation", "props": {"kind": {"lit": "ReplicaSet"}}},
+          {"var": "controller", "label": "Observation", "props": {"kind": {"lit": "Deployment"}}}
+        ],
+        "edges": [
+          {"var": "owner", "label": "Owner", "from": "pod", "to": "replica"},
+          {"var": "parent", "label": "Owner", "from": "replica", "to": "controller"}
+        ]
+      }
+    },
+    {
+      "id": "statefulSets",
+      "verb": "graph-match",
+      "graph": "master",
+      "pattern": {
+        "nodes": [
+          {"var": "pod", "label": "Observation", "props": {"kind": {"lit": "Pod"}}},
+          {"var": "controller", "label": "Observation", "props": {"kind": {"lit": "StatefulSet"}}}
+        ],
+        "edges": [{"var": "owner", "label": "Owner", "from": "pod", "to": "controller"}]
+      }
+    },
+    {
+      "id": "deploymentPath",
+      "verb": "project",
+      "columns": {
+        "pod": {"ref": "pod"}, "subject": {"ref": "controller.subject"}, "kind": {"ref": "controller.kind"},
+        "direct": {"fn": "coalesce", "args": [{"ref": "replica.binding"}, {"lit": ""}]},
+        "root": {"fn": "coalesce", "args": [{"ref": "controller.binding"}, {"lit": ""}]}
+      }
+    },
+    {
+      "id": "statefulPath",
+      "verb": "project",
+      "columns": {
+        "pod": {"ref": "pod"}, "subject": {"ref": "controller.subject"}, "kind": {"ref": "controller.kind"},
+        "direct": {"fn": "coalesce", "args": [{"ref": "controller.binding"}, {"lit": ""}]},
+        "root": {"fn": "coalesce", "args": [{"ref": "controller.binding"}, {"lit": ""}]}
+      }
+    },
+    {"id": "paths", "verb": "union"},
+    {
+      "id": "knownOwners",
+      "verb": "where",
+      "condition": {"fn": "and", "args": [
+        {"fn": "!=", "args": [{"ref": "direct"}, {"lit": ""}]},
+        {"fn": "!=", "args": [{"ref": "root"}, {"lit": ""}]}
+      ]}
+    },
+    {
+      "id": "sources",
+      "verb": "project",
+      "columns": {
+        "sending": {"ref": "pod"}, "src": {"ref": "subject"}, "srcKind": {"ref": "kind"},
+        "sourceOwner": {"ref": "direct"}, "sourceRoot": {"ref": "root"}
+      }
+    },
+    {
+      "id": "targets",
+      "verb": "project",
+      "columns": {
+        "receiving": {"ref": "pod"}, "dst": {"ref": "subject"}, "dstKind": {"ref": "kind"},
+        "targetOwner": {"ref": "direct"}, "targetRoot": {"ref": "root"}
+      }
+    },
+    {
+      "id": "packets",
       "verb": "graph-match",
       "graph": "master",
       "pattern": {
         "nodes": [
           {"var": "packet", "label": "Observation"},
           {"var": "sourcePod", "label": "Observation", "props": {"kind": {"lit": "Pod"}}},
-          {"var": "targetPod", "label": "Observation", "props": {"kind": {"lit": "Pod"}}},
-          {"var": "sourceSet", "label": "Observation", "props": {"kind": {"lit": "ReplicaSet"}}},
-          {"var": "targetSet", "label": "Observation", "props": {"kind": {"lit": "ReplicaSet"}}},
-          {"var": "src", "label": "Observation", "props": {"kind": {"lit": "Deployment"}}},
-          {"var": "dst", "label": "Observation", "props": {"kind": {"lit": "Deployment"}}}
+          {"var": "targetPod", "label": "Observation", "props": {"kind": {"lit": "Pod"}}}
         ],
         "edges": [
           {"var": "fromPod", "label": "PacketSource", "from": "packet", "to": "sourcePod"},
-          {"var": "toPod", "label": "PacketTarget", "from": "packet", "to": "targetPod"},
-          {"var": "sourceOwner", "label": "Owner", "from": "sourcePod", "to": "sourceSet"},
-          {"var": "targetOwner", "label": "Owner", "from": "targetPod", "to": "targetSet"},
-          {"var": "sourceParent", "label": "Owner", "from": "sourceSet", "to": "src"},
-          {"var": "targetParent", "label": "Owner", "from": "targetSet", "to": "dst"}
+          {"var": "toPod", "label": "PacketTarget", "from": "packet", "to": "targetPod"}
         ]
       }
     },
     {
-      "id": "knownOwners",
-      "verb": "where",
-      "condition": {"fn": "and", "args": [
-        {"fn": "!=", "args": [{"ref": "src"}, {"ref": "dst"}]},
-        {"fn": "<=", "args": [{"ref": "sourceSet.at"}, {"ref": "packet.at"}]},
-        {"fn": "<=", "args": [{"ref": "targetSet.at"}, {"ref": "packet.at"}]},
-        {"fn": "<=", "args": [{"ref": "src.at"}, {"ref": "packet.at"}]},
-        {"fn": "<=", "args": [{"ref": "dst.at"}, {"ref": "packet.at"}]}
-      ]}
+      "id": "bindings",
+      "verb": "extend",
+      "columns": {
+        "fromOwner": {"fn": "coalesce", "args": [{"ref": "packet.srcOwnerBinding"}, {"lit": ""}]},
+        "fromRoot": {"fn": "coalesce", "args": [{"ref": "packet.srcRootBinding"}, {"lit": ""}]},
+        "toOwner": {"fn": "coalesce", "args": [{"ref": "packet.dstOwnerBinding"}, {"lit": ""}]},
+        "toRoot": {"fn": "coalesce", "args": [{"ref": "packet.dstRootBinding"}, {"lit": ""}]}
+      }
     },
+    {
+      "id": "sourcePath",
+      "verb": "join",
+      "kind": "inner",
+      "on": [
+        {"left": "sourcePod", "right": "sending"},
+        {"left": "fromOwner", "right": "sourceOwner"},
+        {"left": "fromRoot", "right": "sourceRoot"}
+      ]
+    },
+    {
+      "id": "targetPath",
+      "verb": "join",
+      "kind": "inner",
+      "on": [
+        {"left": "targetPod", "right": "receiving"},
+        {"left": "toOwner", "right": "targetOwner"},
+        {"left": "toRoot", "right": "targetRoot"}
+      ]
+    },
+    {"id": "distinct", "verb": "where", "condition": {"fn": "!=", "args": [{"ref": "src"}, {"ref": "dst"}]}},
     {
       "id": "recent",
       "verb": "summarize",
-      "by": {"fromUid": {"ref": "src.subject"}, "toUid": {"ref": "dst.subject"}},
+      "by": {
+        "fromUid": {"ref": "src"}, "toUid": {"ref": "dst"},
+        "fromKind": {"ref": "srcKind"}, "toKind": {"ref": "dstKind"}
+      },
       "aggregates": {
         "packets": {"fn": "count"},
         "lastSeen": {"fn": "arg_max", "args": [{"ref": "packet.at"}, {"ref": "packet.at"}]}
       }
     },
     {
-      "id": "sourceDeployment",
+      "id": "sourceController",
       "verb": "nodes",
-      "rule": "sourceDeployment",
+      "rule": "sourceController",
       "target": {"nodes": [
         {"var": "a", "label": "Controller", "id": {"identity": "controller", "args": [{"ref": "fromUid"}]},
-          "props": {"subject": {"ref": "fromUid"}, "kind": {"lit": "Deployment"}}}
+          "props": {"subject": {"ref": "fromUid"}, "kind": {"ref": "fromKind"}}}
       ]}
     },
     {
-      "id": "targetDeployment",
+      "id": "targetController",
       "verb": "nodes",
-      "rule": "targetDeployment",
+      "rule": "targetController",
       "target": {"nodes": [
         {"var": "b", "label": "Controller", "id": {"identity": "controller", "args": [{"ref": "toUid"}]},
-          "props": {"subject": {"ref": "toUid"}, "kind": {"lit": "Deployment"}}}
+          "props": {"subject": {"ref": "toUid"}, "kind": {"ref": "toKind"}}}
       ]}
     },
     {
@@ -95,10 +181,22 @@
     }
   ],
   "wires": [
+    {"from": "deployments", "to": "deploymentPath"},
+    {"from": "statefulSets", "to": "statefulPath"},
+    {"from": "deploymentPath", "to": "paths"},
+    {"from": "statefulPath", "to": "paths"},
     {"from": "paths", "to": "knownOwners"},
-    {"from": "knownOwners", "to": "recent"},
-    {"from": "recent", "to": "sourceDeployment"},
-    {"from": "recent", "to": "targetDeployment"},
+    {"from": "knownOwners", "to": "sources"},
+    {"from": "knownOwners", "to": "targets"},
+    {"from": "packets", "to": "bindings"},
+    {"from": "bindings", "to": "sourcePath", "port": "left"},
+    {"from": "sources", "to": "sourcePath", "port": "right"},
+    {"from": "sourcePath", "to": "targetPath", "port": "left"},
+    {"from": "targets", "to": "targetPath", "port": "right"},
+    {"from": "targetPath", "to": "distinct"},
+    {"from": "distinct", "to": "recent"},
+    {"from": "recent", "to": "sourceController"},
+    {"from": "recent", "to": "targetController"},
     {"from": "recent", "to": "traffic"}
   ]
 }

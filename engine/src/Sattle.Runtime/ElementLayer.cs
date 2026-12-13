@@ -402,6 +402,12 @@ sealed class ElementLayer(Interner it, ConflictSet conflicts, OntologyView? onto
         var n = 0;
         foreach (var c in shape.Cols) if (cols[c].Present(row)) n++;
         if (shape.Update && n == 0) return false;
+        if (!shape.Update && n < shape.Cols.Length && ontology is not null)
+        {
+            var properties = ontology.PropsOf(it.Get(shape.Type));
+            for (var i = 0; i < shape.Cols.Length; i++)
+                if (!cols[shape.Cols[i]].Present(row) && properties.GetValueOrDefault(it.Get(shape.Names[i]))) return false;
+        }
         Header(shape.Sink, shape.Update, shape.Type, source, target, n);
         var last = -1;
         for (var i = 0; i < shape.Names.Length; i++)

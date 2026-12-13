@@ -38,7 +38,7 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
   const azure = createAzure({ opaque, families, assisted, measures, broker });
   let epoch, generation = 0, sequence = 0, introduced = false;
   const objects = new Map(), lists = new Map(), packets = new Map(), pending = new Map(), blocked = new Set();
-  const retired = new Set(), latestLists = new Map();
+  const retired = new Set(), latestLists = new Map(), releasedAt = new Map();
   const uid = (cluster, value) => nonempty(cluster) && nonempty(value) ? opaque('uid', cluster, value) : undefined;
 
   return (native) => {
@@ -68,7 +68,11 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
       emit('EvidenceRow', { lost: known ? count : 0, time: at, reason }, family, subject);
       write({ family, subject, kind: 'Gap', at, reason, count: known ? count : undefined });
     };
+    const release = (old, current = []) => {
+      for (const ip of old.ips) if (!current.includes(ip)) releasedAt.set(ip, ticks(capturedAt));
+    };
     const withdraw = (object) => {
+      release(object);
       objects.delete(object.subject);
       write(object, true);
     };
@@ -100,6 +104,7 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
       blocked.clear();
       retired.clear();
       latestLists.clear();
+      releasedAt.clear();
       epoch = observer ? opaque('epoch', observer.process, generation++) : opaque('epoch', generation++);
       introduced = marker === 'start';
       if (introduced) emit('EpochRow', { key: 'active', values: { active: epoch } }, 'epoch', epoch);
@@ -158,9 +163,11 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
         }
         return;
       }
-      const same = old && old.addresses === record.addresses && old.owner === record.owner && old.ownerKind === record.ownerKind;
+      if (old) release(old, ips);
+      const same = old?.kind === record.kind && old.addresses === record.addresses
+        && old.owner === record.owner && old.ownerKind === record.ownerKind;
       const since = same ? old.since : ticks(capturedAt);
-      record.binding = same ? old.binding : opaque('binding', epoch, record.subject, record.version, capturedAt);
+      record.binding = same ? old.binding : opaque('binding', epoch, record.subject, record.version, capturedAt, sequence);
       objects.set(record.subject, { ...record, ips, rv, since, state });
       write(record);
     };
@@ -205,20 +212,22 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
                 for (const ip of ips) byAddress.set(ip, byAddress.has(ip) ? null : record.subject);
               }
               for (const [id, packet] of pending) {
-                if (packet.scope !== scope || packet.arrived >= list.start) continue;
-                pending.delete(id);
+                if (packet.scope !== scope) continue;
                 const { record } = packet;
-                if (ticks(record.at) + 60000000000n <= ticks(capturedAt)) continue;
-                const stable = (uid, address, binding, stamp) => {
-                  const pod = objects.get(uid);
-                  return byAddress.get(address) === uid && pod?.binding === binding && pod.version === stamp
-                    && list.members.get(uid)?.record.version === stamp;
-                };
-                if (stable(record.src, record.srcAddress, record.srcBinding, record.srcVersion)
-                    && stable(record.dst, record.dstAddress, record.dstBinding, record.dstVersion)) {
+                const event = ticks(record.at);
+                const stable = (uid, address, binding) =>
+                  byAddress.get(address) === uid && objects.get(uid)?.binding === binding
+                  && (!releasedAt.has(address) || releasedAt.get(address) < event);
+                if (event + 60000000000n <= ticks(capturedAt)) pending.delete(id);
+                else if (!stable(record.src, record.srcAddress, record.srcBinding)
+                    || !stable(record.dst, record.dstAddress, record.dstBinding)) {
+                  pending.delete(id);
+                  gap('N', 'bindingChanged', 0, record.at);
+                } else if (packet.arrived < list.start) {
+                  pending.delete(id);
                   write({ ...record, version: opaque('confirmation', id, version), reason: 'consistentBindings' });
                   rows.at(-1).meta.listVersion = version;
-                } else gap('N', 'bindingChanged', 0, record.at);
+                }
               }
             }
             if (rows.length === first) emit('EvidenceRow', {}, 'K', opaque('listReceipt', version, capturedAt), version);
@@ -251,11 +260,19 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
             const scope = opaque('cluster', endpoint.cluster_name);
             const address = opaque('address', scope, ip);
             const listing = opaque('list', scope, 'Pod');
-            if (blocked.has(listing) || lists.has(listing) || ticks(f.time) > ticks(capturedAt)) return { address };
+            const event = ticks(f.time);
+            if (blocked.has(listing) || event > ticks(capturedAt)) return { address };
             const candidates = [...objects.values()].filter(o => o.kind === 'Pod' && o.scope === scope && o.ips.includes(address));
-            const id = candidates.length === 1 && candidates[0].since <= ticks(f.time) ? candidates[0].subject : undefined;
-            return { address, id, scope, binding: id ? candidates[0].binding : undefined,
-              version: id ? candidates[0].version : undefined };
+            if (candidates.length !== 1 || candidates[0].since > event) return { address };
+            const ownerOf = child => {
+              const owner = objects.get(child.owner);
+              if (owner && owner.kind === child.ownerKind && owner.since <= event) return owner;
+            };
+            const [pod] = candidates;
+            const owner = ownerOf(pod);
+            const root = owner?.kind === 'ReplicaSet' ? ownerOf(owner) : owner;
+            return { address, id: pod.subject, scope, binding: pod.binding, version: pod.version,
+              ownerBinding: owner?.binding, rootBinding: root?.binding };
           };
           const src = resolve(f.source, f.IP?.source), dst = resolve(f.destination, f.IP?.destination);
           const tcp = f.l4?.TCP;
@@ -274,6 +291,8 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
               pending.set(subject, { scope: src.scope, arrived: ticks(capturedAt), record: {
                 ...record, src: src.id, dst: dst.id, srcBinding: src.binding, dstBinding: dst.binding,
                 srcVersion: src.version, dstVersion: dst.version,
+                srcOwnerBinding: src.ownerBinding, dstOwnerBinding: dst.ownerBinding,
+                srcRootBinding: src.rootBinding, dstRootBinding: dst.rootBinding,
               } });
             }
           } else if (packets.get(subject) !== hash && packets.get(subject) !== null) {
@@ -350,7 +369,7 @@ if (import.meta.main) {
     try {
       const run = process.env.SATTLE_RUN;
       const file = fstatSync(3);
-      if (!/^sattle-[a-z0-9]{6,16}$/.test(run) || !file.isFile() || file.size !== 32 || (file.mode & 0o137)
+      if (!/^sattle-[a-z0-9]{8,16}$/.test(run) || !file.isFile() || file.size !== 32 || (file.mode & 0o137)
           || args.some(arg => !['--observer', '--restart'].includes(arg))) throw new Error();
       const material = readFileSync(3);
       closeSync(3);

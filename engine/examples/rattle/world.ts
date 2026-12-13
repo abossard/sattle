@@ -3,7 +3,7 @@ export type Fact = {
   tick?: number; amount?: number; status?: string; hour?: number; street?: string; removed?: boolean;
 };
 
-export const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 1, minute)).toISOString().replace(".000Z", "Z");
+export const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 1, minute + 1)).toISOString().replace(".000Z", "Z");
 const label = (prefix: string, i: number) => prefix + String(i).padStart(4, "0");
 const atom = (rank: number, symbol: string): Fact => ({ kind: "Atom", tag: label("a", rank), rank, symbol });
 const animal = (rank: number, groupTag: string, sex: string): Fact => ({ kind: "Animal", tag: label("pet", rank), groupTag, rank, sex });
@@ -31,7 +31,7 @@ export function changes(): Fact[][] {
     ...quay, food("species0000", "milo"), food("milo", "faro"), food("species0001", "species0000"),
     ...[0, 1, 2, 3].map(rank => ({ kind: "Report", tag: label("ship", rank), rank, groupTag: "kiri", sex: rank % 2 === 1 ? "M" : "F" })),
     loan(0, "Shelf"), ...Array.from({ length: 60 }, (_, i) => weight(i, 300 + i)),
-    wind(57, 21), wind(58, 25), wind(59, 29),
+    wind(58, 50), wind(59, 50),
     pair("Letter", "ada", "jo"), pair("Letter", "sam", "jo"),
     resident("ada", "Market"), resident("sam", "Market"), resident("jo", "Bay"),
     station("north", 0), station("park", 0), station("pier", 2), station("east", 1),
@@ -51,6 +51,6 @@ export function changes(): Fact[][] {
     remove(bond(0, 5)), remove(atom(200, "S")), loan(8, "Shelf"), resident("jo", "Canal"),
     remove(animal(5000, "faro", "M")), station("north", 0),
   ], [weight(65, 365), station("east", 0)], [weight(66, 370), station("pier", 2), track("park", "pier")]];
-  const gusts = [49, 61, 65, 62, 39, 34, 37];
+  const gusts = [50, 61, 65, 62, 39, 34, 37];
   return stages.map((facts, i) => [...facts, wind(60 + i, gusts[i]), { kind: "Clock", tag: "now", tick: 60 + i, hour: 1 }]);
 }

@@ -1,11 +1,9 @@
 import { Badge, Button, Field, Select, Text, makeStyles, tokens } from "@fluentui/react-components";
 import { useEffect, useState } from "react";
-import { cases, edit } from "../../../engine/examples/rattle/cases";
+import { cases } from "../../../engine/examples/rattle/cases";
 import { at, changes, type Fact } from "../../../engine/examples/rattle/world";
 import { cutTime } from "../../src/app/workspace";
 import { EngineSource } from "../../src/source/engine";
-import { canEditGkqlStructure, readGkql } from "../../src/editor/gkql";
-import { storeProjectionText } from "../../src/state/editor-effects";
 import { runtime } from "../../src/state/runtime";
 import { dispatch, useStore } from "../../src/state/store";
 import type { Lesson } from "../../src/tutorial/lessons";
@@ -33,14 +31,13 @@ export default function Rattle({ lesson }: { lesson: Lesson }) {
   const file = "rattle." + graph + ".gkql.json";
   const projection = "d:rattle/projection:" + graph;
   const ready = game && editor.phase.t === "ready" && !editor.phase.work;
-  const [choice, setChoice] = useState<string | number>(item.start);
   const [hint, setHint] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<Result[]>([]);
   const [badge, setBadge] = useState(() => localStorage.getItem(lesson.id));
   const source = runtime.ws?.source;
-  const cuts = source?.evidence?.filter(c => c.input === "Rows") ?? [];
+  const cuts = source?.evidence?.filter(c => c.input === "Group") ?? [];
   const [shown, setShown] = useState(0);
   const bad = results.findIndex(r => r.issue);
   const active = cuts[shown];
@@ -62,7 +59,7 @@ export default function Rattle({ lesson }: { lesson: Lesson }) {
     dispatch({ type: "ui/view", view: "data" });
   };
 
-  async function run(apply: boolean) {
+  async function run() {
     const session = runtime.session;
     if (!session || !ready || !(source instanceof EngineSource)) return;
     setBusy(true);
@@ -72,13 +69,6 @@ export default function Rattle({ lesson }: { lesson: Lesson }) {
       const text = session.texts[file];
       const local = session.recoveredText()[file];
       if (local !== undefined && local !== text) throw new Error("Select Check & store before you continue.");
-      if (apply) {
-        if (!canEditGkqlStructure(text)) throw new Error("Use the GKQL text to preserve exact numbers.");
-        const refused = await storeProjectionText(file, edit(readGkql(text), item, choice), dispatch);
-        if (refused) throw new Error(refused);
-        select();
-        return;
-      }
       if (!session.ok) throw new Error("Correct the problems in the draft first.");
       const run = source.space?.run;
       if (!run || !source.evidenceComplete || cuts.length !== script.length)
@@ -90,7 +80,8 @@ export default function Rattle({ lesson }: { lesson: Lesson }) {
       for (const [i, cut] of cuts.entries()) {
         for (const fact of script[i]) {
           const id = fact.kind + "/" + fact.tag;
-          rows += !fact.removed && state.has(id) ? 2 : 1;
+          const sources = fact.kind === "Weight" || fact.kind === "Wind" ? 2 : 1;
+          rows += sources * (!fact.removed && state.has(id) ? 2 : 1);
           if (fact.removed) state.delete(id); else state.set(id, fact);
         }
         const { scope, graphs } = await session.preview({
@@ -135,15 +126,9 @@ export default function Rattle({ lesson }: { lesson: Lesson }) {
         <Button disabled={busy || !active} onClick={() => inspect(shown)}>Inspect input</Button>
         <Button disabled={busy} onClick={select}>Edit rule</Button>
       </div>
-      <Text>Change <strong>{item.operation}</strong> and select Apply setting. You can also edit the graph or GKQL and select Check &amp; store.</Text>
-      <Field label={item.setting}>
-        <Select disabled={busy} value={String(choice)} onChange={(_, d) => setChoice(item.options.find(x => String(x) === d.value)!)}>
-          {item.options.map(x => <option key={x} value={String(x)}>{x}</option>)}
-        </Select>
-      </Field>
+      <Text>Edit <strong>{item.operation}</strong> in the projection graph or the GKQL source. Select Check &amp; store before you check your answer.</Text>
       <div className={styles.actions}>
-        <Button disabled={!ready || busy} onClick={() => void run(true)}>Apply setting</Button>
-        <Button appearance="primary" disabled={!ready || busy} onClick={() => void run(false)}>Check answer</Button>
+        <Button appearance="primary" disabled={!ready || busy} onClick={() => void run()}>Check answer</Button>
         {!hint && <Button disabled={busy} onClick={() => setHint(true)}>Hint</Button>}
       </div>
       {hint && <Text>{item.hint}</Text>}

@@ -32,6 +32,7 @@ A gap cannot establish that traffic stopped. The converter keeps the record keys
 
 ```sh
 dotnet build engine/src/Sattle.Cli -c Release
+npm --prefix lab/capture ci --ignore-scripts
 node --test lab/discovery/azure/convert.test.mjs
 ```
 
@@ -53,3 +54,11 @@ dotnet engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll replay "$work/input"
 [3] Inspect `network.final.snapshot.json` and `operations.final.snapshot.json` in the results directory.
 Compare `operations.lineage.ndjson` with `master.lineage.reverse.ndjson`.
 A withdrawal of either required record removes the operation from both results.
+
+## Recorded requests
+
+[1] The [offline test](convert.test.mjs) reads all three [recorded responses](../../collector/recordings/app-requests.ndjson).
+The responses contain 18 rows with 11 distinct item IDs. The server reported success and durations of 1 ms for ten items and 6 ms for one.
+None supplies a trace ID and parent span ID that can connect a request to a matching client operation.
+The master graph contains 11 unlinked observations. The operations graph has no links.
+These records cannot establish which other service sent the request or what the user saw.

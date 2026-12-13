@@ -18,7 +18,7 @@ let browser;
 const warning = setTimeout(() => console.warn("Warning. The browser check still runs after 90 s."), 90000);
 try {
   await vite.listen();
-  browser = await chromium.launch({ channel: "chrome" });
+  browser = await chromium.launch({ timeout: 0, channel: "chrome" });
   const page = await browser.newPage({ viewport: { width: 1680, height: 1100 }, reducedMotion: "reduce" });
   page.setDefaultTimeout(0);
   const errors = [];

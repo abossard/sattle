@@ -168,6 +168,9 @@ def lag(truth, publications, end, *, initial, feed=False):
                 yield lo, hi, value
                 previous = value
 
+    truth, publications = list(truth), list(publications)
+    if end is None or any(t is None or isinstance(t, (list, tuple)) and None in t for t, _ in truth + publications):
+        return dict(incomplete=True, monitored_ns=None, meets_rates=None, delays=None)
     states = list(changes(truth, object()))
     events = list(changes(publications, initial))
     used, delays = set(), []
@@ -205,13 +208,15 @@ def lag(truth, publications, end, *, initial, feed=False):
                     and 100*timely >= 98*len(samples) and not (feed and True in alarms))
 
     result = rates(delays)
-    result.update(alarms=len(alarms), alarms_per_minute=ratio(len(alarms)*60*NS, monitored), incomplete=incomplete,
+    result.update(monitored_ns=monitored, alarms=len(alarms), alarms_per_minute=ratio(len(alarms)*60*NS, monitored), incomplete=incomplete,
                   false_restorations=alarms.count(True) if feed else 0)
     for name, entering in [('onset', False), ('return', True)]:
         group = [delay for delay, (_, _, v) in zip(delays, states[1:]) if v is entering]
         result[name] = rates(group)
         if group:
             result['meets_rates'] &= result[name]['meets_rates']
+    if incomplete or monitored <= 0:
+        result['meets_rates'] = None
     return result
 
 
@@ -286,6 +291,26 @@ def match(roster, claims, skew):
     return linked, unmatched, set(pending)
 
 
+def strata(row):
+    groups = ['']
+    for field in ('class', 'objective', 'actor'):
+        if field in row:
+            groups.append(f"{field}/{row[field]}")
+    if 'class' in row and 'objective' in row:
+        groups.append(f"{row['class']}/{row['objective']}")
+    if 'sources' in row:
+        groups += [f"{g + '/' if g else ''}sources/{row['sources']}" for g in groups]
+    periods = ['']
+    for field in ('phase', 'block'):
+        if field in row:
+            periods.append(f"{field}/{row[field]}")
+    if 'phase' in row and 'block' in row:
+        periods.append(f"{row['phase']}/{row['block']}")
+    for group in groups:
+        for period in periods:
+            yield '/'.join(x for x in (group, period) if x) or 'all'
+
+
 def evaluate(roster, publications, *, skew=0, roles=None, certified=()):
     if not roster or len({r['id'] for r in roster}) != len(roster):
         raise ValueError('Empty roster or duplicate item')
@@ -324,6 +349,7 @@ def evaluate(roster, publications, *, skew=0, roles=None, certified=()):
         history = histories[key]
         extras[history[0]['target']].extend(p['value'] for p in history if p['value'] is not None)
     groups, missing = defaultdict(list), defaultdict(Counter)
+    destinations = defaultdict(list)
     delayed = defaultdict(list)
     result = dict(scope='single-campaign-arm', field_result=None, roster_digest=seal.hexdigest(),
                   extras=len(unknown), ambiguous=len(ambiguous), other=0, wrong_replacements=0,
@@ -355,20 +381,16 @@ def evaluate(roster, publications, *, skew=0, roles=None, certified=()):
             delayed[target].append(first)
             result['ambiguous'] += 1
             first = active = None
-        layers = ['all']
-        for field in ('class', 'phase', 'actor', 'sources', 'block', 'objective'):
-            if field in r:
-                layers.append(f"{field}/{r[field]}")
-        if r.get('phase') == 'treatment' and 'block' in r:
-            layers.append(f"treatment/{r['block']}")
-        if 'class' in r and 'objective' in r:
-            layers.append(f"{r['class']}/{r['objective']}")
-            if r.get('phase') == 'treatment' and 'block' in r:
-                layers.append(f"{r['class']}/{r['objective']}/treatment/{r['block']}")
-        for layer in layers:
-            groups[layer,target].append((r['value'], first, active, retro))
+        comparison = r['value'], first, active, retro
+        uid = r.get('destination')
+        for layer in strata(r):
+            groups[layer,target].append(comparison)
+            if target == 'received':
+                destinations[layer].append(uid if type(uid) is str and uid.strip() and uid != r['source'] else None)
             if r['value'] is None:
                 missing[layer,target][r.get('reason', 'unresolved')] += 1
+    registered = set(destinations['all'])
+    receivers = sorted(registered) if registered and None not in registered else None
     for layer, target in groups:
         out = result if layer == 'all' else result['strata'].setdefault(layer, {})
         for index, cut in enumerate(('first', 'deadline', 'retrospective'), 1):
@@ -380,6 +402,14 @@ def evaluate(roster, publications, *, skew=0, roles=None, certified=()):
                 report = binary(rows, target, additional if layer == 'all' else (),
                                 roles if target in ('receiver', 'consumer') else None,
                                 [layer, target] in certified)
+            if target == 'received':
+                report['constant_receivers'] = receivers
+                if receivers:
+                    counts = Counter(destinations[layer])
+                    positive = Counter(uid for uid, (_, p) in zip(destinations[layer], rows) if p)
+                    report['constant_matches'] = [uid for uid in receivers
+                                                  if counts[uid] == positive[uid] == report['asserted']]
+            report['comparison_key'] = [target, layer, cut]
             basis = json.dumps([result['roster_digest'], target, layer, cut], separators=(',', ':'))
             report['roster_digest'] = hashlib.sha256(basis.encode()).hexdigest()
             report['missing'] = dict(missing[layer,target])

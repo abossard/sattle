@@ -11,6 +11,18 @@ public class WeightAndFragmentTests
     static RowInput Row(string source, string k, string g, long weight) =>
         new(source, Logs.Row(("k", Value.Text(k)), ("g", Value.Text(g)), ("n", Value.Integer(0)), ("t", Value.Instant(Logs.Origin))), weight);
 
+    [Fact]
+    public void A_join_refuses_an_unrepresentable_batch_before_expanding_it()
+    {
+        var catalog = EngineRun.Load(Worlds.Files("self-join"));
+        using var engine = new Engine(catalog, catalog.Spaces.Keys.Single());
+        var item = Row("a", "K", "group", 1);
+        Assert.Throws<OverflowException>(() => EngineRun.Ingest(engine, [.. Enumerable.Repeat(item, 46341)], 1));
+        Assert.Empty(engine.Master.State.Entities);
+        EngineRun.Ingest(engine, [item], 2);
+        Assert.Equal(Value.Integer(1), Assert.Single(engine.Master.State.Entities).Props.Get("d:w/prop:c"));
+    }
+
     [Theory]
     [InlineData(false, false)] [InlineData(false, true)]
     [InlineData(true, false)] [InlineData(true, true)]
@@ -183,5 +195,184 @@ public class WeightAndFragmentTests
         Assert.Equal(Value.Integer(long.MaxValue), node.Props.Get("d:w/prop:c"));
         EngineRun.Ingest(engine, [full with { Weight = -full.Weight }], 5);
         Assert.Empty(engine.Master.State.Entities);
+    }
+
+    [Theory]
+    [InlineData(false, 2L)]
+    [InlineData(true, 2L)]
+    [InlineData(true, long.MaxValue)]
+    public void A_decimal_sum_outside_the_range_cannot_supply_a_required_field(bool required, long copies)
+    {
+        var catalog = EngineRun.Load(Worlds.Files("group-sum").Select(file => !required ? file :
+            file with { Text = file.Text.Replace("\"optional\": true", "\"optional\": false", StringComparison.Ordinal) }));
+        using var engine = new Engine(catalog, catalog.Spaces.Keys.Single());
+        var row = Row("a", "K", "G", 1);
+        row = row with { Fields = row.Fields.SetItem("d", Value.Decimal(decimal.MaxValue)) };
+        EngineRun.Ingest(engine, [row], 1);
+        var before = Assert.Single(engine.Master.State.Entities);
+        Assert.Equal(Value.Decimal(decimal.MaxValue), before.Props.Get("d:w/prop:w"));
+        EngineRun.Ingest(engine, [row with { Weight = copies - 1 }], 2);
+        Assert.Equal(1, engine.Counters().Overflow);
+        if (required) Assert.Empty(engine.Master.State.Entities);
+        else Assert.Null(Assert.Single(engine.Master.State.Entities).Props.Get("d:w/prop:w"));
+        EngineRun.Ingest(engine, [row with { Weight = 1 - copies }], 3);
+        Assert.Equal(before, Assert.Single(engine.Master.State.Entities));
+        EngineRun.Ingest(engine, [row with { Weight = -1 }], 4);
+        Assert.Empty(engine.Master.State.Entities);
+    }
+
+    [Theory]
+    [InlineData(1L << 31)]
+    [InlineData(1L << 32)]
+    public void A_rejected_join_leaves_no_row_for_later_expiry(long weight)
+    {
+        var catalog = EngineRun.Load(Worlds.Files("join").Select(file =>
+        {
+            if (file.Path != "w.ingest.gkql.json") return file;
+            var doc = JsonNode.Parse(file.Text)!;
+            doc["verbs"]!.AsArray().Add(JsonNode.Parse("""{"id":"held","verb":"retain","retain":{"time":"t","age":"60s"}}"""));
+            var wires = doc["wires"]!.AsArray();
+            wires.Single(w => w!["from"]!.ToString() == "a")!["from"] = "held";
+            wires.Add(new JsonObject { ["from"] = "a", ["to"] = "held" });
+            return file with { Text = doc.ToJsonString() };
+        }));
+        using var engine = new Engine(catalog, catalog.Spaces.Keys.Single());
+        var sibling = Row("a", "A", "H", 1);
+        EngineRun.Ingest(engine, [Row("b", "B", "G", 1L << 32)], 1);
+        Assert.Throws<OverflowException>(() => EngineRun.Ingest(engine, [sibling, Row("a", "A", "G", weight)], 2));
+        EngineRun.Ingest(engine, [Row("b", "B", "H", 1)], 3);
+        engine.Advance(Logs.Origin + Logs.Minute, 4);
+        Assert.Equal(0, engine.Master.Head);
+        var retry = sibling with { Fields = sibling.Fields.SetItem("t", Value.Instant(Logs.Origin + Logs.Minute)) };
+        EngineRun.Ingest(engine, [retry], 5);
+        Assert.Equal(Value.Integer(1), Assert.Single(engine.Master.State.Entities).Props.Get("d:w/prop:c"));
+        EngineRun.Ingest(engine, [retry with { Weight = -1 }], 6);
+        Assert.Empty(engine.Master.State.Entities);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_graph_and_a_row_source_join_at_the_same_accepted_cut(bool reverse)
+    {
+        var catalog = EngineRun.Load([
+            new("two.module.gkql.json", """
+                {"module":"two","version":"1.0.0","imports":[],
+                 "entities":[{"name":"A","properties":[{"name":"k","type":"Text"}]},
+                             {"name":"Out","properties":[{"name":"k","type":"Text"},{"name":"n","type":"Integer"}]}],
+                 "identities":[{"name":"a","type":"A","components":[{"name":"k","type":"Text"}]},
+                               {"name":"out","type":"Out","components":[{"name":"k","type":"Text"}]}],
+                 "rows":[{"name":"ARow","fields":[{"name":"k","type":"Text"}]},{"name":"CRow","fields":[{"name":"k","type":"Text"}]}],
+                 "space":{"name":"s","sources":[{"name":"a","adapter":"record","rows":"ARow"},{"name":"c","adapter":"record","rows":"CRow"}],
+                 "graphs":[{"name":"master","projection":"ingest","master":true,"inputs":{"a":"a"}},
+                           {"name":"derived","projection":"derive","inputs":{"master":"master","c":"c"}}]}}
+                """),
+            new("two.ingest.gkql.json", """
+                {"graph":"ingest","ontology":"two","inputs":[{"name":"a","rows":"two.ARow"}],"parameters":[],
+                 "verbs":[{"id":"ra","verb":"rows","source":"a"},
+                          {"id":"ea","verb":"nodes","rule":"a","target":{"nodes":[{"var":"x","label":"A","id":{"identity":"a","args":[{"ref":"k"}]},"props":{"k":{"ref":"k"}}}]}}],
+                 "wires":[{"from":"ra","to":"ea"}]}
+                """),
+            new("two.derive.gkql.json", """
+                {"graph":"derive","ontology":"two","inputs":[{"name":"master","ontology":"two"},{"name":"c","rows":"two.CRow"}],"parameters":[],
+                 "verbs":[{"id":"m","verb":"graph-match","graph":"master","pattern":{"nodes":[{"var":"x","label":"A"}]}},
+                          {"id":"p","verb":"project","columns":{"ak":{"ref":"x.k"}}},
+                          {"id":"rc","verb":"rows","source":"c"},
+                          {"id":"j","verb":"join","kind":"inner","on":[{"left":"ak","right":"k"}]},
+                          {"id":"g","verb":"summarize","by":{"k":{"ref":"k"}},"aggregates":{"n":{"fn":"count"}}},
+                          {"id":"out","verb":"nodes","rule":"o","target":{"nodes":[{"var":"o","label":"Out","id":{"identity":"out","args":[{"ref":"k"}]},"props":{"k":{"ref":"k"},"n":{"ref":"n"}}}]}}],
+                 "wires":[{"from":"m","to":"p"},{"from":"p","to":"j","port":"left"},{"from":"rc","to":"j","port":"right"},{"from":"j","to":"g"},{"from":"g","to":"out"}]}
+                """),
+        ]);
+        using var store = new InMemoryGraphStore();
+        using var engine = new Engine(catalog, catalog.Spaces.Keys.Single(), new EngineOptions { StoreFactory = _ => store });
+        var derived = engine.Graph("derived");
+        Batch Input(string source, string key, long weight)
+        {
+            using var writer = new RowWriter(engine.RowLayout(source), engine.Interner);
+            writer.Begin(weight);
+            writer.Text("k", key);
+            return writer.Build()!;
+        }
+        var first = reverse ? "a" : "c";
+        var second = reverse ? "c" : "a";
+        engine.Ingest(first, Input(first, "k1", reverse ? 1 : long.MaxValue), 1);
+        engine.Ingest(second, Input(second, "k1", reverse ? long.MaxValue : 1), 2);
+        Assert.Equal(Value.Integer(long.MaxValue), Assert.Single(derived.State.Entities).Props.Get("d:two/prop:n"));
+        var before = engine.StateDigest();
+        void Submit(string key, long weight, long seq)
+        {
+            var a = new EngineInput.Rows("a", Input("a", "k2", weight), seq);
+            var c = new EngineInput.Rows("c", Input("c", key, weight), seq);
+            engine.IngestGroup(new EngineInput.Group(reverse ? [a, c] : [c, a], Logs.Origin));
+        }
+        Assert.Throws<OverflowException>(() => Submit("k1", 1, 3));
+        Assert.Equal(before, engine.StateDigest());
+        Assert.Equal(long.MinValue, engine.LogicalTime);
+        foreach (var graph in engine.Graphs) Assert.Single(store.Follow(graph.Key, 0));
+        Submit("k2", 1, 4);
+        Assert.Equal(2, derived.State.EntityCount);
+        Assert.Equal(2, Assert.Single(store.Follow(derived.Key, 1)).Patch.To);
+        Submit("k2", -1, 5);
+        Assert.Equal(before, engine.StateDigest());
+        Assert.Equal([1L, 2L, 3L], store.Follow(derived.Key, 0).Select(p => p.Patch.To));
+        engine.Ingest("a", Input("a", "k1", -1), 6);
+        Assert.Empty(derived.State.Entities);
+    }
+
+    [Fact]
+    public void Unit_rows_that_overflow_a_derived_join_leave_both_histories_unchanged()
+    {
+        var catalog = EngineRun.Load(Worlds.Files("match-nodes").Select(file =>
+        {
+            if (file.Path != "w.view.v.gkql.json") return file;
+            var doc = JsonNode.Parse(file.Text)!;
+            var verbs = doc["verbs"]!.AsArray();
+            var wires = doc["wires"]!.AsArray();
+            wires.RemoveAt(1);
+            foreach (var side in new[] { "a", "b" })
+            {
+                verbs.Add(JsonNode.Parse($$$"""{"id":"{{{side}}}","verb":"where","condition":{"fn":"startswith","args":[{"ref":"k"},{"lit":"{{{side}}}"}]}}"""));
+                wires.Add(new JsonObject { ["from"] = "copy_2", ["to"] = side });
+            }
+            for (var i = 0; i < 4; i++)
+            {
+                foreach (var side in new[] { "a", "b" })
+                {
+                    var column = side + i;
+                    var from = i == 0 ? side : "j" + (i - 1);
+                    var field = i == 0 ? "g" : "a" + (i - 1);
+                    verbs.Add(new JsonObject { ["id"] = column, ["verb"] = "project",
+                        ["columns"] = new JsonObject { [column] = new JsonObject { ["ref"] = field } } });
+                    wires.Add(new JsonObject { ["from"] = from, ["to"] = column });
+                    wires.Add(new JsonObject { ["from"] = column, ["to"] = "j" + i, ["port"] = side == "a" ? "left" : "right" });
+                }
+                verbs.Add(JsonNode.Parse($$$"""{"id":"j{{{i}}}","verb":"join","kind":"inner","on":[{"left":"a{{{i}}}","right":"b{{{i}}}"}]}"""));
+            }
+            verbs.Add(JsonNode.Parse("""{"id":"count","verb":"summarize","by":{"k":{"ref":"a3"},"g":{"ref":"a3"}},"aggregates":{"n":{"fn":"count"}}}"""));
+            wires.Add(new JsonObject { ["from"] = "j3", ["to"] = "count" });
+            wires.Add(new JsonObject { ["from"] = "count", ["to"] = "emit_1" });
+            return file with { Text = doc.ToJsonString() };
+        }));
+        using var store = new InMemoryGraphStore();
+        using var engine = new Engine(catalog, catalog.Spaces.Keys.Single(), new EngineOptions { StoreFactory = _ => store });
+        var view = engine.Graph("view");
+        EngineRun.Ingest(engine, [.. Enumerable.Range(0, 100).Select(i => Row("a", "bx" + i, "x", 1)), Row("a", "by", "y", 1)], 1);
+        EngineRun.Ingest(engine, [Row("a", "ax1", "x", 1)], 2);
+        EngineRun.Ingest(engine, [Row("a", "ax2", "x", 1)], 3);
+        Assert.Equal(Value.Integer(BigInteger.Pow(200, 8)), Assert.Single(view.State.Entities).Props.Get("d:w.view/prop:n"));
+        var before = engine.StateDigest();
+        var retry = Row("a", "ay1", "y", 1);
+        Assert.Throws<OverflowException>(() => EngineRun.Ingest(engine, [Row("a", "ax3", "x", 1), retry], 4));
+        Assert.Equal(before, engine.StateDigest());
+        Assert.Empty(store.Follow(engine.Master.Key, 3));
+        Assert.Empty(store.Follow(view.Key, 2));
+        EngineRun.Ingest(engine, [Row("a", "ay2", "y", 1)], 5);
+        foreach (var (weight, seq) in new[] { (1, 6), (-1, 7) })
+        {
+            EngineRun.Ingest(engine, [retry with { Weight = weight }], seq);
+            var y = view.State.Entities.Single(e => e.Props.Text("d:w.view/prop:g") == "y");
+            Assert.Equal(Value.Integer(weight > 0 ? 256 : 1), y.Props.Get("d:w.view/prop:n"));
+        }
     }
 }

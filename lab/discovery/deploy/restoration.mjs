@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 
 export function reviewSettings({ targetId, ruleId, run, settings }, current) {
-  if (!/^[a-z0-9]{6,16}$/.test(run)
+  if (!/^[a-z0-9]{8,16}$/.test(run)
       || !/^\/subscriptions\/[a-f0-9-]{36}\/resourceGroups\/[\w.-]+\/providers\/Microsoft\.ContainerService\/managedClusters\/[\w.-]+$/i.test(targetId)
       || !/^\/subscriptions\/[a-f0-9-]{36}\/resourceGroups\/[\w.-]+\/providers\/Microsoft\.EventHub\/namespaces\/[a-z0-9-]+\/authorizationRules\/RootManageSharedAccessKey$/i.test(ruleId)
       || !ruleId.includes('/sattle-' + run + '-')) throw new Error('Invalid scope or run ID.');

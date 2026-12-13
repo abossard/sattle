@@ -35,6 +35,12 @@ const before = {
 test('the private inventory permits only the specified intersection of types and categories', () => {
   const result = prepare('target', before, policy);
   assert.equal(result.parameters.activate, false);
+  assert.equal(result.parameters.collectorCluster, null);
+  assert.equal(result.observer.federation, undefined);
+  const collectorCluster = { name: 'standalone', group: 'network' };
+  const reader = prepare('target', before, { ...policy, collectorCluster });
+  assert.deepEqual(reader.parameters.collectorCluster, collectorCluster);
+  assert.equal(reader.observer.federation.subject, 'system:serviceaccount:sattle-test0001:collector');
   assert.deepEqual(result.parameters.settings, [
     { path: 'Microsoft.Storage/storageAccounts/store/blobServices/default', logs: ['StorageRead'], metrics: [] },
     { path: 'Microsoft.Web/sites/web', logs: [], metrics: ['AllMetrics'] },
@@ -79,7 +85,9 @@ test('wrong scope, telemetry, partial discovery, duplicate settings and flow log
     assert.throws(() => prepare('target', inventory, policy));
   }
   for (const change of [
-    { run: '---' }, { observerGroup: 'target' }, { dnsGroup: 'target' }, { dailyQuotaGb: 0 },
+    { run: '---' }, { run: 'seven77' },
+    { observerIssuer: 'untrusted' }, { collectorCluster: { name: 'external', group: 'target' } },
+    { collectorCluster: { name: 'external', group: 'network', issuer: 'untrusted' } }, { observerGroup: 'target' }, { dnsGroup: 'target' }, { dailyQuotaGb: 0 },
     { workspaceDays: 29 }, { flow: { ...policy.flow, days: 0 } }, { flow: { ...policy.flow, virtualNetwork: 'other' } },
     { allow: [{ type: 'Microsoft.Insights/components', logs: ['AppRequests'] }] },
     { allow: [{ type: 'Microsoft.Web/sites', logs: ['OpenTelemetry'] }] },
@@ -110,6 +118,15 @@ test('the independent after-state must preserve prior records and remove all new
     { principal: 'sattle-test0001-reader', role: 'Log Analytics Data Reader', scope: 'sattle-test0001' },
   ];
   assert.equal(verify('target', before, policy, installed, 'installed').settings, 2);
+  const cluster = { name: 'standalone', group: 'network' };
+  const connected = { ...policy, collectorCluster: cluster };
+  const current = structuredClone(installed);
+  assert.throws(() => verify('target', before, connected, current, 'installed'), /federation/);
+  current.observer.federation = { principal: 'sattle-test0001-reader', cluster, issuerVerified: true,
+    subject: 'system:serviceaccount:sattle-test0001:collector', audience: 'api://AzureADTokenExchange' };
+  assert.equal(verify('target', before, connected, current, 'installed').settings, 2);
+  current.observer.federation.subject = 'system:serviceaccount:sattle-test0001:engine';
+  assert.throws(() => verify('target', before, connected, current, 'installed'), /federation/);
   assert.throws(() => verify('target', before, policy, installed, 'restored'));
   assert.equal(verify('target', before, policy, structuredClone(before), 'restored').stage, 'restored');
   for (const alter of [
@@ -152,6 +169,20 @@ test('offline parameters match the compiled scope, disabled defaults, private en
   assert.deepEqual(Object.keys(parameters).sort(), Object.keys(main.parameters).sort());
   assert.equal(parameters.activate.value, false);
   assert.equal(main.parameters.activate.defaultValue, false);
+  assert.equal(main.parameters.collectorCluster.nullable, true);
+  assert.equal(main.parameters.observerIssuer, undefined);
+  const { federation, issuer } = main.resources;
+  assert.equal(issuer.existing, true);
+  assert.match(issuer.name, /collectorCluster.*name/);
+  assert.match(issuer.resourceGroup, /collectorCluster.*group/);
+  assert.match(federation.condition, /permitted.*collectorCluster.*null/);
+  assert.equal(federation.properties.issuer, "[reference('issuer').oidcIssuerProfile.issuerURL]");
+  assert.match(federation.properties.subject, /system:serviceaccount:.*:collector/);
+  assert.deepEqual(federation.properties.audiences, ['api://AzureADTokenExchange']);
+  assert.deepEqual(federation.dependsOn, ['issuer', 'reader']);
+  assert.match(main.outputs.workspaceId.value, /permitted.*workspace.*customerId/);
+  assert.match(main.outputs.readerClientId.value, /permitted.*reader.*clientId/);
+  assert.match(main.outputs.readerPrincipalId.value, /permitted.*reader.*principalId/);
   assert.equal(flow.parameters.activate.defaultValue, false);
   assert.match(main.variables.permitted, /parameters\('activate'\)/);
   assert.match(main.variables.flows, /variables\('permitted'\).*parameters\('flowEnabled'\)/);
@@ -232,6 +263,12 @@ test('quota, a listed size, reserved capacity and allocation are separate observ
   assert.deepEqual(results[0].resources[0], { listed: true, reserved: false, allocated: false, failed: false });
   assert.equal(results[0].status, 'checked');
   assert.deepEqual(results[0].cost, { peakMicros: 82000, totalMicros: 228000, problem: null });
+  for (const totalLimitMicros of [227999, 228000]) {
+    const [checked] = preflight({ ...request, totalLimitMicros }, evidence, 5);
+    assert.equal(checked.cost.problem, totalLimitMicros < 228000 ? 'total-limit' : null);
+  }
+  const [tooShort] = preflight({ ...request, matched: true }, evidence, 5);
+  assert.ok(tooShort.limits.includes('time-window'));
   assert.equal(results[1].resources[0].reserved, true);
   assert.equal(results[1].resources[0].allocated, false);
   assert.deepEqual(results[1].limits, ['quota']);
@@ -241,8 +278,28 @@ test('quota, a listed size, reserved capacity and allocation are separate observ
   const snapshot = structuredClone(first);
   snapshot.allocations.push({ ...snapshot.reservations[0], kind: 'allocation' });
   assert.equal(preflight(request, [snapshot], 5)[0].resources[0].allocated, true);
+  const partial = structuredClone(snapshot);
+  partial.allocations[0].count = 1;
+  partial.allocations[0].state = 'Failed';
+  assert.ok(preflight(request, [partial], 5)[0].limits.includes('allocation-failed'));
   snapshot.allocations[0].region = 'other';
   assert.equal(preflight(request, [snapshot], 5)[0].resources[0].allocated, false);
+
+  const live = structuredClone(first);
+  live.asOf = 63;
+  assert.ok(preflight(request, [live], 65, 'monitor')[0].limits.includes('allocation-unverified'));
+  live.allocations = request.options[0].sizes.map(({ sku, count }) => ({
+    ...first.reservations[0], sku, count, kind: 'allocation', receipt: 'assigned-' + sku,
+  }));
+  live.quota.includesRun = true;
+  live.quota.regionalCores.used = 12;
+  live.quota.machines.used = 4;
+  live.quota.families.family.used = 8;
+  assert.equal(preflight(request, [live], 65, 'monitor')[0].status, 'checked');
+  assert.ok(preflight(request, [live], 65, 'access')[0].limits.includes('isolation-or-roles'));
+  assert.ok(preflight(request, [live], 65)[0].limits.includes('time-window'));
+  live.allocations[1].receipt = live.allocations[0].receipt;
+  assert.ok(preflight(request, [live], 65, 'monitor')[0].limits.includes('allocation-unverified'));
 
   for (const field of ['start', 'stop', 'setupMinutes', 'executionMinutes', 'teardownMinutes', 'dailyLimitMicros']) {
     const missing = preflight({ ...request, [field]: undefined }, evidence, 5)[0];
@@ -270,6 +327,8 @@ test('quota, a listed size, reserved capacity and allocation are separate observ
     r => r.isolation.bindings[0].inherited = true,
     r => r.isolation.evaluatorGroup = 'observer',
     r => r.isolation.evaluatorPrincipal = 'setup',
+    r => r.isolation.evaluatorPrincipal = 'SETUP',
+    r => r.isolation.workloadPrincipal = r.isolation.evaluatorPrincipal.toUpperCase(),
     r => r.inventory.resources[0].run = 'different',
     r => r.inventory.deployments[0].name = 'sattle-test0001-diagnostic-0',
     r => r.inventory.deployments[0].group = 'observer',

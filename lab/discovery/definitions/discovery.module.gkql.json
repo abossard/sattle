@@ -18,6 +18,7 @@
     ]
   },
   "identities": [
+    {"name": "diagnosticMinute", "type": "DiagnosticMinute", "components": [{"name": "scope", "type": "Text"}, {"name": "operation", "type": "Text"}, {"name": "category", "type": "Text"}, {"name": "minute", "type": "Instant"}]},
     {"name": "signal", "type": "PlatformSignal", "components": [{"name": "subject", "type": "Text"}]},
     {"name": "observation", "type": "Observation", "components": [{"name": "subject", "type": "Text"}]},
     {"name": "controller", "type": "Controller", "components": [{"name": "subject", "type": "Text"}]},
@@ -27,6 +28,24 @@
     {"name": "party", "type": "Party", "components": [{"name": "subject", "type": "Text"}]}
   ],
   "entities": [
+    {
+      "name": "DiagnosticMinute",
+      "properties": [
+        {"name": "scope", "type": "Text"},
+        {"name": "operation", "type": "Text"},
+        {"name": "category", "type": "Text"},
+        {"name": "minute", "type": "Instant"},
+        {"name": "reports", "type": "Integer"},
+        {"name": "outcomes", "type": "Integer"},
+        {"name": "succeeded", "type": "Integer"},
+        {"name": "durations", "type": "Integer"},
+        {"name": "sumMs", "type": "Decimal"},
+        {"name": "meanMs", "type": "Decimal", "optional": true},
+        {"name": "successFraction", "type": "Decimal", "optional": true},
+        {"name": "result", "type": "Text", "label": true},
+        {"name": "coverage", "type": "Text"}
+      ]
+    },
     {
       "name": "PlatformSignal",
       "properties": [
@@ -59,6 +78,7 @@
         {"name": "subject", "type": "Text"},
         {"name": "family", "type": "Text"},
         {"name": "kind", "type": "Text", "label": true},
+        {"name": "minute", "type": "Instant", "optional": true},
         {"name": "at", "type": "Instant"},
         {"name": "receipt", "type": "Text"},
         {"name": "version", "type": "Text", "optional": true},
@@ -69,6 +89,10 @@
         {"name": "binding", "type": "Text", "optional": true},
         {"name": "srcBinding", "type": "Text", "optional": true},
         {"name": "dstBinding", "type": "Text", "optional": true},
+        {"name": "srcOwnerBinding", "type": "Text", "optional": true},
+        {"name": "dstOwnerBinding", "type": "Text", "optional": true},
+        {"name": "srcRootBinding", "type": "Text", "optional": true},
+        {"name": "dstRootBinding", "type": "Text", "optional": true},
         {"name": "category", "type": "Text", "optional": true},
         {"name": "role", "type": "Text", "optional": true},
         {"name": "principal", "type": "Text", "optional": true},
@@ -209,6 +233,7 @@
         {"name": "subject", "type": "Text"},
         {"name": "family", "type": "Text"},
         {"name": "kind", "type": "Text"},
+        {"name": "minute", "type": "Instant", "optional": true},
         {"name": "at", "type": "Instant"},
         {"name": "receipt", "type": "Text"},
         {"name": "version", "type": "Text", "optional": true},
@@ -219,6 +244,10 @@
         {"name": "binding", "type": "Text", "optional": true},
         {"name": "srcBinding", "type": "Text", "optional": true},
         {"name": "dstBinding", "type": "Text", "optional": true},
+        {"name": "srcOwnerBinding", "type": "Text", "optional": true},
+        {"name": "dstOwnerBinding", "type": "Text", "optional": true},
+        {"name": "srcRootBinding", "type": "Text", "optional": true},
+        {"name": "dstRootBinding", "type": "Text", "optional": true},
         {"name": "category", "type": "Text", "optional": true},
         {"name": "role", "type": "Text", "optional": true},
         {"name": "principal", "type": "Text", "optional": true},

@@ -942,6 +942,36 @@ public class DifferentialTests
     }
 
     [Theory]
+    [InlineData("""{"key":"","values":{"k":"K","g":"G","n":5,"t":"bad"}}""", "unlocatedInput")]
+    [InlineData("""{"lost":"many","time":"2026-01-01T00:01:30Z"}""", "recordRejected")]
+    [InlineData(null, "unlocatedInput")]
+    public void An_unusable_observation_prevents_a_negative_fill_even_after_coverage(string? invalid, string reason)
+    {
+        var catalog = FillCatalog();
+        var (id, space) = catalog.Spaces.Single();
+        using var engine = new Engine(catalog, id);
+        var replay = new Replay(engine, space, [new RecordAdapter(catalog, space)],
+            new ReplayOptions { ChunkRows = 1, LatenessNs = 0, FlushAtEnd = false });
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllLines(Path.Combine(dir.FullName, "input.ndjson"), [
+                """{"source":"records:ItemRow","capturedAt":"2026-01-01T00:01:00Z","payload":{"key":"K","values":{"k":"K","g":"G","n":1,"t":"2026-01-01T00:01:00Z"}}}""",
+                invalid is null ? """{"source":"records:R",TRUNCATED""" :
+                    $$$"""{"source":"records:R","capturedAt":"2026-01-01T00:01:30Z","payload":{{{invalid}}}}""",
+                """{"source":"records:R","capturedAt":"2026-01-01T00:02:00Z","payload":{"coverage":{"from":"2026-01-01T00:01:00Z","until":"2026-01-01T00:02:00Z"}}}""",
+                """{"source":"records:R","capturedAt":"2026-01-01T00:05:00Z","payload":{}}"""
+            ]);
+            var stats = replay.Run(dir.FullName);
+            Assert.Equal(1, stats.Rejected);
+            Assert.Equal(invalid is null ? 1 : 0, stats.Malformed);
+            Assert.Empty(engine.Graph("view").State.Entities);
+            Assert.Equal(reason, Assert.Single(engine.Windows.PartialWindows(engine.Master.Key)).Value.Reason);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Theory]
     [InlineData(1, false)] [InlineData(50, false)] [InlineData(2000, false)]
     [InlineData(1, true)] [InlineData(50, true)] [InlineData(2000, true)]
     public void A_loss_applies_only_to_the_source_and_windows_that_feed_a_fill(int chunk, bool rejected)

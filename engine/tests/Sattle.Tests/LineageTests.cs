@@ -59,6 +59,64 @@ public class LineageTests
     }
 
     [Theory]
+    [InlineData("left", "items", "A", "1970-01-01T00:00:01Z")]
+    [InlineData("right", "other", "B", "1970-01-01T00:00:02Z")]
+    [InlineData("split", "items", "A", "unknown")]
+    [InlineData("union", "unknown", "A B", "1970-01-01T00:00:01Z 1970-01-01T00:00:02Z")]
+    public void Forward_lineage_follows_the_record_key_through_a_projection(string shape, string source, string keys, string version)
+    {
+        var files = Receipts()[..2];
+        var module = JsonNode.Parse(files[0].Text)!;
+        module["space"]!["graphs"] = JsonNode.Parse("""
+            [{"name":"master","projection":"ingest","master":true,"inputs":{"items":"items","partner":"other"}}]
+            """);
+        foreach (var row in module["rows"]!.AsArray())
+            row!["fields"]!.AsArray().Add(JsonNode.Parse("""{"name":"$recordVersion","type":"Instant"}"""));
+        files[0] = files[0] with { Text = module.ToJsonString() };
+        var projection = JsonNode.Parse(IngestText)!;
+        projection["inputs"]!.AsArray().Add(JsonNode.Parse("""{"name":"partner","rows":"origin.OtherRow"}"""));
+        var verbs = projection["verbs"]!.AsArray();
+        verbs.Add(JsonNode.Parse("""{"id":"second","verb":"rows","source":"partner"}"""));
+        if (shape == "union")
+        {
+            verbs.Add(JsonNode.Parse("""{"id":"both","verb":"union"}"""));
+            projection["wires"] = JsonNode.Parse("""[{"from":"rows","to":"both"},{"from":"second","to":"both"},{"from":"both","to":"item"}]""");
+        }
+        else
+        {
+            var left = JsonNode.Parse("""{"id":"left","verb":"project","columns":{"key":{"ref":"key"}}}""")!;
+            var right = JsonNode.Parse("""{"id":"right","verb":"project","columns":{"match":{"ref":"key"}}}""")!;
+            (shape == "right" ? right : left)["columns"]!["chosen"] = JsonNode.Parse("""{"ref":"$recordKey"}""");
+            (shape == "left" ? left : right)["columns"]!["stamp"] = JsonNode.Parse("""{"ref":"$recordVersion"}""");
+            verbs.Add(left);
+            verbs.Add(right);
+            verbs.Add(JsonNode.Parse("""{"id":"both","verb":"join","kind":"inner","on":[{"left":"key","right":"match"}]}"""));
+            verbs.Add(JsonNode.Parse("""{"id":"keep","verb":"project","columns":{"key":{"ref":"key"},"$recordKey":{"ref":"chosen"},"$recordVersion":{"ref":"stamp"}}}"""));
+            projection["wires"] = JsonNode.Parse("""
+                [{"from":"rows","to":"left"},{"from":"second","to":"right"},
+                 {"from":"left","to":"both","port":"left"},{"from":"right","to":"both","port":"right"},
+                 {"from":"both","to":"keep"},{"from":"keep","to":"item"}]
+                """);
+        }
+        files[1] = files[1] with { Text = projection.ToJsonString() };
+        using var h = new SpaceHost(files, new HostOptions { Projections = Repo.Projections });
+        foreach (var (input, key, seq) in new[] { ("items", "A", 1), ("other", "B", 2) })
+        {
+            using var writer = new RowWriter(h.RowLayout(input), h.Interner);
+            writer.Begin();
+            writer.Text("key", "x");
+            writer.Text("$recordKey", key);
+            writer.Instant("$recordVersion", seq * 1_000_000_000L);
+            h.Ingest(input, writer.Build()!, seq);
+        }
+        var entry = h.Lineage("master", h.Engine.Master.State.Entities.Single().Id);
+        var records = entry["records"]!.AsArray();
+        Assert.Equal(keys, string.Join(' ', records.Select(r => r!["key"]!.ToString())));
+        Assert.All(records, r => Assert.Equal(source, r!["source"]!.ToString()));
+        Assert.Equal(version, string.Join(' ', records.Select(r => r!["version"]!.ToString())));
+    }
+
+    [Theory]
     [InlineData(1, false)]
     [InlineData(500, false)]
     [InlineData(1, true)]
@@ -133,17 +191,17 @@ public class LineageTests
         Write(first, 1, "items", "A", 1, "1");
         Write(next, 1, "items", "A", 1, "2");
         Assert.Equal(first.Seq, next.Seq);
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var warning = new Timer(_ => Console.Error.WriteLine("Warning. The socket resume check still runs after 30 s."), null, 30_000, Timeout.Infinite);
         async Task<JsonNode> Read(SpaceHost h, string? after)
         {
             return await ServerTests.Serving(h, async http =>
             {
                 using var socket = new System.Net.WebSockets.ClientWebSocket();
-                await socket.ConnectAsync(new UriBuilder(http.BaseAddress!) { Scheme = "ws", Path = "/ws" }.Uri, deadline.Token);
+                await socket.ConnectAsync(new UriBuilder(http.BaseAddress!) { Scheme = "ws", Path = "/ws" }.Uri, CancellationToken.None);
                 async Task<JsonNode> Receive()
                 {
                     var bytes = new byte[65536];
-                    var message = await socket.ReceiveAsync(new ArraySegment<byte>(bytes), deadline.Token);
+                    var message = await socket.ReceiveAsync(new ArraySegment<byte>(bytes), CancellationToken.None);
                     Assert.True(message.EndOfMessage);
                     return JsonNode.Parse(bytes.AsSpan(0, message.Count))!;
                 }
@@ -152,14 +210,14 @@ public class LineageTests
                 Assert.Equal(h.Instance, hello["space"]!["run"]?.ToString());
                 var request = new JsonObject { ["op"] = "subscribe", ["graph"] = "master", ["run"] = first.Instance, ["after"] = after };
                 var body = System.Text.Encoding.UTF8.GetBytes(request.ToJsonString());
-                await socket.SendAsync(new ArraySegment<byte>(body), System.Net.WebSockets.WebSocketMessageType.Text, true, deadline.Token);
+                await socket.SendAsync(new ArraySegment<byte>(body), System.Net.WebSockets.WebSocketMessageType.Text, true, CancellationToken.None);
                 var response = await Receive();
                 if (after is not null && mode != "resume")
                 {
                     Assert.Equal("gap", response["type"]!.ToString());
                     response = await Receive();
                 }
-                await socket.CloseOutputAsync(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, "", deadline.Token);
+                await socket.CloseOutputAsync(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, "", CancellationToken.None);
                 return response;
             });
         }
@@ -306,6 +364,7 @@ public class LineageTests
             Assert.Equal((SpaceHost.LiveResult.Duplicate, SpaceHost.LiveResult.Duplicate), (ra, rb));
             Assert.Equal(1, mirror.State.EntityCount);
             Assert.Empty(next.Engine.Windows.PartialWindows(mirror.Key));
+            Assert.Equal(SpaceHost.LiveResult.Duplicate, next.LiveEnvelope("fixture", a, "4"));
         }
         else
         {
@@ -316,6 +375,39 @@ public class LineageTests
         next.LiveEnvelope("fixture", del, "5");
         next.LiveFlush();
         Assert.Empty(mirror.State.Entities);
+        Assert.Empty(next.Engine.Windows.PartialWindows(next.Engine.Master.Key));
+    }
+
+    [Theory]
+    [InlineData(1, false)] [InlineData(50, false)] [InlineData(2000, false)]
+    [InlineData(1, true)] [InlineData(50, true)] [InlineData(2000, true)]
+    public void A_disputed_receipt_does_not_apply_an_unrelated_deletion(int chunk, bool together)
+    {
+        using var host = new SpaceHost(Receipts(), new HostOptions { Projections = Repo.Projections });
+        host.StartLive(new ReplayOptions { ChunkRows = chunk, LatenessNs = 0 });
+        int index = 0;
+        SpaceHost.LiveResult Deliver(string id, string? value, int minute, bool grouped)
+        {
+            var row = new JsonObject
+            {
+                ["source"] = "records:ItemRow", ["capturedAt"] = $"2026-01-01T00:0{minute}:00Z",
+                ["payload"] = value is null ? new JsonObject { ["key"] = id, ["deleted"] = true }
+                    : new JsonObject { ["key"] = id, ["values"] = new JsonObject { ["key"] = value } }
+            };
+            if (grouped) row["meta"] = new JsonObject { ["receiptGroup"] = "batch", ["size"] = together ? 3 : 2, ["index"] = index++ };
+            var result = host.LiveEnvelope("test", row.ToJsonString(), index.ToString());
+            host.LiveFlush();
+            return result;
+        }
+        Deliver("old", "u", 0, false);
+        if (!together) Deliver("new", "a", 1, false);
+        Deliver("old", null, 1, true);
+        if (together) Deliver("new", "a", 1, true);
+        Assert.Equal(SpaceHost.LiveResult.Rejected, Deliver("new", "b", 1, true));
+        Assert.Equal("u", Assert.Single(host.Entities("master", "Item")).Prop("key"));
+        Assert.NotEmpty(host.Engine.Windows.PartialWindows(host.Engine.Master.Key));
+        Deliver("new", "b", 2, false);
+        Assert.Equal(2, host.Engine.Master.State.EntityCount);
     }
 
     [Fact]

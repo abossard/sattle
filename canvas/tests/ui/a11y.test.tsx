@@ -79,14 +79,14 @@ describe("the application has no axe violations in any view, theme, dialog or pa
     }],
     ["the service tree in the default source", "demo", "data", () => {
       dispatch({ type: "ui/activeGraph", graph: "serviceTree" });
-      return screen.findByRole("tree", { name: "Tree of serviceTree" }, { timeout: 10000 });
+      return screen.findByRole("tree", { name: "Tree of serviceTree" });
     }],
     ["the tree view with rows", "tree-test", "data", () => screen.findByRole("tree", { name: "Tree of tree" })],
   ])("%s", async (_, source, view, show) => {
     await openApp(source, view);
     await show();
     expect(await violations()).toEqual([]);
-  }, 30000);
+  });
 });
 
 const edgeKinds: Record<string, EdgeKind> = { Is: "composition", Needs: "dependency", Calls: "communication", Explains: "support" };

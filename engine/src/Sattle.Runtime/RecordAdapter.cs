@@ -122,15 +122,14 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
 
     public void Consume(Envelope envelope, IRowSink sink) => ReadRecord(envelope, sink);
 
-    internal bool ReadRecord(Envelope envelope, IRowSink? sink)
+    internal bool ReadRecord(Envelope envelope, IRowSink? sink,
+        Dictionary<(string Source, string Key), List<object?[]?>>? proposed = null)
     {
         bool Reject(string reason)
         {
             if (sink is null) return false;
             sink.Rejected(Id, reason);
-            var affected = AffectedTimes(envelope).Distinct();
-            if (envelope.Payload.S("key") is { Length: > 0 }) affected = affected.DefaultIfEmpty(envelope.CapturedNs);
-            foreach (var at in affected) sink.SourceLoss(at, 0, "recordRejected");
+            foreach (var at in AffectedTimes(envelope).Distinct()) sink.SourceLoss(at, 0, "recordRejected");
             return false;
         }
         var type = envelope.Source[Prefix.Length..];
@@ -182,9 +181,25 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
         {
             return Reject(error!);
         }
-        if (sink is null) return true;
         var id = (envelope.Source, key);
         var exists = current.TryGetValue(id, out var previous);
+        if (sink is null)
+        {
+            if (exists && previous.At > envelope.CapturedNs) return false;
+            if (!proposed!.TryGetValue(id, out var choices))
+            {
+                proposed[id] = choices = [];
+                if (exists && previous.At == envelope.CapturedNs)
+                {
+                    if (disputed.TryGetValue(id, out var prior))
+                        choices.AddRange(prior.Select(item => item is null ? null : Decode(item, row)));
+                    else choices.Add(previous.Values is null ? null : Decode(previous.Values, row));
+                }
+            }
+            if (!choices.Any(item => item is null ? next is null : next is not null && SameValues(row, item, next)))
+                choices.Add(next);
+            return true;
+        }
         if (exists && previous.At > envelope.CapturedNs) return true;
         if (exists && previous.At == envelope.CapturedNs && disputed.TryGetValue(id, out var alternatives))
         {
@@ -217,6 +232,18 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
         disputed.Remove(id);
         current[id] = (envelope.CapturedNs, same ? previous.Values : next is null ? null : Encode(next));
         return true;
+    }
+
+    internal void Withhold((string Source, string Key) id, long time, List<object?[]?> choices, IRowSink sink)
+    {
+        var type = id.Source[Prefix.Length..];
+        var contract = rows[type];
+        if (current.TryGetValue(id, out var previous) && previous.Values is { } old)
+            Write(sink, contract, Decode(old, contract), -1);
+        current[id] = (time, null);
+        disputed[id] = [.. choices.Select(value => value is null ? null : Encode(value))];
+        var times = eventColumns[type].SelectMany(i => choices.Select(value => value?[i])).OfType<long>().Distinct();
+        foreach (var at in times.DefaultIfEmpty(time)) sink.SourceLoss(at, 0, "recordConflict");
     }
 
     /// <summary>The values of a row as one text: per field a tag and the value (`-` absent, `s` text, `b` boolean, `i` integer or instant, `d` decimal with its digits), separated by U+001F. A U+001F inside a text is written twice; a tag is never U+001F, so `Decode` reads back exactly the values written, and a text without U+001F is written as before.</summary>

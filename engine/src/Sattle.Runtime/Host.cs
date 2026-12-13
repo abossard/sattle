@@ -106,6 +106,7 @@ public abstract record EngineInput
                     case Entry.AdapterState state: adapters.OfType<RecordAdapter>().Single().Restore(state.Records); break;
                     case Entry.LiveStart start: live = new Replay(collected, space, adapters, start.Options); break;
                     case Entry.Envelope e: { using var env = CaptureReader.Journaled(e.Body, "live:" + e.Source); live!.Process(env, pace: false); break; }
+                    case Entry.Skipped { Invalid: true }: live!.InvalidEnvelope(); break;
                     case Entry.Flush: live!.FlushPending(); break;
                     case Entry.Finish: live?.Complete(); break;
                 }
@@ -307,7 +308,10 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             case Entry.AdapterState state: Adapters.OfType<RecordAdapter>().Single().Restore(state.Records); break;
             case Entry.LiveStart start: live = new Replay(new Derived(this), Space, Adapters, start.Options, Gate); liveOptions = Entry.OptionsText(start.Options); break;
             case Entry.Envelope e: LiveApply(e.Source, e.Body, e.After); break;
-            case Entry.Skipped p: sourcePositions[p.Source] = p.After; break;
+            case Entry.Skipped p:
+                sourcePositions[p.Source] = p.After;
+                if (p.Invalid) live!.InvalidEnvelope();
+                break;
             case Entry.Flush: live!.FlushPending(); break;
             case Entry.SequenceStep: Seq++; break;
             case Entry.CommitRefused: break;
@@ -561,7 +565,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             using var env = CaptureReader.Parse(text, "live:" + source, 0);
             if (env is null || (!env.MultiRecord && env.Delivery is { } key && liveKeys.Contains(key) && !(Adapters.FirstOrDefault(x => x.Handles(env.Source)) is IRedelivery again && again.Counts(env))))
             {
-                Accept(new Entry.Skipped(source, position));
+                Accept(new Entry.Skipped(source, position, env is null));
                 return env is null ? LiveResult.Rejected : LiveResult.Duplicate;
             }
             // the recording is written after the journal and before the engine: it never has an envelope the journal lacks, and a journaled one it lacks is added at the next start
@@ -1024,6 +1028,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         if (cut is { } selected)
         {
             CutAt(selected);
+            if (selected == cutNumber && (revision ?? HeadOf(g)) == HeadOf(g)) return selected;
             var at = evidence.Count - (int)(cutNumber - selected) - 1;
             if (at < 0 || JsonNode.Parse(evidence[at].Text)!["revisions"]?[g]?.GetValue<string>() != Rev(revision ?? HeadOf(g)))
                 throw new HostError("StaleRevision", "The revision does not belong to this cut.", 409);
@@ -1047,8 +1052,8 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
 
     JsonArray ReferenceItems(string g, Graph graph, long? revision, long? cut)
     {
-        if (!graph.Rels.Any(r => graph.Entity(r.Source) is null || graph.Entity(r.Target) is null)) return [];
         var selected = ReferenceCut(g, revision, cut);
+        if (!graph.Rels.Any(r => graph.Entity(r.Source) is null || graph.Entity(r.Target) is null)) return [];
         var (view, catalog) = selected == cutNumber ? (Engine, Catalog) : InspectAt(selected);
         try
         {
@@ -1065,7 +1070,13 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         {
             if (run is not null && run != Instance) throw new HostError("DifferentRun", "The run changed.", 409);
             var head = HeadOf(g);
-            if (g == "catalog") return new JsonObject { ["run"] = Instance, ["graph"] = g, ["revision"] = Rev(head), ["references"] = new JsonArray(), ["count"] = "0", ["next"] = null };
+            if (g == "catalog")
+            {
+                if (cut is { } c && CutAt(c).Catalog != (revision ?? head))
+                    throw new HostError("StaleRevision", "The catalog revision does not belong to this cut.", 409);
+                return new JsonObject { ["run"] = Instance, ["graph"] = g, ["revision"] = Rev(revision ?? head),
+                    ["cut"] = cut is null ? null : Rev(cut.Value), ["references"] = new JsonArray(), ["count"] = "0", ["next"] = null };
+            }
             var r = revision ?? head;
             if (r > head || r < 0) throw new HostError("UnknownRevision", $"graph {g} has head {head}", 404);
             var rt = Engine.Graph(g);
@@ -1161,8 +1172,8 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             var dump = new List<(int Element, int Prop, long Ws, decimal Value)>();
             Engine.Windows.ScanGraph(rt.Key, (e, p, ws, v) => dump.Add((e, p, ws, v)), from ?? long.MinValue, to ?? long.MaxValue);
             dump.Sort();          // by element, property, window: the order of the ids in a batch
-            var partial = Engine.Windows.PartialWindows(rt.Key)
-                .Where(kv => (from is null || kv.Key >= from) && (to is null || kv.Key < to)).OrderBy(kv => kv.Key).ToList();
+            var marks = Engine.Windows.PartialWindows(rt.Key);
+            var partial = marks.Where(kv => (from is null || kv.Key >= from) && (to is null || kv.Key < to)).OrderBy(kv => kv.Key).ToList();
             var gaps = new JsonArray([.. partial.Select(kv => (JsonNode)new JsonObject
                 { ["windowStart"] = Norm.Instant(kv.Key), ["reason"] = kv.Value.Reason, ["count"] = Rev(kv.Value.Count) })]);
             if (property is not null) dump = [.. dump.Where(x => interner.Get(x.Prop) == property || export.PropNameOf(interner.Get(x.Prop)) == property)];
@@ -1180,7 +1191,16 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                 return batchesAtCut;
             }
             var reasons = partial.Select(x => x.Value.Reason).Distinct().Order(StringComparer.Ordinal).ToList();
-            var windows = partial.ToDictionary(x => x.Key, x => x.Value.Reason);
+            var starts = marks.Keys.Order().ToArray();
+            string PointCoverage(long start, long period)
+            {
+                var i = Array.BinarySearch(starts, start);
+                if (i < 0) i = ~i;
+                if (i == starts.Length || starts[i] >= (Int128)start + period) return "Complete";
+                var affected = new SortedSet<string>(StringComparer.Ordinal);
+                for (; i < starts.Length && starts[i] < (Int128)start + period; i++) affected.Add(marks[starts[i]].Reason);
+                return $"Partial({string.Join(",", affected)})";
+            }
             var series = dump.GroupBy(x => (x.Element, x.Prop)).OrderBy(x => interner.Get(x.Key.Element), StringComparer.Ordinal).ThenBy(x => interner.Get(x.Key.Prop), StringComparer.Ordinal).Select(x =>
             {
                 var pid = interner.Get(x.Key.Prop); var period = view.Props.TryGetValue(pid, out var pi) ? pi.Period : 60_000_000_000;
@@ -1191,7 +1211,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                     ["periodSeconds"] = period / 1_000_000_000, ["coverageScope"] = "graphInterval",
                     ["completeness"] = reasons.Count == 0 ? "Complete" : $"Partial({string.Join(",", reasons)})",
                     ["points"] = new JsonArray([.. pts.Select(y => (JsonNode)new JsonObject { ["windowStart"] = Norm.Instant(y.Ws),
-                        ["completeness"] = windows.TryGetValue(y.Ws, out var reason) ? $"Partial({reason})" : "Complete", ["value"] = (double)y.Value, ["valueText"] = Norm.Decimal(y.Value) })]),
+                        ["completeness"] = PointCoverage(y.Ws, period), ["value"] = (double)y.Value, ["valueText"] = Norm.Decimal(y.Value) })]),
                 };
             });
             return new JsonObject
@@ -1241,7 +1261,8 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         }
         if (input is EngineInput.Loss loss)
         {
-            cut["time"] = Norm.Instant(loss.Time);
+            if (loss.Reason == "unlocatedInput") cut["timeKnown"] = false;
+            else cut["time"] = Norm.Instant(loss.Time);
             cut["reason"] = loss.Reason;
             cut["count"] = Rev(loss.Count);
         }
@@ -1333,20 +1354,26 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         catch (System.Text.Json.JsonException) { return null; }
     }
 
-    /// <summary>A module whose version changes is imported as `{"module": m, ..., "version": old}` by its dependents; the candidate rewrites those import versions (the pins are re-sealed by the loader), so a version bump commits as one change.</summary>
+    /// <summary>The candidate updates the import versions (the pins are re-sealed by the loader), so a version bump commits as one change.</summary>
     Dictionary<string, string?> WithImportVersions(IReadOnlyDictionary<string, string?> texts)
     {
         var res = new Dictionary<string, string?>(texts);
         foreach (var (module, text) in ModuleTexts(texts))
         {
             if (VersionOf(text) is not { } version || !sources.TryGetValue(module, out var old) || VersionOf(old.Text) is not { } oldVersion || oldVersion == version) continue;
-            var rx = new System.Text.RegularExpressions.Regex($@"(""module""\s*:\s*""{System.Text.RegularExpressions.Regex.Escape(module)}""[^{{}}]*?""version""\s*:\s*""){System.Text.RegularExpressions.Regex.Escape(oldVersion)}(?="")");
-            foreach (var (dep, src) in sources.ToList())
+            foreach (var (dep, src) in sources)
             {
                 if (dep == module || texts.ContainsKey(dep)) continue;
-                var t = res.GetValueOrDefault(dep, src.Text)!;
-                var nt = rx.Replace(t, "${1}" + version);
-                if (nt != t) res[dep] = nt;
+                var document = JsonNode.Parse(res.GetValueOrDefault(dep, src.Text)!);
+                if (document?["imports"] is not JsonArray imports) continue;
+                var changed = false;
+                foreach (var item in imports.OfType<JsonObject>())
+                    if (item["module"]?.GetValue<string>() == module && item["version"]?.GetValue<string>() == oldVersion)
+                    {
+                        item["version"] = version;
+                        changed = true;
+                    }
+                if (changed) res[dep] = document.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) + "\n";
             }
         }
         return res;

@@ -49,8 +49,8 @@ COPY lab/fixtures/scrub/opaque.mjs /app/lab/fixtures/scrub/opaque.mjs
 COPY lab/capture/lib/envelope.mjs lab/capture/lib/watch.mjs lab/capture/lib/supervise.mjs lib/
 COPY lab/discovery/convert.mjs /app/lab/discovery/convert.mjs
 COPY lab/discovery/azure/convert.mjs /app/lab/discovery/azure/convert.mjs
-COPY lab/discovery/monitor/platform.json lab/discovery/monitor/query.mjs /app/lab/discovery/monitor/
+COPY lab/discovery/monitor/flows.mjs lab/discovery/monitor/platform.json lab/discovery/monitor/query.mjs /app/lab/discovery/monitor/
 COPY lab/discovery/deploy/observe.mjs /app/lab/discovery/deploy/observe.mjs
 RUN command -v bash && command -v tail && node --check ../discovery/deploy/observe.mjs
-RUN node --input-type=module -e 'import "../discovery/convert.mjs"; import "../discovery/azure/convert.mjs"; import { WorkloadIdentityCredential } from "@azure/identity"; import { EventHubConsumerClient } from "@azure/event-hubs"'
+RUN node --input-type=module -e 'import "../discovery/monitor/flows.mjs"; import "../discovery/convert.mjs"; import "../discovery/azure/convert.mjs"; import { WorkloadIdentityCredential } from "@azure/identity"; import { EventHubConsumerClient } from "@azure/event-hubs"'
 USER 10001:10001

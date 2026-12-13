@@ -222,11 +222,23 @@ test('the lab producer and the release engine show only supported transport', as
   }] }, 1);
   const diagnostic = native('AzureDiagnostics', { TimeGenerated: time(2), _ResourceId: 'private', _ItemId: 'log',
     Category: 'private', OperationName: 'private', DurationMs: 0, ResultType: 'Failed' }, 3);
-  received.splice(0, received.length, ...convert([...state, separate, diagnostic, nativeMetric]));
+  const good = native('AzureDiagnostics', { ...diagnostic.payload, _ItemId: 'log-2', DurationMs: 32.5, ResultType: 'Success' }, 4);
+  const missing = native('AzureDiagnostics', { ...diagnostic.payload, _ItemId: 'log-3', DurationMs: null, ResultType: 'Unknown' }, 5);
+  const sendObservations = createDiscovery({ secret });
+  received.splice(0, received.length, ...[...state, separate, diagnostic, good, missing, nativeMetric].flatMap(sendObservations));
   assert.equal(replay('provider').relationships.length, 0);
   const snapshot = JSON.parse(readFileSync(join(folder, 'provider/signals.final.snapshot.json'))).extent;
-  const signals = snapshot.entities.map(e => Object.fromEntries(
-    e.properties.map(p => [p.property.value.split('.').at(-1), p.value.value])));
+  const detail = e => Object.fromEntries(e.properties.map(p => [p.property.value.split('.').at(-1), p.value.value]));
+  const signals = snapshot.entities.filter(e => e.type.value === 'PlatformSignal').map(detail);
+  const report = rows => {
+    const minutes = rows.filter(e => e.type.value === 'DiagnosticMinute');
+    assert.equal(minutes.length, 1);
+    return detail(minutes[0]);
+  };
+  const initialMinute = report(snapshot.entities);
+  assert.deepEqual([initialMinute.minute, initialMinute.outcomes, initialMinute.succeeded, initialMinute.reports,
+    initialMinute.durations, initialMinute.meanMs, initialMinute.successFraction, initialMinute.result],
+  ['2026-01-01T00:00:00Z', '2', '1', '3', '2', '16.25', '0.5', 'Failure observed']);
   assert.equal(signals.filter(p => p.ready === true).length, 3);
   const minutes = signals.filter(p => p.metric === 'UsageNanoCores' && p.aggregate === 'total')
     .map(p => [p.at, p.value, p.unit]).sort();
@@ -238,11 +250,25 @@ test('the lab producer and the release engine show only supported transport', as
   const latency = signals.find(p => p.metric === 'ServerSendLatency');
   assert.match(latency.dimensions, /^[a-f0-9]{64}$/);
   assert.deepEqual([latency.value, latency.unit, latency.grain], ['18.25', 'milliseconds', 'PT1M']);
-  const log = signals.find(p => p.kind === 'Diagnostic');
+  const log = signals.find(p => p.kind === 'Diagnostic' && p.status === 'Failed');
   assert.deepEqual([log.status, log.value, log.unit], ['Failed', '0', 'milliseconds']);
   for (const signal of signals)
     assert.deepEqual([signal.userHealth, signal.userLatency, signal.userQuality], Array(3).fill('Unknown'));
   const lineage = readFileSync(join(folder, 'provider/signals.lineage.ndjson'), 'utf8').trim().split('\n').map(s => JSON.parse(s));
-  assert.equal(lineage.length, signals.length);
-  assert.ok(lineage.every(r => r.complete && r.sources.length === 1 && r.sources[0].graph === 'master'));
+  assert.equal(lineage.length, signals.length + 1);
+  for (const r of lineage) {
+    assert.equal(r.complete, true);
+    assert.equal(r.sources.length, r.rule === 'reportedResults' ? 3 : 1);
+    assert.ok(r.sources.every(s => s.graph === 'master'));
+  }
+  const change = { ...diagnostic, capturedAt: '2026-11-25T10:01:00Z',
+    payload: { ...diagnostic.payload, ResultType: 'Success', DurationMs: 7.5 } };
+  received.push(...sendObservations(change));
+  replay('revised');
+  const revised = report(JSON.parse(readFileSync(join(folder, 'revised/signals.final.snapshot.json'))).extent.entities);
+  assert.deepEqual([revised.meanMs, revised.successFraction, revised.result], ['20', '1', 'Incomplete']);
+  received.push(...sendObservations({ ...missing, capturedAt: '2026-11-25T10:02:00Z', meta: { deleted: true } }));
+  replay('withdrawn');
+  const last = report(JSON.parse(readFileSync(join(folder, 'withdrawn/signals.final.snapshot.json'))).extent.entities);
+  assert.deepEqual([last.reports, last.result], ['2', 'Reported success']);
 });

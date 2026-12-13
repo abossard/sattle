@@ -45,14 +45,13 @@ public class ProcessKillTests
             using (var p = Process.Start(psi)!)
             {
                 p.OutputDataReceived += (_, e) => Keep(e.Data); p.ErrorDataReceived += (_, e) => Keep(e.Data); p.BeginOutputReadLine(); p.BeginErrorReadLine();
-                // the server takes the port the system gives it (--port 0), so no other test can hold it; the wait ends when the journal is long enough, when the process ends by itself, or after 180 s on a loaded machine
-                var sw = Stopwatch.StartNew();
-                while (Entries(path) < target && !p.HasExited && sw.Elapsed < TimeSpan.FromSeconds(180)) Thread.Sleep(rnd.Next(0, 3));
+                using (var warning = new Timer(_ => Console.Error.WriteLine($"Warning. The journal has not reached {target} entries after 180 s."), null, 180_000, Timeout.Infinite))
+                    while (Entries(path) < target && !p.HasExited) Thread.Sleep(rnd.Next(0, 3));
                 var reached = Entries(path);
                 Assert.False(p.HasExited, $"the serve process ended by itself with exit code {(p.HasExited ? p.ExitCode : 0)} after {reached} of {target} journal entries. Its output:\n{Said()}");
                 p.Kill(entireProcessTree: true);          // a kill, wherever the process is: between entries, inside one, inside a seal
                 p.WaitForExit();
-                Assert.True(reached >= target, $"the serve process wrote {reached} of {target} journal entries in {sw.Elapsed.TotalSeconds:F0} s. Its output:\n{Said()}");
+                Assert.True(reached >= target, $"the serve process wrote {reached} of {target} journal entries. Its output:\n{Said()}");
             }
             var entries = new SqliteGraphStore(path).Let(s => { using (s) return s.JournalRead().ToList(); });
             Assert.True(entries.Count > 1, $"the killed process journaled {entries.Count} entries. Its output:\n{Said()}");

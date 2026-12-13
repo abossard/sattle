@@ -39,7 +39,9 @@ Give times in integer nanoseconds. Use a different ID for each run.
   Give the time of the client result in `result` only after the independent checks of the response and displayed content.
 * Use the [independent queue records](../../phase-1/experiment.md#independent-truth-ledger).
   Identify a transfer by producer and ordinal number. Identify a delivery by transfer, link and ordinal number.
-  Give the document ID and the writer for each insertion. See `test_queue`.
+  Give the document ID and the writer for each insertion. Supply `customerId` and the ordered `items` in the observation, transfer and document.
+  Compare product IDs, quantities and prices in cents. An absent or different order cannot establish a match.
+  A release on a verified link can be known when the consumer is unknown. See `test_queue`.
   Use `through` for the last time with verified coverage of each operation.
   Use `additional` for an independent upper limit on missing operations. An unknown limit prevents acceptance.
 * In the second file, put `publications` in delivery order.
@@ -49,18 +51,53 @@ Give times in integer nanoseconds. Use a different ID for each run.
 * Use true or false for a decision, a string for an exact identity and null for an unknown value.
   For latency in seconds and quality, give both limits of the independent value and one number for the answer.
 
-## Limits
+## Matched comparisons
 
-[3] The [scorer](score.py) shows the first definite answer, the active answer at the deadline and the last answer separately.
-Examine each class, objective and treatment. Examine `unbounded` for missing information about the number of operations.
-Compare `roster_digest` only at the same cut, target and group.
-Use `score.lag` for one subject and one condition at a time.
+[3] The [scorer](score.py) reports the first definite answer, the active answer at the deadline and the last answer separately.
+Use the same independent roster for all arms in a campaign. Supply a `destination` UID for every scored `received` pair.
+Give the applicable `class`, `objective`, `phase`, `block`, `actor` and `sources` on the independent rows.
+The schedule supplies the class, phase and block for scheduled trials.
+Use `sources` to identify the available observation sources.
+The scorer reports the supplied groups, including `class/product/treatment/slow` and `class/product/sources/KN/treatment/slow`.
+An absent group supplies no measurement. Check `unbounded` for unknown operation counts.
 
-[3] Use [`panel.paired_gain`](panel.py) for matching campaign results at each cut.
-Use `panel.uncertainty` to repeat a calculation with complete campaigns.
-Use `panel.overhead` for each class and objective separately.
-Use `panel.study_limits` to identify missing data. It checks the supplied structure and counts.
-It cannot establish that an independent person measured or verified the data.
+[3] Run [`panel.paired_gain`](panel.py) separately for each target, group and cut.
+Key the first argument by campaign ID, then arm name. Supply one target report per arm.
+The `roster_digest` must match across arms in that campaign.
+The `comparison_key` contains the target, group and cut. It must match across all compared campaigns.
+For `health` include `G`, `conventional`, `healthy` and `unhealthy`.
+For `received` include `G`, `I`, `N`, `N+K` and `constant/<uid>` for every independent destination.
+The report lists those IDs in `constant_receivers` and the IDs consistent with all positive answers in `constant_matches`.
+A missing destination prevents comparison.
+
+[3] The `campaign_sensitivity` result compares the lower F1 limit for G with the best upper limit for a constant receiver in each campaign.
+It gives the mean difference with equal weight per campaign.
+A comparison of the same receiver across campaigns also needs `correspondence`.
+Supply the independently verified map from campaign ID to a map from local UID to shared identity.
+Each mapping must cover all local receivers exactly once. The shared identity sets must agree.
+Without this evidence, the pooled `point`, `interval` and `advantage` are null.
+The scorer cannot verify the origin of a supplied map.
+Keep the `rosters` result with each comparison. It binds the campaign IDs to the compared roster digests.
+
+## Field prerequisites
+
+[3] Use `panel.study_limits` to identify missing data. Check each campaign against the [registration](../../phase-1/protocol.md).
+Supply the complete first and deadline reports with the same targets and groups for every arm.
+Keep the [freeze records](../../phase-1/experiment.md#freeze-boundary) outside the inference process.
+
+* In `freeze`, give the lowercase SHA-256 digests for `workload`, `inference`, `evaluation` and the separate live `calibration` record.
+* In `calibration`, give `version` 2 and `live_calibration` true only after verification.
+  The `workload` and `evidence` digests must match the registered workload and calibration digests.
+  The [offline queue check](queue/README.md) cannot supply this evidence.
+* In `overhead`, give the measured pair for each class and objective, such as `product/client`.
+  Use `panel.overhead` for the matched pairs across campaigns. See [the controls](test_score.py) for the fields.
+* In `transitions`, give one `score.lag` report or a list of reports for each of `health`, `feed` and `generation`.
+  Measure each subject and condition separately. If a time limit is unknown, the rate decision stays null.
+* In `comparison`, give each `paired_gain` result by target (`received`, `health`) and cut (`first`, `deadline`).
+  A missing limit or a different roster cannot establish a comparison.
+
+[3] These checks verify the supplied structure and counts. They cannot establish independent observation or authorize a field test.
+Apply the registered rate limits separately. Use `panel.uncertainty` with complete campaigns.
 
 [2] The tests use synthetic data. They supply no Azure measurements.
 A single run gives null for `field_result`.

@@ -100,6 +100,7 @@ function platform(table, payload, opaque, add, gap, measures, broker, families) 
     }
     const category = activity ? r.CategoryValue : r.Category;
     add({ family: 'L', kind: activity ? 'Activity' : 'Diagnostic', subject, at, scope,
+      minute: activity ? undefined : at.slice(0, 16) + ':00Z',
       operation: opaque('operation', table, scope, op), category: text(category) ? opaque('category', category) : undefined,
       status: ['Succeeded', 'Success'].includes(result) ? 'Succeeded' : ['Failed', 'Failure'].includes(result) ? 'Failed' : 'Unknown',
       value: r.DurationMs ?? undefined, unit: r.DurationMs != null ? 'milliseconds' : undefined });
@@ -255,7 +256,7 @@ export function createAzure({ opaque, families, assisted, measures, broker }) {
         if (!server) continue;
         if (children.length !== 1 || server.binding === client.binding || server.binding &&
             rows.filter(r => r.binding === client.binding || r.binding === server.binding).length !== 2) {
-          report('ambiguousReceiver', 0, server.at);
+          report('ambiguousReceiver', 0, client.at);
           continue;
         }
         if (!server.binding || !server.scope || server.grain !== 'span') continue;

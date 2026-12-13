@@ -67,7 +67,7 @@ describe("the session applies edits to the draft and its browser copy, and undo 
     for (let i = 0; i < 99; i++) await s.undo();
     expect(await s.undo()).toBeNull();
     expect(names(eng.g)).toEqual(["1", "2", "3", "4", "5"]); // the five oldest steps fell off the stack
-  }, 30000);
+  });
 
   it("a rejected patch changes nothing and reports the engine's code", async () => {
     const eng = fakeEngine();

@@ -155,5 +155,5 @@ describe("the tree of the demo workload, reached by scrubbing, shows what the tr
     first().blur();
     await user.click(within(rowsNamed()[1]).getByText("shown above"));
     await waitFor(() => expect(document.activeElement).toBe(first()));
-  }, 60000);
+  });
 });

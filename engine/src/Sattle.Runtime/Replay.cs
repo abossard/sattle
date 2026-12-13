@@ -277,8 +277,16 @@ public sealed class Replay : IRowSink
         if (Stats.RejectionSamples.Count < 10) Stats.RejectionSamples.Add($"{source}: {reason}");
     }
 
+    internal void InvalidEnvelope()
+    {
+        if (group.Count > 0) Incomplete();
+        FlushPending();
+        engine.RecordLoss(last, 0, "unlocatedInput");
+    }
+
     void Malformed(string where, string reason)
     {
+        InvalidEnvelope();
         Stats.Rejected++;
         Stats.Malformed++;
         if (Stats.RejectionSamples.Count < 10) Stats.RejectionSamples.Add($"{where}: {reason}");
@@ -287,8 +295,10 @@ public sealed class Replay : IRowSink
     long pendingCapture;
     bool accepted;
 
+    bool lossReported;
     public void SourceLoss(long timeNs, long count, string reason = "sourceLoss")
     {
+        lossReported = true;
         FlushPending();
         Stats.LostEvents += count;
         engine.RecordLoss(timeNs, count, reason, recordSource);
@@ -428,14 +438,28 @@ public sealed class Replay : IRowSink
         lock (gate)
         {
             FlushPending();
+            Dictionary<(string Source, string Key), List<object?[]?>> proposed = [];
+            var adapter = adapters.OfType<RecordAdapter>().SingleOrDefault();
             foreach (var text in group)
             {
                 using var row = CaptureReader.Journaled(text, e.File);
-                if (adapters.FirstOrDefault(a => a.Handles(row.Source)) is RecordAdapter record && record.ReadRecord(row, null)) continue;
+                if (Delivered(row) || adapter is not null && adapter.Handles(row.Source) && adapter.ReadRecord(row, null, proposed)) continue;
                 Incomplete();
                 return true;
             }
             collecting = [];
+            if (proposed.Values.Any(choices => choices.Count > 1))
+            {
+                curAdapter = adapter!.Id;
+                foreach (var (key, choices) in proposed.Where(x => x.Value.Count > 1))
+                {
+                    recordSource = sourceOfRowType[curAdapter + "|" + key.Source[RecordAdapter.Prefix.Length..]];
+                    adapter.Withhold(key, groupTime, choices, this);
+                }
+                PublishGroup();
+                Incomplete(conflict: true);
+                return true;
+            }
             var acceptedKeys = new List<string>();
             for (int i = 0; i < group.Count; i++)
             {
@@ -463,25 +487,45 @@ public sealed class Replay : IRowSink
         FlushPending();
     }
 
-    void Incomplete()
+    void Incomplete(bool conflict = false)
     {
         FlushPending();
         HashSet<(string? Source, long Time)> missing = [];
         foreach (var text in group)
         {
             using var row = CaptureReader.Journaled(text, "receipt");
+            if (!conflict && Delivered(row)) continue;
             Stats.Records[row.Source] = Stats.Records.GetValueOrDefault(row.Source) + 1;
-            Rejected(row.Source, "Incomplete receipt group.");
+            Rejected(row.Source, conflict ? "Disputed receipt group." : "Incomplete receipt group.");
             if (adapters.FirstOrDefault(a => a.Handles(row.Source)) is RecordAdapter record)
             {
                 var source = sourceOfRowType.GetValueOrDefault(record.Id + "|" + row.Source[RecordAdapter.Prefix.Length..]);
-                foreach (var at in record.AffectedTimes(row).DefaultIfEmpty(row.CapturedNs)) missing.Add((source, at));
+                Receipt(row, source, false);
+                if (!conflict)
+                    foreach (var at in record.AffectedTimes(row).DefaultIfEmpty(row.CapturedNs)) missing.Add((source, at));
             }
             else missing.Add((null, row.CapturedNs));
         }
         foreach (var (source, at) in missing) engine.RecordLoss(at, 0, "incompleteReceipt", source);
         group.Clear();
         groupId = null;
+    }
+
+    void Receipt(Envelope e, string? source, bool accepted)
+    {
+        if (source is not null && engine is not Engine && e.Payload.S("key") is { } key)
+        {
+            var receipt = new System.Text.Json.Nodes.JsonObject
+            {
+                ["source"] = source, ["key"] = key, ["delivery"] = e.Key,
+                ["version"] = Norm.Instant(e.CapturedNs), ["accepted"] = accepted,
+                ["withdrawal"] = e.Payload.P("deleted") is { ValueKind: JsonValueKind.True },
+            };
+            if (e.HasMeta)
+                foreach (var field in new[] { "receiptGroup", "index", "size", "sourceId", "sourceVersion", "listVersion", "position" })
+                    if (e.Meta.P(field) is { } value) receipt[field] = System.Text.Json.Nodes.JsonNode.Parse(value.GetRawText());
+            engine.Receipt(receipt.ToJsonString());
+        }
     }
 
     bool ProcessOne(Envelope e, bool pace, bool boundary)
@@ -510,6 +554,8 @@ public sealed class Replay : IRowSink
             }
             var (writer, written) = (current, current?.W.Rows ?? 0);
             var consumed = true;
+            var beforeRejection = Stats.Rejected;
+            lossReported = false;
             try { adapter.Consume(e, this); } // the rows of one record are never split across chunks, so a retraction and its insertion stay together
             catch (Exception x) when ((!accepted || adapter is not RecordAdapter) && (x is InvalidOperationException or FormatException or KeyNotFoundException or ArgumentException or IndexOutOfRangeException or System.Text.Json.JsonException or OverflowException))
             {
@@ -519,21 +565,15 @@ public sealed class Replay : IRowSink
                 Rejected(e.Source, $"malformed record ({x.GetType().Name}: {x.Message})");
                 current?.W.Truncate(current == writer ? written : 0);
             }
+            if (Stats.Rejected > beforeRejection && !lossReported)
+            {
+                var lostAt = e.Payload.S("time");
+                if (lostAt is not null && Norm.TryParseInstant(lostAt, out var ns)) SourceLoss(ns, 0, "recordRejected");
+                else SourceLoss(e.CapturedNs, 0, "unlocatedInput");
+            }
             foreach (var o in unbound) { if (consumed) Stats.Dropped[o.Name] = Stats.Dropped.GetValueOrDefault(o.Name) + o.W.Rows; o.W.Truncate(0); }
             unbound.Clear();
-            if (recordSource is not null && engine is not Engine && e.Payload.S("key") is { } key)
-            {
-                var receipt = new System.Text.Json.Nodes.JsonObject
-                {
-                    ["source"] = recordSource, ["key"] = key, ["delivery"] = e.Key,
-                    ["version"] = Norm.Instant(e.CapturedNs), ["accepted"] = accepted,
-                    ["withdrawal"] = e.Payload.P("deleted") is { ValueKind: JsonValueKind.True },
-                };
-                if (e.HasMeta)
-                    foreach (var field in new[] { "receiptGroup", "index", "size", "sourceId", "sourceVersion", "listVersion", "position" })
-                        if (e.Meta.P(field) is { } value) receipt[field] = System.Text.Json.Nodes.JsonNode.Parse(value.GetRawText());
-                engine.Receipt(receipt.ToJsonString());
-            }
+            Receipt(e, recordSource, accepted);
             if (boundary && collecting is not null) PublishGroup();
             else if (boundary && current is not null && current.W.Rows >= opt.ChunkRows) FlushCurrent();
         }

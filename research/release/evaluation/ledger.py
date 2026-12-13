@@ -1,5 +1,6 @@
 import hashlib
 import json
+from decimal import Decimal
 from itertools import product
 from random import Random
 
@@ -86,7 +87,25 @@ def quality(values):
     return (low/n, high/n), True if low*100 >= n*95 else False if high*100 < n*95 else None
 
 
-def queue(start, evidence, *, launch=None):
+def order_key(record):
+    customer, items = record.get('customerId'), record.get('items')
+    if type(customer) is not str or not customer.strip() or not isinstance(items, list) or not items:
+        return None
+    cart = []
+    for item in items:
+        if not isinstance(item, dict) or set(item) != {'productId', 'quantity', 'price'}:
+            return None
+        product, count, price = item['productId'], item['quantity'], item['price']
+        if type(product) is not int or type(count) is not int or min(product, count) < 1 or type(price) not in (int, float):
+            return None
+        cents = Decimal(str(price)) * 100
+        if not cents.is_finite() or cents < 0 or cents != int(cents):
+            return None
+        cart.append((product, count, int(cents)))
+    return customer, tuple(cart)
+
+
+def queue(start, evidence, *, launch=None, order=None):
     earliest = start if launch is None else launch
     through = evidence.get('through', {})
 
@@ -110,12 +129,15 @@ def queue(start, evidence, *, launch=None):
             return None
         return False
 
-    transfers, deliveries, documents = {}, {}, {}
+    expected = order_key(evidence if order is None else order)
+    transfers, deliveries, documents, matched = {}, {}, {}, set()
     for p in evidence['transfers']:
         if (type(p['producer']) is not str or not p['producer'].strip() or
                 type(p['ordinal']) is not int or p['ordinal'] < 0):
             raise ValueError('Invalid producer or ordinal')
         key = p['producer'], p['ordinal']
+        if expected and order_key(p) == expected:
+            matched.add(key)
         accepted = p['accepted']
         if key in transfers or (type(accepted) is not bool and accepted is not None):
             raise ValueError('Invalid transfer')
@@ -140,15 +162,13 @@ def queue(start, evidence, *, launch=None):
             if d.get('settled') is not None and d['received'] is not None and (
                     interval(d['settled'])[1] < interval(d['received'])[0]):
                 raise ValueError('Settlement before delivery')
-            if received and not d.get('consumer'):
-                received = None
             if settled is True:
                 settled = outcome == 'accepted' if outcome is not None else None
             deliveries[key, link] = dict(key=(key, link), consumer=d.get('consumer'), received=received,
                                          received_at=d['received'],
                                          **{k: d[k] for k in ('source', 'receipt', 'observed') if k in d},
                                          outcome=outcome if by(d.get('settled'), 30) else None, settled=settled)
-            transfers[key]['delivered'].append(received)
+            transfers[key]['delivered'].append(None if received and not d.get('consumer') else received)
             transfers[key]['settled'].append(settled)
     for doc in evidence['documents']:
         if type(doc['id']) is not str or not doc['id'].strip() or doc['id'] in documents:
@@ -158,7 +178,8 @@ def queue(start, evidence, *, launch=None):
         if d and d['received_at'] is not None and doc['at'] is not None and (
                 interval(doc['at'])[1] < interval(d['received_at'])[0]):
             raise ValueError('Insertion before delivery')
-        linked = d and d['consumer'] and d['consumer'] == doc.get('writer')
+        linked = (key in matched and order_key(doc) == expected and d and d['consumer']
+                  and d['consumer'] == doc.get('writer'))
         early = by(doc['at'], 30) if linked else None
         documents[doc['id']] = (early, by(doc['at'], 300) if linked else None)
         if key in transfers:
@@ -237,7 +258,7 @@ def trial_roster(trials, observations, windows):
             yield item(trial, f'{key}/hop/{i}', 'receiver', receiver, hop)
         if name != 'product':
             broker = record.get('queue', {'transfers': [], 'documents': []})
-            result = queue(t, broker, launch=launch)
+            result = queue(t, broker, launch=launch, order=record)
             for stage in ('accepted', 'delivered', 'settled', 'inserted', 'unique'):
                 label = item(trial, f'{key}/{stage}', stage, result[stage], record, stage)
                 if stage == 'accepted':

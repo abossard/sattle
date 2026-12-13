@@ -12,6 +12,7 @@ public sealed class Epoch
     public long Id;
     internal MatchPreparation? Preparation;
     internal List<(JoinOp Join, Batch? Left, Batch? Right)>? Joins;
+    internal Action? StoreRetained;
     internal void StoreJoins()
     {
         if (Joins is null) return;
@@ -98,7 +99,7 @@ public sealed class BatchBuilder(Layout layout)
     {
         var b = Batch;
         var i = b.N;
-        if (i >= b.W!.Length) { b.Ensure(i * 2); }
+        if (i >= b.W!.Length) b.Ensure(checked(i * 2));
         b.W![i] = weight;
         b.N++;
         // a row starts as in a new batch, zero and present: writers leave columns they do not set, and a reused batch holds the rows of the call before
@@ -110,7 +111,7 @@ public sealed class BatchBuilder(Layout layout)
     {
         var b = Batch;
         var end = checked(b.N + source.N);
-        if (end > b.W!.Length) b.Ensure((int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)end));
+        if (end > b.W!.Length) b.Ensure(checked((int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)end)));
         source.W!.AsSpan(0, source.N).CopyTo(b.W.AsSpan(b.N));
         for (var c = 0; c < b.Cols.Length; c++)
         {
@@ -2158,6 +2159,21 @@ sealed class JoinOp : PhysOp
     {
         var m = left.Keys.Length;
         Span<long> key = stackalloc long[m];
+        const long maximum = 1L << 30;
+        if ((long)lb.Rows * rb.Rows + (bb.Build()?.N ?? 0) > maximum)
+        {
+            if (m == 0) throw new OverflowException("The join result exceeds the batch capacity.");
+            var counts = new Table([.. Enumerable.Repeat(8, m)], m);
+            for (var i = 0; i < rb.Rows; i++)
+                if (Key(right, rb.RowAt(i), key)) counts.Add(key, 1);
+            long size = bb.Build()?.N ?? 0;
+            for (var i = 0; i < lb.Rows; i++)
+            {
+                if (!Key(left, lb.RowAt(i), key)) continue;
+                size += counts.Weight(counts.Find(key));
+                if (size > maximum) throw new OverflowException("The join result exceeds the batch capacity.");
+            }
+        }
         crossHead.Clear(); crossNext.Clear(); crossKeys.Clear();
         for (var k = 0; k < rb.Rows; k++)
         {
@@ -2580,7 +2596,7 @@ sealed class ValuesOp(TValues t, Interner it) : PhysOp(t)
 /// <summary>Retain: rows are event facts that stay in the graph for a bounded span of logical time. The rows that passed are held as a multiset (a row and the sum of its weights, in any order of arrival); when an advance moves the frontier to a point at or past `time + age`, what is held of the row is withdrawn, so whatever was derived from it goes with it. A row that is already that old on arrival never passes, and its retraction is absorbed. The buffer holds the rows of one span, nothing older.</summary>
 sealed class RetainOp : PhysOp
 {
-    sealed class Held(bool[] present, long[] l, decimal[] d, long weight) { public readonly bool[] Present = present; public readonly long[] L = l; public readonly decimal[] D = d; public long Weight = weight; }
+    sealed class Held(bool[] present, long[] l, decimal[] d, long weight) { public readonly bool[] Present = present; public readonly long[] L = l; public readonly decimal[] D = d; public readonly long Weight = weight; }
     readonly SortedDictionary<long, List<Held>> byTime = [];
     readonly int ts, n; readonly long age; readonly bool[] isDec;
     long lambda = long.MinValue;
@@ -2601,6 +2617,10 @@ sealed class RetainOp : PhysOp
 
     public override Batch? Run(OpContext cx, Epoch ep, IReadOnlyDictionary<string, Batch?> inputs)
     {
+        var incoming = In(inputs, "in");
+        if (incoming is not { Rows: > 0 } && !ep.HasAdvance) return null;
+        var changed = new Dictionary<long, List<Held>>();
+        long expired = 0;
         var bb = EmptyOutput();
         void Emit(Held h, long weight)
         {
@@ -2612,20 +2632,22 @@ sealed class RetainOp : PhysOp
                 if (isDec[c]) dst.D[row] = h.D[c]; else dst.L[row] = h.L[c];
             }
         }
-        if (In(inputs, "in") is { } b && b.Rows > 0)
+        if (incoming is { Rows: > 0 } b)
             for (var k = 0; k < b.Rows; k++)
             {
                 var src = b.RowAt(k); var w = b.Weight(src);
                 if (!b.Cols[ts].Present(src)) { cx.Faults.MissingRequired++; continue; }      // the checker requires the column; a row without it is neither kept nor expired later
                 var time = b.Cols[ts].L[src];
-                if (lambda != long.MinValue && (Int128)time + age <= lambda) { if (w > 0) Expired++; continue; }  // expired on arrival; the retraction of a row that was withdrawn is absorbed
-                if (!byTime.TryGetValue(time, out var list)) byTime[time] = list = [];
+                if (lambda != long.MinValue && (Int128)time + age <= lambda) { if (w > 0) expired++; continue; }  // expired on arrival; the retraction of a row that was withdrawn is absorbed
+                if (!changed.TryGetValue(time, out var list))
+                    changed[time] = list = byTime.TryGetValue(time, out var old) ? [.. old] : [];
                 var i = list.FindIndex(h => Same(h, b, src, isDec));
                 Held held;
                 if (i >= 0)
                 {
-                    held = list[i]; held.Weight = checked(held.Weight + w);
-                    if (held.Weight == 0) { list.RemoveAt(i); if (list.Count == 0) byTime.Remove(time); }
+                    var prior = list[i];
+                    held = new Held(prior.Present, prior.L, prior.D, checked(prior.Weight + w));
+                    if (held.Weight == 0) list.RemoveAt(i); else list[i] = held;
                 }
                 else
                 {
@@ -2642,13 +2664,26 @@ sealed class RetainOp : PhysOp
             }
         if (ep.HasAdvance && ep.Lambda > lambda)
         {
-            lambda = ep.Lambda;
-            foreach (var time in byTime.Keys.TakeWhile(t => (Int128)t + age <= lambda).ToList())
+            foreach (var (time, list) in byTime)
             {
-                foreach (var h in byTime[time]) { Emit(h, checked(-h.Weight)); Expired++; }
-                byTime.Remove(time);
+                if ((Int128)time + age > ep.Lambda) break;
+                changed.TryAdd(time, list);
+            }
+            foreach (var (time, list) in changed)
+            {
+                if ((Int128)time + age > ep.Lambda) continue;
+                foreach (var h in list) { Emit(h, checked(-h.Weight)); expired++; }
+                changed[time] = [];
             }
         }
+        ep.StoreRetained += () =>
+        {
+            if (ep.HasAdvance) lambda = Math.Max(lambda, ep.Lambda);
+            Expired += expired;
+            foreach (var (time, list) in changed)
+                if (list.Count == 0) byTime.Remove(time);
+                else byTime[time] = list;
+        };
         return bb.Build();
     }
 }
