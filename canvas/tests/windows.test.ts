@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Graph } from "../src/core/graph";
 import { WindowHub, formatValue } from "../src/app/window-hub";
+import { parseMeters } from "../src/source/engine-protocol";
 import { WindowStore, dequantize, quantize, sparkPath } from "../src/core/windows";
 import type { Meter, WindowBatch, WindowFeed } from "../src/source/types";
 import { addN, delN, ent, patch, rel, ver } from "./helpers";
@@ -11,8 +12,8 @@ const batch = (tick: number, values: number[], extra: Partial<WindowBatch> = {})
 const ident = (_t: "node" | "edge", id: string) => Number(id);
 const meters: Meter[] = [
   { id: "requests", target: "edge", label: "Requests", unit: "req/s", min: 0, max: 500, scale: "sqrt" },
-  { id: "errorRate", target: "edge", label: "Error rate", unit: "", min: 0, max: 0.3, warn: 0.05 },
-  { id: "cpu", target: "node", label: "CPU", unit: "", min: 0, max: 1, warn: 0.85 },
+  { id: "errorRate", target: "edge", label: "Error rate", unit: "", percentage: true, min: 0, max: 0.3, warn: 0.05 },
+  { id: "cpu", target: "node", label: "CPU", unit: "", percentage: true, min: 0, max: 1, warn: 0.85 },
 ];
 const feed: WindowFeed = {
   meters, dt: 1, ticks: 2, maxTicks: 2, fetch: async () => ({ batches: [] }),
@@ -185,6 +186,10 @@ describe("the hub serves the frames of the GPU channels and the readings of the 
 
 describe("a value is shown in the unit of its meter", () => {
   it.each([
+    [parseMeters({ meters: [meters[2]] }).meters[0], 0.45, "45.0%"],
+    [{ ...sq, warn: 0.0002 }, 1 / 3600, "0.000278 1/s"], [sq, 0.0002, "0.000200 1/s"],
+    [{ ...sq, max: 0.6 }, 0.6, "0.600 1/s"], [{ ...sq, max: 2 }, 0.6, "0.600 1/s"],
+    [{ ...sq, unit: "ms", max: 0.6 }, 0.6, "0.600 ms"], [{ ...lin, auto: true }, 0, "0.000"],
     [meters[0], 123.4, "123 req/s"], [meters[0], 4.5, "4.50 req/s"], [meters[2], 0.929, "92.9%"], [meters[1], 0.052, "5.2%"],
   ])("%j %f -> %s", (m, v, s) => expect(formatValue(m, v)).toBe(s));
 });

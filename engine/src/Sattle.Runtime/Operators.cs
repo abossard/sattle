@@ -378,11 +378,18 @@ sealed class KeyTable
     public bool Touch(int slot) { if (touched.Has(slot)) return false; touched[slot] = 1; TouchedList.Add(slot); return true; }
     public void ClearTouched() { foreach (var s in TouchedList) touched.Clear(s); TouchedList.Clear(); }
 
+    public long Multiplicity(int slot, int a, long v) => longs!.Weight(longs.Find([slot, a, v]));
+    public long DecimalMultiplicity(int slot, int a, decimal value)
+    {
+        var (lo, hi) = DecimalKey.Of(value);
+        return decimals!.Weight(decimals.Find([slot, a, lo, hi]));
+    }
+
     /// <summary>Adds a weight to a value of a multiset; the change of the number of distinct values (+1, -1 or 0).</summary>
     public int AddLong(int slot, int a, long v, long w)
     {
-        var had = longs!.Find([slot, a, v]) >= 0;
-        var has = longs.Add([slot, a, v], w) >= 0;
+        var had = Multiplicity(slot, a, v) > 0;
+        var has = longs!.Weight(longs.Add([slot, a, v], w)) > 0;
         return (has ? 1 : 0) - (had ? 1 : 0);
     }
     /// <summary>Adds a weight to a value of a `min` or `max` over integers and keeps the extreme. A key with one value keeps nothing more: that value is the extreme. A key with more values has the extreme in its row, in accumulator `a`: a new value that beats it takes its place, and only when the extreme itself goes are the values of the key walked for the next one.</summary>
@@ -714,8 +721,61 @@ abstract class AggregatingOp : PhysOp
     protected void Accumulate(Batch b, ReadOnlySpan<GroupRow> rows, LineageLayer? lineage = null)
     {
         var count = 0;
+        var touched = rows;
         try
         {
+            if (rows.Length > 1 && b.W is not null)
+            {
+                var wide = false;
+                var negative = false;
+                foreach (var (table, slot, row) in rows)
+                {
+                    var weight = b.Weight(row);
+                    negative |= weight < 0;
+                    wide |= weight is < int.MinValue or > int.MaxValue || table.Cnt(slot) > int.MaxValue;
+                    if (wide && negative) break;
+                }
+                if (wide && negative)
+                {
+                    var net = new Dictionary<long[], (GroupRow Item, Int128 Weight)>(EqualityComparer<long[]>.Create(
+                        (a, b) => a.AsSpan().SequenceEqual(b), key => Table.HashOf(key).GetHashCode()));
+                    foreach (var item in rows)
+                    {
+                        var key = new long[2 * b.Cols.Length];
+                        for (var i = 0; i < b.Cols.Length; i++)
+                            if (b.Cols[i].Present(item.Row)) { key[2 * i] = 1; key[2 * i + 1] = KeyCode(b.Cols[i], item.Row); }
+                        ref var change = ref CollectionsMarshal.GetValueRefOrAddDefault(net, key, out _);
+                        change.Item = item;
+                        change.Weight += b.Weight(item.Row);
+                    }
+                    var weights = new long[b.N];
+                    foreach (var (item, weight) in net.Values) weights[item.Row] = checked((long)weight);
+                    b = b.WithColumns(b.Layout, b.Cols);
+                    b.W = weights;
+                    rows = net.Values.Where(x => x.Weight != 0).OrderBy(x => x.Weight > 0).Select(x => x.Item).ToArray();
+                }
+            }
+            for (var a = 0; a < aggs.Length; a++)
+            {
+                var agg = aggs[a];
+                if (agg.Kind is not (AggKind.Distinct or AggKind.ExtL or AggKind.PctL or AggKind.ExtD or AggKind.PctD or AggKind.Mean)) continue;
+                var col = valueCols[a]!;
+                var weights = new Dictionary<(KeyTable, int, long), long>();
+                foreach (var (table, slot, row) in rows)
+                {
+                    if (!col.Present(row)) continue;
+                    var value = agg.Kind == AggKind.Mean ? 0 : KeyCode(col, row);
+                    var key = (table, slot, value);
+                    if (!weights.TryGetValue(key, out var prior))
+                        prior = agg.Kind switch
+                        {
+                            AggKind.Mean => table.L(slot, agg.Index2),
+                            AggKind.ExtD or AggKind.PctD => table.DecimalMultiplicity(slot, agg.Index, col.IsDec ? col.D[row] : col.L[row]),
+                            _ => table.Multiplicity(slot, agg.Index, value)
+                        };
+                    weights[key] = checked(prior + b.Weight(row));
+                }
+            }
             for (; count < rows.Length; count++)
             {
                 var (table, slot, row) = rows[count];
@@ -729,7 +789,7 @@ abstract class AggregatingOp : PhysOp
                 var (table, slot, row) = rows[count];
                 table.UndoCnt(slot, b.Weight(row));
             }
-            foreach (var (table, slot) in rows.ToArray().Select(r => (r.Table, r.Slot)).Distinct())
+            foreach (var (table, slot) in touched.ToArray().Select(r => (r.Table, r.Slot)).Distinct())
             {
                 table.ClearTouched();
                 table.ReleaseIfDead(slot);

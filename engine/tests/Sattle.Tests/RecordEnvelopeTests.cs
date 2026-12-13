@@ -100,6 +100,79 @@ public class RecordEnvelopeTests
         }
     }
 
+    [Theory]
+    [InlineData("memory", false)]
+    [InlineData("memory", true)]
+    [InlineData("sqlite", false)]
+    [InlineData("sqlite", true)]
+    public void A_bounded_record_history_preserves_versions_disputes_and_withdrawals_after_restart(string kind, bool seal)
+    {
+        using var store = new RestartTests.Durable(kind);
+        var options = KilnOptions with { UseSeal = seal };
+        var line = $$$$"""{"source":"records:Dependency","capturedAt":"{{{{At}}}}","key":"delivery","payload":{"key":"k\u0000α","values":{"consumer":"line","probe":"chamber","role":"controls\u001ffiring","metric":"temperature"}}}""";
+        var changed = line.Replace("chamber", "sensor");
+        var corrected = changed.Replace(At, Norm.Instant(AtNs + 1));
+        var withdrawal = $$$"""{"source":"records:Dependency","capturedAt":"{{{Norm.Instant(AtNs + 2)}}}","key":"delivery","payload":{"key":"k\u0000α","deleted":true}}""";
+        var dir = CaptureDirectory();
+        try
+        {
+            var clocks = Enumerable.Range(0, 4096).Select(i =>
+                $$$$"""{"source":"records:Clock","capturedAt":"{{{{At}}}}","payload":{"key":"k\u0000{{{{i}}}}","values":{"tick":"{{{{i}}}}"}}}""");
+            const string later = """{"source":"records:Clock","capturedAt":"2026-01-01T10:05:00Z","payload":{}}""";
+            File.WriteAllLines(Path.Combine(dir, "rows.ndjson"), clocks.Prepend(line).Append(later));
+            string disputed, empty;
+            using (var first = SpaceHost.OpenDurable(store.Open(), Catalog.ReadDirectory(Kiln), options))
+            {
+                var input = new ReplayOptions { LatenessNs = 0, FlushAtEnd = false };
+                var stats = first.RunCapture(dir, input);
+                Assert.Equal(0, stats.Rejected);
+                Assert.Equal(4098, stats.Records.Values.Sum());
+                Assert.InRange(Assert.Single(first.Adapters.OfType<RecordAdapter>()).ResidentKeys, 0, 4096);
+                Assert.Equal(1, first.Engine.Master.State.RelCount);
+                first.StartLive(input);
+                Assert.Equal(SpaceHost.LiveResult.Rejected, first.LiveEnvelope("feed", changed, "1"));
+                first.LiveFlush();
+                Assert.Empty(first.Engine.Master.State.Entities);
+                disputed = first.StateDigest();
+                if (seal) first.Seal();
+            }
+            store.Close();
+            using (var second = SpaceHost.OpenDurable(store.Open(), null, options))
+            {
+                Assert.Equal(seal, second.Restart!.FromSeal);
+                Assert.Equal(disputed, second.StateDigest());
+                var adapter = Assert.Single(second.Adapters.OfType<RecordAdapter>());
+                Assert.InRange(adapter.ResidentKeys, 0, 4096);
+                foreach (var row in CaptureReader.Read(dir))
+                    if (row.Payload.TryGetProperty("key", out _)) Assert.False(adapter.Counts(row));
+                using var repeated = CaptureReader.Parse(changed, "dispute", 1)!;
+                Assert.False(adapter.Counts(repeated));
+                var clock = second.Engine.LogicalTime;
+                Assert.True(clock > AtNs + 2);
+                Assert.Equal(SpaceHost.LiveResult.Consumed, second.LiveEnvelope("feed", corrected, "2"));
+                second.LiveFlush();
+                Assert.Equal(clock, second.Engine.LogicalTime);
+                Assert.Equal(1, second.Engine.Master.State.RelCount);
+                Assert.Equal(SpaceHost.LiveResult.Duplicate, second.LiveEnvelope("feed", line, "3"));
+                Assert.Equal(SpaceHost.LiveResult.Consumed, second.LiveEnvelope("feed", withdrawal, "4"));
+                second.LiveFlush();
+                Assert.Empty(second.Engine.Master.State.Entities);
+                empty = second.StateDigest();
+            }
+            store.Close();
+            using var replay = SpaceHost.OpenDurable(store.Open(), null, options with { VerifyJournal = true });
+            Assert.Equal(empty, replay.StateDigest());
+            Assert.Equal(SpaceHost.LiveResult.Duplicate, replay.LiveEnvelope("feed", corrected, "5"));
+            replay.LiveEnvelope("feed", corrected.Replace("delivery", "fresh"), "6");
+            replay.LiveFlush();
+            Assert.Equal(empty, replay.StateDigest());
+            Assert.Empty(replay.Engine.Master.State.Entities);
+            var restored = Assert.Single(replay.Adapters.OfType<RecordAdapter>());
+            Assert.InRange(restored.ResidentKeys, 0, 4096);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     static string CaptureDirectory()
     {
         var dir = Path.Combine(AppContext.BaseDirectory, "capture-lines-" + Guid.NewGuid().ToString("N"));

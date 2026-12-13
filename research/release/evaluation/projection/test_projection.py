@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 from pathlib import Path
+from random import Random
 import re
 import subprocess
 import sys
@@ -16,7 +17,7 @@ from project import local_reader, project
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from ledger import NS, graph_roster
-from score import evaluate
+from score import DEADLINES, evaluate
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -78,6 +79,41 @@ def native(second, arm):
     return records
 
 
+def alternate(second, arm):
+    rng = Random(20261212)
+    tokens = rng.sample(range(10_000_000), 200)
+    identities = rng.sample(['u', 'v'], 2)
+    initial = [0, 1]*50 + [None]*100
+    rng.shuffle(initial)
+    reverse = {i for side in (0, 1) for i in rng.sample([j for j, x in enumerate(initial) if x == side], 25)}
+    at = datetime.datetime.fromtimestamp(second, datetime.UTC).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+    clients, servers, roster = [], [], []
+    for i, token in enumerate(tokens):
+        trace = f'{token:032x}'
+        client = dict(_ResourceId='resource', AppRoleName='component-1', AppRoleInstance='a', OperationId=trace,
+                      Id='call', _ItemId=f'client-{token}', TimeGenerated=at, DurationMs=10, ItemCount=1, Success=True)
+        clients.append(client)
+        receiver = False
+        if initial[i] is not None:
+            side = 1-initial[i] if arm in ('reversed', 'hidden-reversed') and i in reverse else initial[i]
+            receiver = identities[side]
+            servers.append(client | dict(AppRoleName='component-2', AppRoleInstance=receiver, Id='child',
+                                         _ItemId=f'server-{token}', ParentId=None if arm == 'unlinked' else 'call'))
+        roster.append(dict(id=str(token), source='initiator', target='receiver', start=second*NS, value=receiver,
+                           receipt=alias('span', alias('trace', 'insights', trace), 'call')))
+    if arm in ('hidden', 'hidden-reversed'):
+        servers.sort(key=lambda row: row['AppRoleInstance'])
+        rng.shuffle(servers)
+        for index, row in enumerate(servers):
+            row.update(ParentId=None, OperationId=f'{2**124+index:032x}', _ItemId=f'server-{index}')
+    records = []
+    for source, values in [('AppDependencies', clients), ('AppRequests', servers)]:
+        table = dict(name='PrimaryResult', columns=[dict(name=c) for c in values[0]],
+                     rows=[list(r.values()) for r in values])
+        records.append(dict(v=1, source=source, capturedAt=at, payload=dict(tables=[table])))
+    return records, roster
+
+
 class ProjectionTests(unittest.TestCase):
     def test_constant_answers_do_not_read_outcomes(self):
         lives = [dict(kind='controller', uid=uid, scope='cluster', start=0, end=60*NS) for uid in ('a', 'b')]
@@ -109,15 +145,27 @@ class ProjectionTests(unittest.TestCase):
         prepared = time_ns()//NS - 2
         common = native(prepared, 'generic')
         roster_digest = None
-        for arm in ('vnet', 'assisted', 'otel', 'G', 'I', 'N', 'N+K', 'G-Hubble', 'G-VNet',
+        paired = ('balanced', 'reversed', 'unlinked', 'hidden', 'hidden-reversed')
+        pair_start = None
+        for arm in (*paired, 'vnet', 'assisted', 'otel', 'G', 'I', 'N', 'N+K', 'G-Hubble', 'G-VNet',
                     'no-declarations', 'no-owner', 'strict', *['G-'+source for source in 'IPKNMLQ']):
-            assisted = arm in ('assisted', 'otel')
+            assisted = arm in (*paired, 'assisted', 'otel')
             with self.subTest(arm=arm), tempfile.TemporaryDirectory(dir=work) as tmp:
                 folder = Path(tmp)
                 capture = folder/'records'
                 capture.mkdir()
                 selected = not assisted and arm != 'vnet'
                 start = (prepared if selected else time_ns()//NS-2)*NS
+                if arm in paired:
+                    pair_start = pair_start or start
+                    start = pair_start
+                    stream, census = alternate(start//NS, arm)
+                    if arm == 'hidden-reversed':
+                        control, original = alternate(start//NS, 'hidden')
+                        self.assertEqual(json.dumps(stream), json.dumps(control))
+                        self.assertEqual(sum(a != b for a, b in zip(census, original, strict=True)), 50)
+                else:
+                    stream = common if selected else native(start//NS, arm)
                 minute = start//(60*NS)*(60*NS)
                 program = """
 import { readFileSync } from 'node:fs';
@@ -130,8 +178,8 @@ const convert = name === 'assisted' || name === 'otel'
 for (const row of JSON.parse(readFileSync(0, 'utf8')).flatMap(convert)) console.log(JSON.stringify(row));
 """
                 records = subprocess.check_output(['node', '--input-type=module', '-e', program,
-                                                   arm],
-                    cwd=ROOT, input=json.dumps(common if selected else native(start//NS, arm)), text=True)
+                                                   'assisted' if arm in paired else arm],
+                    cwd=ROOT, input=json.dumps(stream), text=True)
                 self.assertNotIn('192.0.2.', records)
                 (capture/'events.ndjson').write_text(records)
                 command = ['dotnet', CLI, 'serve', capture, '--defs', DEFS, '--space', 'discovery', '--read-only',
@@ -150,7 +198,7 @@ for (const row of JSON.parse(readFileSync(0, 'utf8')).flatMap(convert)) console.
                         run = get('space')['run']
                         first_read = time_ns()
                         self.assertEqual(bool(get('graphs/network/snapshot')['extent']['entities']),
-                                         arm not in ('I', 'G-N', 'G-VNet'))
+                                         arm not in (*paired, 'I', 'G-N', 'G-VNet'))
                         if arm == 'G':
                             evidence = get('evidence')
                             for changed in (dict(run='different'), dict(complete=False), dict(cuts=evidence['cuts'][1:]),
@@ -164,6 +212,27 @@ for (const row of JSON.parse(readFileSync(0, 'utf8')).flatMap(convert)) console.
                                    for role, instance, uid, controller in [('component-1', 'a', 'initiator', a),
                                                                          ('component-2', 'b', 'incarnation', b)]]
                         options = ['--transport-proxy'] if arm == 'N+K' else []
+                        if arm in paired:
+                            parties = [parties[0], *[dict(party=alias('party', *source, 'component-2', uid),
+                                                          uid=uid, controller=a, start=start, end=start+NS)
+                                                     for uid in ('u', 'v')]]
+                            answers = project(get, digest, dict(version=2, run=run, parties=parties))
+                            result = evaluate(census, answers['publications'])
+                            self.assertEqual(result['extras'], 0)
+                            score = result['retrospective']['receiver']
+                            n = 100 if arm in ('balanced', 'reversed') else 0
+                            expected = {r['receipt']:r['value'] for r in census if r['value'] and n}
+                            for claim in answers['publications']:
+                                self.assertEqual(claim['target'], 'receiver')
+                                self.assertEqual(claim['source'], 'initiator')
+                                self.assertIn(claim['receipt'], expected)
+                                self.assertEqual(claim['value'], expected[claim['receipt']])
+                            self.assertEqual((score['N'], score['K'], score['issued'], score['correct'],
+                                              score['wrong'], score['negative_abstentions']), (200, 200, n, n, 0, 100))
+                            for cut in ('first', 'deadline', 'retrospective'):
+                                report = result[cut]['receiver']
+                                print(arm, cut, 'correct', report['correct'], 'coverage', report['coverage'])
+                            continue
                         if assisted:
                             bindings = dict(version=2, run=run, parties=parties)
                             (folder/'identities.json').write_text(json.dumps(bindings))
@@ -207,10 +276,17 @@ for (const row of JSON.parse(readFileSync(0, 'utf8')).flatMap(convert)) console.
 
                 def score():
                     (folder/'truth.json').write_text(json.dumps(dict(version=2, run=run, roster=roster)))
-                    return json.loads(subprocess.check_output([sys.executable, '-B', HERE.parent/'score.py',
+                    measured = json.loads(subprocess.check_output([sys.executable, '-B', HERE.parent/'score.py',
                         folder/'truth.json', folder/'answers.json'], text=True))
+                    self.assertEqual(measured['extras'], 0)
+                    return measured
 
-                result = score()
+                measured = score()
+                if any(p['at'] > start + DEADLINES[p['target']]*NS for p in answers['publications']):
+                    print('Warning.', arm, 'The replay missed a publication deadline.', file=sys.stderr)
+                ordered = [p | {'at':start} for p in answers['publications']]
+                result = evaluate(roster, ordered)
+                self.assertEqual(json.loads(json.dumps(result['retrospective'])), measured['retrospective'])
                 self.assertIsNone(result['field_result'])
                 self.assertEqual(result['extras'], 0)
                 if selected:
@@ -236,14 +312,14 @@ for (const row of JSON.parse(readFileSync(0, 'utf8')).flatMap(convert)) console.
                 if assisted:
                     hop = next(r for r in roster if r['id'] == 'hop')
                     hop['value'] = 'different'
-                    self.assertEqual(score()['first']['receiver']['wrong'], 1)
+                    self.assertEqual(evaluate(roster, ordered)['first']['receiver']['wrong'], 1)
                     hop['start'] -= 31*NS
-                    self.assertEqual(score()['first']['receiver']['issued'], 0)
-                print(arm, evidence_cut, 'inventory', result[evidence_cut]['inventory']['correct'],
+                    self.assertEqual(evaluate(roster, ordered)['first']['receiver']['issued'], 0)
+                print(arm, 'fixed clock', evidence_cut, 'inventory', result[evidence_cut]['inventory']['correct'],
                       'transport', result[evidence_cut]['transport']['true_positive'],
                       'received', result[evidence_cut]['received']['true_positive'],
-                      'receiver first and deadline', result['first']['receiver']['correct'],
-                      result['deadline']['receiver']['correct'])
+                      'measured receiver first and deadline', measured['first']['receiver']['correct'],
+                      measured['deadline']['receiver']['correct'])
 
 
 if __name__ == '__main__':

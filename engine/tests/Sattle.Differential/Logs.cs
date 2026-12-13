@@ -32,8 +32,19 @@ public static class Logs
         while (log.Count < length)
         {
             if (r.NextDouble() < advanceShare) { now += r.Next(1, 5) * 30 * Second; log.Add(new AdvanceInput(now)); continue; }
-            if (lossShare > 0 && r.NextDouble() < lossShare) { log.Add(new LossInput(now + r.Next(-12, 1) * 20 * Second)); continue; }
-            if (progress is { Share: > 0 } reports && r.NextDouble() < reports.Share) { log.Add(new ProgressInput(reports.Sources[r.Next(reports.Sources.Count)], now + r.Next(-4, 3) * 30 * Second)); continue; }
+            if (lossShare > 0 && r.NextDouble() < lossShare)
+            {
+                var at = now + r.Next(-12, 1) * 20 * Second;
+                log.Add(new LossInput(at, progress is { Sources.Count: > 1 } ? sources[r.Next(sources.Count)].Name : null));
+                continue;
+            }
+            if (progress is { Share: > 0 } reports && r.NextDouble() < reports.Share)
+            {
+                var source = reports.Sources[r.Next(reports.Sources.Count)];
+                var until = now + r.Next(-4, 3) * 30 * Second;
+                log.Add(reports.Sources.Count > 1 ? new CoverageInput(source, until - r.Next(1, 6) * 30 * Second, until) : new ProgressInput(source, until));
+                continue;
+            }
             var s = sources[r.Next(sources.Count)];
             var rows = held[s.Name];
             if (s.Key is { } key)
@@ -82,7 +93,8 @@ public static class Logs
     {
         AdvanceInput a => $"advance to {(a.Frontier - Origin) / Second:+0;-0}s",
         ProgressInput p => $"progress of {p.Source} to {(p.Until - Origin) / Second:+0;-0}s",
-        LossInput l => $"loss at {(l.Time - Origin) / Second:+0;-0}s",
+        CoverageInput c => $"coverage of {c.Source} from {c.From} to {c.Until} ns",
+        LossInput l => $"loss on {l.Source ?? "all sources"} at {l.Time} ns",
         RowInput row => $"{row.Source} {(row.Weight > 0 ? "+" : "")}{row.Weight} {{ {string.Join(", ", row.Fields.Where(f => f.Value is not NullValue).Select(f => f.Key + ": " + Show(f.Value)))} }}",
         _ => x.ToString(),
     }));

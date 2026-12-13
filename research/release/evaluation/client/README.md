@@ -58,6 +58,10 @@ It also accepted a server receipt 31 s after the client result.
 After correction all 17 cases passed. The verifier checks the two order records separately.
 It rejects the seven invalid payloads. The inconsistent POST time gives a warning and an unknown score.
 
+[2] A further three controls failed before correction. A GET response after rendering and an inverted server clock both gave a successful objective.
+Both now give a warning and an unknown result. The verifier checks the digest of the ten product IDs, names and prices again on replay.
+It refuses a change to ID 999 even if every recorded response has the same change. All 20 cases passed on the local observations.
+
 | Input | Expected and observed outcome |
 | --- | --- |
 | GET /api/products after navigation | All 10 IDs, names and prices matched. Six cards extended below the viewport. The detail click made no additional catalog request. |

@@ -154,6 +154,7 @@ public static class PlanCompiler
         var sink = 0;
         var sources = new Dictionary<string, Sources>();
         var products = new HashSet<string>(StringComparer.Ordinal);
+        var collapsed = new HashSet<string>(StringComparer.Ordinal);
         var nestedProduct = false;
         var references = tp.Ops.OfType<TMatch>().ToDictionary(m => m.Name, m => m.References(held[m.GraphPort], catalog.OntologyOf(tp.Port(m.GraphPort).ExpectsModule!).IsSubtype));
         // the input whose graph holds what a pattern variable binds: the pattern's own, and for a reference the first other input whose graph holds its type
@@ -166,17 +167,31 @@ public static class PlanCompiler
             var from = inSrc is null ? null : inSrc.IsPort ? (inSchema is null ? null : new Sources(ElementCols(tp, inSchema, GraphOf), null)) : sources[inSrc.Name];
             (sources[t.Name], var carry) = SourcesOf(tp, t, inSchema, from, GraphOf);
             var upstream = t.Inputs.Values.Count(s => !s.IsPort && products.Contains(s.Name));
+            var repeated = t.Inputs.Values.Any(s => !s.IsPort && collapsed.Contains(s.Name));
+            if (t is TUnion || t is TMap && (t.Out.Cols.All(c => c.T.Ty.Tag is not (Tag.Ent or Tag.Rel)) ||
+                sources[t.Name].Cols.Any(c => !c.IsRel && c.Col >= t.Out.Cols.Count))) repeated = true;
+            if (repeated && t is not (TGroup or TDistinct)) collapsed.Add(t.Name);
             if (t is TJoin join)
             {
                 bool Unique(string side, IEnumerable<TExpr> keys)
                 {
                     var source = join.Inputs[side];
-                    if (source.IsPort || sources[source.Name].Group is not { } group) return false;
-                    var columns = tp.Ops.First(o => o.Name == source.Name).Out.Cols;
-                    return group.KeyCols.All(i => i < columns.Count && keys.OfType<TField>().Any(k => k.Name == columns[i].Name));
+                    var names = keys.OfType<TField>().Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
+                    while (!source.IsPort)
+                    {
+                        var step = tp.Ops.First(o => o.Name == source.Name);
+                        if (step is TMatch { Nodes.Count: 1, Edges.Count: 0 } match) return names.Contains(match.Nodes[0].Var);
+                        if (step is TGroup { ClosesWindows: false } group) return group.Keys.All(k => names.Contains(k.Name));
+                        if (step is TMap map)
+                            names = map.Assigns.Where(a => names.Contains(a.Name)).Select(a => a.Value).OfType<TField>().Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
+                        else if (step is not TFilter) break;
+                        source = step.Inputs["in"];
+                    }
+                    return false;
                 }
-                if (upstream == 2) nestedProduct = true;
-                if (upstream > 0 || !Unique("left", join.Keys.Select(k => k.Left)) && !Unique("right", join.Keys.Select(k => k.Right)))
+                var multiplies = !Unique("left", join.Keys.Select(k => k.Left)) && !Unique("right", join.Keys.Select(k => k.Right));
+                if (upstream == 2 || upstream > 0 && repeated && multiplies) nestedProduct = true;
+                if (upstream > 0 || multiplies)
                     products.Add(t.Name);
             }
             else if (upstream > 0 && t is not (TGroup or TDistinct)) products.Add(t.Name);
@@ -327,7 +342,7 @@ public sealed class Engine : IDisposable, IEngineInput
     internal long ConfigurationRevision { get; set; }
     readonly EngineOptions options;
     readonly IGraphStore store;
-    readonly (Catalog Catalog, string Space)? preflight;
+    (Catalog Catalog, string Space)? preflight;
     readonly Dictionary<string, GraphRuntime> byName = [];
     readonly List<GraphRuntime> graphs = [];
     readonly Dictionary<string, (string GraphId, List<string> Ports)> sourcePorts = new(StringComparer.Ordinal);
@@ -492,30 +507,42 @@ public sealed class Engine : IDisposable, IEngineInput
         Run(ep, seq, source, graph);
     }
 
+    Engine? ValidationCopy()
+    {
+        if (preflight is not { } plan) return null;
+        var snapshot = StateSnapshot.Open(StateSnapshot.Save(StateRootOf()));
+        var texts = new Interner();
+        texts.ReplaceAll(snapshot.Texts);
+        var trial = new Engine(plan.Catalog, plan.Space, options with
+        {
+            StoreFactory = _ => new HeadOnlyGraphStore(),
+            WindowStoreFactory = () => new InMemoryWindowStore()
+        }, texts) { preflight = null };
+        try
+        {
+            var root = trial.StateRootOf();
+            StateSnapshot.Load(snapshot, root);
+            trial.AdoptState(root);
+            return trial;
+        }
+        catch
+        {
+            trial.Dispose();
+            throw;
+        }
+    }
+
     public void IngestGroup(EngineInput.Group group)
     {
-        if (preflight is { } plan)
+        try
         {
-            try
-            {
-                var snapshot = StateSnapshot.Open(StateSnapshot.Save(StateRootOf()));
-                var texts = new Interner();
-                texts.ReplaceAll(snapshot.Texts);
-                using var trial = new Engine(plan.Catalog, plan.Space, options with
-                {
-                    StoreFactory = _ => new HeadOnlyGraphStore(),
-                    WindowStoreFactory = () => new InMemoryWindowStore()
-                }, texts);
-                var root = trial.StateRootOf();
-                StateSnapshot.Load(snapshot, root);
-                trial.AdoptState(root);
-                trial.ApplyGroup(group);
-            }
-            catch
-            {
-                foreach (var row in group.Members) Interner.Release(row.Batch);
-                throw;
-            }
+            using var trial = ValidationCopy();
+            trial?.ApplyGroup(group);
+        }
+        catch
+        {
+            foreach (var row in group.Members) Interner.Release(row.Batch);
+            throw;
         }
         ApplyGroup(group);
     }
@@ -581,17 +608,25 @@ public sealed class Engine : IDisposable, IEngineInput
 
     public void Progress(string source, long untilNs, long seq)
     {
-        if (WantsProgress) Run(new Epoch { Id = ++epochId, Progress = true, Coverage = (source, long.MinValue, untilNs) }, seq, "progress");
+        if (!WantsProgress) return;
+        using var trial = ValidationCopy();
+        trial?.Progress(source, untilNs, seq);
+        Run(new Epoch { Id = ++epochId, Progress = true, Coverage = (source, long.MinValue, untilNs) }, seq, "progress");
     }
 
     public void Coverage(string source, long fromNs, long untilNs)
     {
         if (untilNs <= fromNs) throw new ArgumentException("The coverage interval must have a positive duration.");
-        if (WantsProgress) Run(new Epoch { Id = ++epochId, Progress = true, Coverage = (source, fromNs, untilNs) }, 0, "coverage");
+        if (!WantsProgress) return;
+        using var trial = ValidationCopy();
+        trial?.Coverage(source, fromNs, untilNs);
+        Run(new Epoch { Id = ++epochId, Progress = true, Coverage = (source, fromNs, untilNs) }, 0, "coverage");
     }
 
     public void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null)
     {
+        using var trial = WantsProgress ? ValidationCopy() : null;
+        trial?.RecordLoss(timeNs, count, reason, source);
         MarkPartial(source, timeNs, reason, count);
         if (WantsProgress) Run(new Epoch { Id = ++epochId, Progress = true, Loss = (source, reason == "unlocatedInput" ? long.MinValue : timeNs) }, 0, "loss");
     }
@@ -616,6 +651,8 @@ public sealed class Engine : IDisposable, IEngineInput
     public void Advance(long lambdaNs, long seq)
     {
         if (lambdaNs <= lambda) return;
+        using var trial = ValidationCopy();
+        trial?.Advance(lambdaNs, seq);
         lambda = lambdaNs;
         var ep = new Epoch { Id = ++epochId, HasAdvance = true, Lambda = lambdaNs };
         Run(ep, seq, "advance");

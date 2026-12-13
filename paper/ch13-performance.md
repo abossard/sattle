@@ -1,5 +1,9 @@
 # Ch. 13 Performance
 
+[2] This chapter describes the historical workload. Use the [version comparison](README.md#proofs-and-measurements) for the current six graphs.
+The [current measurements](../research/release/scale/bd4fbc5f/README.md) include retained corrections.
+The [101-minute input](../research/release/scale/1381a4b3/README.md#101-minutes) did not complete admission on the earlier build.
+
 **Question.** How fast must the engine be? How much memory can it use? How does a rule decide a claim about speed, so that the claim is not only an assertion?
 
 **What you can state at the end.** The target of gate 1c is one million master nodes on one machine of 16 GB. Memory, throughput, collection pauses and latencies must be inside stated limits. The authors did a second run at one million master nodes, after the efficiency work. It is within the limits for peak memory and collection pauses. It is about 13 percent over the limit for live memory. It is about 1.8 times over the limit for throughput. The close of a telemetry window is not yet within its limit. Before that target existed, the authors wrote fourteen hypotheses H1 to H14 against an estate of 750,000 entities. Each has a benchmark and a rule that refutes it. A written rule decides a status. A status is true only for a named configuration: a store, a machine and its load. By that rule, three hypotheses are supported, each for one configuration. One has no status for the store that it names. The rest are met in one run, or not met, or not measured. Four cost statements are proved:

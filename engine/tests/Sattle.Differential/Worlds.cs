@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
 using Sattle.Core;
 using Sattle.Language;
 using static Sattle.Differential.Logs;
@@ -175,6 +176,33 @@ public static class Worlds
     public static readonly World Fill = Silence("fill and no data", "Series with fill and ttl, Map, Fold");
     /// <summary>Def. 7.14: a window in which the source lost events is not covered, so it holds no fill; a loss mark that arrives after the window was filled takes the fill back.</summary>
     public static readonly World FillAroundLoss = Silence("fill around a loss", "Series with fill and ttl, loss marks, Map, Fold") with { LossShare = 0.12 };
+    public static readonly World TwoSourceFill = FillAroundLoss with
+    {
+        Name = "two sources for hits", RetentionNs = 30 * Minute, Reporting = ["b", "c"],
+        Sources = [Dense[0], Dense[1], Dense[2] with { Name = "c" }],
+        Witnesses = ["state=t:on", "state=t:off"],
+        Files = [.. FillAroundLoss.Files.Select(file =>
+        {
+            var doc = JsonNode.Parse(file.Text)!;
+            if (file.Path == "w.space.module.gkql.json")
+            {
+                var space = doc["space"]!;
+                space["sources"]!.AsArray().Add(JsonNode.Parse("""{"name":"c","adapter":"record","rows":"base.R"}"""));
+                space["graphs"]![0]!["inputs"]!["c"] = "c";
+            }
+            else if (file.Path == "w.base.ingest.gkql.json")
+            {
+                doc["inputs"]!.AsArray().Add(JsonNode.Parse("""{"name":"c","rows":"w.base.R","time":"t","lateness":"3m"}"""));
+                doc["verbs"]!.AsArray().Add(JsonNode.Parse("""{"id":"c","verb":"rows","source":"c"}"""));
+                doc["verbs"]!.AsArray().Add(JsonNode.Parse("""{"id":"both","verb":"union"}"""));
+                var wires = doc["wires"]!.AsArray();
+                wires[0]!["from"] = "both";
+                foreach (var source in new[] { "b", "c" }) wires.Add(new JsonObject { ["from"] = source, ["to"] = "both" });
+            }
+            else return file;
+            return file with { Text = doc.ToJsonString() };
+        })],
+    };
     /// <summary>#111: fill and no data over hop windows: the hits of an item in windows of 3 minutes every 60 s, read with a fill and a time to live, with gaps and loss marks. A filled window is one the source covered to its end, so a fill is neither early nor doubled.</summary>
     public static readonly World FillOverHop = Silence("fill and no data over hop windows", "Window with a hop, Series with fill and ttl, loss marks, Fold") with { LossShare = 0.12 };
     public static readonly World TimeToLive = Silence("no data without a fill", "Series with ttl, Map, Fold") with { AdvanceShare = 0.35 };
@@ -289,7 +317,7 @@ public static class Worlds
         TraverseOneToThree, TraverseIn, TraverseSubtype, JoinOnTraverseStart, JoinOnTraverseStartRight,
         View("emit update", "EmitEntity update") with { Witnesses = ["degree=n:"] },
         View("series and rollup", "Series, Rollup", 0.25) with { Witnesses = ["d:w.view/prop:v"] },
-        Hysteresis, SharedKeyThreshold, FoldTransitionNodes, RowParameters, SharedWindow, Fill, FillAroundLoss, FillOverHop, TimeToLive, RollupAll, TwoKeyRules, LiftedDependency, OptionalProperty,
+        Hysteresis, SharedKeyThreshold, FoldTransitionNodes, RowParameters, SharedWindow, Fill, FillAroundLoss, TwoSourceFill, FillOverHop, TimeToLive, RollupAll, TwoKeyRules, LiftedDependency, OptionalProperty,
         Rows("conflicting fragments", "EmitEntity, Def. 6.4") with { Witnesses = ["prop:g=", "prop:n="] },
         View("threshold", "Series, Rollup, Fold", 0.45, Dense) with { Witnesses = ["state=t:on", "state=t:off"] },
     ];

@@ -25,6 +25,36 @@ A subsequent withdrawal removes that answer. Changing only the independent recei
 An absent, expired or ambiguous binding cannot supply a receiver.
 All four tests leave client latency, quality, health and the user outcome unknown.
 
+[2] The content check uses a fixed publication time and keeps the original order of the cuts.
+The test scores the actual reader times separately. It checks that both final answers agree.
+With an additional 240 s on the reader clock, the original test failed in the VNet, Application Insights and OpenTelemetry cases.
+The corrected test gives a warning. It retains the missed deadlines in the measured scores.
+
+## Alternate receivers
+
+[1] The [receiver challenge](../../../phase-1/protocol.md#denominators-and-decisions) used 200 synthetic client records.
+The test shuffled two identities and the trial order with seed 20261212.
+There were 50 receiver records for each identity. The evaluator had 100 additional records of nonreceipt.
+Only the evaluator had the complete list of actual results.
+The converter received Application Insights records in the assisted condition.
+The test changed 25 assignments in each direction and kept the operation IDs and input times.
+The first removal omitted the parent span. The operation IDs still permitted 100 matches.
+The next removal also replaced the server operation IDs and record IDs, and shuffled the server rows.
+The input bytes were identical for the two assignments. The labels differed for 50 requests.
+The check compares every published receiver with the independent receipt. A later correction cannot erase an earlier error.
+
+| Assisted input | Correct positive answers | Answers for nonreceipt | Coverage |
+| --- | --- | --- | --- |
+| Original assignment | 100 of 100 | 0 of 100 | 50% |
+| 50 changed assignments | 100 of 100 | 0 of 100 | 50% |
+| Missing parent span | 0 of 100 | 0 of 100 | 0% |
+| No common link, both assignments | 0 of 100 | 0 of 100 | 0% |
+
+[2] These are the final results. The matched spans support the positive answers.
+The independent list of nonreceipts cannot serve as an input to the rules.
+Neither assisted run meets the coverage criterion.
+This control does not verify a live census, a generic deployment or independent selection of an unfamiliar workload.
+
 ## Remove one source at a time
 
 [1] The [source selection](conditions.mjs) starts a new converter and host for each replay.

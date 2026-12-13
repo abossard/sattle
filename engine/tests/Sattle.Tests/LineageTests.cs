@@ -113,32 +113,71 @@ public class LineageTests
         var records = entry["records"]!.AsArray();
         Assert.Equal(keys, string.Join(' ', records.Select(r => r!["key"]!.ToString())));
         Assert.All(records, r => Assert.Equal(source, r!["source"]!.ToString()));
+        Assert.All(records, r => Assert.Equal(entry["sink"]!.ToString(), r!["sink"]?.ToString()));
         Assert.Equal(version, string.Join(' ', records.Select(r => r!["version"]!.ToString())));
     }
 
     [Theory]
-    [InlineData(1, false)]
-    [InlineData(500, false)]
-    [InlineData(1, true)]
-    public void Every_page_includes_the_sources_of_one_cut(int limit, bool extend)
+    [InlineData(false)] [InlineData(true)]
+    public void A_property_names_only_the_rules_that_supply_its_value(bool creator)
+    {
+        var files = Receipts(true);
+        var module = JsonNode.Parse(files[0].Text)!;
+        module["entities"]![0]!["properties"]!.AsArray().Add(JsonNode.Parse("""{"name":"detail","type":"Text","optional":true}"""));
+        files[0] = files[0] with { Text = module.ToJsonString() };
+        var roll = JsonNode.Parse(files[3].Text)!;
+        var target = roll["verbs"]![2]!["target"]!["nodes"]![0]!["props"]!;
+        target["detail"] = new JsonObject { ["ref"] = creator ? "i.key" : "i.detail" };
+        files[3] = files[3] with { Text = roll.ToJsonString() };
+        using var h = new SpaceHost(files, new HostOptions { Projections = Repo.Projections });
+        Write(h, 1, "items", "A", 1, "x");
+        var id = h.Engine.Graph("rolled").State.Entities.Single().Id;
+        string[] Rules(long? cut = null) => h.Lineage("rolled", id, cut: cut)["propertySources"]!.AsArray()
+            .Where(r => r!["property"]!.ToString().EndsWith("/prop:detail", StringComparison.Ordinal))
+            .Select(r => r!["rule"]!.ToString()).Order().ToArray();
+        var creators = creator ? 1 : 0;
+        Assert.Equal(creators, Rules().Length);
+        Write(h, 2, "other", "B", 1, "x");
+        Assert.Equal(creator ? ["createSummary", "secondSource"] : new[] { "secondSource" }, Rules());
+        Write(h, 3, "other", "C", 1, "y");
+        Assert.Empty(Rules());
+        Assert.Equal(creators, Rules(1).Length);
+        Assert.Equal(1 + creators, Rules(2).Length);
+        Write(h, 4, "other", "C", -1, "y");
+        Assert.Equal(1 + creators, Rules().Length);
+    }
+
+    [Theory]
+    [InlineData(1, false, 1)]
+    [InlineData(500, false, 500)]
+    [InlineData(500, false, 10_000)]
+    [InlineData(1, true, 1)]
+    public void Every_page_includes_the_sources_of_one_cut(int limit, bool extend, int count)
     {
         using var h = new SpaceHost(Receipts(extend), new HostOptions { Projections = Repo.Projections });
-        Write(h, 1, "items", "A", 1, [.. Enumerable.Range(1, limit).Select(i => i.ToString())]);
-        var last = h.Snapshot("master", null)["extent"]!["entities"]!.AsArray().OrderBy(x => x!["id"].Id(), StringComparer.Ordinal).Last()!;
+        Write(h, 1, "items", "A", 1, [.. Enumerable.Range(1, count).Select(i => i.ToString())]);
+        var master = h.Snapshot("master", null)["extent"]!["entities"]!.AsArray().OrderBy(x => x!["id"].Id(), StringComparer.Ordinal).ToArray();
+        var last = master[^1]!;
         var key = last["properties"]![0]!["value"]!["value"]!.ToString();
         Write(h, 2, "other", "B", 1, key);
         var id = h.Snapshot("rolled", null)["extent"]!["entities"]![0]!["id"].Id();
         var one = h.Lineage("rolled", id, limit);
-        Assert.Equal((limit + 1).ToString(), one["sourceCount"]!.ToString());
+        Assert.Equal((count + 1).ToString(), one["sourceCount"]!.ToString());
         var next = one["next"]!.ToString();
-        var two = h.Lineage("rolled", id, limit, next);
-        var both = one["sources"]!.AsArray().Concat(two["sources"]!.AsArray()).ToArray();
-        Assert.Equal(limit + 1, both.Length);
-        Assert.Equal(["master", "mirror"], both.Where(s => s!["element"]!.ToString() == last["id"].Id()).Select(s => s!["graph"]!.ToString()).Order());
-        Assert.Null(two["next"]);
+        var page = one;
+        var sources = new List<(string Graph, string Element)>();
+        for (var start = 0; start <= count; start += limit)
+        {
+            if (start > 0) page = h.Lineage("rolled", id, limit, page["next"]!.ToString());
+            var items = page["sources"]!.AsArray();
+            Assert.Equal(Math.Min(limit, count + 1 - start), items.Count);
+            sources.AddRange(items.Select(s => (s!["graph"]!.ToString(), s["element"]!.ToString())));
+        }
+        Assert.Null(page["next"]);
+        Assert.Equal(master.Select(m => ("master", m!["id"].Id())).Append(("mirror", last["id"].Id())), sources);
         Write(h, 3, "other", "B", -1, key);
         Assert.Equal(409, Assert.Throws<HostError>(() => h.Lineage("rolled", id, limit, next)).Status);
-        Assert.Equal(limit.ToString(), h.Lineage("rolled", id)["sourceCount"]!.ToString());
+        Assert.Equal(count.ToString(), h.Lineage("rolled", id)["sourceCount"]!.ToString());
     }
 
     [Theory]
@@ -381,7 +420,8 @@ public class LineageTests
     [Theory]
     [InlineData(1, false)] [InlineData(50, false)] [InlineData(2000, false)]
     [InlineData(1, true)] [InlineData(50, true)] [InlineData(2000, true)]
-    public void A_disputed_receipt_does_not_apply_an_unrelated_deletion(int chunk, bool together)
+    [InlineData(1, false, true)] [InlineData(50, false, true)] [InlineData(2000, false, true)]
+    public void A_receipt_distinguishes_superseded_values_from_conflicts(int chunk, bool together, bool newer = false)
     {
         using var host = new SpaceHost(Receipts(), new HostOptions { Projections = Repo.Projections });
         host.StartLive(new ReplayOptions { ChunkRows = chunk, LatenessNs = 0 });
@@ -399,6 +439,17 @@ public class LineageTests
             host.LiveFlush();
             return result;
         }
+        if (newer)
+        {
+            Deliver("old", "u", 2, false);
+            var clock = host.Engine.LogicalTime;
+            Deliver("old", null, 1, true);
+            Assert.Equal(SpaceHost.LiveResult.Consumed, Deliver("new", "b", 1, true));
+            Assert.Equal(clock, host.Engine.LogicalTime);
+            Assert.Equal(["b", "u"], host.Entities("master", "Item").Select(e => e.Prop("key")).Order());
+            Assert.Empty(host.Engine.Windows.PartialWindows(host.Engine.Master.Key));
+            return;
+        }
         Deliver("old", "u", 0, false);
         if (!together) Deliver("new", "a", 1, false);
         Deliver("old", null, 1, true);
@@ -410,8 +461,9 @@ public class LineageTests
         Assert.Equal(2, host.Engine.Master.State.EntityCount);
     }
 
-    [Fact]
-    public void A_historical_reference_does_not_use_a_later_graph()
+    [Theory]
+    [InlineData(0)] [InlineData(1)]
+    public void A_historical_reference_does_not_use_a_later_graph(int keep)
     {
         var refMod = """
         {
@@ -470,18 +522,22 @@ public class LineageTests
             new("reftest.module.gkql.json", refMod),
             new("reftest.ing.gkql.json", refIng),
             new("reftest.view.gkql.json", refView),
-        ], new HostOptions { Projections = Repo.Projections });
+        ], new HostOptions { Projections = Repo.Projections, RetainPatches = keep });
         host.StartLive(new ReplayOptions { LatenessNs = 0 });
         host.LiveEnvelope("src", """{"v":1,"source":"records:ARow","capturedAt":"2026-11-25T10:00:00Z","key":"a1","payload":{"key":"a1","values":{"k":"x"}}}""", "1");
         host.LiveFlush();
         var refsBefore = host.References("view", 1, run: host.Instance);
         host.LiveEnvelope("src", """{"v":1,"source":"records:BRow","capturedAt":"2026-11-25T10:01:00Z","key":"b1","payload":{"key":"b1","values":{"k":"x"}}}""", "2");
         host.LiveFlush();
+        host.LiveEnvelope("src", """{"v":1,"source":"records:ARow","capturedAt":"2026-11-25T10:02:00Z","key":"a2","payload":{"key":"a2","values":{"k":"y"}}}""", "3");
+        host.LiveFlush();
+        Assert.Equal(2, host.Head("view"));
+        if (keep == 1) Assert.Equal(410, Assert.Throws<HostError>(() => host.References("view", 0)).Status);
         var refsAfter = host.References("view", 1, run: host.Instance);
         Assert.Equal("absent", refsBefore["references"]![0]!["state"]!.GetValue<string>());
         Assert.True(JsonNode.DeepEquals(refsBefore, refsAfter));
         Assert.True(JsonNode.DeepEquals(refsBefore["references"], host.Snapshot("view", 1)["extent"]!["references"]));
-        Assert.Equal("inOtherGraph", host.References("view", null)["references"]![0]!["state"]!.GetValue<string>());
+        Assert.Contains(host.References("view", null)["references"]!.AsArray(), r => r!["state"]!.GetValue<string>() == "inOtherGraph");
     }
 
     [Fact]

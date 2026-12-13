@@ -131,6 +131,8 @@ export class WindowHub {
 
 export function formatValue(m: Meter, v: number): string {
   const digits = Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : Math.abs(v) >= 1 ? 2 : 3;
-  const base = m.unit === "ms" || m.unit === "req/s" ? v.toFixed(digits) : m.max <= 1 ? `${(v * 100).toFixed(1)}%` : v.toFixed(digits);
-  return m.unit && m.max > 1 ? `${base} ${m.unit}` : base;
+  const percent = !m.unit && m.percentage;
+  const value = percent ? v * 100 : v;
+  const base = value !== 0 && Math.abs(value) < (percent ? 0.1 : 0.001) ? value.toPrecision(3) : value.toFixed(percent ? 1 : digits);
+  return m.unit ? `${base} ${m.unit}` : percent ? `${base}%` : base;
 }

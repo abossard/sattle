@@ -376,6 +376,24 @@ sealed class ElementLayer(Interner it, ConflictSet conflicts, OntologyView? onto
         return best;
     }
 
+    internal IEnumerable<(int Sink, string Property)> PropertySources(int elem, Props visible)
+    {
+        var one = ones.Find([elem]);
+        if (one >= 0)
+        {
+            var sink = (int)ones.Get(one, 1);
+            foreach (var p in visible.Items) yield return (sink, p.Key);
+            yield break;
+        }
+        foreach (var (code, weight) in RowsOf(elem))
+        {
+            if (weight <= 0) continue;
+            var fragment = Decode(code);
+            foreach (var (key, value) in fragment.Props.Items)
+                if (value.Equals(visible.Get(key))) yield return (fragment.Sink, key);
+        }
+    }
+
     /// <summary>The fragments of an element with their weights, as fragment codes.</summary>
     List<(int Code, long Weight)> RowsOf(int elem)
     {

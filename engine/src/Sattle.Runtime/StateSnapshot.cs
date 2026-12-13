@@ -51,7 +51,7 @@ public static class StateSnapshot
 
     const byte TStatic = 19;
     const byte TNull = 0, TTrue = 1, TFalse = 2, TInt = 3, TLong = 4, TDec = 5, TDouble = 6, TString = 7, TRef = 8, TEnum = 9, TStruct = 10, TByte = 11, TShort = 12, TUInt = 13, TULong = 14, TChar = 15, TFloat = 16, TSByte = 17, TUShort = 18, TNInt = 20, TNUInt = 21;
-    const byte KClass = 1, KArray = 2, KList = 3, KDict = 4, KSet = 5, KQueue = 6, KStack = 7, KGraph = 8, KInterner = 9;
+    const byte KClass = 1, KArray = 2, KList = 3, KDict = 4, KSet = 5, KQueue = 6, KStack = 7, KGraph = 8, KInterner = 9, KRecords = 10;
 
     // ---- singletons: `Props.Empty`, `Value.True` and the like are shared instances that other code compares by identity or counts on being unique ----
 
@@ -179,6 +179,23 @@ public static class StateSnapshot
         {
             switch (o)
             {
+                case RecordAdapter.History records:
+                    {
+                        w.Write(KRecords);
+                        var start = body.Position;
+                        w.Write(0);
+                        using (var compressed = new GZipStream(body, CompressionLevel.Fastest, leaveOpen: true))
+                        using (var data = new BinaryWriter(compressed, Encoding.UTF8))
+                        {
+                            foreach (var part in records.Snapshot()) data.Write(part);
+                            data.Write("");
+                        }
+                        var end = body.Position;
+                        body.Position = start;
+                        w.Write(checked((int)(end - start - sizeof(int))));
+                        body.Position = end;
+                        return;
+                    }
                 case Interner it:
                     w.Write(KInterner); V(it.Count); foreach (var s in it.Slots) { w.Write(s is not null); if (s is not null) w.Write(s); } return;       // a free code is a slot without text
                 case Graph g:
@@ -313,6 +330,7 @@ public static class StateSnapshot
             var rec = new Rec { Kind = r.ReadByte() };
             switch (rec.Kind)
             {
+                case KRecords: rec.Type = typeof(RecordAdapter.History); rec.Raw = r.ReadBytes(r.ReadInt32()); break;
                 case KInterner: { var n = r.Read7BitEncodedInt(); rec.Strings = new string?[n]; for (var i = 0; i < n; i++) rec.Strings[i] = r.ReadBoolean() ? r.ReadString() : null; rec.Type = typeof(Interner); break; }
                 case KGraph: { rec.Type = typeof(Graph); var n = r.Read7BitEncodedInt(); rec.Items = new object?[n]; for (var i = 0; i < n; i++) rec.Items[i] = Val(); break; }
                 case KArray:
@@ -431,6 +449,14 @@ public static class StateSnapshot
             if ((rec.Kind is KDict or KSet) != (pass == 1)) continue;
             switch (rec.Kind)
             {
+                case KRecords:
+                    {
+                        using var compressed = new GZipStream(new MemoryStream(rec.Raw!), CompressionMode.Decompress);
+                        using var data = new BinaryReader(compressed, Encoding.UTF8);
+                        while (data.ReadString() is { Length: > 0 } part) ((RecordAdapter.History)o).Restore(part);
+                        if (compressed.ReadByte() != -1) throw new InvalidDataException("Unexpected record history data.");
+                        break;
+                    }
                 case KInterner: ((Interner)o).ReplaceAll(rec.Strings!); break;
                 case KGraph: break;      // after every other record is filled: the elements it holds are objects of this snapshot
                 case KArray:

@@ -58,7 +58,13 @@ sealed class Served
 {
     public List<Patch> History = []; public List<long> Times = []; public List<long> Cuts = []; public long Dropped; public long Offset; public long Head => Dropped + History.Count; public long FirstWindow = long.MinValue;
     public void Add(Patch p, long time, long cut) { History.Add(p); Times.Add(time); Cuts.Add(cut); }
-    public void DropOldest(int n) { History.RemoveRange(0, n); Times.RemoveRange(0, n); Cuts.RemoveRange(0, n); Dropped += n; }
+    public void DropOldest(int n)
+    {
+        History.RemoveRange(0, n);
+        Times.RemoveRange(0, n);
+        Cuts.RemoveRange(0, Cuts.Count - History.Count - 1);
+        Dropped += n;
+    }
 }
 /// <summary>What an engine takes, as a value: a batch of rows, an advance of logical time, the progress of a source, a loss. A journal entry of these kinds is one; an envelope of a live source gives several.</summary>
 public abstract record EngineInput
@@ -120,6 +126,7 @@ public abstract record EngineInput
                 if (input is Rows r) interner.Release(r.Batch);
                 else if (input is Group g) foreach (var member in g.Members) interner.Release(member.Batch);
             live?.DropPending();
+            foreach (var adapter in adapters.OfType<RecordAdapter>()) adapter.Dispose();
         }
     }
 
@@ -617,7 +624,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     static string BuildId => typeof(SpaceHost).Assembly.ManifestModule.ModuleVersionId.ToString();
 
     /// <summary>The format of a seal's content. 2: windows of `mean` and `last` carry their pair, and sinks keep the support of windows written under more than one own id (Law 7.5 item 3). 3: the sink table. 4: tables with one index on the whole key. 5: the text table has free slots. 6: a Series keeps the windows of the elements with a row only, in a sorted list. 7: a join keeps a key part that is a column once, with 4-byte codes. 8: a group stores integers and codes as themselves, and text and decimal keys as 4-byte codes. 9: a served revision keeps its commit time. 10: a Series keeps no windows (it reads them from the store), and the store keeps a series as its starts and values, without input ids. 11: a sink keeps the kinds of its elements and the touched ones as bitmaps. 12: lineage rows keep handles in 4 bytes, -1 for absent, with no absent bits. 13: a sink keeps the endpoints of a relationship only where its graph does not hold it. 14: a sink keeps an element whose one row is a create its graph holds as its sink and weight. 15: the joins of a graph keep an input they share as one table, with one table of decimal codes. 16: a traverse stores a column of codes in 4 bytes, -1 when absent. 17: a column grows in segments of 4,096 entries. 18: a column of 8 bytes and the weight of a row take 4 bytes per entry until a value needs 8. 19: the rows of an `arg_max` or `arg_min` are reached through their key, and a table with no key columns has no index. 20: a key row keeps no emitted flag and no count accumulator. 21: a row for an element of `ones` that leaves its graph unchanged goes to its weight, and the sink keeps the graph the last flush wrote to check it. 22: a series keeps a window start in 4 bytes and a value in 8 until one needs more. 23: a Series keeps the oldest window start it wrote. 24: a join on the start rows of a traverse below it runs before the walk, as `<join>.starts`. 25: a threshold keeps the windows of a key in a sorted list. 26: it retains the window that established the emitted state. 27: silence and resumption evidence derive from the ordered supported windows. 28: the adapter and row type of each source name, per activation, and seals distinguish the last consumed activation generation from the active engine's. 29: durable graph-key mappings are restored before the engine is built. A seal of another format is refused with both versions named, and the journal is replayed.</summary>
-    public const int SealFormat = 31;
+    public const int SealFormat = 32;
 
     static string PrefixDigest(IJournalStore store, long position)
     {
@@ -647,7 +654,8 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         return m;
     }
 
-    void MaybeSeal() { if (options.SealEvery > 0 && journal is not null && phase != Phase.Replaying && journalPos - lastSealPosition >= options.SealEvery) Seal(); }
+    long skippedSealPosition;
+    void MaybeSeal() { if (options.SealEvery > 0 && journal is not null && phase != Phase.Replaying && journalPos - Math.Max(lastSealPosition, skippedSealPosition) >= options.SealEvery) Seal(); }
 
     /// <summary>Takes a seal now: the state after the journal entries so far, stored with the journal. Called by the host every `SealEvery` entries.</summary>
     public void Seal()
@@ -655,6 +663,11 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         lock (Gate)
         {
             if (journal is null || phase == Phase.Replaying) return;
+            if (Adapters.OfType<RecordAdapter>().Any(a => !a.CanSeal))
+            {
+                skippedSealPosition = journalPos;
+                return;
+            }
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var data = StateSnapshot.Save(StateRootOf());
             var meta = new JsonObject
@@ -668,6 +681,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                 ["heads"] = new JsonObject(Engine.Graphs.Select(g => KeyValuePair.Create(g.Name, (JsonNode?)g.Head))),
             }.ToJsonString();
             journal.SealPut(journalPos, meta, data);
+            skippedSealPosition = 0;
             lastSealPosition = journalPos; SealsTaken++; LastSealBytes = data.Length; SealMilliseconds += sw.ElapsedMilliseconds;
         }
     }
@@ -959,6 +973,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             var dropped = new JsonArray([.. ((this.live ?? capture)?.Stats.Dropped ?? new()).OrderBy(x => x.Key, StringComparer.Ordinal)
                 .Select(x => (JsonNode)new JsonObject { ["adapter"] = x.Key[..x.Key.IndexOf('|')], ["rowType"] = x.Key[(x.Key.IndexOf('|') + 1)..], ["rows"] = Rev(x.Value) })]);
             var input = new JsonObject { ["mode"] = Mode, ["logicalTime"] = lambdaSeen == 0 ? null : Norm.Instant(lambdaSeen), ["rows"] = Rev(inputRows), ["dropped"] = dropped };
+            if (skippedSealPosition > 0) input["sealSkippedAt"] = Rev(skippedSealPosition);
             if (LiveStatus?.Invoke() is { } live) foreach (var kv in live) input[kv.Key] = kv.Value?.DeepClone();
             return new JsonObject { ["run"] = Instance, ["space"] = Space.Name, ["protocol"] = "3", ["seq"] = Rev(Seq), ["catalogRevision"] = Rev(catalogHistory.Count), ["kernelDigest"] = Kernel.CompiledDigest, ["graphs"] = graphs, ["input"] = input };
         }
@@ -1036,7 +1051,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         }
         if (revision is null or 0) return cutNumber;
         var s = served[g];
-        var index = revision.Value - s.Dropped - 1;
+        var index = s.Cuts.Count - 1 - (s.Head - revision.Value);
         if (index < 0 || index >= s.Cuts.Count) throw new HostError("Gap", "The reference history is unavailable.", 410);
         return s.Cuts[(int)index];
     }
@@ -1627,5 +1642,12 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     }
 
     public string StateDigest() { lock (Gate) return Engine.StateDigest(); }
-    public void Dispose() { lock (Gate) Engine.Dispose(); }
+    public void Dispose()
+    {
+        lock (Gate)
+        {
+            foreach (var adapter in Adapters.OfType<RecordAdapter>()) adapter.Dispose();
+            Engine.Dispose();
+        }
+    }
 }

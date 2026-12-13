@@ -44,6 +44,61 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [2] The [source comparisons](research/release/evaluation/projection/README.md) include an incorrect receiver prediction from a correct transport edge. The [observer tests](lab/discovery/deploy/deploy.test.mjs) used simulated input from Monitor, flow storage and Event Hubs. The [pilot templates](lab/discovery/pilot/README.md) do not prove actual isolation or permission. A field test still needs separate evidence for settlement, insertion and the receiver identity.
 
+### Fifth integration
+
+[2] A full clean GitHub checkout at `bd4fbc5fb9af094aa59c7c5d6491f58b40204820` had 537 commits and 2,949 files.
+The engine source tree was `a98f586bdcccafa498e6e032c95cb6a654911eb8`. Protocol 3 had object ID `17f1c96ed6235756df2940df29d11b73e6d829c8`.
+The [binary and definition hashes](research/release/scale/bd4fbc5f/files.sha256) and [commands](research/release/README.md) identify the tested inputs.
+The Release build and all 12 strict plans passed.
+There were 746 differential tests and 944 other default .NET passes.
+Two Cosmos tests were skipped. The separate recovery selection passed all 114 checks. The [million-node runs](research/release/scale/bd4fbc5f/README.md) included retained adapter state.
+
+[1] Chrome 158.0.8127.109 checked all 35 measurement cuts with engine replay and the seven original browser journeys.
+It also checked the editor, errors on historical reads, retained evidence and reconnect.
+The [game](engine/examples/rattle/README.md) used 5,837 records. All 17 initial answers had an error.
+All seven changed inputs passed after each edit. The first browser process stayed open after all cases.
+The coordinator stopped this process and repeated the full test separately. The repeat returned status 0.
+The 39 automated accessibility scans had zero violations in these views. The keyboard checks passed. No participant study.
+
+[2] Canvas passed 1,128 pure tests and three engine tests. The regenerated six graphs matched the tracked files.
+The tutorial, kiln, dashboard build and 153 dashboard tests passed.
+The learning tests passed before generation. In a disposable checkout 12 GQL tests, 21 guide checks, the walkthrough and the packaged replay passed.
+The generators changed seven outputs in that checkout. The original decision register stayed unchanged.
+
+[2] There were 212 lab passes and 38 discovery passes. The collector suite ran 60 tests and skipped one.
+The three health suites ran 15 tests and skipped four. The 18 scorer tests, five synthetic queue tests, three Monitor tests and
+19 [source selections](research/release/evaluation/projection/README.md) passed. The [traffic client](research/release/evaluation/client/README.md)
+used the pinned storefront dependencies including Playwright 1.58.2. Canvas used Playwright 1.65.2.
+All seven client outcomes and 17 replay controls passed. The client used simulated responses.
+
+[1] The [playground instructions](README.md#run-the-playground) exposed a unit error. The original inspector displayed 60.0% for 0.6 per second.
+On a corrected working build it displayed 0.600 1/s. Selecting a source changed the graph from serviceTree at revision 7 to master at revision 44.
+Both showed 10:26 UTC. The selected grid row, its selected cell and the inspector identified the source.
+The first test counted both the row and cell. The repeat counted rows only. The editor opened the serviceDeps projection.
+The [unit tests](canvas/tests/windows.test.ts) failed in three cases before correction. All 50 passed after correction.
+A further three controls checked small rates and the percentage format after loading JSON. All 53 window tests passed.
+In the corrected example, a reading of 1/3,600 per second displays as 0.000278 1/s. Its threshold displays as 0.000200 1/s.
+
+[2] The [host check](engine/tests/Sattle.Tests/LineageTests.cs) read 10,001 sources in 21 pages on the working build.
+The [client tests](canvas/tests/engine-source.test.ts) used simulated page errors.
+The [scorer check](research/release/evaluation/queue/README.md#from-the-witness-to-the-scorer) found a lost release when the delivery time was missing.
+All six cases passed after correction. The [alternate receiver result](research/release/evaluation/projection/README.md#alternate-receivers) falls below the coverage criterion.
+
+[2] Further checks on the working build used the six [queue trials](research/release/evaluation/queue/README.md) and [20 client cases](research/release/evaluation/client/README.md).
+The original scorer gave two credits for one order and could accept a Boolean ordinal.
+The corrected scorer refuses conflicting order identities, repeated customers, transfers and documents.
+It retains uncertainty for a different writer or an unverified cart. The original calibration digest did not change.
+Both assignment histories in the final [receiver control](research/release/evaluation/projection/README.md#alternate-receivers) have identical inputs after link removal.
+The test rejects an incorrect initial answer even when a correction gives the correct final answer.
+
+[2] The [fifth review](research/release/reviews/bd4fbc5f.md) identified [11 issues](research/release/reviews/verification-bd4fbc5f.md).
+The extended GitHub checks added 71 differential passes. Four of 43 further checks failed before correction.
+The corrected histories and edit controls passed all 43 on the working build.
+The coordinator also ran the nine C# probes with the GitHub assemblies and with the working assemblies.
+The signed window, chained join, clock, sibling group, stale receipt, HTTP and property source controls gave the expected corrected results.
+The trial with missing onset withheld fill. The 5,000-key history retained all correction keys. The new [storage checks](engine/tests/Sattle.Tests/RecordEnvelopeTests.cs)
+distinguish total keys from keys held in memory. The long run still needs independent measurement.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.

@@ -85,6 +85,15 @@ test('network tuples keep wire direction, native counters and time without asser
   assert.equal(end.dst, undefined);
   assert.equal(end.operation, undefined);
   assert.doesNotMatch(JSON.stringify(convert([input])), /private|192\.0\.2|40000,443|001122334455/);
+  for (const version of [2, 4, 5]) {
+    const input = flow([tuple + (version === 5 ? ',,,' : '')]);
+    input.payload.flowLogVersion = version;
+    assert.equal(values([input])[0].at, end.at);
+    for (const stamp of ['1794306078', '01794306078']) {
+      const invalid = JSON.parse(JSON.stringify(input).replace('1794306078045', stamp));
+      assert.equal(values([invalid])[0].reason, 'invalidFlowTuple');
+    }
+  }
   assert.equal(values([flow(['bad'])])[0].reason, 'invalidFlowTuple');
   assert.equal(values([send('vnet-flow-log', { lost: 6, time })])[0].count, 6);
   assert.deepEqual([input].flatMap(createDiscovery({ secret, families: 'ML' })), []);

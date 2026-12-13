@@ -31,6 +31,11 @@ CASES = [
 ]
 
 
+def check_catalog(products):
+    expected = json.dumps([[p['id'], p['name'], p['price']] for p in products], separators=(',', ':')).encode()
+    assert len(products) == 10 and hashlib.sha256(expected).hexdigest() == '7a2d6a5ff4b2c7d7dafd3dccbdf5cb804c0fb0869bc995d30bfb412b7ff0a7c4'
+
+
 def prepare(upstream, cache, output):
     def git(*args):
         return subprocess.check_output(['git', '-C', upstream, *args])
@@ -59,8 +64,7 @@ def prepare(upstream, cache, output):
                         r'\s*description: "(.*?)".into\(\),\s*image: "(.*?)".into\(\),', source)
     products = [dict(id=int(i), name=name, price=float(price), description=desc, image=image)
                 for i, name, price, desc, image in fields]
-    expected = json.dumps([[p['id'], p['name'], p['price']] for p in products], separators=(',', ':')).encode()
-    assert len(products) == 10 and hashlib.sha256(expected).hexdigest() == '7a2d6a5ff4b2c7d7dafd3dccbdf5cb804c0fb0869bc995d30bfb412b7ff0a7c4'
+    check_catalog(products)
     assert "fastify.post('/'" in (output / 'src/order-service/routes/root.js').read_text()
     assert 'rewrite ^/api/orders$ / break;' in (front / 'nginx.conf').read_text()
     slots = {r['id']: r for r in schedule(SEED, 0)}
@@ -86,6 +90,7 @@ def verify(output):
     slots = {r['id']: r for r in schedule(SEED, floor - 600 * NS)}
     data = json.loads((output / 'measurements.json').read_bytes())
     products = json.loads((output / 'cases.json').read_bytes())['products']
+    check_catalog(products)
     rows, evidence, customers = [], {}, set()
     for (name, index, case, status, _, valid), trace in zip(CASES, data, strict=True):
         key = f'0/0/{name}/{index}'
@@ -112,6 +117,10 @@ def verify(output):
             assert len(catalog['cards']) == 10 and max(c['bottom'] for c in catalog['cards']) > window['viewport']['height']
             if case == 'catalog':
                 assert actual['warmDetail']['path'] == '/product/1'
+            request = requests[0]
+            if (request['received'] > request['sent'] or bounds(request['sent'])[0] > bounds(catalog['responseEnd'])[1]
+                    or bounds(request['received'])[1] < bounds(catalog['fetchStart'])[0]):
+                reason = 'Check the GET clock order.'
             if not (catalog['navigation'] <= catalog['fetchStart'] <= catalog['responseEnd']
                     <= catalog['frame'][0] <= catalog['frame'][1]):
                 reason = 'Check the catalog clock order.'

@@ -14,7 +14,8 @@ public class SealRestoreTests
         {
             case AdvanceInput a: e.Advance(a.Frontier, seq); break;
             case ProgressInput p: e.Progress(p.Source, p.Until, seq); break;
-            case LossInput l: e.RecordLoss(l.Time, 1); break;
+            case CoverageInput c: e.Coverage(c.Source, c.From, c.Until); break;
+            case LossInput l: e.RecordLoss(l.Time, 1, source: l.Source); break;
             case RowInput r: EngineRun.Ingest(e, [r], seq); break;
         }
     }

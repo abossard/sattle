@@ -1,5 +1,8 @@
 # Inventory of laws, theorems and propositions
 
+[2] This is the historical table. The [location index](../research/phase-0/evidence/claims.csv) identifies the text and revision for each entry.
+For 34 entries the headings are in an earlier revision. Compare the [two inventories](README.md#proofs-and-measurements) before using a statement number.
+
 **Claim.** Every numbered theorem, proposition, corollary, law and claim of the paper is listed here with its status, the technique of its proof and what checked it besides reading.
 **Status.** Complete for Ch. 1 to 13 at the text of this revision: 114 numbered statements, none a sketch, open or pending a restatement. The third pass found four statements with a part that is false as stated or short of a hypothesis (5.3, 5.5, 7.1, 10.3); all four are restated in their chapters, and the section "Third pass" keeps the derivation. No proof in this paper is mechanized. Where the last column says "reading only", the proof was written and read, and nothing else; the statements that a second reader derived again at gate 1a are listed in their own section, with every difference found.
 **Gate.** 1a (theory). This file is the evidence of that gate.

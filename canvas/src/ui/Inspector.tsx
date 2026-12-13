@@ -146,7 +146,8 @@ export function Inspector() {
           ...(li.inputs?.length ? [["inputs", li.inputs.join(", ")] as [string, string]] : []),
           ...(li.projectionDigest ? [["projection digest", li.projectionDigest] as [string, string]] : []),
           ...(li.rules?.length ? [["rules", li.rules.join(", ")] as [string, string]] : []),
-          ...(li.records ?? []).map((r, i): [string, string] => ["record " + (i + 1), [r.source, r.key, r.version].join(" · ")]),
+          ...(li.inputs?.length && !li.records?.length ? [["source records", "Record IDs are unknown."] as [string, string]] : []),
+          ...(li.records ?? []).map((r, i): [string, string] => ["record " + (i + 1), [r.source, r.key, r.version, r.sink].filter(Boolean).join(" · ")]),
           ["sources", `${li.sources.length} of ${li.sourceCount}${li.complete ? "" : " (not complete)"}`], ...(li.groupKey ? [["group key", JSON.stringify(li.groupKey)] as [string, string]] : [])]} />
       )}
       {!!li?.propertySources?.length && <details>
@@ -154,7 +155,9 @@ export function Inspector() {
         <Table size="small" aria-label="Property sources"><TableBody>
           {li.propertySources.map((p, i) => <TableRow key={i}>
             <TableCell style={{ overflowWrap: "anywhere" }}>{p.property}</TableCell>
-            <TableCell>{p.extension ? "Extension" : "Creation"} · {p.rule ?? p.sink}</TableCell>
+            <TableCell>{p.windowRule && "Window rule · "}{p.extension ? "Extension" : "Creation"} · {p.rule ?? p.sink}
+              {!!p.operators?.length && <Text size={200} block>{p.operators.join(" → ")}</Text>}
+            </TableCell>
           </TableRow>)}
         </TableBody></Table>
       </details>}

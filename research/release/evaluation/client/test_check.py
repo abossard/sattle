@@ -17,8 +17,8 @@ class ClientTests(unittest.TestCase):
             self.skipTest('Run test_check.py with a local client output directory.')
         invalid = ('catalog-status', 'hidden-card', 'checkout-status', 'bad-route', 'bad-order',
                    'missing-customer', 'null-customer', 'empty-customer', 'reused-customer', 'boolean-product',
-                   'boolean-body', 'boolean-catalog')
-        for change in ('unchanged', *invalid, 'invalid-clock', 'post-clock', 'missed-start', 'late-result'):
+                   'boolean-body', 'boolean-catalog', 'altered-catalog')
+        for change in ('unchanged', *invalid, 'invalid-clock', 'post-clock', 'get-clock', 'get-order', 'missed-start', 'late-result'):
             with self.subTest(change=change), tempfile.TemporaryDirectory() as folder:
                 output = Path(folder)
                 for name in ('window.json', 'cases.json'):
@@ -57,6 +57,18 @@ class ClientTests(unittest.TestCase):
                     submitted['body'] = json.dumps(order)
                     if change == 'boolean-body':
                         order['items'][0]['productId'] = 1
+                elif change == 'altered-catalog':
+                    cases = json.loads((output / 'cases.json').read_bytes())
+                    cases['products'][0]['id'] = 999
+                    for row in data:
+                        if row['trial']['class'] != 'direct':
+                            view = row['setup'] if row['trial']['class'] == 'checkout' else row['observed']
+                            view['payload'][0]['id'] = 999
+                    (output / 'cases.json').write_text(json.dumps(cases))
+                elif change == 'get-clock':
+                    get['received'] = get['sent'] = catalog['frame'][1] + 31000
+                elif change == 'get-order':
+                    get['received'] = get['sent'] + 5000
                 elif change == 'post-clock':
                     submitted['received'] = submitted['sent'] = direct['result'] + 31000
                 elif change == 'invalid-clock':
@@ -82,7 +94,7 @@ class ClientTests(unittest.TestCase):
                     self.assertEqual(len(values), 67)
                 else:
                     self.assertIn('Warning.', warnings.getvalue())
-                    name = 'product/0' if change == 'invalid-clock' else 'direct/4'
+                    name = 'product/0' if change in ('invalid-clock', 'get-clock', 'get-order') else 'direct/4'
                     outcome = values[f'0/0/{name}/objective']
                     self.assertIs(outcome, False if change == 'late-result' else None)
 

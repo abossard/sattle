@@ -143,6 +143,7 @@ test('a packet during a relist needs a later complete list and continuous owners
     ['in-flight', after, 0],
     ['complete', [...after, ...confirm(5)], 1],
     ['failed', [...during, failed, ...confirm(5)], 0],
+    ['owner-gap', [...after, native('sattle-forwarder', { event: 'watch-error', path: '/apis/apps/v1/replicasets' }, 4), ...confirm(5)], 0],
     ['reuse', [...after, ...confirm(5, [pods[0], reuse], '22')], 0],
     ['adopted', [...after, watch(owner, 4), ...confirm(5)], 0],
     ['overlap', [...after, ...overlap, ...confirm(6, pods, '23')], 0],
@@ -151,7 +152,10 @@ test('a packet during a relist needs a later complete list and continuous owners
     const { activity, connections, master } = query(name, events);
     assert.equal(activity.relationships.length, expected, name);
     assert.equal(connections.relationships.length, name === 'adopted' ? 1 : expected, name);
-    if (name === 'failed') assert.ok(master.some(v => v.reason === 'inventoryGap'));
+    if (name === 'failed' || name === 'owner-gap') {
+      assert.ok(master.some(v => v.reason === 'inventoryGap'));
+      assert.ok(!master.some(v => v.kind === 'Transport' && v.reason === 'consistentBindings'));
+    }
     if (name === 'recovered') assert.equal(properties(activity.relationships[0]).count, '1');
   }
 });

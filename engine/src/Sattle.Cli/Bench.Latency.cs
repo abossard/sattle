@@ -71,18 +71,20 @@ static partial class Bench
     sealed class Rig : IDisposable
     {
         public readonly Catalog Cat = new(Program.Projections); public readonly string Space; public readonly Engine Engine; public readonly TimingInput Input; public readonly Replay Replay;
+        readonly RecordAdapter recordAdapter;
         public Rig(Func<string, IGraphStore> factory, int chunkRows)
         {
             var res = Cat.Load(Catalog.ReadDirectory(FindDefs()), updatePins: true);
             if (res.HasErrors) throw new InvalidOperationException(string.Join("\n", res.Diagnostics));
             Space = Cat.Spaces.Keys.First();
             var adapters = AdapterRegistry.Create(Cat.Spaces[Space], Cat);
+            recordAdapter = adapters.OfType<RecordAdapter>().Single();
             Engine = new Engine(Cat, Space, new EngineOptions { Tenant = "lab", StoreFactory = factory });
             Input = new TimingInput(Engine);
             var ro = Program.ReplayOptionsOf(Program.Options.Parse([]));
             Replay = new Replay(Input, Cat.Spaces[Space], adapters, new ReplayOptions { ChunkRows = chunkRows, AdvanceEveryNs = ro.AdvanceEveryNs, LatenessNs = ro.LatenessNs, FlushAtEnd = true, Speed = 0 });
         }
-        public void Dispose() => Engine.Dispose();
+        public void Dispose() { recordAdapter.Dispose(); Engine.Dispose(); }
     }
 
     static string Capture(Program.Options o) => Program.FindCapture(o.Get("capture") ?? "latest");

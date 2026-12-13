@@ -239,6 +239,7 @@ try {
         assert.deepEqual(source.inputs, ["MetricRow"]);
         assert.equal(source.rule, "recordReading");
         assert.equal(source.records[0].key, Reading.receiptKey);
+        assert.equal(source.records[0].sink, source.sink);
         assert(source.records[0].source && source.records[0].version);
         const text = await inspector.innerText();
         for (const part of ["MetricRow", "recordReading", source.projectionDigest, source.records[0].version]) assert(text.includes(part), part);
@@ -263,6 +264,7 @@ try {
         const propertiesOfSignal = control("table", "Property sources");
         assert.match(await propertiesOfSignal.innerText(), /threshold/);
         assert.match(await propertiesOfSignal.innerText(), /Creation · compareMean/);
+        assert.match(await propertiesOfSignal.innerText(), /cpu_1 → cpu_2 → average_1 → signal_1/);
         const lineage = await inspector.innerText();
         for (const part of ["compareMean", result.projectionDigest, "cpu_1 → cpu_2 → average_1 → signal_1", "1 of 1"]) assert(lineage.includes(part), part);
         await inspector.getByTitle(reading, { exact: true }).click();

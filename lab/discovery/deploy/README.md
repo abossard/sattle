@@ -61,6 +61,9 @@ The [values](chart/values.yaml) have no workload names, image digests or credent
   The approved group ID in `readerGroup` gets only list and watch access for the specified Kubernetes types.
   The definition adds no application, diagnostic setting, environment variable or workload change.
 * Use `plane=observer` for the [collector, engine and Canvas](chart/templates/observer.yaml).
+  The engine also needs temporary storage for its [record history](../../../engine/PROTOCOL.md#evidence-in-engine-02).
+  The template limits `/tmp` to 128 MiB. Check the size with the full input and include it in the private storage estimate.
+  A full temporary database requires replay. Do not deploy if the requested isolation, encryption or capacity is unverified.
   Approve the private storage classes and both capacities. For Kubernetes input, approve the target API address.
   For that input, supply the read configuration as key `config` in the observer Secret `target-reader`.
   Check its server, certificate authority, identity, permissions and expiry.

@@ -178,10 +178,10 @@ test('the lab producer and the release engine show only supported transport', as
   assert.ok(received.at(-1).payload.values.dst);
   const input = join(folder, 'input');
   mkdirSync(input);
-  const replay = name => {
+  const replay = (name, rejected = 0) => {
     writeFileSync(join(input, 'records.ndjson'), received.map(e => JSON.stringify(e)).join('\n') + '\n');
     const output = join(folder, name);
-    assert.match(command('replay', input, '--out', output, '--chunk', '1', '--no-flush', '--lateness', '0s'), /rejected records: 0 /);
+    assert.match(command('replay', input, '--out', output, '--chunk', '1', '--no-flush', '--lateness', '0s'), new RegExp(`rejected records: ${rejected} `));
     return JSON.parse(readFileSync(join(output, 'connections.final.snapshot.json'))).extent;
   };
   received.splice(0, received.length, ...convert([...state, packet()]));
@@ -271,4 +271,12 @@ test('the lab producer and the release engine show only supported transport', as
   replay('withdrawn');
   const last = report(JSON.parse(readFileSync(join(folder, 'withdrawn/signals.final.snapshot.json'))).extent.entities);
   assert.deepEqual([last.reports, last.result], ['2', 'Reported success']);
+  const repeat = { ...diagnostic, capturedAt: change.capturedAt };
+  for (const [name, pair, rejected] of [['sameFirst', [repeat, change], 0], ['changedFirst', [change, repeat], 1]]) {
+    received.splice(0, received.length, ...convert([diagnostic, ...pair]));
+    replay(name, rejected);
+    const master = JSON.parse(readFileSync(join(folder, name, 'master.final.snapshot.json'))).extent.entities;
+    assert.equal(master.length, 1);
+    assert.ok(master[0].properties.some(p => p.value.value === 'versionConflict'));
+  }
 });

@@ -27,7 +27,11 @@ npm --prefix canvas ci
 ./scripts/demo-replay.sh
 ```
 
-[1] Open [Canvas](http://localhost:5173/#source=engine&view=data). Select **Elements**, then **serviceTree**. In **List**, select **Edges**. Inspect a relationship and select a source. Check the graph name, time and inspector together. Select **readiness** for a policy result. Select **Projection editor** to inspect the GKQL. Stop the local processes with Control+C.
+[1] Open [Canvas](http://localhost:5173/#source=engine&view=data). Wait for `4/4 replay finished`.
+Select **Elements**, then **serviceTree**. In **List**, select **Edges**.
+Select the **DependsOn** relationship from web to api. Check the 36 flows and the rate of 0.600 per second.
+Under **Derived from**, select **master Calls 1**. The graph changes to **master**. The selected relationship and its properties change. The logical time stays at 10:26 UTC.
+Select **readiness** for a policy result. Select **Projection editor**, **acme.svc: serviceDeps** and **GKQL** to inspect the rule. Stop the local processes with Control+C.
 
 [2] To compare policies on the same synthetic measurements, use these commands.
 

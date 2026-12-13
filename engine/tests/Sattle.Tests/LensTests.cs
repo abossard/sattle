@@ -282,24 +282,29 @@ public class LensTests
     public void An_edit_of_an_element_with_two_keys_is_rejected_AmbiguousKey(bool linkFirst)
     {
         using var h = WithNamedCapabilities();
-        void Rows(params (string Id, string Name)[] rows)
+        void Rows(long weight, params (string Id, string Name)[] rows)
         {
             foreach (var source in linkFirst ? new[] { "capNames", "caps" } : ["caps", "capNames"])
             {
+                if (weight < 0 && source == "capNames") continue;
                 var rw = new RowWriter(h.RowLayout(source), h.Interner);
-                foreach (var (id, name) in rows) { rw.Begin(); rw.Text("capId", id); rw.Text("name", name); rw.Text("owner", "unassigned"); rw.Text("status", "active"); }
+                foreach (var (id, name) in rows) { rw.Begin(weight); rw.Text("capId", id); rw.Text("name", name); rw.Text("owner", "unassigned"); rw.Text("status", "active"); }
                 h.Ingest(source, rw.Build()!, 5000 + rows.Length);
             }
         }
         string IdOfKey(string key) => h.Engine.Identities.Bindings().Single(b => b.Domain.Name == "capability" && b.Components.SequenceEqual([key])).Id;
-        Rows(("payments", "Payments"), ("billing", "Billing"));
+        Rows(1, ("payments", "Payments"), ("billing", "Billing"));
         // a capability with one key in the domain is accepted
         var billing = IdOfKey("billing");
         h.ApplyEdits("capabilities", Edit(h, new JsonObject { ["kind"] = "entity", ["id"] = billing, ["before"] = Ent(billing, "Billing"), ["after"] = null }));
         Assert.Equal("retired", Status(h, "billing"));
         // a second row names the capability Payments: its identity has the keys payments and pay
-        Rows(("pay", "Payments"));
+        Rows(1, ("pay", "Payments"));
         var pay = IdOfKey("payments");
+        Assert.Equal(pay, IdOfKey("pay"));
+        Assert.Null(h.Engine.Graph("authored").State.Entity(pay));
+        Assert.Empty(View(h).Entities);
+        Rows(-1, ("pay", "Payments"));
         Assert.Equal(pay, IdOfKey("pay"));
         Assert.Equal([pay], View(h).Entities.Select(e => e.Id));
         var digest = h.StateDigest(); var heads = (Heads(h, "authored"), Heads(h, "capabilities"));

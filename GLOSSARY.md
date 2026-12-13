@@ -404,3 +404,7 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Workload identity | An identity that software uses to obtain access to a service. |
 | Fixpoint | A state that does not change when the same rule is applied again. |
 | ETag | An identifier that an HTTP server can assign to a version of a resource. |
+| Meter | A description of a measurement in Canvas. It can specify a unit and a range for the display. |
+| Census | A count of all items in a specified set at a specified time. |
+| Calibration | A comparison of an instrument with an independent reference under specified conditions. |
+| Compaction | An operation that moves data in memory to reduce the spaces between the parts that remain in use. |

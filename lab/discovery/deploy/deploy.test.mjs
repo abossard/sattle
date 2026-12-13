@@ -315,7 +315,7 @@ test('one collector sends Monitor diagnostics, flow blobs and Event Hubs metrics
     monitor: { ...monitor, blobAddress: '192.0.2.6' }, metrics: { ...metrics, clientId: id.replaceAll('1', '2') } });
   const pod = machines.find(r => r.kind === 'Deployment' && r.metadata.name === 'collector').spec.template.spec;
   const env = Object.fromEntries(pod.containers[0].env.map(entry => [entry.name, entry.value]));
-  const credentials = [], scopes = [], records = [];
+  const credentials = [], scopes = [], records = [], closed = [];
   const shutdown = new AbortController();
   const timer = setTimeout(() => t.diagnostic('Warning. The collector check still runs after 5 s.'), 5000);
   t.after(() => clearTimeout(timer));
@@ -338,8 +338,8 @@ test('one collector sends Monitor diagnostics, flow blobs and Event Hubs metrics
         assert.equal(partition, '0');
         const body = { records: [{ metricName: 'UsageNanoCores', time: at, resourceId: 'private', timeGrain: 'PT1M', total: 27 }] };
         handler.processEvents([{ body, sequenceNumber: 1, enqueuedTimeUtc: new Date() }]);
-        return { close() {} };
-      } };
+        return { close() { closed.push('subscription'); } };
+      }, close() { closed.push('client'); } };
     } };
   };
   await assert.rejects(observe({ env: { ...env, MONITOR_CLIENT_ID: '', AZURE_CLIENT_ID: env.METRICS_CLIENT_ID },
@@ -364,6 +364,7 @@ test('one collector sends Monitor diagnostics, flow blobs and Event Hubs metrics
     if (records.length === 6) shutdown.abort();
   }, signal: shutdown.signal, load, request });
   assert.equal(records.length, 6);
+  assert.deepEqual(closed, ['subscription', 'client']);
   assert.deepEqual(credentials.map(c => c.clientId), [env.MONITOR_CLIENT_ID, env.METRICS_CLIENT_ID]);
   assert.ok(credentials.every(c => c.tokenFilePath === '/identity/token' && c.tenantId === id));
   assert.ok(scopes.every(([client]) => client === env.MONITOR_CLIENT_ID));
@@ -384,4 +385,17 @@ test('one collector sends Monitor diagnostics, flow blobs and Event Hubs metrics
   const graph = JSON.parse(readFileSync(join(output, 'master.final.snapshot.json'))).extent;
   const kinds = graph.entities.flatMap(e => e.properties.filter(p => p.property.value === 'discovery.kind').map(p => p.value.value));
   assert.deepEqual(kinds.sort(), ['Diagnostic', 'Flow', 'Measurement']);
+  const stop = new AbortController();
+  const alone = [];
+  const run = observe({ env: { ...env, MONITOR_WORKSPACE: '', FLOW_STORAGE: '' }, load,
+    signal: stop.signal, write: row => alone.push(row) });
+  try {
+    const running = await Promise.race([run.then(() => false), new Promise(resolve => setImmediate(resolve, true))]);
+    assert.ok(running);
+    assert.equal(alone.length, 2);
+  } finally {
+    stop.abort();
+    await run;
+  }
+  assert.deepEqual(closed, ['subscription', 'client', 'subscription', 'client']);
 });

@@ -130,14 +130,15 @@ def queue(start, evidence, *, launch=None, order=None):
         return False
 
     expected = order_key(evidence if order is None else order)
-    transfers, deliveries, documents, matched = {}, {}, {}, set()
+    transfers, deliveries, documents, published = {}, {}, {}, {}
     for p in evidence['transfers']:
         if (type(p['producer']) is not str or not p['producer'].strip() or
                 type(p['ordinal']) is not int or p['ordinal'] < 0):
             raise ValueError('Invalid producer or ordinal')
         key = p['producer'], p['ordinal']
-        if expected and order_key(p) == expected:
-            matched.add(key)
+        if expected is None or order_key(p) != expected:
+            raise ValueError('Unverified order for a transfer')
+        published[key] = p['at']
         accepted = p['accepted']
         if key in transfers or (type(accepted) is not bool and accepted is not None):
             raise ValueError('Invalid transfer')
@@ -150,6 +151,8 @@ def queue(start, evidence, *, launch=None, order=None):
                     type(d['ordinal']) is not int or d['ordinal'] < 0):
                 raise ValueError('Invalid consumer link or ordinal')
             link = d['link'], d['ordinal']
+            if ('customerId' in d or 'items' in d) and order_key(d) != expected:
+                raise ValueError('Unverified order for a delivery')
             if p['at'] is not None and d['received'] is not None and interval(d['received'])[1] < interval(p['at'])[0]:
                 raise ValueError('Delivery before publication')
             if (key, link) in deliveries or accepted is False:
@@ -159,9 +162,9 @@ def queue(start, evidence, *, launch=None, order=None):
             if outcome not in ('accepted', 'release', 'rejected', 'failed', None):
                 raise ValueError('Invalid settlement')
             settled = by(d.get('settled'), 30)
-            if d.get('settled') is not None and d['received'] is not None and (
-                    interval(d['settled'])[1] < interval(d['received'])[0]):
-                raise ValueError('Settlement before delivery')
+            if d.get('settled') is not None and any(
+                    t is not None and interval(d['settled'])[1] < interval(t)[0] for t in (p['at'], d['received'])):
+                raise ValueError('Settlement before publication or delivery')
             if settled is True:
                 settled = outcome == 'accepted' if outcome is not None else None
             deliveries[key, link] = dict(key=(key, link), consumer=d.get('consumer'), received=received,
@@ -173,12 +176,16 @@ def queue(start, evidence, *, launch=None, order=None):
     for doc in evidence['documents']:
         if type(doc['id']) is not str or not doc['id'].strip() or doc['id'] in documents:
             raise ValueError('Duplicate document ID')
+        for ref in (doc['transfer'], doc['delivery']):
+            if (not isinstance(ref, list) or len(ref) != 2 or type(ref[0]) is not str or not ref[0].strip()
+                    or type(ref[1]) is not int or ref[1] < 0):
+                raise ValueError('Invalid document reference')
         key = tuple(doc['transfer'])
         d = deliveries.get((key, tuple(doc['delivery'])))
-        if d and d['received_at'] is not None and doc['at'] is not None and (
-                interval(doc['at'])[1] < interval(d['received_at'])[0]):
-            raise ValueError('Insertion before delivery')
-        linked = (key in matched and order_key(doc) == expected and d and d['consumer']
+        if d and doc['at'] is not None and any(
+                t is not None and interval(doc['at'])[1] < interval(t)[0] for t in (published[key], d['received_at'])):
+            raise ValueError('Insertion before publication or delivery')
+        linked = (d and order_key(doc) == expected and d['consumer']
                   and d['consumer'] == doc.get('writer'))
         early = by(doc['at'], 30) if linked else None
         documents[doc['id']] = (early, by(doc['at'], 300) if linked else None)
@@ -210,7 +217,7 @@ def queue(start, evidence, *, launch=None, order=None):
 
 def trial_roster(trials, observations, windows):
     by_window = {}
-    seen = set()
+    seen, customers, transfers, documents = set(), set(), set(), set()
 
     def item(row, key, target, value, evidence, objective=None):
         link = {k: evidence[k] for k in ('source', 'receipt', 'observed', 'actor', 'sources') if k in evidence}
@@ -259,6 +266,19 @@ def trial_roster(trials, observations, windows):
         if name != 'product':
             broker = record.get('queue', {'transfers': [], 'documents': []})
             result = queue(t, broker, launch=launch, order=record)
+            if 'customerId' in record:
+                token = record['customerId']
+                if type(token) is not str or not token.strip() or token in customers:
+                    raise ValueError('Missing or repeated customer ID')
+                customers.add(token)
+            for transfer in result['transfers']:
+                if transfer['key'] in transfers:
+                    raise ValueError('Transfer in more than one trial')
+                transfers.add(transfer['key'])
+            for doc in broker['documents']:
+                if doc['id'] in documents:
+                    raise ValueError('Document in more than one trial')
+                documents.add(doc['id'])
             for stage in ('accepted', 'delivered', 'settled', 'inserted', 'unique'):
                 label = item(trial, f'{key}/{stage}', stage, result[stage], record, stage)
                 if stage == 'accepted':
@@ -283,7 +303,7 @@ def trial_roster(trials, observations, windows):
                 prefix = key + '/' + json.dumps(d['key'], separators=(',', ':'))
                 for stage in ('consumer', 'outcome'):
                     yield item(trial, prefix+'/'+stage, stage,
-                               d[stage] if d['received'] else None, d)
+                               d[stage] if stage == 'outcome' or d['received'] else None, d)
         for objective, answer in outcomes.items():
             window = (trial['window'], name, objective)
             group, values = by_window.setdefault(window, (trial, []))

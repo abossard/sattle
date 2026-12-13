@@ -32,7 +32,7 @@ public static class Denotation
         TGroup g => Group(g, g.Keys, g.Aggs, input("in"), null, pairs: p.WithPairs?.Contains(g.Name) == true),
         TRollup r => r.NoData ? RollupWithNoData(r, input("in")) : Group(r, WithWindow(r.Keys), r.Aggs, input("in"), r.PeriodNs, pairs: p.WithPairs?.Contains(r.Name) == true),
         TRetain r => Retain(r, input("in"), p.Frontier),
-        TSeries s => Series(s, input("in"), p.Graphs[s.GraphPort], p.Frontier, ImmutableSortedDictionary<string, long>.Empty, [.. s.Reads.Select(_ => (long?)null)], [.. s.Reads.Select(_ => 0L)], ImmutableSortedSet<long>.Empty),
+        TSeries s => Series(s, input("in"), p.Graphs[s.GraphPort], p.Frontier, ImmutableSortedDictionary<string, long>.Empty, [.. s.Reads.Select(_ => 0L)], (_, _) => false),
         _ => throw new Undefined($"operator kind {op.Kind}"),
     };
 
@@ -355,10 +355,10 @@ public static class Denotation
 
     /// <summary>
     /// Def. 6.7: each row with the closed windows of its element in [frontier − within, frontier) that hold every property read.
-    /// Def. 7.15: a read with a fill also holds its fill value in every window of the look-back that is covered for the element (it starts at or after `since` of the element, ends at or before `covered` of the read and contains no time of `lost`) and has no stored value.
+    /// Def. 7.15: a read with a fill also holds its fill value in every window of the look-back that is covered for the element (it starts at or after `since` of the element, has full coverage from all sources of the read and contains no loss from those sources) and has no stored value.
     /// Def. 7.16: with a time to live, an element for which the later of its `since` and the end of its newest record lies more than the time to live before the frontier has one more record, at the grid window that holds that later time plus the time to live, marked no data and without values.
     /// </summary>
-    public static Relation Series(TSeries s, Relation rows, GraphFacts g, long? frontier, IReadOnlyDictionary<string, long> since, IReadOnlyList<long?> covered, IReadOnlyList<long> lags, IReadOnlySet<long> lost, IReadOnlySet<string>? unknownOnset = null)
+    public static Relation Series(TSeries s, Relation rows, GraphFacts g, long? frontier, IReadOnlyDictionary<string, long> since, IReadOnlyList<long> lags, Func<int, long, bool> covered, IReadOnlySet<string>? unknownOnset = null)
     {
         long Floor(long t) => t - ((t % s.PeriodNs) + s.PeriodNs) % s.PeriodNs;
         var result = new List<(ImmutableArray<Value>, long)>();
@@ -369,8 +369,7 @@ public static class Denotation
             long? started = since.TryGetValue(id, out var from) ? from : null;
             decimal? At(int i, long start) =>
                 g.Windows.TryGetValue(new WindowId(id, s.Reads[i].PropId, start), out var stored) ? stored
-                : s.Reads[i].Fill is { } fill && unknownOnset?.Contains(id) != true && started is { } k && start >= k && frontier is { } f && start + s.PeriodNs <= f && covered[i] is { } c && start + s.PeriodNs + lags[i] <= c
-                    && !lost.Any(t => t >= start && t < start + s.PeriodNs + lags[i]) ? fill       // a window ends `Lag` after its grid window (a hop window); one in which the source lost events is not covered
+                : s.Reads[i].Fill is { } fill && unknownOnset?.Contains(id) != true && started is { } k && start >= k && frontier is { } f && (Int128)start + s.PeriodNs <= f && covered(i, start) ? fill
                 : null;
             IEnumerable<long> Grid(long lo, long hi) { for (var a = Floor(lo + s.PeriodNs - 1); a + s.PeriodNs <= hi; a += s.PeriodNs) yield return a; }
             var fillable = frontier is { } now && started is { } first && s.Reads.Any(x => x.Fill is not null) ? Grid(Math.Max(now - s.WithinNs, first), now) : [];

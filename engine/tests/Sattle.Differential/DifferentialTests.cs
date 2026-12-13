@@ -797,6 +797,70 @@ public class DifferentialTests
     }
 
     [Theory]
+    [InlineData(false, "avg")] [InlineData(true, "avg")]
+    [InlineData(false, "max")] [InlineData(true, "max")]
+    [InlineData(false, "count_distinct")] [InlineData(true, "count_distinct")]
+    public void A_join_cancels_rows_before_counting_non_null_values(bool window, string aggregate)
+    {
+        var catalog = EngineRun.Load(Worlds.LatenessPerInput.Files.Select(f =>
+        {
+            var doc = System.Text.Json.Nodes.JsonNode.Parse(f.Text)!;
+            if (doc["verbs"] is { } operations)
+            {
+                var verbs = operations.AsArray();
+                var right = verbs.Single(v => v!["id"]!.ToString() == "x_2")!;
+                right["columns"]!["d"] = System.Text.Json.Nodes.JsonNode.Parse("""{"ref":"d"}""");
+                var group = verbs.Single(v => v!["verb"]!.ToString() == "summarize")!;
+                var total = group["aggregates"]!["total"]!;
+                total["fn"] = aggregate;
+                total["args"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"ref":"d"}]""");
+                if (!window)
+                {
+                    group["by"]!.AsObject().Remove("windowStart");
+                    verbs.Remove(verbs.Single(v => v!["verb"]!.ToString() == "window"));
+                    var wires = doc["wires"]!.AsArray();
+                    wires.Remove(wires.Single(w => w!["to"]!.ToString() == "meter_1"));
+                    wires.Single(w => w!["from"]!.ToString() == "meter_1")!["from"] = "x_3";
+                }
+            }
+            if (doc["entities"] is { } entities)
+            {
+                var properties = entities[0]!["properties"]!.AsArray();
+                if (aggregate != "count_distinct") properties.Single(p => p!["name"]!.ToString() == "total")!["type"] = "Decimal";
+                if (!window) foreach (var p in properties) p!.AsObject().Remove("events");
+            }
+            return f with { Text = doc.ToJsonString() };
+        }));
+        using var engine = new Engine(catalog, catalog.Spaces.Keys.Single());
+        Batch Rows(string source, params (long Weight, int N, decimal? D)[] rows)
+        {
+            using var writer = new RowWriter(engine.RowLayout(source), engine.Interner);
+            foreach (var (weight, n, d) in rows)
+            {
+                writer.Begin(weight);
+                writer.Text("k", "k"); writer.Text("g", "g"); writer.Instant("t", Logs.Origin);
+                writer.Int(2, n);
+                if (d is { } value) writer.Dec(3, value); else writer.Absent(3);
+            }
+            return writer.Build()!;
+        }
+        engine.Ingest("a", Rows("a", (2, 0, null)), 1);
+        engine.Ingest("b", Rows("b", (1, 0, null)), 2);
+        engine.Advance(Logs.Origin + Logs.Minute, 3);
+        Assert.Single(engine.Master.State.Entities);
+        engine.IngestGroup(new EngineInput.Group([
+            new EngineInput.Rows("a", Rows("a", (-2, 0, null)), 4),
+            new EngineInput.Rows("b", Rows("b", (-1, 0, null), (long.MaxValue / 2, 1, 2m), (1, 2, 2m)), 5)
+        ], null));
+        Assert.Empty(engine.Master.State.Entities);
+        Assert.Empty(EngineRun.FactsOf(engine).Graphs["master"].Windows);
+        engine.Ingest("a", Rows("a", (1, 0, null)), 6);
+        var item = Assert.Single(engine.Master.State.Entities);
+        if (window) Assert.Equal(aggregate == "count_distinct" ? 1m : 2m, EngineRun.FactsOf(engine).Graphs["master"].Windows[new(item.Id, "d:w/prop:total", Logs.Origin)]);
+        else Assert.Equal(aggregate == "count_distinct" ? Value.Integer(1) : Value.Decimal(2), item.Props.Get("d:w/prop:total"));
+    }
+
+    [Theory]
     [InlineData(299, false)] [InlineData(300, false)] [InlineData(360, false)] [InlineData(361, false)]
     [InlineData(299, true)] [InlineData(300, true)] [InlineData(360, true)] [InlineData(361, true)]
     public void A_change_of_either_input_revises_the_join_while_the_window_is_retained(int second, bool withdraw)

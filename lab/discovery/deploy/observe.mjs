@@ -23,7 +23,6 @@ export async function observe({ env, write, signal, load, request }) {
   const children = new Set();
   let stopped = false;
   let seq = 0;
-  let subscription;
   const register = child => {
     children.add(child);
     child.done.then(() => children.delete(child));
@@ -37,8 +36,8 @@ export async function observe({ env, write, signal, load, request }) {
   const stop = () => {
     stopped = true;
     for (const child of children) child.kill();
-    void subscription?.close();
   };
+  if (signal.aborted) return;
   signal.addEventListener('abort', stop, { once: true });
   marker({ event: 'start' });
 
@@ -78,20 +77,29 @@ export async function observe({ env, write, signal, load, request }) {
       }
     })());
   }
-  if (METRICS_NAMESPACE) {
-    const { EventHubConsumerClient, latestEventPosition } = load('@azure/event-hubs');
-    const client = new EventHubConsumerClient('sattle-collector',
-      METRICS_NAMESPACE + '.servicebus.windows.net', 'metrics', receiver);
-    subscription = client.subscribe('0', {
-      processEvents: async events => {
-        for (const event of events) write(hubEnvelope({
-          hub: 'metrics', partitionId: '0', event, capturedAt: new Date().toISOString(), seq: seq++,
-        }));
-      },
-      processError: async () => emit('sattle-forwarder', { event: 'poll-failed', poll: 'azure-metrics' }),
-    }, { startPosition: latestEventPosition });
+  let client, subscription;
+  try {
+    if (METRICS_NAMESPACE) {
+      const { EventHubConsumerClient, latestEventPosition } = load('@azure/event-hubs');
+      client = new EventHubConsumerClient('sattle-collector',
+        METRICS_NAMESPACE + '.servicebus.windows.net', 'metrics', receiver);
+      subscription = client.subscribe('0', {
+        processEvents: async events => {
+          for (const event of events) write(hubEnvelope({
+            hub: 'metrics', partitionId: '0', event, capturedAt: new Date().toISOString(), seq: seq++,
+          }));
+        },
+        processError: async () => emit('sattle-forwarder', { event: 'poll-failed', poll: 'azure-metrics' }),
+      }, { startPosition: latestEventPosition });
+    }
+    await Promise.all(loops);
+    if (subscription && !stopped) await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
+  } finally {
+    signal.removeEventListener('abort', stop);
+    if (!stopped) stop();
+    try { await subscription?.close(); }
+    finally { await client?.close(); }
   }
-  await Promise.all(loops);
 }
 
 if (import.meta.main) {

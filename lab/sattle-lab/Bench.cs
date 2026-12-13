@@ -49,6 +49,7 @@ static partial class LabBench
             throw new ArgumentException("Use the operations definitions.");
         var (id, space) = catalog.Spaces.Single();
         var adapters = AdapterRegistry.Create(space, catalog);
+        using var recordAdapter = adapters.OfType<RecordAdapter>().Single();
         var errors = AdapterRegistry.Verify(catalog, space, adapters);
         if (errors.Count > 0) throw new ArgumentException(string.Join("\n", errors));
         using var engine = new Engine(catalog, id);

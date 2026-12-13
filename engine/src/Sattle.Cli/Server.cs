@@ -31,13 +31,13 @@ public static class Server
     static Payload NdjsonP(IEnumerable<JsonNode> n) => new(string.Join("\n", n.Select(x => x.ToJsonString())), "application/x-ndjson");
     static Payload TextP(string t, string type) => new(t, type);
 
-    /// <summary>Strong ETag that is the digest of the body (see `Etags`) with If-None-Match handling. `key` names the resource, `stamp` says when its content can change within this run. Only resources addressed by a content digest in their URL (releases) are cached for a year: a revision number does not identify content across runs, so revision-addressed and head resources are revalidated by their content tag (`no-cache`); a revision-addressed body is remembered for the life of the run.</summary>
+    /// <summary>The ETag identifies the content. Recheck revisions after a change to the host because the host can discard their history.</summary>
     enum Cache { Digest, Revision, Head }
 
     static IResult Cached(HttpContext c, SpaceHost host, string key, Cache mode, Func<Payload> make)
     {
         var inm = c.Request.Headers.IfNoneMatch.SelectMany(h => (h ?? "").Split(',')).Select(x => x.Trim()).ToList();
-        var (body, tag, notModified) = etags.Decide(key, mode == Cache.Head ? host.Stamp : host.Instance, inm, make);
+        var (body, tag, notModified) = etags.Decide(key, mode == Cache.Digest ? host.Instance : host.Stamp, inm, make);
         c.Response.Headers.ETag = tag;
         c.Response.Headers.CacheControl = c.Request.Headers.Authorization.Count > 0 ? "private, no-store" : mode == Cache.Digest ? "public, max-age=31536000, immutable" : "no-cache";
         return notModified ? Results.StatusCode(304) : Results.Text(body!.Text, body.Type, Encoding.UTF8);

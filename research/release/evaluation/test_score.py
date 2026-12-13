@@ -68,7 +68,7 @@ class EvaluationTests(unittest.TestCase):
                       outcome='accepted', settled=t+30*NS)
         transfer = dict(**order, producer='p', ordinal=1, accepted=True, at=t+10*NS,
                         deliveries=[first, second])
-        rejected = dict(producer='p', ordinal=2, accepted=False, at=t+10*NS, deliveries=[])
+        rejected = dict(**order, producer='p', ordinal=2, accepted=False, at=t+10*NS, deliveries=[])
         doc = dict(**order, id='d', at=t+30*NS, transfer=['p', 1], delivery=['l', 2], writer='b')
         evidence = dict(**order, transfers=[transfer, rejected], documents=[doc],
                         through={k: t+300*NS for k in ('publish', 'delivery', 'settlement', 'storage')})
@@ -99,6 +99,20 @@ class EvaluationTests(unittest.TestCase):
             self.assertEqual([r['value'] for r in labels if r['target']=='consumer'], [None,'b'])
             for stage in ('inserted', 'transfer-inserted', 'unique'):
                 self.assertIs(next(r['value'] for r in labels if r['target']==stage), None if change else True)
+        for field, value in [('transfer',['p', True]), ('delivery',['l', 2.0])]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                queue(t, evidence | {'documents':[doc | {field:value}]})
+        for invalid in [evidence | {'customerId':'other'}, evidence | {'transfers':[transfer | {'items':[]}]},
+                        evidence | {'transfers':[transfer | {'deliveries':[second | {'customerId':'other'}]}]}]:
+            with self.assertRaises(ValueError):
+                queue(t, invalid)
+        for token, producer, document in [('abc','other','d2'), ('other','p','d2'), ('other','other','d')]:
+            other = order | {'customerId':token}
+            broker = evidence | {'transfers':[transfer | other | {'producer':producer}],
+                                 'documents':[doc | other | {'transfer':[producer,1], 'id':document}]}
+            with self.subTest(token=token, producer=producer, document=document), self.assertRaises(ValueError):
+                list(trial_roster([trial, trial | {'id':'u'}],
+                                  {'t':order | {'queue':evidence}, 'u':other | {'queue':broker}}, {}))
         self.assertFalse(queue(t, evidence | {'transfers': [rejected], 'documents': []})['accepted'])
         for invalid in [{'transfers': [transfer, transfer]}, {'documents': [doc, doc]},
                         {'transfers': [transfer | {'deliveries': [first, first]}]},
@@ -259,8 +273,9 @@ class EvaluationTests(unittest.TestCase):
         self.assertFalse(output['linkage_valid'])
         self.assertIsNone(output['field_result'])
         self.assertEqual(output['strata']['class/product']['first']['latency']['N'], 30)
-        early = entry | {'launch': at-90_000_000, 'hops': [receipt | {'received': at-1}],
-                         'queue': dict(transfers=[dict(producer='p', ordinal=1, accepted=True, at=at-1,
+        order = dict(customerId='trial', items=[dict(productId=1, quantity=2, price=9.99)])
+        early = entry | order | {'launch': at-90_000_000, 'hops': [receipt | {'received': at-1}],
+                         'queue': dict(transfers=[dict(**order, producer='p', ordinal=1, accepted=True, at=at-1,
                                                       deliveries=[])], documents=[])}
         labels = list(trial_roster([first], {first['id']: early}, {}))
         self.assertEqual(next(r['value'] for r in labels if r['target'] == 'receiver'), 'front')

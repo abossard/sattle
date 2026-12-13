@@ -47,9 +47,54 @@ public class SilenceTests
         Assert.Null(Differential.FirstMismatch(w, log, 1, reordered: false)?.ToString());
     }
 
+    [Theory]
+    [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)]
+    public void A_fill_requires_all_sources_of_the_property(int seed)
+    {
+        var w = Worlds.TwoSourceFill;
+        var rng = new Random(seed);
+        var start = Origin + Minute;
+        var end = start + Minute;
+        var intervals = w.Reporting.SelectMany(source =>
+        {
+            var split = rng.NextInt64(start + 1, end - 1);
+            return new[] { new CoverageInput(source, start, split), new CoverageInput(source, split, end),
+                new CoverageInput(source, split - 1, split + 1) };
+        }).ToArray();
+        rng.Shuffle(intervals);
+        var loss = new LossInput(rng.NextInt64(start, end), seed % 2 == 0 ? "b" : "c");
+        Input[] log = [Advance(60), Item("k0"), Advance(300), .. intervals, intervals[0], new LossInput(loss.Time, "a"),
+            loss, Hits("k0", 5, 90), new AdvanceInput(end + w.RetentionNs - 1), new AdvanceInput(end + w.RetentionNs), .. intervals];
+        var expected = ReferenceEvaluator.Prefixes(w.Catalog, w.Catalog.Spaces.Keys.Single(), log, new Settings(WindowRetentionNs: w.RetentionNs)).ToArray();
+        var first = Array.IndexOf(log, intervals[0]);
+        for (var n = 0; n <= intervals.Length; n++)
+        {
+            var covered = w.Reporting.All(source => intervals.Take(n).Any(c => c.Source == source && c.From == start)
+                && intervals.Take(n).Any(c => c.Source == source && c.Until == end));
+            Assert.Equal(covered ? 1 : 0, expected[first + n].Graphs["view"].Entities.Count);
+        }
+        var before = Array.IndexOf(log, loss);
+        Assert.Contains(expected[before].Graphs["view"].Lines(), line => line.Contains("state=t:off", StringComparison.Ordinal));
+        Assert.Empty(expected[before + 1].Graphs["view"].Entities);
+        Assert.Contains(expected[before + 2].Graphs["view"].Lines(), line => line.Contains("state=t:on", StringComparison.Ordinal));
+        Assert.Single(expected[before + 3].Graphs["view"].Entities);
+        Assert.Empty(expected[before + 4].Graphs["view"].Entities);
+        Assert.Empty(expected[^1].Graphs["view"].Entities);
+        var mismatch = Differential.FirstMismatch(w, log, seed, reordered: false);
+        Assert.True(mismatch is null, $"{Print(log)}\n{mismatch}");
+    }
+
     public static TheoryData<string, Input[], string> Cases => new()
     {
         { "one window at or above the threshold", On, "on" },
+        { "the first half of the window is missing", [Advance(60), Item("k0"), Advance(300), new CoverageInput("b", Origin + 90 * Second, Origin + 120 * Second)], "" },
+        { "a gap of one nanosecond prevents fill", [Advance(60), Item("k0"), Reported(90), new CoverageInput("b", Origin + 90 * Second + 1, Origin + 120 * Second), Advance(300)], "" },
+        { "the prefix ends where the later interval starts", [Advance(60), Item("k0"), Advance(300), new CoverageInput("b", Origin + 90 * Second, Origin + 120 * Second), Reported(90)], "off" },
+        { "unrelated loss after fill", [Advance(60), Item("k0"), Reported(120), Advance(300), new LossInput(Origin + 60 * Second, "edges")], "off" },
+        { "loss at the end belongs to the next interval", [Advance(60), Item("k0"), Reported(120), Advance(300), new LossInput(Origin + 120 * Second, "b")], "off" },
+        { "loss just before the end cancels fill", [Advance(60), Item("k0"), Reported(120), Advance(300), new LossInput(Origin + 120 * Second - 1, "b")], "" },
+        { "loss at an unknown time cancels fill", [Advance(60), Item("k0"), Reported(120), Advance(300), new LossInput(long.MinValue, "b")], "" },
+        { "a measured value survives loss", [Advance(60), Item("k0"), Hits("k0", 5, 90), Advance(300), new LossInput(Origin + 90 * Second, "b")], "on" },
         { "the source reported for three more minutes and the item had no hits: the windows are filled with 0 and two of them end the state", [.. On, Reported(240), Advance(360)], "off" },
         { "the source lost events in one of the two windows: that window is not covered and holds no fill, so one window of 0 does not end the state", [.. On, Lost(70), Reported(180), Advance(360)], "on" },
         { "the loss mark arrives after the window was filled, before it is folded: the fill is taken back", [.. On, Reported(180), Advance(280), Lost(70), Advance(360)], "on" },
@@ -85,6 +130,8 @@ public class SilenceTests
     /// <summary>#111, world `fill and no data over hop windows`: the hits are in windows of 3 minutes every 60 s, so the hit at 10 s is in the windows from -120, -60 and 0 s. A window is covered, and filled, only once the source has reported past its end, not the end of its grid window. The fold steps one window per 60 s and folds the window from a at a + 240 s.</summary>
     public static TheoryData<string, Input[], string> HopCases => new()
     {
+        { "the coverage of a hop window must include its full width", [.. On, new CoverageInput("b", Origin + 60 * Second, Origin + 300 * Second - 1), Advance(360)], "on" },
+        { "the last nanosecond completes both hop windows", [.. On, new CoverageInput("b", Origin + 60 * Second, Origin + 300 * Second - 1), Advance(360), new CoverageInput("b", Origin + 300 * Second - 1, Origin + 300 * Second)], "off" },
         { "reported to 240 s: the window [120 s, 300 s) has not ended, so it is not filled, is silent, and the state stands", [.. On, Reported(240), Advance(360)], "on" },
         { "reported to 360 s: the windows from 60 and 120 s ended without hits, are filled with 0 and end the state", [.. On, Reported(360), Advance(360)], "off" },
         { "a hit late in a window: the window from 120 s holds it and is not filled with 0", [.. On, Reported(240), Advance(240), Hits("k0", 5, 250), Reported(360), Advance(360)], "on" },

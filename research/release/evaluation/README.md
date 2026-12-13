@@ -41,6 +41,8 @@ Give times in integer nanoseconds. Use a different ID for each run.
   Identify a transfer by producer and ordinal number. Identify a delivery by transfer, link and ordinal number.
   Give the document ID and the writer for each insertion. Supply `customerId` and the ordered `items` in the observation, transfer and document.
   Compare product IDs, quantities and prices in cents. An absent or different order cannot establish a match.
+  Each trial needs a different customer ID. A transfer or document ID cannot occur in two trials.
+  Use integer ordinals for the transfer and delivery. A Boolean value cannot identify an ordinal.
   A release on a verified link can be known when the consumer is unknown. See `test_queue`.
   Use `through` for the last time with verified coverage of each operation.
   Use `additional` for an independent upper limit on missing operations. An unknown limit prevents acceptance.

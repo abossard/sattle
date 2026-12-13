@@ -228,6 +228,7 @@ public static class Program
         var spaceId = o.Get("space") is { } sn ? cat.Spaces.Keys.FirstOrDefault(k => Ids.Name(k) == sn) ?? throw new ArgumentException($"no graph space '{sn}'") : cat.Spaces.Keys.First();
         if (serve) return Serve(o, capture, output, ext);
         var adapters = AdapterRegistry.Create(cat.Spaces[spaceId], cat);
+        using var recordAdapter = adapters.OfType<RecordAdapter>().Single();
         var bad = AdapterRegistry.Verify(cat, cat.Spaces[spaceId], adapters);
         if (bad.Count > 0) { Print(bad); return 1; }
         var store = o.Get("store") ?? "memory";

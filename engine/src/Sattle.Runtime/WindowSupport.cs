@@ -238,8 +238,6 @@ sealed class WindowSupport(Interner it, ConflictSet conflicts)
         foreach (var (_, v, w) in byRow) AddWeight(net, v, w);
         if (net.Count == 0 && !moved) return;
         var shared = sharedWindows.TryGetValue(key, out var support);
-        // one row out and one row in: the revision of a window that one row writes
-        if (!shared && net.Count == 2 && (Int128)net[0].Weight + net[1].Weight == 0 && Math.Max(net[0].Weight, net[1].Weight) == 1) { Set(res, key, per, inputId, net[0].Weight == 1 ? net[0].Value : net[1].Value); return; }
         // one row in, and the store does not hold the window: the row is its whole support (a window that closes, the steady case), written in the same lookup
         if (!shared && !moved && net.Count == 1 && net[0].Weight == 1 && store.AppendNew(g, SampleOf(key, per, inputId, net[0].Value))) return;
         var stored = StoredOf(store, g, key);

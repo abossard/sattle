@@ -44,6 +44,17 @@ The two files are test data. They do not establish the independence of live inst
 | `t-05` | Broker acceptance and subsequent deliveries are unknown. |
 | `t-06` | The observer knows the link and release. The receiver is unknown. |
 
+## From the witness to the scorer
+
+[2] The [calibration test](test_calibrate.py) sends all six synthetic trials through `observations` and
+[`trial_roster`](../ledger.py). The converter first requires an exact match with the independent ledger. It then uses the observed events and times.
+A missing commitment, settlement or disposition cannot turn into a negative answer when the remaining lines are renumbered.
+This comparison applies only to the fixed calibration control. It is separate from discovery.
+The test compares each stage with separate answers. A missing transfer decision prevents a conclusion about its later effects.
+A gap in the insertion history leaves uniqueness unknown. For `t-06` the link and disposition identify a release before 30 s.
+The earlier scorer withheld the release if the delivery time was missing. The corrected result retains the release.
+The exact consumer and the time of receipt stay unknown. The six trials do not establish a live calibration.
+
 ## Limits of the unchanged sample
 
 [2] The local Git objects matched the [sample pins](../../../phase-1/sample.md#two-pins-for-one-candidate).

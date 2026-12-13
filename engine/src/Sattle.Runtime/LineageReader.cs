@@ -75,7 +75,7 @@ public sealed class LineageReader(Engine engine)
     JsonNode ForwardOf(GraphRuntime rt, string element, int limit, string? after)
     {
         var isRel = element.StartsWith("r:", StringComparison.Ordinal);
-        if (rt.State.Get(isRel ? ElementKey.Rel(element) : ElementKey.Entity(element)) is null || !It.TryFind(element, out var h)) throw new HostError("UnknownElement", $"{element} is not in {rt.Name}", 404);
+        if (rt.State.Get(isRel ? ElementKey.Rel(element) : ElementKey.Entity(element)) is not { } current || !It.TryFind(element, out var h)) throw new HostError("UnknownElement", $"{element} is not in {rt.Name}", 404);
         var l = rt.Out.Lineage.Of(h);
         var info = l?.Sink is null ? null : l;
         var typed = rt.Typed;
@@ -94,7 +94,8 @@ public sealed class LineageReader(Engine engine)
                     else if (typed.Port(src.Name) is { Kind: "rows" } port) inputRows.Add(Ids.Name(port.RowTypeId!));
                 path.Add(o.Name);
             }
-            foreach (var origin in info.Origins)
+            var actual = rt.Out.Lineage.PropertySources(h, current is Entity node ? node.Props : ((Rel)current).Props);
+            foreach (var origin in info.Origins.Union(actual.Select(g => g.Key).OrderBy(x => x.Sink, StringComparer.Ordinal)))
             {
                 var cur = typed.Ops.First(o => o.Name == origin.Sink);
                 seen.Clear(); path.Clear();
@@ -102,12 +103,17 @@ public sealed class LineageReader(Engine engine)
                 if (origin.Sink == info.Sink) ops.AddRange(path);
                 var fields = cur switch { TEmitEntity e => e.Sets, TEmitRel r => r.Sets, _ => [] };
                 foreach (var set in fields)
-                    properties.Add(new JsonObject { ["property"] = set.PropId, ["rule"] = origin.Rule, ["sink"] = origin.Sink, ["extension"] = origin.Update,
-                        ["operators"] = new JsonArray([.. path.Select(x => (JsonNode)x)]) });
+                {
+                    if (!set.Events && !actual[origin].Contains(set.PropId)) continue;
+                    var source = new JsonObject { ["property"] = set.PropId, ["rule"] = origin.Rule, ["sink"] = origin.Sink, ["extension"] = origin.Update,
+                        ["operators"] = new JsonArray([.. path.Select(x => (JsonNode)x)]) };
+                    if (set.Events) source["windowRule"] = true;
+                    properties.Add(source);
+                }
                 if (origin.RecordKey < 0) continue;
                 var record = RecordOrigin(rt, cur.Inputs["in"]);
                 foreach (var r in info.Records.Where(x => x.Sink == origin.Sink).OrderBy(x => It.Get(x.Key), StringComparer.Ordinal).ThenBy(x => x.Version))
-                    records.Add(new JsonObject { ["source"] = record.Source ?? "unknown",
+                    records.Add(new JsonObject { ["source"] = record.Source ?? "unknown", ["sink"] = r.Sink,
                         ["key"] = It.Get(r.Key), ["version"] = !record.Version || r.Version == long.MinValue ? "unknown" : Norm.Instant(r.Version) });
             }
         }

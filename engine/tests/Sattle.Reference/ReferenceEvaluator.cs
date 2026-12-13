@@ -10,8 +10,9 @@ public sealed record RowInput(string Source, ImmutableSortedDictionary<string, V
 public sealed record AdvanceInput(long Frontier) : Input;
 /// <summary>The progress of a source (Def. 10.9): it has reported up to `Until`, the capture time of an envelope less the allowed lateness.</summary>
 public sealed record ProgressInput(string Source, long Until) : Input;
+public sealed record CoverageInput(string Source, long From, long Until) : Input;
 /// <summary>A source lost events at a time (Def. 10.4): the window that contains the time carries a loss mark and is not covered (Def. 7.14).</summary>
-public sealed record LossInput(long Time) : Input;
+public sealed record LossInput(long Time, string? Source = null) : Input;
 
 /// <summary>`WindowRetentionNs`: the declared retention of the series of the space (Def. 7.13).</summary>
 public sealed record Settings(string Tenant = "lab", long WindowRetentionNs = 48L * 3_600_000_000_000);
@@ -22,7 +23,7 @@ public sealed record SpaceFacts(ImmutableSortedDictionary<string, GraphFacts> Gr
 /// <summary>
 /// The meaning of a graph space on an input log, computed from scratch (Def. 6.4): after each input every graph is evaluated in batch from the integrated inputs.
 /// The fold retains the start time of each policy.
-/// Two more are recorded facts (Def. 7.14): how far each source has reported, and since which clock (the arrival of its row, kept while it has a row at the end of each clock) an element has had a row in the structural input of a Series that fills or has a time to live.
+/// Two more are recorded facts (Def. 7.14): which intervals each source has covered, and since which clock (the arrival of its row, kept while it has a row at the end of each clock) an element has had a row in the structural input of a Series that fills or has a time to live.
 /// </summary>
 public static class ReferenceEvaluator
 {
@@ -45,18 +46,18 @@ public static class ReferenceEvaluator
         ImmutableSortedDictionary<string, ZSet> Sources,
         ImmutableSortedDictionary<string, ImmutableArray<LinkFact>> Links,
         ImmutableSortedDictionary<string, Denotation.Carried> Carried,
-        ImmutableSortedDictionary<string, long> Covered,
+        ImmutableList<CoverageInput> Covered,
         ImmutableSortedDictionary<string, ImmutableSortedDictionary<string, long>> Since,
         ImmutableSortedDictionary<string, ImmutableSortedSet<string>> UnknownOnset,
-        ImmutableSortedSet<long> Lost,
+        ImmutableHashSet<LossInput> Lost,
         SpaceFacts Facts)
     {
         static readonly ImmutableSortedDictionary<string, ZSet> None = ImmutableSortedDictionary.Create<string, ZSet>(StringComparer.Ordinal);
         public static readonly Position Start = new(None, ImmutableSortedDictionary.Create<string, ImmutableArray<LinkFact>>(StringComparer.Ordinal),
             ImmutableSortedDictionary.Create<string, Denotation.Carried>(StringComparer.Ordinal),
-            ImmutableSortedDictionary.Create<string, long>(StringComparer.Ordinal), ImmutableSortedDictionary.Create<string, ImmutableSortedDictionary<string, long>>(StringComparer.Ordinal),
+            ImmutableList<CoverageInput>.Empty, ImmutableSortedDictionary.Create<string, ImmutableSortedDictionary<string, long>>(StringComparer.Ordinal),
             ImmutableSortedDictionary.Create<string, ImmutableSortedSet<string>>(StringComparer.Ordinal),
-            ImmutableSortedSet<long>.Empty,
+            ImmutableHashSet<LossInput>.Empty,
             new SpaceFacts(ImmutableSortedDictionary.Create<string, GraphFacts>(StringComparer.Ordinal), null));
     }
 
@@ -64,8 +65,14 @@ public static class ReferenceEvaluator
     {
         var sources = input is RowInput row ? before.Sources.SetItem(row.Source, before.Sources.GetValueOrDefault(row.Source, ZSet.Empty).Add(RowOf(catalog, space, row), row.Weight)) : before.Sources;
         var frontier = input is AdvanceInput a && (before.Facts.Frontier is null || a.Frontier > before.Facts.Frontier) ? a.Frontier : before.Facts.Frontier;
-        var covered = input is ProgressInput progress && progress.Until > before.Covered.GetValueOrDefault(progress.Source, long.MinValue) ? before.Covered.SetItem(progress.Source, progress.Until) : before.Covered;
-        var at = before with { Sources = sources, Covered = covered, Lost = input is LossInput loss ? before.Lost.Add(loss.Time) : before.Lost, Facts = new SpaceFacts(before.Facts.Graphs.Clear(), frontier) };
+        var covered = input switch
+        {
+            CoverageInput span when span.Until <= span.From => throw new ArgumentException("The coverage interval must have a positive duration."),
+            CoverageInput span => before.Covered.Add(span),
+            ProgressInput report => before.Covered.Add(new CoverageInput(report.Source, long.MinValue, report.Until)),
+            _ => before.Covered
+        };
+        var at = before with { Sources = sources, Covered = covered, Lost = input is LossInput loss ? before.Lost.Add(loss) : before.Lost, Facts = new SpaceFacts(before.Facts.Graphs.Clear(), frontier) };
         return InDependencyOrder(space).Aggregate(at, (p, g) => Graph(catalog, space, settings, g, before.Facts.Frontier, p));
     }
 
@@ -198,8 +205,22 @@ public static class ReferenceEvaluator
                         }
                         p = p with { Since = p.Since.SetItem(slot, since), UnknownOnset = p.UnknownOnset.SetItem(slot, unknown) };
                         var fed = series.Reads.Select(read => Feeding(catalog, space, graph.Bindings[series.GraphPort], read.PropId)).ToArray();
-                        long? Covered(int i) => fed[i].Sources is { Count: > 0 } feeding && feeding.All(p.Covered.ContainsKey) ? feeding.Min(s => p.Covered[s]) : null;
-                        outs = outs.SetItem(op.Name, Denotation.Series(series, rows, inputs.Graphs[series.GraphPort], frontier, since, [.. series.Reads.Select((_, i) => Covered(i))], [.. fed.Select(x => x.Lag)], p.Lost, unknown));
+                        bool Covered(int i, long start)
+                        {
+                            var (feeding, lag) = fed[i];
+                            var end = (Int128)start + series.PeriodNs + lag;
+                            if (feeding.Count == 0 || p.Lost.Any(loss => (loss.Source is null || feeding.Contains(loss.Source)) &&
+                                (loss.Time == long.MinValue || loss.Time >= start && loss.Time < end))) return false;
+                            foreach (var source in feeding)
+                            {
+                                var spans = p.Covered.Where(x => x.Source == source && x.From < end && x.Until > start).ToArray();
+                                // The first uncovered instant is the start or the end of a reported interval.
+                                foreach (var point in spans.Select(x => x.Until).Prepend(start))
+                                    if (point < end && !spans.Any(x => x.From <= point && point < x.Until)) return false;
+                            }
+                            return true;
+                        }
+                        outs = outs.SetItem(op.Name, Denotation.Series(series, rows, inputs.Graphs[series.GraphPort], frontier, since, [.. fed.Select(x => x.Lag)], Covered, unknown));
                         break;
                     }
                 default: outs = outs.SetItem(op.Name, Denotation.Of(op, In, inputs)); break;

@@ -34,6 +34,7 @@ node --test lab/tests/*.test.mjs
 node --test --test-concurrency=1 lab/discovery/discovery.test.mjs lab/discovery/activity.test.mjs lab/discovery/azure/*.test.mjs lab/discovery/deploy/*.test.mjs lab/discovery/monitor/infra/*.test.mjs lab/discovery/pilot/*.test.mjs
 (cd engine && dotnet test -c Release --no-build)
 (cd engine && dotnet test tests/Sattle.Tests -c Release --no-build --settings tests/all.runsettings --filter 'FullyQualifiedName~.RestartTests.|FullyQualifiedName~.SourceProgressTests.|FullyQualifiedName~LiveResumeTests|FullyQualifiedName~.SealTests.|FullyQualifiedName~.DraftTests.')
+(cd engine && dotnet test -c Release --no-build -m:1 --settings tests/slow.runsettings)
 npm --prefix canvas run demo
 git diff --exit-code -- canvas/public/demo/estate
 npm --prefix canvas run build
@@ -43,7 +44,7 @@ git status --short
 
 [3] The [measurement check](measurement.py) compares all 17 input files with their previous SHA-256 values before engine replay. Read each output line with the case name, cut, active measurements, time, row count, late count, input digest and graph digest. The [browser check](canvas.mjs) records the displayed state and selection. These results apply to the tested cuts. A successful measurement check gives no result for the full study.
 
-[3] Use the [game instructions](../../engine/examples/rattle/README.md) to test changing inputs and the [observer check](../../lab/discovery/deploy/README.md) to test the separate discovery process. Use the [scorer](evaluation/README.md) with an independent roster. Check the [traffic client](evaluation/client/README.md) against the pinned application and the [isolated pilot](../../lab/discovery/pilot/README.md) with synthetic configuration. Do not count a local simulation as a field campaign. The [scale report](scale/report.md) uses a separate historical commit. The [current six graphs](scale/operations/README.md) use a different generator and admission check.
+[3] Use the [game instructions](../../engine/examples/rattle/README.md) to test changing inputs and the [observer check](../../lab/discovery/deploy/README.md) to test the separate discovery process. Use the [scorer](evaluation/README.md) with an independent roster. Check the [traffic client](evaluation/client/README.md) against the pinned application and the [isolated pilot](../../lab/discovery/pilot/README.md) with synthetic configuration. Do not count a local simulation as a field campaign. The [scale report](scale/report.md) uses a separate historical commit. The [six-graph tests](scale/operations/README.md) use a different generator and admission check. The [retained state measurement](scale/bd4fbc5f/README.md) includes the adapter.
 
 ## Learning guides
 
@@ -90,3 +91,4 @@ git diff --exit-code -- brainstorm/dist/adrs.json
 | ddd74907 | [Report](reviews/ddd74907.md) | [11 findings](reviews/verification-ddd74907.md) |
 | c278dd19 | [Report](reviews/c278dd19.md) | [13 findings](reviews/verification-c278dd19.md) |
 | 1381a4b3 | [Report](reviews/1381a4b3.md) | [11 findings](reviews/verification-1381a4b3.md) and [scale results](scale/1381a4b3/README.md) |
+| bd4fbc5f | [Report](reviews/bd4fbc5f.md) | [11 findings](reviews/verification-bd4fbc5f.md) and [scale results](scale/bd4fbc5f/README.md) |

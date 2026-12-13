@@ -50,6 +50,69 @@ public class WeightAndFragmentTests
     }
 
     [Theory]
+    [InlineData(false, 10)] [InlineData(true, 10)] [InlineData(true, 99)]
+    public void A_signed_window_replacement_cancels_only_the_matching_value(bool stored, int withdrawn)
+    {
+        var catalog = EngineRun.Load(Worlds.Files("window-late-revise").Select(file =>
+        {
+            if (file.Path != "w.ingest.gkql.json") return file;
+            var doc = JsonNode.Parse(file.Text)!;
+            var verbs = doc["verbs"]!.AsArray();
+            verbs.RemoveAt(2);
+            verbs[2]!["target"]!["nodes"]![0]!["props"] = JsonNode.Parse("""{"k":{"ref":"k"},"total":{"ref":"n"}}""");
+            doc["wires"]!.AsArray().RemoveAt(2);
+            doc["wires"]![1]!["to"] = "observed_1";
+            return file with { Text = doc.ToJsonString() };
+        }));
+        RowInput Point(int n, long weight) => new("a", Logs.Row(("k", Value.Text("k")), ("g", Value.Text("g")),
+            ("n", Value.Integer(n)), ("t", Value.Instant(Logs.Origin))), weight);
+        foreach (var split in new[] { false, true })
+        {
+            using var engine = new Engine(catalog, catalog.Spaces.Keys.Single());
+            var seq = 0;
+            if (stored) EngineRun.Ingest(engine, [Point(10, 1)], ++seq);
+            if (split)
+            {
+                EngineRun.Ingest(engine, [Point(20, 1)], ++seq);
+                EngineRun.Ingest(engine, [Point(withdrawn, -1)], ++seq);
+            }
+            else EngineRun.Ingest(engine, [Point(20, 1), Point(withdrawn, -1)], ++seq);
+            if (!stored) EngineRun.Ingest(engine, [Point(10, 1)], ++seq);
+            var facts = EngineRun.FactsOf(engine).Graphs["master"];
+            if (withdrawn == 99)
+            {
+                Assert.Empty(facts.Windows);
+                Assert.Single(facts.Conflicts);
+            }
+            else
+            {
+                Assert.Equal(20m, Assert.Single(facts.Windows).Value);
+                Assert.Empty(facts.Conflicts);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void A_distinct_count_overflow_does_not_commit_a_sibling_group(bool secondary)
+    {
+        var catalog = EngineRun.Load(Worlds.Files("group-count-with-countDistinct"));
+        using var engine = new Engine(catalog, catalog.Spaces.Keys.Single());
+        EngineRun.Ingest(engine, [Row("a", "k1", "G", long.MaxValue)], 1);
+        if (secondary) EngineRun.Ingest(engine, [Row("a", "k2", "G", -1)], 2);
+        var before = engine.StateDigest();
+        Assert.Throws<OverflowException>(() => EngineRun.Ingest(engine, [Row("a", "k1", "H", 1), Row("a", "k1", "G", 1)], 3));
+        Assert.Equal(before, engine.StateDigest());
+        EngineRun.Ingest(engine, [Row("a", "k2", "H", 1)], 4);
+        var nodes = engine.Master.State.Entities.ToDictionary(e => e.Props.Text("d:w/prop:g")!);
+        Assert.Equal(Value.Integer(1), nodes["H"].Props.Get("d:w/prop:c"));
+        Assert.Equal(Value.Integer(1), nodes["H"].Props.Get("d:w/prop:v"));
+        Assert.Equal(Value.Integer(secondary ? long.MaxValue - 1 : long.MaxValue), nodes["G"].Props.Get("d:w/prop:c"));
+        Assert.Equal(Value.Integer(1), nodes["G"].Props.Get("d:w/prop:v"));
+        Assert.Empty(engine.Master.Out.Conflicts);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void A_window_rejects_the_whole_batch_and_allows_a_later_withdrawal(bool closed)
@@ -320,11 +383,27 @@ public class WeightAndFragmentTests
         Assert.Empty(derived.State.Entities);
     }
 
-    [Fact]
-    public void Unit_rows_that_overflow_a_derived_join_leave_both_histories_unchanged()
+    [Theory]
+    [InlineData(false, false)] [InlineData(false, true)]
+    [InlineData(true, false)] [InlineData(true, true)]
+    public void Unit_rows_that_overflow_a_derived_join_leave_both_histories_unchanged(bool linear, bool advance)
     {
+        var joins = linear ? 8 : 4;
+        var right = linear ? 205 : 100;
         var catalog = EngineRun.Load(Worlds.Files("match-nodes").Select(file =>
         {
+            if (advance && file.Path == "w.base.ingest.gkql.json")
+            {
+                var ingest = JsonNode.Parse(file.Text)!;
+                var output = ingest["verbs"]![4]!.DeepClone();
+                output["id"] = "fromClose";
+                var props = output["target"]!["nodes"]![0]!["props"]!;
+                props["g"] = new JsonObject { ["lit"] = "x" };
+                props["n"] = new JsonObject { ["lit"] = 0 };
+                ingest["verbs"]!.AsArray().Add(output);
+                ingest["wires"]!.AsArray().Add(new JsonObject { ["from"] = "item_2", ["to"] = "fromClose" });
+                return file with { Text = ingest.ToJsonString() };
+            }
             if (file.Path != "w.view.v.gkql.json") return file;
             var doc = JsonNode.Parse(file.Text)!;
             var verbs = doc["verbs"]!.AsArray();
@@ -335,13 +414,13 @@ public class WeightAndFragmentTests
                 verbs.Add(JsonNode.Parse($$$"""{"id":"{{{side}}}","verb":"where","condition":{"fn":"startswith","args":[{"ref":"k"},{"lit":"{{{side}}}"}]}}"""));
                 wires.Add(new JsonObject { ["from"] = "copy_2", ["to"] = side });
             }
-            for (var i = 0; i < 4; i++)
+            for (var i = 0; i < joins; i++)
             {
                 foreach (var side in new[] { "a", "b" })
                 {
                     var column = side + i;
-                    var from = i == 0 ? side : "j" + (i - 1);
-                    var field = i == 0 ? "g" : "a" + (i - 1);
+                    var from = i == 0 || linear && side == "b" ? side : "j" + (i - 1);
+                    var field = i == 0 || linear && side == "b" ? "g" : "a" + (i - 1);
                     verbs.Add(new JsonObject { ["id"] = column, ["verb"] = "project",
                         ["columns"] = new JsonObject { [column] = new JsonObject { ["ref"] = field } } });
                     wires.Add(new JsonObject { ["from"] = from, ["to"] = column });
@@ -349,30 +428,38 @@ public class WeightAndFragmentTests
                 }
                 verbs.Add(JsonNode.Parse($$$"""{"id":"j{{{i}}}","verb":"join","kind":"inner","on":[{"left":"a{{{i}}}","right":"b{{{i}}}"}]}"""));
             }
-            verbs.Add(JsonNode.Parse("""{"id":"count","verb":"summarize","by":{"k":{"ref":"a3"},"g":{"ref":"a3"}},"aggregates":{"n":{"fn":"count"}}}"""));
-            wires.Add(new JsonObject { ["from"] = "j3", ["to"] = "count" });
+            var last = joins - 1;
+            verbs.Add(JsonNode.Parse($$$$"""{"id":"count","verb":"summarize","by":{"k":{"ref":"a{{{{last}}}}"},"g":{"ref":"a{{{{last}}}}"}},"aggregates":{"n":{"fn":"count"}}}"""));
+            wires.Add(new JsonObject { ["from"] = "j" + last, ["to"] = "count" });
             wires.Add(new JsonObject { ["from"] = "count", ["to"] = "emit_1" });
             return file with { Text = doc.ToJsonString() };
         }));
         using var store = new InMemoryGraphStore();
         using var engine = new Engine(catalog, catalog.Spaces.Keys.Single(), new EngineOptions { StoreFactory = _ => store });
         var view = engine.Graph("view");
-        EngineRun.Ingest(engine, [.. Enumerable.Range(0, 100).Select(i => Row("a", "bx" + i, "x", 1)), Row("a", "by", "y", 1)], 1);
+        EngineRun.Ingest(engine, [.. Enumerable.Range(0, right).Select(i => Row("a", "bx" + i, "x", 1)), Row("a", "by", "y", 1)], 1);
         EngineRun.Ingest(engine, [Row("a", "ax1", "x", 1)], 2);
         EngineRun.Ingest(engine, [Row("a", "ax2", "x", 1)], 3);
-        Assert.Equal(Value.Integer(BigInteger.Pow(200, 8)), Assert.Single(view.State.Entities).Props.Get("d:w.view/prop:n"));
+        Assert.Equal(Value.Integer(linear ? 2 * BigInteger.Pow(right, 8) : BigInteger.Pow(200, 8)), Assert.Single(view.State.Entities).Props.Get("d:w.view/prop:n"));
+        if (advance) EngineRun.Ingest(engine, [Row("b", "ax3", "x", 1)], 4);
         var before = engine.StateDigest();
         var retry = Row("a", "ay1", "y", 1);
-        Assert.Throws<OverflowException>(() => EngineRun.Ingest(engine, [Row("a", "ax3", "x", 1), retry], 4));
+        if (advance)
+        {
+            Assert.Throws<OverflowException>(() => engine.Advance(Logs.Origin + Logs.Minute, 5));
+            Assert.Equal(long.MinValue, engine.LogicalTime);
+        }
+        else Assert.Throws<OverflowException>(() => EngineRun.Ingest(engine, [Row("a", "ax3", "x", 1), retry], 4));
         Assert.Equal(before, engine.StateDigest());
         Assert.Empty(store.Follow(engine.Master.Key, 3));
         Assert.Empty(store.Follow(view.Key, 2));
-        EngineRun.Ingest(engine, [Row("a", "ay2", "y", 1)], 5);
-        foreach (var (weight, seq) in new[] { (1, 6), (-1, 7) })
+        if (advance) EngineRun.Ingest(engine, [Row("b", "ax3", "x", -1)], 6);
+        EngineRun.Ingest(engine, [Row("a", "ay2", "y", 1)], 7);
+        foreach (var (weight, seq) in new[] { (1, 8), (-1, 9) })
         {
             EngineRun.Ingest(engine, [retry with { Weight = weight }], seq);
             var y = view.State.Entities.Single(e => e.Props.Text("d:w.view/prop:g") == "y");
-            Assert.Equal(Value.Integer(weight > 0 ? 256 : 1), y.Props.Get("d:w.view/prop:n"));
+            Assert.Equal(Value.Integer(weight > 0 ? (linear ? 2 : 256) : 1), y.Props.Get("d:w.view/prop:n"));
         }
     }
 }

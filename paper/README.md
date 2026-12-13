@@ -22,6 +22,11 @@ In a separate [test with the actual store front end](../research/release/evaluat
 a simulated HTTP 200 still displayed a success message. The specified checkout objective requires 201.
 A server result, a user interface message and a validated purchase are three different observations.
 
+[1] In a [second assisted test](../research/release/evaluation/projection/README.md#alternate-receivers), the rules matched all 100 positive receipts after 50 receiver changes.
+The other 100 operations had no independent receiver evidence available to the rules.
+The rules gave no negative answers. Coverage was 50%.
+Without the span link, all 200 answers were unknown.
+
 ## What is established
 
 [3] Let O map a possible workload history to the permitted observations at a cut. Let q give the true answer for a specified subject and time interval. A deterministic calculation f can give the correct answer for every history only if
@@ -63,6 +68,13 @@ The last term is necessary if both inputs can change together. For an aggregate,
 [2] The [five full reports](../research/phase-0/runtime.md#scale-evidence) each used 8,159,533 records. The generator counted 1,000,006 items. The master had 1,814,696 entities. The reports used 13 graphs. Live managed memory was 7.670 to 7.691 GB. Processor time was 43.72 to 47.79 μs per record, above the 37 μs target in every run. The first populated close took 62.071 to 106.060 s. Each run then had nine closes. Their maxima ranged from 4.531 to 10.073 s. These runs do not establish a population percentile or performance for the six current graphs.
 
 [2] The [new historical replays](../research/release/scale/report.md) used the first archived version with the timing option. They reproduced the digest and the results of all 13 graphs with one and four workers. Both exceeded the processor and peak memory limits. Differences in load prevent attribution to the number of workers.
+
+[2] At [bd4fbc5f](../research/release/scale/bd4fbc5f/README.md), the six-graph replay kept the correction records through the final memory measurement.
+The two ten-minute inputs had the same 8,966,501 records.
+Live managed memory was 7.46 GB. Processor time was 20.27 and 19.64 μs per record.
+The first populated window took 33.394 and 26.901 s. The maxima for the next nine were 6.407 and 5.787 s.
+The 5 s limit gave warnings. The earlier [101-minute input](../research/release/scale/1381a4b3/README.md#101-minutes) exhausted the managed heap during admission.
+The sample gives no bound for continuous operation.
 
 ## What is open
 

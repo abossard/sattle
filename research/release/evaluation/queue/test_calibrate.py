@@ -6,7 +6,10 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 
-from calibrate import HERE, check, observe
+from calibrate import HERE, check, observations, observe
+
+sys.path.insert(0, str(HERE.parent))
+from ledger import trial_roster
 
 
 class CalibrationTests(unittest.TestCase):
@@ -27,6 +30,21 @@ class CalibrationTests(unittest.TestCase):
         self.assertIsNone(storage['deliveries'][0]['commits'])
         self.assertIsNone(acceptance['disposition'])
         self.assertIsNone(receiver['deliveries'][0]['receiver'])
+        data = observations(self.rows)
+        trials = [dict(id=token, start=0, window=0, phase='steady', block='sham', **{'class':'direct'})
+                  for token in data]
+        labels = list(trial_roster(trials, data, {}))
+        for stage, expected in {
+            'accepted': [True, True, True, True, None, True],
+            'delivered': [True, True, True, True, None, None],
+            'settled': [True, True, None, True, None, False],
+            'inserted': [True, True, True, None, None, False],
+            'unique': [False, True, True, None, None, False],
+            'consumer': ['c1', 'c2', 'c2', 'c1', 'c2', 'c1', None],
+            'outcome': ['release', 'failed', 'accepted', 'accepted', None, 'accepted', 'release'],
+        }.items():
+            with self.subTest(stage=stage):
+                self.assertEqual([r['value'] for r in labels if r['target'] == stage], expected)
 
     def test_broker_events_and_final_documents_do_not_identify_the_failed_acknowledgement(self):
         records = [json.loads(row, parse_float=Decimal) for row in self.rows]
@@ -65,6 +83,11 @@ class CalibrationTests(unittest.TestCase):
         for i in range(len(self.rows)):
             with self.subTest(missing=i+1), self.assertRaises((ValueError, KeyError)):
                 check(self.rows[:i] + self.rows[i+1:])
+
+        for missing in (14, 15, 30):
+            events = [json.loads(line) for i, line in enumerate(self.rows, 1) if i != missing]
+            with self.subTest(renumbered=missing), self.assertRaises(ValueError):
+                observations([json.dumps(r | {'n':i}) for i, r in enumerate(events, 1)])
 
     def test_refusal(self):
         with tempfile.TemporaryDirectory() as directory:

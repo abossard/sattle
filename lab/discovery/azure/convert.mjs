@@ -31,7 +31,7 @@ function flows(blob, opaque, add, gap) {
           const parts = text(tuple) ? tuple.split(',') : [];
           const [ms, src, dst, from, to, proto, dir, state] = parts;
           const counters = parts.slice(9, 13);
-          if (parts.length !== (r.flowLogVersion === 5 ? 16 : 13) || !uint(ms, limit / 1000000n)
+          if (parts.length !== (r.flowLogVersion === 5 ? 16 : 13) || !/^[1-9]\d{12}$/.test(ms) || !uint(ms, limit / 1000000n)
               || !isIP(src) || !isIP(dst) || !uint(from, 65535) || !uint(to, 65535) || !uint(proto, 255)
               || !['I', 'O'].includes(dir) || !['B', 'C', 'E', 'D'].includes(state)
               || counters.some(x => x !== '' && !uint(x, 18446744073709551615n))) {

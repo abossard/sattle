@@ -130,6 +130,9 @@ sealed class LineageLayer(ElementLayer elements)
             if (t.Get(r, at + i) is var h and >= 0) yield return new LineageSource(cols[i].Role, (int)h, cols[i].IsRel, cols[i].Port);
     }
 
+    internal ILookup<LineageOrigin, string> PropertySources(int elem, Props visible) =>
+        elements.PropertySources(elem, visible).ToLookup(p => sinks[p.Sink]!.Origin, p => p.Property);
+
     /// <summary>Where `elem` comes from, or null when nothing is known about it: the sink and rule that create it (the smallest sink with a create, as the element layer resolves it), and the input elements of the rows that hold it up. An element emitted from a group's output names the members of its group keys; one whose sink binds no element column names none.</summary>
     public ElementLineage? Of(int elem)
     {

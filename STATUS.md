@@ -2,13 +2,23 @@
 
 ## Implementation
 
-[2] Branch `research/charter-implementation` in `.work/research/charter-implementation`. GitHub main and the protected checkout are at `28833115d5eb27fa849842e956d37daa88b34127`. The last reviewed candidate is `1381a4b33c97fc6dcb160c15bae96cb11f751aef`. Use `git log -1 --format=%H -- STATUS.md` for the exact revision of this checkpoint.
+[2] Branch `research/charter-implementation` in `.work/research/charter-implementation`. GitHub main and the protected checkout are at `28833115d5eb27fa849842e956d37daa88b34127`. The last reviewed candidate is `bd4fbc5fb9af094aa59c7c5d6491f58b40204820`. Use `git log -1 --format=%H -- STATUS.md` for the exact revision of this checkpoint.
 
-[2] [One checklist](PLAN.md#implementation-checklist) · [Fourth integration](EVIDENCE.md#fourth-integration) · [Full review](research/release/reviews/1381a4b3.md) · [11 dispositions](research/release/reviews/verification-1381a4b3.md). Repeat the clean checks and full review after integration. The 101-minute admission ran out of memory. Keep the raw failure. General rollback, field attribution, actual isolation, deployment and human newcomer tasks remain unverified.
+[2] [One checklist](PLAN.md#implementation-checklist) · [Fifth integration](EVIDENCE.md#fifth-integration) · [Raw scale data](research/release/scale/bd4fbc5f/README.md) · [Previous 11 dispositions](research/release/reviews/verification-1381a4b3.md).
 
-[4] Calibration and one matched pilot only. No Azure resources created or changed by this work. No live faults, charges or publication. Confirm actual time, data handling, isolation, faults and removal before live operations. Check private capacity and spend evidence. The full study and site publication have no approval.
+[2] [Review 5](research/release/reviews/bd4fbc5f.md) completed. Check [all 11 dispositions](research/release/reviews/verification-bd4fbc5f.md).
+At `bd4fbc5fb9af094aa59c7c5d6491f58b40204820`, 71 extended differential tests passed and four of the 43 further host checks failed.
+The corrected build passed those 43 checks and the new input, property, timing and arithmetic controls.
+The next candidate needs another full review, release tests and a repeat of the long admission check. Keep the original memory failure.
 
-[3] Run `git status --short --branch && git rev-parse HEAD && git ls-remote origin refs/heads/main refs/heads/research/charter-implementation` from the implementation tree. Inspect the corresponding logs in `../../reviews/` and `../../accept/` before a retry. Use the [release commands](research/release/README.md). Keep historical fault tests separate. Do not rerun a deployment.
+[4] Authorization covers calibration and one matched pilot only. The remaining operating conditions need explicit approval. Do not repeat the pending request.
+[2] This work created no live resources. There were no live faults, charges, setting changes or publications.
+[3] Keep the [pilot](lab/discovery/pilot/README.md) disabled. Verify access, capacity, isolation, rates, the independent queue witness and the frozen procedure before deployment.
+Neither the 30 campaigns nor site publication has approval.
+
+[3] Run `git status --short --branch && git rev-parse HEAD && git ls-remote origin refs/heads/main refs/heads/research/charter-implementation` from the implementation tree.
+Then use `rev=$(git rev-parse --short=7 HEAD) && tail -12 "../../reviews/$rev/output.log" && cat "../../accept/$rev/checks.log"`. If a file is missing, verify the commit before starting its check.
+Use the [release commands](research/release/README.md). Keep historical fault tests separate. Do not repeat a deployment.
 
 ## Previous checkpoint
 

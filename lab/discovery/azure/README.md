@@ -23,8 +23,14 @@ The converter assumes unique trace and span IDs in each source system and one sc
 
 [3] To correct a record, supply its new values with the same identity and a later capture time.
 For a withdrawal, repeat the record with a later capture time and `meta.deleted` set to `true`.
+A repeated poll at the same time as a different reading cannot determine which value to use.
+Withhold the disputed value. Keep the gap in a separate receipt so that it survives a refusal of the update.
+A later authoritative reading can restore the value. The gap remains in the history.
 This control applies to the entire envelope. For known loss, supply `lost` and the event `time` in the payload.
 A gap cannot establish that traffic stopped. The converter keeps the record keys and versions in memory for the run.
+
+[3] The VNet reader accepts a 13-digit Unix time in milliseconds.
+A timestamp in seconds gives `invalidFlowTuple`. See the [field order](../../CAPTURE-FORMAT.md) and the [Network Watcher example](https://learn.microsoft.com/en-us/azure/network-watcher/vnet-flow-logs-overview#sample-log-record).
 
 ## Offline check
 

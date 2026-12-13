@@ -55,6 +55,7 @@ export interface Meter {
   target: "node" | "edge";
   label: string;
   unit: string;
+  percentage?: boolean;
   min: number;
   max: number;
   /** values at or above this are in the warning state; a level the viewer sets (the engine declares none, 3.67) */
@@ -211,8 +212,8 @@ export interface Lineage {
   contributions?: string; next?: string | null;
   projectionDigest?: string;
   rules?: string[];
-  records?: { source: string; key: string; version: string }[];
-  propertySources?: { property: string; rule: string | null; sink: string; extension: boolean }[];
+  records?: { source: string; key: string; version: string; sink?: string }[];
+  propertySources?: { property: string; rule: string | null; sink: string; extension: boolean; windowRule?: boolean; operators?: string[] }[];
 }
 
 /** Engine 3.11: the elements of other graphs that name an element of this graph as a source (what it is part of). */

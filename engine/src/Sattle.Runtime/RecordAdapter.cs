@@ -1,19 +1,20 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Data.Sqlite;
 using Sattle.Core;
 using Sattle.Language;
+using RecordKey = (string Type, string Key);
+using RecordValue = (long At, string? Values, string? Alternatives);
 
 namespace Sattle.Runtime;
 
 /// <summary>Reads keyed JSON records against the row fields declared by the space.</summary>
-public sealed class RecordAdapter : ISourceAdapter, IRedelivery
+public sealed class RecordAdapter : ISourceAdapter, IRedelivery, IDisposable
 {
     public const string AdapterId = "record";
     public const string Prefix = "records:";
     readonly Dictionary<string, RowContract> rows = new(StringComparer.Ordinal);
-    /// <summary>Per record its capture time and the values of its row as text (`Encode`): plain data, so a seal holds it as it holds any text.</summary>
-    readonly Dictionary<(string Type, string Key), (long At, string? Values)> current = [];
-    readonly Dictionary<(string Type, string Key), List<string?>> disputed = [];
+    readonly History current = new();
     readonly Dictionary<string, int[]> eventColumns = new(StringComparer.Ordinal);
     public string Id => AdapterId;
     public IReadOnlyList<RowContract> Contracts { get; }
@@ -37,23 +38,194 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
         Contracts = [.. rows.Values];
     }
 
-    internal IEnumerable<string> Snapshot()
-    {
-        foreach (var part in current.Chunk(1024))
-            yield return new JsonArray([.. part.Select(pair => (JsonNode)new JsonArray(pair.Key.Type, pair.Key.Key,
-                pair.Value.At, pair.Value.Values, disputed.TryGetValue(pair.Key, out var alternatives)
-                    ? new JsonArray([.. alternatives.Select(value => (JsonNode?)value)]) : null))]).ToJsonString();
-    }
+    internal IEnumerable<string> Snapshot() => current.Snapshot();
+    internal void Restore(string records) => current.Restore(records);
+    public int ResidentKeys => current.ResidentKeys;
+    internal bool CanSeal => current.CanSeal;
+    public void Dispose() => current.Dispose();
 
-    internal void Restore(string records)
+    internal sealed class History : IDisposable
     {
-        foreach (var item in JsonNode.Parse(records)!.AsArray())
+        const int MaxKeys = 4096;
+        readonly Dictionary<RecordKey, RecordValue> memory = [];
+        SqliteConnection? db;
+        SqliteCommand? read, write;
+        long characters;
+        int pending;
+        bool unavailable;
+
+        void RequireHistory()
         {
-            var id = (item![0]!.GetValue<string>(), item[1]!.GetValue<string>());
-            current[id] = (item[2]!.GetValue<long>(), item[3]?.GetValue<string>());
-            if (item[4] is JsonArray alternatives) disputed[id] = [.. alternatives.Select(value => value?.GetValue<string>())];
-            else if (item[4]?.GetValue<bool>() == true) disputed[id] = [];
-            else disputed.Remove(id);
+            if (unavailable) throw new IOException("The record history is unavailable. Replay the capture or journal.");
+        }
+
+        internal int ResidentKeys => memory.Count;
+
+        internal bool CanSeal
+        {
+            get
+            {
+                RequireHistory();
+                if (db is null) return true;
+                using var size = db.CreateCommand();
+                size.CommandText = "SELECT page_count * page_size FROM pragma_page_count, pragma_page_size";
+                return (long)size.ExecuteScalar()! <= 64L * 1024 * 1024;
+            }
+        }
+
+        void Spill()
+        {
+            db = new SqliteConnection("Data Source=;Pooling=False");
+            try
+            {
+                db.Open();
+                using var setup = db.CreateCommand();
+                setup.CommandText = """
+                    PRAGMA cache_size=-8192;
+                    PRAGMA synchronous=OFF;
+                    CREATE TABLE records(source TEXT, k TEXT, at INTEGER, value TEXT, alternatives TEXT, UNIQUE(source,k));
+                    BEGIN;
+                    """;
+                setup.ExecuteNonQuery();
+                read = db.CreateCommand();
+                read.CommandText = "SELECT at, value, alternatives FROM records WHERE source=$s AND k=$k";
+                write = db.CreateCommand();
+                write.CommandText = """
+                    INSERT INTO records VALUES($s,$k,$t,$v,$a)
+                    ON CONFLICT(source,k) DO UPDATE SET at=excluded.at, value=excluded.value, alternatives=excluded.alternatives
+                    """;
+                foreach (var command in new[] { read, write })
+                {
+                    command.Parameters.Add("$s", SqliteType.Text);
+                    command.Parameters.Add("$k", SqliteType.Text);
+                }
+                write.Parameters.Add("$t", SqliteType.Integer);
+                write.Parameters.Add("$v", SqliteType.Text);
+                write.Parameters.Add("$a", SqliteType.Text);
+                read.Prepare();
+                write.Prepare();
+                foreach (var (key, value) in memory) Write(key, value);
+                memory.Clear();
+                memory.TrimExcess();
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        static RecordValue Value(SqliteDataReader row, int start) => (row.GetInt64(start),
+            row.IsDBNull(start + 1) ? null : row.GetString(start + 1),
+            row.IsDBNull(start + 2) ? null : row.GetString(start + 2));
+
+        internal bool TryGetValue(RecordKey key, out RecordValue value)
+        {
+            RequireHistory();
+            if (db is null) return memory.TryGetValue(key, out value);
+            try
+            {
+                read!.Parameters[0].Value = key.Type;
+                read.Parameters[1].Value = key.Key;
+                using var row = read.ExecuteReader();
+                if (row.Read()) { value = Value(row, 0); return true; }
+                value = default;
+                return false;
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        void Write(RecordKey key, RecordValue value)
+        {
+            write!.Parameters[0].Value = key.Type;
+            write.Parameters[1].Value = key.Key;
+            write.Parameters[2].Value = value.At;
+            write.Parameters[3].Value = (object?)value.Values ?? DBNull.Value;
+            write.Parameters[4].Value = (object?)value.Alternatives ?? DBNull.Value;
+            write.ExecuteNonQuery();
+            if (++pending < MaxKeys) return;
+            using var flush = db!.CreateCommand();
+            flush.CommandText = "COMMIT; BEGIN";
+            flush.ExecuteNonQuery();
+            pending = 0;
+        }
+
+        internal void Put(RecordKey key, long at, string? values, string? alternatives = null)
+        {
+            RequireHistory();
+            RecordValue value = (at, values, alternatives);
+            if (db is null)
+            {
+                var size = characters + (long)(values?.Length ?? 0) + (alternatives?.Length ?? 0);
+                var exists = memory.TryGetValue(key, out var prior);
+                if (exists) size -= (long)(prior.Values?.Length ?? 0) + (prior.Alternatives?.Length ?? 0);
+                else size += (long)key.Type.Length + key.Key.Length;
+                if (size <= 8 * 1024 * 1024 && (exists || memory.Count < MaxKeys))
+                {
+                    memory[key] = value;
+                    characters = size;
+                    return;
+                }
+                Spill();
+            }
+            try { Write(key, value); }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        IEnumerable<KeyValuePair<RecordKey, RecordValue>> Entries()
+        {
+            if (db is null)
+            {
+                foreach (var pair in memory) yield return pair;
+                yield break;
+            }
+            using var query = db.CreateCommand();
+            query.CommandText = "SELECT source, k, at, value, alternatives FROM records ORDER BY rowid";
+            using var row = query.ExecuteReader();
+            while (row.Read()) yield return new((row.GetString(0), row.GetString(1)), Value(row, 2));
+        }
+
+        internal IEnumerable<string> Snapshot()
+        {
+            RequireHistory();
+            var part = new JsonArray();
+            long length = 0;
+            foreach (var (key, value) in Entries())
+            {
+                part.Add(new JsonArray(key.Type, key.Key, value.At, value.Values,
+                    value.Alternatives is { } choices ? JsonNode.Parse(choices) : null));
+                length += (long)key.Type.Length + key.Key.Length + (value.Values?.Length ?? 0) + (value.Alternatives?.Length ?? 0);
+                if (part.Count < 1024 && length < 1024 * 1024) continue;
+                yield return part.ToJsonString();
+                part.Clear();
+                length = 0;
+            }
+            if (part.Count > 0) yield return part.ToJsonString();
+        }
+
+        internal void Restore(string records)
+        {
+            foreach (var item in JsonNode.Parse(records)!.AsArray())
+                Put((item![0]!.GetValue<string>(), item[1]!.GetValue<string>()), item[2]!.GetValue<long>(), item[3]?.GetValue<string>(),
+                    item[4] is JsonArray alternatives ? alternatives.ToJsonString() : item[4]?.GetValue<bool>() == true ? "[]" : null);
+        }
+
+        public void Dispose()
+        {
+            if (unavailable) return;
+            unavailable = true;
+            memory.Clear();
+            read?.Dispose();
+            write?.Dispose();
+            db?.Dispose();
         }
     }
 
@@ -69,7 +241,7 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
         object?[]? values = null;
         if (envelope.Payload.P("deleted") is not { ValueKind: JsonValueKind.True }
             && !TryValues(envelope, key, row, out values, out _)) return true;
-        if (disputed.TryGetValue(id, out var alternatives)) return !Seen(alternatives, row, values);
+        if (old.Alternatives is { } alternatives) return !Seen(JsonSerializer.Deserialize<List<string?>>(alternatives)!, row, values);
         return old.Values is null ? values is not null : values is null || !SameValues(row, Decode(old.Values, row), values);
     }
 
@@ -183,16 +355,16 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
         }
         var id = (envelope.Source, key);
         var exists = current.TryGetValue(id, out var previous);
+        if (exists && previous.At > envelope.CapturedNs) return true;
         if (sink is null)
         {
-            if (exists && previous.At > envelope.CapturedNs) return false;
             if (!proposed!.TryGetValue(id, out var choices))
             {
                 proposed[id] = choices = [];
                 if (exists && previous.At == envelope.CapturedNs)
                 {
-                    if (disputed.TryGetValue(id, out var prior))
-                        choices.AddRange(prior.Select(item => item is null ? null : Decode(item, row)));
+                    if (previous.Alternatives is { } prior)
+                        choices.AddRange(JsonSerializer.Deserialize<List<string?>>(prior)!.Select(item => item is null ? null : Decode(item, row)));
                     else choices.Add(previous.Values is null ? null : Decode(previous.Values, row));
                 }
             }
@@ -200,11 +372,12 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
                 choices.Add(next);
             return true;
         }
-        if (exists && previous.At > envelope.CapturedNs) return true;
-        if (exists && previous.At == envelope.CapturedNs && disputed.TryGetValue(id, out var alternatives))
+        if (exists && previous.At == envelope.CapturedNs && previous.Alternatives is { } encoded)
         {
+            var alternatives = JsonSerializer.Deserialize<List<string?>>(encoded)!;
             if (Seen(alternatives, row, next)) return true;
             alternatives.Add(next is null ? null : Encode(next));
+            current.Put(id, previous.At, null, JsonSerializer.Serialize(alternatives));
             sink.Rejected(Id, $"Conflicting values for {type}/{key} at one checkpoint");
             foreach (var at in AffectedTimes(envelope).Distinct().DefaultIfEmpty(envelope.CapturedNs))
                 sink.SourceLoss(at, 0, "recordConflict");
@@ -216,8 +389,7 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
         {
             sink.Rejected(Id, $"Conflicting values for {type}/{key} at one checkpoint");
             if (old is not null) Write(sink, row, old, -1);
-            current[id] = (previous.At, null);
-            disputed[id] = [previous.Values, next is null ? null : Encode(next)];
+            current.Put(id, previous.At, null, JsonSerializer.Serialize(new[] { previous.Values, next is null ? null : Encode(next) }));
             var times = eventColumns[type].SelectMany(i => new[] { old?[i], next?[i] }).OfType<long>().Distinct();
             foreach (var time in times.DefaultIfEmpty(envelope.CapturedNs)) sink.SourceLoss(time, 0, "recordConflict");
             return false;
@@ -229,8 +401,7 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
             if (old is not null) Write(sink, row, old, -1);
             if (next is not null) Write(sink, row, next, 1);
         }
-        disputed.Remove(id);
-        current[id] = (envelope.CapturedNs, same ? previous.Values : next is null ? null : Encode(next));
+        current.Put(id, envelope.CapturedNs, same ? previous.Values : next is null ? null : Encode(next));
         return true;
     }
 
@@ -240,8 +411,7 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery
         var contract = rows[type];
         if (current.TryGetValue(id, out var previous) && previous.Values is { } old)
             Write(sink, contract, Decode(old, contract), -1);
-        current[id] = (time, null);
-        disputed[id] = [.. choices.Select(value => value is null ? null : Encode(value))];
+        current.Put(id, time, null, JsonSerializer.Serialize(choices.Select(value => value is null ? null : Encode(value))));
         var times = eventColumns[type].SelectMany(i => choices.Select(value => value?[i])).OfType<long>().Distinct();
         foreach (var at in times.DefaultIfEmpty(time)) sink.SourceLoss(at, 0, "recordConflict");
     }

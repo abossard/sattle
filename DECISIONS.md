@@ -118,3 +118,15 @@ Keep the product unchanged for user review.
 [3] Use [active identity intervals](lab/discovery/README.md) to resolve network observations. Keep a reported server result separate from the client result. Keep application instrumentation in the assisted comparison. Reject a claim of a specific receiver if the only evidence is transport.
 
 [3] Check nested join products and mixed graph and row inputs before publication. The [regression tests](engine/tests/Sattle.Differential/WeightAndFragmentTests.cs) check rejection, retry and withdrawal. A validation copy can increase memory use. Reassess this choice with the cost of large affected graphs.
+
+[3] Preserve the unit that a source specifies. A number less than 1 gives no evidence that the number is a percentage. Use an explicit percentage format for the three fractions in the synthetic example. Check a rate at two different display ranges. See the [display test](canvas/tests/windows.test.ts).
+
+[3] Keep the adapter in memory through the final measurement. A receiver must retain its correction history. Compare measurements only when the retained state is the same. See the [measurement change](research/release/scale/bd4fbc5f/README.md).
+
+[3] Keep corrections on temporary storage after the adapter reaches its memory limit. Preserve the exact source key, time, value, deletion and dispute.
+The host needs the journal or original capture for recovery. Keep the last valid seal if the history is too large for another seal.
+See [storage rules](engine/PROTOCOL.md#evidence-in-engine-02). This choice needs disk space and additional processor time.
+
+[3] A complete receipt may contain a valid member that is older than an admitted version of that key.
+It cannot replace the newer value. Keep the other valid updates in the receipt. An equal version with different data is a conflict.
+Preserve the loss notice even if the host cannot admit the disputed group.

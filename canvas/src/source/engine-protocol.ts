@@ -88,6 +88,7 @@ export function parseMeters(raw: unknown): { meters: Meter[]; defaults: Partial<
   const o = raw as { meters?: Record<string, unknown>[]; defaults?: Partial<ChannelDefaults> } | null;
   const meters: Meter[] = (o?.meters ?? []).map((m) => ({
     id: String(m.id), target: m.target === "edge" ? "edge" : "node", label: String(m.label ?? m.id), unit: String(m.unit ?? ""),
+    ...(m.percentage === true ? { percentage: true } : {}),
     min: Number(m.min ?? 0), max: Number(m.max ?? 1) || 1,
     scale: m.scale === "sqrt" ? "sqrt" : "linear",
     // the engine reports the range observed so far; live values may exceed it
@@ -168,9 +169,10 @@ export function parseLineage(raw: unknown): Lineage | null {
     projectionDigest: typeof o.projectionDigest === "string" ? o.projectionDigest : undefined,
     rules: Array.isArray(o.rules) ? o.rules.map(String) : undefined,
     propertySources: Array.isArray(o.propertySources) ? o.propertySources.map(p => ({
-      property: String(p.property), rule: p.rule ? String(p.rule) : null, sink: String(p.sink), extension: p.extension === true,
+      property: String(p.property), rule: p.rule ? String(p.rule) : null, sink: String(p.sink), extension: p.extension === true, windowRule: p.windowRule === true,
+      operators: Array.isArray(p.operators) ? p.operators.map(String) : undefined,
     })) : undefined,
-    records: Array.isArray(o.records) ? o.records.map(r => ({ source: String(r.source), key: String(r.key), version: String(r.version) })) : undefined,
+    records: Array.isArray(o.records) ? o.records.map(r => ({ source: String(r.source), key: String(r.key), version: String(r.version), sink: typeof r.sink === "string" ? r.sink : undefined })) : undefined,
     contributions: o.contributions === undefined ? undefined : String(o.contributions), next: o.next ? String(o.next) : null,
   };
 }

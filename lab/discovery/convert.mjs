@@ -45,7 +45,7 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
     const { source, capturedAt, payload: p, meta = {} } = native;
     if (native.v !== 1 || !time(capturedAt) || !p || typeof p !== 'object') throw new Error('Invalid native envelope.');
     const marker = source === 'sattle-forwarder' ? p.event : undefined;
-    const rows = [];
+    const rows = [], conflicts = [];
     const emit = (type, payload, family, receipt, version) => {
       if (!introduced) {
         introduced = true;
@@ -78,8 +78,9 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
     };
     const interrupt = (cluster, kind) => {
       const scope = nonempty(cluster) ? opaque('cluster', cluster) : undefined;
-      if (!kind || kind === 'Pod') {
-        for (const [id, packet] of pending) if (!scope || packet.scope === scope) pending.delete(id);
+      for (const [id, packet] of pending) {
+        if (scope && packet.scope !== scope) continue;
+        if (!kind || kind === 'Pod' || packet.owners.includes(kind)) pending.delete(id);
       }
       for (const [key, list] of lists) {
         if ((!scope || list.scope === scope) && (!kind || kind === list.kind)) {
@@ -272,7 +273,7 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
             const owner = ownerOf(pod);
             const root = owner?.kind === 'ReplicaSet' ? ownerOf(owner) : owner;
             return { address, id: pod.subject, scope, binding: pod.binding, version: pod.version,
-              ownerBinding: owner?.binding, rootBinding: root?.binding };
+              ownerBinding: owner?.binding, rootBinding: root?.binding, owners: [owner?.kind, root?.kind] };
           };
           const src = resolve(f.source, f.IP?.source), dst = resolve(f.destination, f.IP?.destination);
           const tcp = f.l4?.TCP;
@@ -288,7 +289,7 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
             packets.set(subject, hash);
             write({ ...record, reason: 'unverifiedBinding' });
             if (src.id && dst.id && src.scope === dst.scope) {
-              pending.set(subject, { scope: src.scope, arrived: ticks(capturedAt), record: {
+              pending.set(subject, { scope: src.scope, owners: [...src.owners, ...dst.owners], arrived: ticks(capturedAt), record: {
                 ...record, src: src.id, dst: dst.id, srcBinding: src.binding, dstBinding: dst.binding,
                 srcVersion: src.version, dstVersion: dst.version,
                 srcOwnerBinding: src.ownerBinding, dstOwnerBinding: dst.ownerBinding,
@@ -353,11 +354,26 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
         else write({ family: 'L', kind: 'Activity', at, status, subject: opaque('activity', r.operationId, at, status),
           scope: opaque('resource', r.resourceId.toLowerCase()), operation: opaque('operation', r.operationId) });
       }
-    } else if (!azure(native, { epoch, write, gap }) && !['prometheus', 'eventhub:sattle-aks'].includes(source)) {
+    } else if (!azure(native, { epoch, write, gap: (family, reason, ...rest) => {
+      if (reason === 'versionConflict') conflicts.push([family, reason, ...rest]);
+      else gap(family, reason, ...rest);
+    } }) && !['prometheus', 'eventhub:sattle-aks'].includes(source)) {
       throw new Error('Unsupported discovery source.');
     }
-    const receiptGroup = opaque('group', epoch, capturedAt, sequence);
-    for (const [index, row] of rows.entries()) Object.assign(row.meta, { receiptGroup, index, size: rows.length });
+    const group = start => {
+      const receiptGroup = opaque('group', epoch, capturedAt, sequence);
+      for (let i = start; i < rows.length; i++) Object.assign(rows[i].meta,
+        { receiptGroup, index: i - start, size: rows.length - start });
+    };
+    if (conflicts.length) {
+      const start = rows.length;
+      if (rows[0]?.source === 'records:EpochRow') {
+        Object.assign(rows[0].meta, { receiptGroup: epoch, index: 0, size: 1 });
+        group(1);
+      } else group(0);
+      for (const notice of conflicts) gap(...notice);
+      group(start);
+    } else group(0);
     return rows;
   };
 }

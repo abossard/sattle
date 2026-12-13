@@ -147,6 +147,7 @@ static partial class Bench
         if (load.HasErrors) throw new InvalidOperationException(string.Join("\n", load.Diagnostics));
         var spaceId = cat.Spaces.Keys.First();
         var adapters = AdapterRegistry.Create(cat.Spaces[spaceId], cat);
+        using var recordAdapter = adapters.OfType<RecordAdapter>().Single();
         var engine = new Engine(cat, spaceId, options);
         Console.WriteLine($"setup: catalog load (parse, check, lower, type every module) {loadMs:F0} ms, engine construction (plans for {engine.Graphs.Count} graphs) {setup.Elapsed.TotalMilliseconds - loadMs:F0} ms");
         var detailed = !o.Flags.Contains("timing-only");

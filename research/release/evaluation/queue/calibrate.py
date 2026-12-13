@@ -119,11 +119,60 @@ def observe(rows):
     return dict(run=run, trials=trials, visible=sorted(end['documents']))
 
 
-def check(lines):
-    observed = observe([json.loads(line, object_pairs_hook=unique, parse_float=Decimal) for line in lines])
+def verified(lines):
+    records = [json.loads(line, object_pairs_hook=unique, parse_float=Decimal) for line in lines]
+    observed = observe(records)
     expected = json.loads((HERE / 'ledger.json').read_bytes(), object_pairs_hook=unique)
     if json.dumps(observed, sort_keys=True) != json.dumps(expected, sort_keys=True):
         raise ValueError('Witness differs from the independent ledger')
+    return records, observed
+
+
+def observations(lines):
+    records, observed = verified(lines)
+    through = {k:records[-1]['at'] for k in ('publish', 'delivery', 'settlement', 'storage')}
+    result, transfers, deliveries = {}, {}, {}
+    for token, trial in observed['trials'].items():
+        items = [dict(productId=i, quantity=q, price=cents/100) for i, q, cents in trial['items']]
+        result[token] = dict(customerId=token, items=items,
+                             queue=dict(transfers=[], documents=[], through=through.copy()))
+    for row in records[1:-1]:
+        stage = row.get('missing', row['kind'])
+        missing = row['kind'] == 'gap'
+        at = None if missing else row['at']
+        key = tuple(row['transfer'])
+        if stage == 'transfer':
+            token = row['customerId']
+            transfer = dict(producer=key[0], ordinal=key[1], accepted=None, at=None, deliveries=[],
+                            customerId=token, items=result[token]['items'])
+            transfers[key] = transfer
+            result[token]['queue']['transfers'].append(transfer)
+            continue
+        transfer = transfers[key]
+        token = transfer['customerId']
+        evidence = result[token]['queue']
+        if stage == 'disposition':
+            transfer.update(at=at, accepted=None if missing else row['state'] == 'accepted')
+            if missing:
+                evidence['through'].clear()
+            continue
+        link = tuple(row['delivery'])
+        if stage == 'delivery':
+            d = dict(link=link[0], ordinal=link[1], consumer=row.get('consumer'), received=at, outcome=None)
+            deliveries[key, link] = d
+            transfer['deliveries'].append(d)
+        elif stage == 'settlement':
+            deliveries[key, link].update(settled=at, outcome=row.get('state'))
+        elif missing:
+            evidence['through'].pop('storage', None)
+        else:
+            evidence['documents'].append(dict(id=row['document'], writer=row['writer'], at=at, transfer=list(key),
+                                              delivery=list(link), customerId=token, items=result[token]['items']))
+    return result
+
+
+def check(lines):
+    _, observed = verified(lines)
     return dict(offline_result='matched', live_calibration=None, field_result=None, observed=observed)
 
 
