@@ -17,7 +17,7 @@
 [Level 1] [All 17 cases](EVIDENCE.md#playground) passed after correction of the initial drafts. The live dashboard followed the engine.
 
 [Level 2] The [first scale test](EVIDENCE.md#first-phase-4-scale-test) exceeded the live memory and window close limits. Keep those results in `.work/phase-4/scale`. Use a separate directory for the next measurement.
-[Level 2] The [repeated value check](EVIDENCE.md#repeated-values) and 110 selected engine tests passed. The [repeat measurement](EVIDENCE.md#repeat-the-scale-test) uses `.work/phase-4/release` at `a3de1c4`. Check `start.log`, `admission.log`, `replay.log` and `replay-time.log`.
+[Level 2] The [repeated value check](EVIDENCE.md#repeated-values) and 110 selected engine tests passed. The [repeat measurement](EVIDENCE.md#phase-4-scale-result) at `a3de1c4` met the four limits. The first populated window took 22.642 seconds.
 Check the extended tests in `.work/phase-4/accept/slow.log` and the active processes before repeating a test. An incomplete log cannot establish a pass.
 
 ## Phase 3 results

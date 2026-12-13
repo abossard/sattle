@@ -180,6 +180,26 @@ grep -Fx 'records 74320054 rows 74320054 skipped 0 rejected 0 unbound 0 late 0' 
 [Level 2] The digest of `input.sha256` was `f443546714f0e0753ca3bd58998a068b6ba7e3e576b0ff3632b6fbd47dabe6ab`.
 The graph space digest was `sha256:27401a328a07f5b35716d24e63886e60db3b42d63f3eac7036e18eee97bb9c20`.
 
+### Phase 4 scale result
+
+[Level 2] The [clean GitHub build](https://github.com/abossard/sattle/commit/a3de1c439ce80da87c8fbb4f2ca451aac0bfa211) passed the [repeat test](#repeat-the-scale-test).
+The seven input files and 19 source counts matched. All six graphs had the same counts, revisions, window counts and state digest as before.
+The master had 1,914,879 entities and 2,191,573 relationships. Both tests used the same four-worker limit and 101 minutes of synthetic input.
+
+| Measurement | Result | Limit |
+| --- | --- | --- |
+| Live memory after compaction | 5,915,009,408 bytes | 8,000,000,000 bytes |
+| Peak resident memory for the complete process | 7,821,705,216 bytes | 12,000,000,000 bytes |
+| Processor time per record during replay | 12.50 microseconds | 37 microseconds |
+| 99th percentile of all 103 window closes | 4.369 seconds | 5 seconds |
+
+[Level 2] The engine reported a peak of 7,625 megabytes through the state digest. The table uses the higher operating system measurement through process exit.
+The first populated window took 22.642 seconds. The next 100 closes had a median of 2.691 seconds, a 99th percentile of 4.194 seconds and a maximum of 4.369 seconds.
+The one-minute load average at the start was 9.63. It was 86.80 in the first test.
+The tests cannot establish how much of the time difference came from the software change. They do not measure a user's response time.
+
+[Level 2] The logs in `.work/phase-4/release/` include `revision.txt`, `versions.sha256`, `checked.log`, `hash.log`, `admission.log`, `replay.log` and `replay-time.log`.
+
 ## Phase 3
 
 The [test oracle](research/phase-3/expected.md) uses the public Azure Monitor record.
