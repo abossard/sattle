@@ -225,6 +225,15 @@ The graph space digest was `sha256:27401a328a07f5b35716d24e63886e60db3b42d63f3ea
 
 ### Phase 4 scale result
 
+[Level 2] The two runs used the same Apple M1 Max computer with 10 processor cores and 68,719,476,736 bytes of memory, macOS 27.2.1 and .NET 11.0.101.
+See the [input file digests](research/release/scale/input.sha256), [repeat build digests](research/release/scale/versions.sha256) and [revision record](research/release/scale/revision.txt).
+Use `gzip -dc` to read the compressed files. The graph and timing records include all 103 closes.
+
+| Run | Admission | Graphs and close times | Operating system |
+| --- | --- | --- | --- |
+| First | [Counts](research/release/scale/first-admission.log.gz) | [Replay](research/release/scale/first-replay.log.gz) | [Process](research/release/scale/first-replay-time.log.gz) |
+| Repeat | [Counts](research/release/scale/repeat-admission.log.gz) | [Replay](research/release/scale/repeat-replay.log.gz) | [Process](research/release/scale/repeat-replay-time.log.gz) |
+
 [Level 2] The [clean GitHub build](https://github.com/abossard/sattle/commit/a3de1c439ce80da87c8fbb4f2ca451aac0bfa211) passed the [repeat test](#repeat-the-scale-test).
 The seven input files and 19 source counts matched. All six graphs had the same counts, revisions, window counts and state digest as before.
 The master had 1,914,879 entities and 2,191,573 relationships. Both tests used the same four-worker limit and 101 minutes of synthetic input.

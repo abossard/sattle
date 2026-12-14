@@ -182,6 +182,18 @@ Each task needs the result of the previous task. Independent agents can examine 
 
 **Blocked at calibration.** The [local result](EVIDENCE.md#phase-5-decision) cannot establish which delivery caused a particular insertion. Keep the field measurement open. Retain the separate acceptance criteria for Phase 6.
 
+## Phase 6 presentation
+
+[Level 4] The user approved the presentation after Phase 4. Use the [Phase 5 finding](EVIDENCE.md#phase-5-decision) for the scope of the current report. Keep final acceptance open until the field comparison is available.
+
+| Done | Outcome | Prerequisite | Acceptance test |
+| --- | --- | --- | --- |
+| [ ] | Explain one workload change | Public replay and rules | Trace the readiness change and traffic link to their inputs. State what remains unknown. |
+| [ ] | Reconcile the paper and measurements | Proof inventory, original reports and current results | Check the version, scope, sources, commands and limits of each headline claim. |
+| [ ] | Connect the playground and demo | Public example and guides | Check the local instructions, report, rule changes, links and packaged walkthroughs. |
+| [ ] | Verify the public account | Published project records and independent review | Check the results from GitHub. Identify missing user and field evidence. |
+| [ ] | Accept the complete presentation | Independent field comparison | Reconcile the paper, pitch, playground and demo with the registered results and the operator checks. |
+
 ## Session prompts
 
 ### Start Phase 3
