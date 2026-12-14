@@ -1,5 +1,11 @@
 # Sattle handoff
 
+## GKQL editor
+
+[Level 3] The [editor checklist](PLAN.md#gkql-editor-checklist) follows the [current engine](engine/src/Sattle.Gkql/GkqlSource.cs#L265-L291). Use `a4c7645` as the baseline. The engine supplies operator samples. The editor at the baseline displays only counts.
+
+[Level 2] The [registry check](EVIDENCE.md#gkql-editor) passed with all published programs. Next, check the controls and integrated debugger with a local draft.
+
 ## Knowledge graph
 
 [Level 4] The user confirmed all six [requirements](knowledge-graph/REQUIREMENTS.md). The [protocol](knowledge-graph/PROTOCOL.md) sets the comparison before collection. Use the [checklist](PLAN.md#knowledge-graph-checklist).

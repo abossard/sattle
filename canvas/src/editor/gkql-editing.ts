@@ -3,9 +3,12 @@
 // outline and the text only send events; `step` is pure, so each view shows the same program and the same selection.
 import { connect, printGkql, readGkql, removeFocus, verbFocus, wireFocus, type GkqlProgram } from "./gkql";
 
+import { gkqlLanguage, type GkqlLanguage } from "./gkql-language";
+
 export type Position = { x: number; y: number };
 
 export interface GkqlModel {
+  language: GkqlLanguage;
   text: string;
   /** the program of the last text that read as one; the graph and the outline show it */
   program: GkqlProgram | null;
@@ -41,9 +44,9 @@ const read = (text: string): { program: GkqlProgram } | { error: string } => {
 };
 
 /** A model of `text` with empty history. */
-export function openModel(text: string): GkqlModel {
+export function openModel(text: string, language = gkqlLanguage): GkqlModel {
   const r = read(text);
-  return { text, program: "program" in r ? r.program : null, error: "error" in r ? r.error : null, past: [], future: [], burst: null, selected: null, moved: {}, gesture: { t: "idle" }, notice: null };
+  return { language, text, program: "program" in r ? r.program : null, error: "error" in r ? r.error : null, past: [], future: [], burst: null, selected: null, moved: {}, gesture: { t: "idle" }, notice: null };
 }
 
 /** The selection, if it still names an element of `program`. */
@@ -69,7 +72,7 @@ function typed(m: GkqlModel, text: string, burst: string): GkqlModel {
 
 export function step(m: GkqlModel, e: GkqlEvent): GkqlModel {
   switch (e.t) {
-    case "load": return { ...openModel(e.text), moved: m.moved };
+    case "load": return { ...openModel(e.text, m.language), moved: m.moved };
     case "type": {
       if (e.text === m.text) return m;
       return typed(m, e.text, "text");
@@ -127,7 +130,7 @@ function structural(m: GkqlModel, e: Extract<GkqlEvent, { t: "change" | "remove"
       const from = m.gesture.from;
       const idle = { ...m, gesture: { t: "idle" } as const };
       if (e.to === from) return idle;
-      const r = connect(m.program, from, e.to);
+      const r = connect(m.program, from, e.to, m.language);
       return typeof r === "string" ? { ...idle, notice: r } : { ...edit(idle, printGkql(r)), selected: verbFocus(e.to) };
     }
   }

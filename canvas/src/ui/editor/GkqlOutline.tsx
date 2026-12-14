@@ -25,7 +25,7 @@ export function GkqlOutline({ model, problems, dispatch }: {
   const program = model.program!;
   const list = useRef<HTMLUListElement>(null);
   // reading order: by column of the layout, then by row
-  const steps = useMemo(() => layoutGkql(program).cards.slice().sort((a, b) => a.x - b.x || a.y - b.y).map((c) => c.verb), [program]);
+  const steps = useMemo(() => layoutGkql(program, {}, model.language).cards.slice().sort((a, b) => a.x - b.x || a.y - b.y).map((c) => c.verb), [program, model.language]);
   const at = steps.findIndex((v) => verbFocus(v.id) === model.selected);
   const go = (index: number) => {
     const verb = steps[Math.max(0, Math.min(steps.length - 1, index))];

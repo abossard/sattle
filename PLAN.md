@@ -16,6 +16,18 @@ Use the [charter](CHARTER.md) for the research question and the [status page](ST
 
 The sequence describes when results can be accepted. Record scientific findings and documentation corrections as the work proceeds.
 
+## GKQL editor checklist
+
+[Level 4] The user requested a complete projection editor with a step debugger and declarative node plugins.
+
+| Done | Outcome | Prerequisite | Acceptance test |
+| --- | --- | --- | --- |
+| [x] | Identify the current language | Inspect the GKQL reader | Compare the 19 verbs with the published projections. Check the preview data. |
+| [ ] | Define and compose plugins | Confirmed language | Add a verb without changing the editor. Check the menu, ports, settings, validation and undo. |
+| [ ] | Edit a complete projection | Plugin definitions | Change inputs, expressions, drawings and rules. Create a projection, store the draft and check it with the engine. |
+| [ ] | Debug a stored draft | Engine preview | Follow the execution order. Check intermediate rows, breakpoints, empty results and changes to a draft. |
+| [ ] | Verify the operator workflow | Running editor | Repeat in Chrome with a local engine. Run the Canvas checks and review the changes independently. |
+
 ## Knowledge graph checklist
 
 [Level 4] The user confirmed the [six requirements](knowledge-graph/REQUIREMENTS.md) for a separate example.

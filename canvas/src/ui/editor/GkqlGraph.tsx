@@ -46,7 +46,7 @@ export function GkqlGraph({ model, problems, rows, readOnly, dispatch }: {
   const s = useStyles();
   const ids = useId();
   const program = model.program!;
-  const layout = useMemo(() => layoutGkql(program, model.moved), [program, model.moved]);
+  const layout = useMemo(() => layoutGkql(program, model.moved, model.language), [program, model.moved, model.language]);
   const contents = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const wiring = useRef<Drag | null>(null);
@@ -136,14 +136,14 @@ export function GkqlGraph({ model, problems, rows, readOnly, dispatch }: {
             return (
               <li key={key}>
                 <button type="button" data-verb={verb.id} aria-pressed={model.selected === focus} aria-describedby={describe}
-                  className={mergeClasses(s.card, verbStyle(verb.verb) === "input" && s.input, model.selected === focus && s.selected, errors.length > 0 && s.error, connecting !== null && connecting !== verb.id && s.target)}
+                  className={mergeClasses(s.card, verbStyle(verb.verb, model.language) === "input" && s.input, model.selected === focus && s.selected, errors.length > 0 && s.error, connecting !== null && connecting !== verb.id && s.target)}
                   style={{ left: x, top: y, width: VERB_WIDTH }}
                   onPointerDown={(e) => cardDown(e, verb.id, { x, y })} onPointerUp={cardUp} onPointerCancel={() => { drag.current = null; }} onClick={() => cardClick(verb.id)}>
                   <span className={s.head}><Badge size="small" appearance="outline" color="informative">{verb.verb}</Badge>{rows?.has(focus) && <Text size={100}>{rows.get(focus)} rows</Text>}</span>
                   <Text weight="semibold" className={s.clip} title={verb.id}>{verb.id}</Text>
                 </button>
                 {describe && <span id={describe} className={s.hidden}>{errors.join(". ")}</span>}
-                {!readOnly && <button type="button" aria-label={`Connect from ${verb.id}`} aria-pressed={connecting === verb.id}
+                {!readOnly && verbStyle(verb.verb, model.language) !== "output" && <button type="button" aria-label={`Connect from ${verb.id}`} aria-pressed={connecting === verb.id}
                   className={mergeClasses(s.handle, connecting === verb.id && s.handleActive)} style={{ left: x + VERB_WIDTH - 8, top: y + VERB_HEIGHT / 2 - 8 }}
                   onPointerDown={(e) => handleDown(e, verb.id)} onPointerUp={handleUp} onPointerCancel={() => { if (wiring.current?.moved) dispatch({ t: "connect-cancel" }); wiring.current = null; setGhost(null); }} onClick={() => handleClick(verb.id)} />}
               </li>

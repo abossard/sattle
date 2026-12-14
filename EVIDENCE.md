@@ -2,6 +2,12 @@
 
 Start with the [findings and coverage](research/phase-0/README.md) and [independent review](research/phase-0/audit.md). All product observations refer to [5ea2db8](research/phase-0/baseline.md) unless a different revision is given. The linked reports contain inputs, commands, counterevidence and limitations. Keep subsequent results versioned and distinguish statements in a proof from conformance of a running implementation.
 
+## GKQL editor
+
+[Level 3] At `a4c7645`, the [editor](https://github.com/abossard/sattle/blob/a4c7645/canvas/src/ui/editor/GkqlEditor.tsx) has a graph, a source view and some field controls. The [reader](engine/src/Sattle.Gkql/GkqlSource.cs#L265-L291) accepts 19 verbs. The [preview](engine/PROTOCOL.md#v3-preview) can include a sample after each operator.
+
+[Level 2] The file check read all 219 projections at `a4c7645`. It parsed and printed the programs, then applied and reversed an edit. All 1,318 number tokens kept their spelling. The programs contain 2,344 operations and 2,016 wires. The operator list matched all 19 verbs, 29 scalar functions, ten aggregates and three fold observations. The inventory and results are in `.work/gkql-editor/contract`.
+
 ## Knowledge graph
 
 [Level 2] The BossyCode tools at `c61e9bde289ff619abe7a04f200554c76cf62333` checked the [requirements](knowledge-graph/REQUIREMENTS.md). The command `frlint` found six statements and no questions. The command `stelint` gave no findings for the requirements or [protocol](knowledge-graph/PROTOCOL.md).

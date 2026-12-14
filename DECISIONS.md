@@ -2,6 +2,12 @@
 
 These decisions record the project direction agreed on 2026-12-12. Implementation progress belongs in [status](STATUS.md). The [evidence index](EVIDENCE.md) tracks what has been established.
 
+## GKQL editor
+
+[Level 4] Give each operation a declarative editor plugin. The editor must accommodate changes to GKQL.
+
+[Level 3] Keep one program behind the graph, fields and text. Use the engine for execution and type checks. Step through the operator results of one draft preview. Keep each graph instance separate. A breakpoint stops the inspection of the recorded results. Live processing continues.
+
 ## Knowledge graph on 14 December 2026
 
 [Level 4] Use Sattle to inspect the research itself. Keep all submissions. Separate judgments and evidence. The user confirmed [six requirements](knowledge-graph/REQUIREMENTS.md).

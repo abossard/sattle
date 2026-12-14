@@ -1,6 +1,7 @@
 // The GKQL editor's calculations and its state machine: every action as a pure step, checked on one small program.
 import { describe, expect, it } from "vitest";
 import { appendVerb, authorableVerbs, checkGkql, connect, focusOf, portsFor, printGkql, readGkql, rowsByVerb, spanOf, verbAt, verbStyle, type GkqlProgram } from "../src/editor/gkql";
+import { composeGkql, coreGkql, type GkqlPlugin } from "../src/editor/gkql-language";
 import { checkStep, openCheck, openModel, step, type GkqlCheck, type GkqlCheckEvent, type GkqlEvent, type GkqlModel } from "../src/editor/gkql-editing";
 
 const program: GkqlProgram = {
@@ -85,6 +86,26 @@ describe("the palette", () => {
     const added = appendVerb(program, verb);
     expect(added.verbs.at(-1)!.verb).toBe(verb);
     expect(readGkql(printGkql(added))).toEqual(added);
+  });
+  const plugin: GkqlPlugin = {
+    nodes: [{ verb: "choose-path", description: "Choose an input.", group: "aggregate",
+      ports: [{ name: "main" }, { name: "others", min: 2, many: true }, { name: "fallback", min: 0 }],
+      fields: { route: { kind: "input", label: "Route", accepts: "ontology" }, settings: { kind: "record", label: "Settings",
+        fields: { limit: { kind: "number", label: "Limit", initial: 3 } } } } }],
+  };
+  it("uses the same plugin for creation, graph edits, port counts and validation", () => {
+    const language = composeGkql(coreGkql, plugin);
+    const p = appendVerb(program, "choose-path", language);
+    expect(p.verbs.at(-1)).toEqual({ id: "choose_path", verb: "choose-path", route: "master", settings: { limit: 3 } });
+    expect(portsFor("choose-path", language)).toEqual(["main", "others", "fallback"]);
+    expect(checkGkql(p, language).map((x) => x.message)).toEqual(["the main input of choose_path is not connected", "choose_path needs at least 2 connections on others."]);
+    let m = openModel(printGkql(p), language);
+    for (const from of ["keep", "match", "keep"]) m = run([{ t: "connect-start", from }, { t: "connect-end", to: "choose_path" }], m);
+    expect(checkGkql(m.program!, language)).toEqual([]);
+    expect(m.program!.wires.slice(-3).map((w) => w.port)).toEqual(["main", "others", "others"]);
+    expect(run([{ t: "undo" }, { t: "redo" }], m).text).toBe(m.text);
+    expect(appendVerb(program, "choose-path")).toBe(program);
+    expect(() => composeGkql(plugin, plugin)).toThrow(/Duplicate/);
   });
   it("offers no other verb", () => expect(authorableVerbs).toHaveLength(19));
 });
