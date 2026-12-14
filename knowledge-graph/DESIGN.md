@@ -160,3 +160,34 @@ Build the research views next. Then check inspection. Finish with the independen
 
 Within each branch, use the listed order. After classification, build the groups and the experiment counts in either order.
 The child inputs confirm the parent dependencies. A change to a classification cannot change an original answer or its score.
+
+## Evidence and grouping decisions
+
+[Level 3] The [archive](definitions/research.archive.gkql.json) gives each submission a file, line, author, digest and original text.
+A separate review concerns the distinction between outcomes, the recommended check and the cited mechanism.
+A case can have a second classification.
+Each classification has its own key. A change can replace one classification without replacing the submission.
+
+[Level 3] The [grouping](classifications.ndjson) connects nine ideas to seven [operational questions](investigations.ndjson).
+Two ideas ask about immediate orders. Two ask about a secondary copy.
+The scheduled order has a different observation time.
+
+The second gateway classification asks about forwarding. The first asks about the commit.
+These judgments can change.
+
+[Level 2] An initial union of rows gave the correct counts with no source links.
+The [checker](../engine/src/Sattle.Language/Checker.cs#L359-L370) clears the source of a column at that operation.
+Keep each question, observation, assessment and group assignment in [facts](definitions/research.facts.gkql.json).
+Then summarize those entities.
+Keep [totals](definitions/research.totals.gkql.json) before the comparison so each rank can refer to each candidate.
+
+[Level 3] A classification does not supply evidence. A question with no current readings stays open.
+The [support rule](definitions/research.support.gkql.json) counts readings for and against the claim separately.
+The [priorities](definitions/research.priorities.gkql.json) count distinct open questions for one type of check.
+One check on one system cannot answer every question about that type of check.
+
+[Level 3] For the common questions, the [answer key](questions.ndjson) stays fixed.
+A later change to the available evidence can change the current finding.
+It cannot change the question that each investigator received.
+The [comparison](definitions/research.comparison.gkql.json) uses one answer per author and question.
+The [report](definitions/research.brief.gkql.json) converts counts from zero to six to text for the two fractions. Six is the size of this comparison.

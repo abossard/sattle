@@ -1,0 +1,34 @@
+{
+  "graph": "priorities",
+  "ontology": "research",
+  "description": "Rank observations by the number of distinct open questions. Keep ties.",
+  "history": 20,
+  "inputs": [{"name": "totals", "ontology": "research"}],
+  "parameters": [],
+  "verbs": [
+    {"id": "readCandidate", "verb": "graph-match", "graph": "totals", "pattern": {"nodes": [{"var": "candidate", "label": "Demand"}], "edges": []}},
+    {"id": "setCandidate", "verb": "extend", "columns": {"candidateGroup": {"lit": "all"}}},
+    {"id": "readOther", "verb": "graph-match", "graph": "totals", "pattern": {"nodes": [{"var": "other", "label": "Demand"}], "edges": []}},
+    {"id": "setOther", "verb": "extend", "columns": {"otherGroup": {"lit": "all"}}},
+    {"id": "compare", "verb": "join", "kind": "inner", "on": [{"left": "candidateGroup", "right": "otherGroup"}]},
+    {
+      "id": "order",
+      "verb": "summarize",
+      "by": {"probe": {"ref": "candidate.probe"}, "open": {"ref": "candidate.open"}},
+      "aggregates": {"ahead": {"fn": "countif", "args": [{"fn": ">", "args": [{"ref": "other.open"}, {"ref": "candidate.open"}]}]}}
+    },
+    {
+      "id": "publish",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Experiment", "id": {"identity": "experiment", "args": [{"ref": "probe"}]}, "props": {"probe": {"ref": "probe"}, "open": {"ref": "open"}, "priority": {"fn": "+", "args": [{"ref": "ahead"}, {"lit": 1}]}}}]}
+    }
+  ],
+  "wires": [
+    {"from": "readCandidate", "to": "setCandidate"},
+    {"from": "readOther", "to": "setOther"},
+    {"from": "setCandidate", "to": "compare", "port": "left"},
+    {"from": "setOther", "to": "compare", "port": "right"},
+    {"from": "compare", "to": "order"},
+    {"from": "order", "to": "publish"}
+  ]
+}

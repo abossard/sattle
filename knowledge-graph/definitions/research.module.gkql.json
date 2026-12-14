@@ -1,0 +1,147 @@
+{
+  "module": "research",
+  "version": "1.0.0",
+  "imports": [{"module": "sattle.doc", "alias": "doc", "version": "1.0.0", "digest": "sha256:85fb5984075d8a28ce4c6b976f3f9f9d8040b58926af1ce16aa9829877acbe36"}],
+  "entities": [
+    {
+      "name": "Investigator",
+      "properties": [{"name": "alias", "type": "Text", "label": true}, {"name": "model", "type": "Text"}, {"name": "file", "type": "Text"}, {"name": "bytes", "type": "Integer"}, {"name": "sha256", "type": "Text"}, {"name": "protocol", "type": "Text"}]
+    },
+    {
+      "name": "Question",
+      "properties": [{"name": "question", "type": "Text", "label": true}, {"name": "claim", "type": "Text"}, {"name": "probe", "type": "Text"}, {"name": "expected", "type": "Text"}, {"name": "reason", "type": "Text"}, {"name": "source", "type": "Text"}]
+    },
+    {
+      "name": "Contribution",
+      "properties": [{"name": "key", "type": "Text"}, {"name": "author", "type": "Text"}, {"name": "question", "type": "Text"}, {"name": "category", "type": "Text"}, {"name": "title", "type": "Text", "label": true}, {"name": "answer", "type": "Text"}, {"name": "workload", "type": "Text"}, {"name": "line", "type": "Integer"}, {"name": "recordDigest", "type": "Text"}, {"name": "raw", "type": "Text"}, {"name": "reason", "type": "Text", "optional": true}, {"name": "missing", "type": "Text", "optional": true}, {"name": "claim", "type": "Text", "optional": true}, {"name": "observation", "type": "Text", "optional": true}, {"name": "success", "type": "Text", "optional": true}, {"name": "failure", "type": "Text", "optional": true}, {"name": "difficulty", "type": "Text", "optional": true}, {"name": "distinguish", "type": "Text", "optional": true}, {"name": "experiment", "type": "Text", "optional": true}, {"name": "counterexample", "type": "Text", "optional": true}, {"name": "source", "type": "Text", "optional": true}, {"name": "basis", "type": "Text", "optional": true}, {"name": "notes", "type": "Text", "optional": true}]
+    },
+    {
+      "name": "Review",
+      "properties": [{"name": "key", "type": "Text", "label": true}, {"name": "pair", "type": "Boolean"}, {"name": "signal", "type": "Boolean"}, {"name": "documented", "type": "Boolean"}, {"name": "reason", "type": "Text"}]
+    },
+    {
+      "name": "Classification",
+      "properties": [{"name": "key", "type": "Text"}, {"name": "submission", "type": "Text"}, {"name": "question", "type": "Text"}, {"name": "symptom", "type": "Text"}, {"name": "pattern", "type": "Text", "label": true}, {"name": "cause", "type": "Text"}, {"name": "protection", "type": "Text"}, {"name": "difficulty", "type": "Text"}, {"name": "reason", "type": "Text"}]
+    },
+    {
+      "name": "Limit",
+      "properties": [{"name": "area", "type": "Text", "label": true}, {"name": "limit", "type": "Text"}, {"name": "check", "type": "Text"}, {"name": "source", "type": "Text"}]
+    },
+    {
+      "name": "Reading",
+      "properties": [{"name": "key", "type": "Text", "label": true}, {"name": "question", "type": "Text"}, {"name": "observed", "type": "Instant"}, {"name": "total", "type": "Integer"}, {"name": "samples", "type": "Integer"}, {"name": "source", "type": "Text"}, {"name": "raw", "type": "Text"}]
+    },
+    {
+      "name": "Finding",
+      "properties": [{"name": "question", "type": "Text", "label": true}, {"name": "claim", "type": "Text"}, {"name": "result", "type": "Text"}, {"name": "yes", "type": "Integer"}, {"name": "no", "type": "Integer"}, {"name": "reason", "type": "Text"}, {"name": "probe", "type": "Text"}]
+    },
+    {"name": "Experiment", "properties": [{"name": "probe", "type": "Text", "label": true}, {"name": "open", "type": "Integer"}, {"name": "priority", "type": "Integer"}]},
+    {
+      "name": "Topic",
+      "properties": [{"name": "axis", "type": "Text"}, {"name": "term", "type": "Text", "label": true}, {"name": "ideas", "type": "Integer"}, {"name": "questions", "type": "Integer"}, {"name": "workloads", "type": "Integer"}, {"name": "causes", "type": "Integer"}, {"name": "symptoms", "type": "Integer"}]
+    },
+    {"name": "Member", "properties": [{"name": "key", "type": "Text"}, {"name": "title", "type": "Text", "label": true}]},
+    {
+      "name": "Score",
+      "properties": [{"name": "author", "type": "Text", "label": true}, {"name": "correct", "type": "Integer"}, {"name": "wrong", "type": "Integer"}, {"name": "missed", "type": "Integer"}, {"name": "justified", "type": "Integer"}, {"name": "unjustified", "type": "Integer"}, {"name": "answered", "type": "Integer"}, {"name": "possible", "type": "Integer"}, {"name": "ideas", "type": "Integer"}, {"name": "paired", "type": "Integer"}, {"name": "signals", "type": "Integer"}, {"name": "sources", "type": "Integer"}, {"name": "rank", "type": "Integer"}]
+    },
+    {"name": "Agreement", "properties": [{"name": "question", "type": "Text", "label": true}, {"name": "variants", "type": "Integer"}, {"name": "authors", "type": "Integer"}]},
+    {
+      "name": "Basis",
+      "properties": [{"name": "question", "type": "Text", "label": true}, {"name": "claim", "type": "Text"}, {"name": "probe", "type": "Text"}, {"name": "expected", "type": "Text"}, {"name": "reason", "type": "Text"}, {"name": "origin", "type": "Text"}, {"name": "key", "type": "Text"}, {"name": "yes", "type": "Integer"}, {"name": "no", "type": "Integer"}]
+    },
+    {
+      "name": "Tag",
+      "properties": [{"name": "key", "type": "Text"}, {"name": "title", "type": "Text"}, {"name": "workload", "type": "Text"}, {"name": "question", "type": "Text"}, {"name": "cause", "type": "Text"}, {"name": "symptom", "type": "Text"}, {"name": "protection", "type": "Text"}, {"name": "axis", "type": "Text"}, {"name": "term", "type": "Text", "label": true}, {"name": "assignment", "type": "Text"}]
+    },
+    {
+      "name": "Evaluation",
+      "properties": [{"name": "author", "type": "Text", "label": true}, {"name": "category", "type": "Text"}, {"name": "question", "type": "Text"}, {"name": "answer", "type": "Text"}, {"name": "expected", "type": "Text"}, {"name": "key", "type": "Text"}, {"name": "pair", "type": "Boolean"}, {"name": "signal", "type": "Boolean"}, {"name": "documented", "type": "Boolean"}]
+    },
+    {
+      "name": "Tally",
+      "properties": [{"name": "author", "type": "Text", "label": true}, {"name": "correct", "type": "Integer"}, {"name": "wrong", "type": "Integer"}, {"name": "missed", "type": "Integer"}, {"name": "justified", "type": "Integer"}, {"name": "unjustified", "type": "Integer"}, {"name": "answered", "type": "Integer"}, {"name": "possible", "type": "Integer"}, {"name": "ideas", "type": "Integer"}, {"name": "paired", "type": "Integer"}, {"name": "signals", "type": "Integer"}, {"name": "sources", "type": "Integer"}]
+    },
+    {"name": "Demand", "properties": [{"name": "probe", "type": "Text", "label": true}, {"name": "open", "type": "Integer"}]}
+  ],
+  "relationships": [
+    {"name": "Submitted", "from": "Investigator", "to": "Contribution"},
+    {"name": "Addresses", "from": "Contribution", "to": "Question"},
+    {"name": "Assesses", "from": "Review", "to": "Contribution"},
+    {"name": "Classifies", "from": "Classification", "to": "Contribution"},
+    {"name": "Tests", "from": "Reading", "to": "Question"},
+    {"name": "Includes", "from": "Topic", "to": "Member"}
+  ],
+  "identities": [
+    {"name": "investigator", "type": "Investigator", "components": [{"name": "alias", "type": "Text"}]},
+    {"name": "question", "type": "Question", "components": [{"name": "question", "type": "Text"}]},
+    {"name": "contribution", "type": "Contribution", "components": [{"name": "key", "type": "Text"}]},
+    {"name": "review", "type": "Review", "components": [{"name": "key", "type": "Text"}]},
+    {"name": "classification", "type": "Classification", "components": [{"name": "key", "type": "Text"}]},
+    {"name": "limit", "type": "Limit", "components": [{"name": "area", "type": "Text"}]},
+    {"name": "reading", "type": "Reading", "components": [{"name": "key", "type": "Text"}]},
+    {"name": "finding", "type": "Finding", "components": [{"name": "question", "type": "Text"}]},
+    {"name": "experiment", "type": "Experiment", "components": [{"name": "probe", "type": "Text"}]},
+    {"name": "topic", "type": "Topic", "components": [{"name": "axis", "type": "Text"}, {"name": "term", "type": "Text"}]},
+    {"name": "member", "type": "Member", "components": [{"name": "key", "type": "Text"}]},
+    {"name": "score", "type": "Score", "components": [{"name": "author", "type": "Text"}]},
+    {"name": "agreement", "type": "Agreement", "components": [{"name": "question", "type": "Text"}]},
+    {"name": "basis", "type": "Basis", "components": [{"name": "question", "type": "Text"}, {"name": "origin", "type": "Text"}, {"name": "key", "type": "Text"}]},
+    {"name": "tag", "type": "Tag", "components": [{"name": "assignment", "type": "Text"}, {"name": "axis", "type": "Text"}]},
+    {"name": "evaluation", "type": "Evaluation", "components": [{"name": "author", "type": "Text"}, {"name": "category", "type": "Text"}, {"name": "key", "type": "Text"}]},
+    {"name": "tally", "type": "Tally", "components": [{"name": "author", "type": "Text"}]},
+    {"name": "demand", "type": "Demand", "components": [{"name": "probe", "type": "Text"}]}
+  ],
+  "rows": [
+    {
+      "name": "InvestigatorRow",
+      "fields": [{"name": "alias", "type": "Text"}, {"name": "model", "type": "Text"}, {"name": "file", "type": "Text"}, {"name": "bytes", "type": "Integer"}, {"name": "sha256", "type": "Text"}, {"name": "protocol", "type": "Text"}, {"name": "$recordKey", "type": "Text"}, {"name": "$recordVersion", "type": "Instant"}]
+    },
+    {
+      "name": "QuestionRow",
+      "fields": [{"name": "question", "type": "Text"}, {"name": "claim", "type": "Text"}, {"name": "probe", "type": "Text"}, {"name": "expected", "type": "Text"}, {"name": "reason", "type": "Text"}, {"name": "source", "type": "Text"}, {"name": "$recordKey", "type": "Text"}, {"name": "$recordVersion", "type": "Instant"}]
+    },
+    {
+      "name": "ContributionRow",
+      "fields": [{"name": "key", "type": "Text"}, {"name": "author", "type": "Text"}, {"name": "question", "type": "Text"}, {"name": "category", "type": "Text"}, {"name": "title", "type": "Text"}, {"name": "answer", "type": "Text"}, {"name": "workload", "type": "Text"}, {"name": "line", "type": "Integer"}, {"name": "recordDigest", "type": "Text"}, {"name": "raw", "type": "Text"}, {"name": "reason", "type": "Text", "optional": true}, {"name": "missing", "type": "Text", "optional": true}, {"name": "claim", "type": "Text", "optional": true}, {"name": "observation", "type": "Text", "optional": true}, {"name": "success", "type": "Text", "optional": true}, {"name": "failure", "type": "Text", "optional": true}, {"name": "difficulty", "type": "Text", "optional": true}, {"name": "distinguish", "type": "Text", "optional": true}, {"name": "experiment", "type": "Text", "optional": true}, {"name": "counterexample", "type": "Text", "optional": true}, {"name": "source", "type": "Text", "optional": true}, {"name": "basis", "type": "Text", "optional": true}, {"name": "notes", "type": "Text", "optional": true}, {"name": "$recordKey", "type": "Text"}, {"name": "$recordVersion", "type": "Instant"}]
+    },
+    {
+      "name": "ReviewRow",
+      "fields": [{"name": "key", "type": "Text"}, {"name": "pair", "type": "Boolean"}, {"name": "signal", "type": "Boolean"}, {"name": "documented", "type": "Boolean"}, {"name": "reason", "type": "Text"}, {"name": "$recordKey", "type": "Text"}, {"name": "$recordVersion", "type": "Instant"}]
+    },
+    {
+      "name": "ClassificationRow",
+      "fields": [{"name": "key", "type": "Text"}, {"name": "submission", "type": "Text"}, {"name": "question", "type": "Text"}, {"name": "symptom", "type": "Text"}, {"name": "pattern", "type": "Text"}, {"name": "cause", "type": "Text"}, {"name": "protection", "type": "Text"}, {"name": "difficulty", "type": "Text"}, {"name": "reason", "type": "Text"}, {"name": "$recordKey", "type": "Text"}, {"name": "$recordVersion", "type": "Instant"}]
+    },
+    {
+      "name": "LimitRow",
+      "fields": [{"name": "area", "type": "Text"}, {"name": "limit", "type": "Text"}, {"name": "check", "type": "Text"}, {"name": "source", "type": "Text"}, {"name": "$recordKey", "type": "Text"}, {"name": "$recordVersion", "type": "Instant"}]
+    },
+    {
+      "name": "ReadingRow",
+      "fields": [{"name": "key", "type": "Text"}, {"name": "question", "type": "Text"}, {"name": "observed", "type": "Instant"}, {"name": "total", "type": "Integer"}, {"name": "samples", "type": "Integer"}, {"name": "source", "type": "Text"}, {"name": "raw", "type": "Text"}, {"name": "$recordKey", "type": "Text"}, {"name": "$recordVersion", "type": "Instant"}]
+    }
+  ],
+  "space": {
+    "name": "research",
+    "sources": [
+      {"name": "investigatorRows", "adapter": "record", "rows": "InvestigatorRow"},
+      {"name": "questionRows", "adapter": "record", "rows": "QuestionRow"},
+      {"name": "contributionRows", "adapter": "record", "rows": "ContributionRow"},
+      {"name": "reviewRows", "adapter": "record", "rows": "ReviewRow"},
+      {"name": "classificationRows", "adapter": "record", "rows": "ClassificationRow"},
+      {"name": "limitRows", "adapter": "record", "rows": "LimitRow"},
+      {"name": "readingRows", "adapter": "record", "rows": "ReadingRow"}
+    ],
+    "graphs": [
+      {"name": "archive", "projection": "archive", "master": true, "inputs": {"investigatorRows": "investigatorRows", "questionRows": "questionRows", "contributionRows": "contributionRows", "reviewRows": "reviewRows", "classificationRows": "classificationRows", "limitRows": "limitRows", "readingRows": "readingRows"}},
+      {"name": "facts", "projection": "facts", "inputs": {"archive": "archive"}},
+      {"name": "support", "projection": "support", "inputs": {"facts": "facts"}},
+      {"name": "topics", "projection": "topics", "inputs": {"facts": "facts"}},
+      {"name": "totals", "projection": "totals", "inputs": {"support": "support", "facts": "facts"}},
+      {"name": "priorities", "projection": "priorities", "inputs": {"totals": "totals"}},
+      {"name": "comparison", "projection": "comparison", "inputs": {"facts": "facts", "totals": "totals"}},
+      {"name": "brief", "projection": "brief", "inputs": {"support": "support", "priorities": "priorities", "comparison": "comparison", "topics": "topics", "facts": "facts", "archive": "archive"}}
+    ]
+  }
+}

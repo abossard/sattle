@@ -1,0 +1,7 @@
+{"question":"Scheduled order","claim":"Is the new order present after the worker finishes the immediate jobs?","probe":"Read the final store by token","reason":"Check the order token before the reminder is due."}
+{"question":"Immediate order","claim":"Is the second order present after the queue drains?","probe":"Read the final store by token","reason":"Check the second token after processing ends."}
+{"question":"Seat reservation","claim":"Did the first request reserve the seat?","probe":"Read the final store by token","reason":"Use a new connection to check the original reservation key."}
+{"question":"Private read","claim":"Did the client use the approved private address?","probe":"Check the actual remote address","reason":"Compare the connection address with the approved address."}
+{"question":"Gateway write","claim":"Did the backend store the write before the gateway error?","probe":"Read the final store by token","reason":"Read the operation token after the response."}
+{"question":"Secondary copy","claim":"Did the secondary return the new version at the test instant?","probe":"Read the secondary version","reason":"Compare the secondary contents with the target version."}
+{"question":"Event output","claim":"Was the row present at the checkpoint?","probe":"Read the final store by token","reason":"Check the output token at the checkpoint."}

@@ -32,6 +32,18 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 2] The review also found the use of a previous input after a module switch, an invalid warning line for constant values and equal labels for half-second points. See `verified/dialog.log`, `repair-review/series.log` and `verified/time.log` after correction.
 
+[Level 2] The local release run passed 961 engine checks and 784 differential checks. Two checks require the Cosmos emulator and did not run. Canvas passed 1,150 tests. After the last two time cases and the change to the dialog, the 1,149 pure checks and the production build passed. Logs are in `.work/knowledge-graph/verified`, in `engine.log`, `canvas.log`, `canvas-pure.log` and `build.log`.
+
+[Level 1] Independent checks at `1cf9786` also covered an eighth of a second, a constant negative reading and an upper bound of zero. See `repair-review/meter.log` and `repair-review/dialog-current.log`.
+
+## Research graph
+
+[Level 2] The [remote checks](https://github.com/abossard/sattle/actions/runs/49293582582) passed at `1cf9786`. The [research definitions](knowledge-graph/definitions) use that engine. Run `python3 knowledge-graph/prepare.py` and use `.work/knowledge-graph/study` for the local definitions and records.
+
+[Level 2] The first complete replay accepted 93 envelopes. The archive had 87 entities and 94 links at the last step. The separate calculation and Sattle agreed on the final findings, groups, members, priorities and scores. See `.work/knowledge-graph/plan.log`, `replay.log` and `oracle/results.log`.
+
+[Level 3] The [protocol](knowledge-graph/PROTOCOL.md) gives the unique token and the complete scope of the reads. The [local queue record](research/release/evaluation/queue/README.md#local-order-delivery-on-14-december-2026) supplies the two counts. It does not identify a broker delivery. The [metric](lab/collector/recordings/app-metrics.ndjson#L1) supplies two samples with a total of 2,401,268.
+
 ## Phase 6 presentation
 
 [Level 1] On 14 December 2026 Chrome opened the [saved example](README.md#run-the-playground) and selected `api`. The time control showed two ready instances at revision 5, one at revisions 4 and 3, and zero at revision 2. **Latest** returned to revision 5. The inspector showed one `Talks` link.

@@ -1,0 +1,50 @@
+{
+  "graph": "comparison",
+  "ontology": "research",
+  "description": "Apply the same answer key to every investigator. Show agreement separately.",
+  "history": 20,
+  "inputs": [{"name": "facts", "ontology": "research"}, {"name": "totals", "ontology": "research"}],
+  "parameters": [],
+  "verbs": [
+    {"id": "readCandidate", "verb": "graph-match", "graph": "totals", "pattern": {"nodes": [{"var": "candidate", "label": "Tally"}], "edges": []}},
+    {"id": "setCandidate", "verb": "extend", "columns": {"candidateGroup": {"lit": "all"}}},
+    {"id": "readOther", "verb": "graph-match", "graph": "totals", "pattern": {"nodes": [{"var": "other", "label": "Tally"}], "edges": []}},
+    {"id": "setOther", "verb": "extend", "columns": {"otherGroup": {"lit": "all"}}},
+    {"id": "compare", "verb": "join", "kind": "inner", "on": [{"left": "candidateGroup", "right": "otherGroup"}]},
+    {
+      "id": "order",
+      "verb": "summarize",
+      "by": {"author": {"ref": "candidate.author"}, "correct": {"ref": "candidate.correct"}, "wrong": {"ref": "candidate.wrong"}, "missed": {"ref": "candidate.missed"}, "justified": {"ref": "candidate.justified"}, "unjustified": {"ref": "candidate.unjustified"}, "answered": {"ref": "candidate.answered"}, "possible": {"ref": "candidate.possible"}, "ideas": {"ref": "candidate.ideas"}, "paired": {"ref": "candidate.paired"}, "signals": {"ref": "candidate.signals"}, "sources": {"ref": "candidate.sources"}},
+      "aggregates": {"ahead": {"fn": "countif", "args": [{"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "other.wrong"}, {"ref": "candidate.wrong"}]}, {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "other.correct"}, {"ref": "candidate.correct"}]}, {"fn": ">", "args": [{"ref": "other.justified"}, {"ref": "candidate.justified"}]}, {"fn": ">", "args": [{"ref": "other.correct"}, {"ref": "candidate.correct"}]}]}, {"fn": "<", "args": [{"ref": "other.wrong"}, {"ref": "candidate.wrong"}]}]}]}}
+    },
+    {
+      "id": "publish",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Score", "id": {"identity": "score", "args": [{"ref": "author"}]}, "props": {"author": {"ref": "author"}, "correct": {"ref": "correct"}, "wrong": {"ref": "wrong"}, "missed": {"ref": "missed"}, "justified": {"ref": "justified"}, "unjustified": {"ref": "unjustified"}, "answered": {"ref": "answered"}, "possible": {"ref": "possible"}, "ideas": {"ref": "ideas"}, "paired": {"ref": "paired"}, "signals": {"ref": "signals"}, "sources": {"ref": "sources"}, "rank": {"fn": "+", "args": [{"ref": "ahead"}, {"lit": 1}]}}}]}
+    },
+    {"id": "evaluations", "verb": "graph-match", "graph": "facts", "pattern": {"nodes": [{"var": "v", "label": "Evaluation"}], "edges": []}},
+    {"id": "common", "verb": "where", "condition": {"fn": "==", "args": [{"ref": "v.category"}, {"lit": "answer"}]}},
+    {
+      "id": "agreement",
+      "verb": "summarize",
+      "by": {"question": {"ref": "v.question"}},
+      "aggregates": {"variants": {"fn": "count_distinct", "args": [{"ref": "v.answer"}]}, "authors": {"fn": "count_distinct", "args": [{"ref": "v.author"}]}}
+    },
+    {
+      "id": "questions",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Agreement", "id": {"identity": "agreement", "args": [{"ref": "question"}]}, "props": {"question": {"ref": "question"}, "variants": {"ref": "variants"}, "authors": {"ref": "authors"}}}]}
+    }
+  ],
+  "wires": [
+    {"from": "readCandidate", "to": "setCandidate"},
+    {"from": "readOther", "to": "setOther"},
+    {"from": "setCandidate", "to": "compare", "port": "left"},
+    {"from": "setOther", "to": "compare", "port": "right"},
+    {"from": "compare", "to": "order"},
+    {"from": "order", "to": "publish"},
+    {"from": "evaluations", "to": "common"},
+    {"from": "common", "to": "agreement"},
+    {"from": "agreement", "to": "questions"}
+  ]
+}

@@ -1,0 +1,4 @@
+{"area":"Azure","limit":"Service Bus can accept a duplicate without delivery.","check":"Compare order tokens in the store.","source":"https://learn.microsoft.com/en-us/azure/service-bus-messaging/duplicate-detection"}
+{"area":"Observation","limit":"Matching items do not identify a delivery.","check":"Link delivery and commit independently.","source":"research/release/evaluation/queue/README.md#two-possible-insertion-histories"}
+{"area":"GKQL","limit":"A shortcut can hide a longer path in a traversal.","check":"Compare the chain and the triangle.","source":"knowledge-graph/generality/check.py"}
+{"area":"Sattle","limit":"One link can have several source keys.","check":"Give each independent contribution its own entity.","source":"knowledge-graph/GENERALITY.md#identity-graph-shape-and-schema"}

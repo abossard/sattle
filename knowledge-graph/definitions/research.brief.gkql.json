@@ -1,0 +1,256 @@
+{
+  "graph": "brief",
+  "ontology": "sattle.doc",
+  "description": "Read the results and priorities at the selected revision.",
+  "history": 20,
+  "inputs": [
+    {"name": "support", "ontology": "research"},
+    {"name": "priorities", "ontology": "research"},
+    {"name": "comparison", "ontology": "research"},
+    {"name": "topics", "ontology": "research"},
+    {"name": "facts", "ontology": "research"},
+    {"name": "archive", "ontology": "research"}
+  ],
+  "parameters": [],
+  "verbs": [
+    {"id": "cover", "verb": "values", "values": {"columns": {"name": "Text"}, "rows": [{"name": "research"}]}},
+    {
+      "id": "title",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "title"}, {"lit": "title"}]}, "props": {"kind": {"lit": "heading"}, "order": {"fn": "concat", "args": [{"lit": "00/"}, {"lit": "title"}]}, "text": {"lit": "Research findings"}, "level": {"lit": 1}}}]}
+    },
+    {
+      "id": "scope",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "scope"}, {"lit": "scope"}]}, "props": {"kind": {"lit": "paragraph"}, "order": {"fn": "concat", "args": [{"lit": "01/"}, {"lit": "scope"}]}, "text": {"lit": "Level 2. This replay separates recorded observations, test inputs and proposals. Open a graph to inspect its sources."}}}]}
+    },
+    {
+      "id": "next",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "next"}, {"lit": "next"}]}, "props": {"kind": {"lit": "heading"}, "order": {"fn": "concat", "args": [{"lit": "10/"}, {"lit": "next"}]}, "text": {"lit": "Which check comes first?"}, "level": {"lit": 2}}}]}
+    },
+    {
+      "id": "purpose",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "purpose"}, {"lit": "purpose"}]}, "props": {"kind": {"lit": "paragraph"}, "order": {"fn": "concat", "args": [{"lit": "11/"}, {"lit": "purpose"}]}, "text": {"lit": "Each count gives the number of open questions for one type of check. Each case needs a separate observation."}}}]}
+    },
+    {"id": "checks", "verb": "graph-match", "graph": "priorities", "pattern": {"nodes": [{"var": "e", "label": "Experiment"}], "edges": []}},
+    {
+      "id": "priority",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "priority"}, {"fn": "concat", "args": [{"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "e.priority"}, {"lit": 1}]}, {"lit": "first/"}, {"lit": "next/"}]}, {"ref": "e.probe"}]}]}, "props": {"kind": {"lit": "stat"}, "order": {"fn": "concat", "args": [{"lit": "12/"}, {"fn": "concat", "args": [{"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "e.priority"}, {"lit": 1}]}, {"lit": "first/"}, {"lit": "next/"}]}, {"ref": "e.probe"}]}]}, "text": {"fn": "concat", "args": [{"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "e.priority"}, {"lit": 1}]}, {"lit": "First. "}, {"lit": "Also needed. "}]}, {"ref": "e.probe"}]}, "n": {"ref": "e.open"}}}]}
+    },
+    {
+      "id": "states",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "states"}, {"lit": "states"}]}, "props": {"kind": {"lit": "heading"}, "order": {"fn": "concat", "args": [{"lit": "20/"}, {"lit": "states"}]}, "text": {"lit": "What do the records show?"}, "level": {"lit": 2}}}]}
+    },
+    {
+      "id": "distinction",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "distinction"}, {"lit": "distinction"}]}, "props": {"kind": {"lit": "paragraph"}, "order": {"fn": "concat", "args": [{"lit": "21/"}, {"lit": "distinction"}]}, "text": {"lit": "The comparison uses the fixed questions. This table uses only the readings present at this step. A proposal supplies no reading."}}}]}
+    },
+    {
+      "id": "findingLabels",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "findingLabels"}, {"lit": "findingLabels"}]}, "props": {"kind": {"lit": "header"}, "order": {"fn": "concat", "args": [{"lit": "22/"}, {"lit": "findingLabels"}]}, "a": {"lit": "Claim or question"}, "b": {"lit": "Result"}, "c": {"lit": "Reason or missing check"}, "d": {"lit": "Readings"}}}]}
+    },
+    {"id": "decisions", "verb": "graph-match", "graph": "support", "pattern": {"nodes": [{"var": "f", "label": "Finding"}], "edges": []}},
+    {
+      "id": "finding",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "finding"}, {"ref": "f.question"}]}, "props": {"kind": {"lit": "row"}, "order": {"fn": "concat", "args": [{"lit": "23/"}, {"ref": "f.question"}]}, "a": {"ref": "f.claim"}, "b": {"ref": "f.result"}, "c": {"ref": "f.reason"}, "n": {"fn": "+", "args": [{"ref": "f.yes"}, {"ref": "f.no"}]}}}]}
+    },
+    {
+      "id": "people",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "people"}, {"lit": "people"}]}, "props": {"kind": {"lit": "heading"}, "order": {"fn": "concat", "args": [{"lit": "30/"}, {"lit": "people"}]}, "text": {"lit": "How did the investigators compare?"}, "level": {"lit": 2}}}]}
+    },
+    {
+      "id": "scoreRule",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "scoreRule"}, {"lit": "scoreRule"}]}, "props": {"kind": {"lit": "paragraph"}, "order": {"fn": "concat", "args": [{"lit": "31/"}, {"lit": "scoreRule"}]}, "text": {"lit": "Precision compares correct definite answers with definite answers given. Coverage compares them with definite answers possible. Equal scores share a rank."}}}]}
+    },
+    {
+      "id": "scoreLabels",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "scoreLabels"}, {"lit": "scoreLabels"}]}, "props": {"kind": {"lit": "header"}, "order": {"fn": "concat", "args": [{"lit": "32/"}, {"lit": "scoreLabels"}]}, "a": {"lit": "Investigator"}, "b": {"lit": "Precision"}, "c": {"lit": "Coverage"}, "d": {"lit": "Rank"}}}]}
+    },
+    {"id": "scores", "verb": "graph-match", "graph": "comparison", "pattern": {"nodes": [{"var": "s", "label": "Score"}], "edges": []}},
+    {
+      "id": "correctText",
+      "verb": "values",
+      "values": {"columns": {"correctValue": "Integer", "correctLabel": "Text"}, "rows": [{"correctValue": 0, "correctLabel": "0"}, {"correctValue": 1, "correctLabel": "1"}, {"correctValue": 2, "correctLabel": "2"}, {"correctValue": 3, "correctLabel": "3"}, {"correctValue": 4, "correctLabel": "4"}, {"correctValue": 5, "correctLabel": "5"}, {"correctValue": 6, "correctLabel": "6"}]}
+    },
+    {"id": "scoresWithCounts", "verb": "extend", "columns": {"correct": {"ref": "s.correct"}, "answered": {"ref": "s.answered"}, "possible": {"ref": "s.possible"}}},
+    {"id": "correctRatio", "verb": "join", "kind": "inner", "on": [{"left": "correct", "right": "correctValue"}]},
+    {
+      "id": "answeredText",
+      "verb": "values",
+      "values": {"columns": {"answeredValue": "Integer", "answeredLabel": "Text"}, "rows": [{"answeredValue": 0, "answeredLabel": "0"}, {"answeredValue": 1, "answeredLabel": "1"}, {"answeredValue": 2, "answeredLabel": "2"}, {"answeredValue": 3, "answeredLabel": "3"}, {"answeredValue": 4, "answeredLabel": "4"}, {"answeredValue": 5, "answeredLabel": "5"}, {"answeredValue": 6, "answeredLabel": "6"}]}
+    },
+    {"id": "answeredRatio", "verb": "join", "kind": "inner", "on": [{"left": "answered", "right": "answeredValue"}]},
+    {
+      "id": "possibleText",
+      "verb": "values",
+      "values": {"columns": {"possibleValue": "Integer", "possibleLabel": "Text"}, "rows": [{"possibleValue": 0, "possibleLabel": "0"}, {"possibleValue": 1, "possibleLabel": "1"}, {"possibleValue": 2, "possibleLabel": "2"}, {"possibleValue": 3, "possibleLabel": "3"}, {"possibleValue": 4, "possibleLabel": "4"}, {"possibleValue": 5, "possibleLabel": "5"}, {"possibleValue": 6, "possibleLabel": "6"}]}
+    },
+    {"id": "possibleRatio", "verb": "join", "kind": "inner", "on": [{"left": "possible", "right": "possibleValue"}]},
+    {
+      "id": "ranking",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "ranking"}, {"ref": "s.author"}]}, "props": {"kind": {"lit": "row"}, "order": {"fn": "concat", "args": [{"lit": "33/"}, {"ref": "s.author"}]}, "a": {"ref": "s.author"}, "b": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "answered"}, {"lit": 0}]}, {"lit": "Undefined"}, {"fn": "concat", "args": [{"ref": "correctLabel"}, {"fn": "concat", "args": [{"lit": "/"}, {"ref": "answeredLabel"}]}]}]}, "c": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "possible"}, {"lit": 0}]}, {"lit": "Undefined"}, {"fn": "concat", "args": [{"ref": "correctLabel"}, {"fn": "concat", "args": [{"lit": "/"}, {"ref": "possibleLabel"}]}]}]}, "n": {"ref": "s.rank"}}}]}
+    },
+    {"id": "agreement", "verb": "graph-match", "graph": "comparison", "pattern": {"nodes": [{"var": "a", "label": "Agreement"}], "edges": []}},
+    {
+      "id": "dissent",
+      "verb": "summarize",
+      "by": {"cohort": {"lit": "all"}},
+      "aggregates": {"changes": {"fn": "countif", "args": [{"fn": ">", "args": [{"ref": "a.variants"}, {"lit": 1}]}]}}
+    },
+    {
+      "id": "disagreement",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "disagreement"}, {"ref": "cohort"}]}, "props": {"kind": {"lit": "stat"}, "order": {"fn": "concat", "args": [{"lit": "34/"}, {"ref": "cohort"}]}, "text": {"lit": "Questions with different answers"}, "n": {"ref": "changes"}}}]}
+    },
+    {
+      "id": "quality",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "quality"}, {"lit": "quality"}]}, "props": {"kind": {"lit": "paragraph"}, "order": {"fn": "concat", "args": [{"lit": "35/"}, {"lit": "quality"}]}, "text": {"lit": "The comparison graph also gives the counts for wrong answers, justified unknowns and reviewed proposals. A tie gives no estimate of model quality."}}}]}
+    },
+    {
+      "id": "mechanisms",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "mechanisms"}, {"lit": "mechanisms"}]}, "props": {"kind": {"lit": "heading"}, "order": {"fn": "concat", "args": [{"lit": "40/"}, {"lit": "mechanisms"}]}, "text": {"lit": "Which patterns cross workloads?"}, "level": {"lit": 2}}}]}
+    },
+    {
+      "id": "patternLabels",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "patternLabels"}, {"lit": "patternLabels"}]}, "props": {"kind": {"lit": "header"}, "order": {"fn": "concat", "args": [{"lit": "41/"}, {"lit": "patternLabels"}]}, "a": {"lit": "Pattern"}, "b": {"lit": "Workload"}, "c": {"lit": "Proposal"}, "d": {"lit": "Workloads"}}}]}
+    },
+    {"id": "labels", "verb": "graph-match", "graph": "facts", "pattern": {"nodes": [{"var": "t", "label": "Tag"}], "edges": []}},
+    {"id": "groups", "verb": "graph-match", "graph": "topics", "pattern": {"nodes": [{"var": "g", "label": "Topic"}], "edges": []}},
+    {"id": "groupKey", "verb": "extend", "columns": {"axis": {"ref": "g.axis"}, "term": {"ref": "g.term"}}},
+    {"id": "tagKey", "verb": "extend", "columns": {"dimension": {"ref": "t.axis"}, "labelText": {"ref": "t.term"}}},
+    {"id": "attach", "verb": "join", "kind": "inner", "on": [{"left": "axis", "right": "dimension"}, {"left": "term", "right": "labelText"}]},
+    {"id": "patterns", "verb": "where", "condition": {"fn": "==", "args": [{"ref": "axis"}, {"lit": "pattern"}]}},
+    {
+      "id": "crossing",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "crossing"}, {"fn": "concat", "args": [{"ref": "term"}, {"fn": "concat", "args": [{"lit": "/"}, {"ref": "t.key"}]}]}]}, "props": {"kind": {"lit": "row"}, "order": {"fn": "concat", "args": [{"lit": "42/"}, {"fn": "concat", "args": [{"ref": "term"}, {"fn": "concat", "args": [{"lit": "/"}, {"ref": "t.key"}]}]}]}, "a": {"ref": "term"}, "b": {"ref": "t.workload"}, "c": {"ref": "t.title"}, "n": {"ref": "g.workloads"}}}]}
+    },
+    {
+      "id": "outcomes",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "outcomes"}, {"lit": "outcomes"}]}, "props": {"kind": {"lit": "heading"}, "order": {"fn": "concat", "args": [{"lit": "50/"}, {"lit": "outcomes"}]}, "text": {"lit": "Which failures and protections fit the same signal?"}, "level": {"lit": 2}}}]}
+    },
+    {
+      "id": "choices",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "choices"}, {"lit": "choices"}]}, "props": {"kind": {"lit": "paragraph"}, "order": {"fn": "concat", "args": [{"lit": "51/"}, {"lit": "choices"}]}, "text": {"lit": "Level 3. These pairs are hypotheses. The last column counts the proposed causes for the same symptom."}}}]}
+    },
+    {
+      "id": "symptomLabels",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "symptomLabels"}, {"lit": "symptomLabels"}]}, "props": {"kind": {"lit": "header"}, "order": {"fn": "concat", "args": [{"lit": "52/"}, {"lit": "symptomLabels"}]}, "a": {"lit": "Symptom"}, "b": {"lit": "Possible cause"}, "c": {"lit": "Successful case"}, "d": {"lit": "Causes"}}}]}
+    },
+    {"id": "symptoms", "verb": "where", "condition": {"fn": "==", "args": [{"ref": "axis"}, {"lit": "symptom"}]}},
+    {
+      "id": "pair",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "pair"}, {"fn": "concat", "args": [{"ref": "term"}, {"fn": "concat", "args": [{"lit": "/"}, {"ref": "t.cause"}]}]}]}, "props": {"kind": {"lit": "row"}, "order": {"fn": "concat", "args": [{"lit": "53/"}, {"fn": "concat", "args": [{"ref": "term"}, {"fn": "concat", "args": [{"lit": "/"}, {"ref": "t.cause"}]}]}]}, "a": {"ref": "term"}, "b": {"ref": "t.cause"}, "c": {"ref": "t.protection"}, "n": {"ref": "g.causes"}}}]}
+    },
+    {"id": "causes", "verb": "where", "condition": {"fn": "==", "args": [{"ref": "g.axis"}, {"lit": "cause"}]}},
+    {
+      "id": "spans",
+      "verb": "summarize",
+      "by": {"cohort": {"lit": "all"}},
+      "aggregates": {"spanning": {"fn": "countif", "args": [{"fn": ">", "args": [{"ref": "g.symptoms"}, {"lit": 1}]}]}}
+    },
+    {
+      "id": "sharedCause",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "sharedCause"}, {"ref": "cohort"}]}, "props": {"kind": {"lit": "stat"}, "order": {"fn": "concat", "args": [{"lit": "54/"}, {"ref": "cohort"}]}, "text": {"lit": "Causes with more than one symptom"}, "n": {"ref": "spanning"}}}]}
+    },
+    {
+      "id": "barriers",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "barriers"}, {"lit": "barriers"}]}, "props": {"kind": {"lit": "heading"}, "order": {"fn": "concat", "args": [{"lit": "60/"}, {"lit": "barriers"}]}, "text": {"lit": "Why is the cause difficult to find?"}, "level": {"lit": 2}}}]}
+    },
+    {
+      "id": "barrierLabels",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "barrierLabels"}, {"lit": "barrierLabels"}]}, "props": {"kind": {"lit": "header"}, "order": {"fn": "concat", "args": [{"lit": "61/"}, {"lit": "barrierLabels"}]}, "a": {"lit": "Workload"}, "b": {"lit": "What makes the result uncertain"}, "c": {"lit": "Possible cause"}, "d": {"lit": "Questions"}}}]}
+    },
+    {"id": "difficulties", "verb": "where", "condition": {"fn": "==", "args": [{"ref": "axis"}, {"lit": "difficulty"}]}},
+    {
+      "id": "uncertainty",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "uncertainty"}, {"fn": "concat", "args": [{"ref": "t.workload"}, {"fn": "concat", "args": [{"lit": "/"}, {"ref": "term"}]}]}]}, "props": {"kind": {"lit": "row"}, "order": {"fn": "concat", "args": [{"lit": "62/"}, {"fn": "concat", "args": [{"ref": "t.workload"}, {"fn": "concat", "args": [{"lit": "/"}, {"ref": "term"}]}]}]}, "a": {"ref": "t.workload"}, "b": {"ref": "term"}, "c": {"ref": "t.cause"}, "n": {"ref": "g.questions"}}}]}
+    },
+    {
+      "id": "scopeEnd",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "scopeEnd"}, {"lit": "scopeEnd"}]}, "props": {"kind": {"lit": "heading"}, "order": {"fn": "concat", "args": [{"lit": "70/"}, {"lit": "scopeEnd"}]}, "text": {"lit": "Where are the limits?"}, "level": {"lit": 2}}}]}
+    },
+    {
+      "id": "limitLabels",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "limitLabels"}, {"lit": "limitLabels"}]}, "props": {"kind": {"lit": "header"}, "order": {"fn": "concat", "args": [{"lit": "71/"}, {"lit": "limitLabels"}]}, "a": {"lit": "Area"}, "b": {"lit": "Limit"}, "c": {"lit": "Check"}, "d": {"lit": "Source"}}}]}
+    },
+    {"id": "boundaries", "verb": "graph-match", "graph": "archive", "pattern": {"nodes": [{"var": "l", "label": "Limit"}], "edges": []}},
+    {
+      "id": "limits",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "limits"}, {"ref": "l.area"}]}, "props": {"kind": {"lit": "row"}, "order": {"fn": "concat", "args": [{"lit": "72/"}, {"ref": "l.area"}]}, "a": {"ref": "l.area"}, "b": {"ref": "l.limit"}, "c": {"ref": "l.check"}, "d": {"ref": "l.source"}}}]}
+    }
+  ],
+  "wires": [
+    {"from": "cover", "to": "title"},
+    {"from": "cover", "to": "scope"},
+    {"from": "cover", "to": "next"},
+    {"from": "cover", "to": "purpose"},
+    {"from": "checks", "to": "priority"},
+    {"from": "cover", "to": "states"},
+    {"from": "cover", "to": "distinction"},
+    {"from": "cover", "to": "findingLabels"},
+    {"from": "decisions", "to": "finding"},
+    {"from": "cover", "to": "people"},
+    {"from": "cover", "to": "scoreRule"},
+    {"from": "cover", "to": "scoreLabels"},
+    {"from": "scores", "to": "scoresWithCounts"},
+    {"from": "scoresWithCounts", "to": "correctRatio", "port": "left"},
+    {"from": "correctText", "to": "correctRatio", "port": "right"},
+    {"from": "correctRatio", "to": "answeredRatio", "port": "left"},
+    {"from": "answeredText", "to": "answeredRatio", "port": "right"},
+    {"from": "answeredRatio", "to": "possibleRatio", "port": "left"},
+    {"from": "possibleText", "to": "possibleRatio", "port": "right"},
+    {"from": "possibleRatio", "to": "ranking"},
+    {"from": "agreement", "to": "dissent"},
+    {"from": "dissent", "to": "disagreement"},
+    {"from": "cover", "to": "quality"},
+    {"from": "cover", "to": "mechanisms"},
+    {"from": "cover", "to": "patternLabels"},
+    {"from": "groups", "to": "groupKey"},
+    {"from": "labels", "to": "tagKey"},
+    {"from": "groupKey", "to": "attach", "port": "left"},
+    {"from": "tagKey", "to": "attach", "port": "right"},
+    {"from": "attach", "to": "patterns"},
+    {"from": "patterns", "to": "crossing"},
+    {"from": "cover", "to": "outcomes"},
+    {"from": "cover", "to": "choices"},
+    {"from": "cover", "to": "symptomLabels"},
+    {"from": "attach", "to": "symptoms"},
+    {"from": "symptoms", "to": "pair"},
+    {"from": "groups", "to": "causes"},
+    {"from": "causes", "to": "spans"},
+    {"from": "spans", "to": "sharedCause"},
+    {"from": "cover", "to": "barriers"},
+    {"from": "cover", "to": "barrierLabels"},
+    {"from": "attach", "to": "difficulties"},
+    {"from": "difficulties", "to": "uncertainty"},
+    {"from": "cover", "to": "scopeEnd"},
+    {"from": "cover", "to": "limitLabels"},
+    {"from": "boundaries", "to": "limits"}
+  ]
+}

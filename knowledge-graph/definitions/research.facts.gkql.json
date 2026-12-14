@@ -1,0 +1,151 @@
+{
+  "graph": "facts",
+  "ontology": "research",
+  "description": "Keep the question, each reading, each classification and each assessment identifiable.",
+  "history": 20,
+  "inputs": [{"name": "archive", "ontology": "research"}],
+  "parameters": [],
+  "verbs": [
+    {"id": "questions", "verb": "graph-match", "graph": "archive", "pattern": {"nodes": [{"var": "q", "label": "Question"}], "edges": []}},
+    {
+      "id": "observations",
+      "verb": "graph-match",
+      "graph": "archive",
+      "pattern": {"nodes": [{"var": "r", "label": "Reading"}, {"var": "q", "label": "Question"}], "edges": [{"var": "link0", "label": "Tests", "from": "r", "to": "q"}]}
+    },
+    {
+      "id": "baseline",
+      "verb": "project",
+      "columns": {"question": {"ref": "q.question"}, "claim": {"ref": "q.claim"}, "probe": {"ref": "q.probe"}, "expected": {"ref": "q.expected"}, "reason": {"ref": "q.reason"}, "origin": {"lit": "Question"}, "key": {"ref": "q.question"}, "yes": {"lit": 0}, "no": {"lit": 0}}
+    },
+    {
+      "id": "keepQuestion",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Basis", "id": {"identity": "basis", "args": [{"ref": "question"}, {"ref": "origin"}, {"ref": "key"}]}, "props": {"question": {"ref": "question"}, "claim": {"ref": "claim"}, "probe": {"ref": "probe"}, "expected": {"ref": "expected"}, "reason": {"ref": "reason"}, "origin": {"ref": "origin"}, "key": {"ref": "key"}, "yes": {"ref": "yes"}, "no": {"ref": "no"}}}]}
+    },
+    {
+      "id": "applicable",
+      "verb": "where",
+      "condition": {"fn": "and", "args": [{"fn": "or", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Threshold"}]}, {"fn": "or", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Pause"}]}, {"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Resume"}]}]}]}, {"fn": ">", "args": [{"ref": "r.samples"}, {"lit": 0}]}]}
+    },
+    {
+      "id": "evaluate",
+      "verb": "extend",
+      "columns": {"supports": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Threshold"}]}, {"fn": ">=", "args": [{"ref": "r.total"}, {"fn": "*", "args": [{"ref": "r.samples"}, {"lit": 1200000}]}]}, {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Pause"}]}, {"fn": ">", "args": [{"ref": "r.total"}, {"lit": 0}]}, {"fn": "==", "args": [{"ref": "r.total"}, {"lit": 1}]}]}]}}
+    },
+    {
+      "id": "measure",
+      "verb": "project",
+      "columns": {"question": {"ref": "q.question"}, "claim": {"ref": "q.claim"}, "probe": {"ref": "q.probe"}, "expected": {"ref": "q.expected"}, "reason": {"ref": "q.reason"}, "origin": {"lit": "Reading"}, "key": {"ref": "r.key"}, "yes": {"fn": "iff", "args": [{"ref": "supports"}, {"lit": 1}, {"lit": 0}]}, "no": {"fn": "iff", "args": [{"ref": "supports"}, {"lit": 0}, {"lit": 1}]}}
+    },
+    {
+      "id": "keepReading",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Basis", "id": {"identity": "basis", "args": [{"ref": "question"}, {"ref": "origin"}, {"ref": "key"}]}, "props": {"question": {"ref": "question"}, "claim": {"ref": "claim"}, "probe": {"ref": "probe"}, "expected": {"ref": "expected"}, "reason": {"ref": "reason"}, "origin": {"ref": "origin"}, "key": {"ref": "key"}, "yes": {"ref": "yes"}, "no": {"ref": "no"}}}]}
+    },
+    {
+      "id": "memberships",
+      "verb": "graph-match",
+      "graph": "archive",
+      "pattern": {"nodes": [{"var": "tag", "label": "Classification"}, {"var": "idea", "label": "Contribution"}], "edges": [{"var": "link0", "label": "Classifies", "from": "tag", "to": "idea"}]}
+    },
+    {
+      "id": "byPattern",
+      "verb": "project",
+      "columns": {"key": {"ref": "idea.key"}, "title": {"ref": "idea.title"}, "workload": {"ref": "idea.workload"}, "question": {"ref": "tag.question"}, "cause": {"ref": "tag.cause"}, "symptom": {"ref": "tag.symptom"}, "protection": {"ref": "tag.protection"}, "assignment": {"ref": "tag.key"}, "axis": {"lit": "pattern"}, "term": {"ref": "tag.pattern"}}
+    },
+    {
+      "id": "savePattern",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Tag", "id": {"identity": "tag", "args": [{"ref": "assignment"}, {"ref": "axis"}]}, "props": {"key": {"ref": "key"}, "title": {"ref": "title"}, "workload": {"ref": "workload"}, "question": {"ref": "question"}, "cause": {"ref": "cause"}, "symptom": {"ref": "symptom"}, "protection": {"ref": "protection"}, "axis": {"ref": "axis"}, "term": {"ref": "term"}, "assignment": {"ref": "assignment"}}}]}
+    },
+    {
+      "id": "byCause",
+      "verb": "project",
+      "columns": {"key": {"ref": "idea.key"}, "title": {"ref": "idea.title"}, "workload": {"ref": "idea.workload"}, "question": {"ref": "tag.question"}, "cause": {"ref": "tag.cause"}, "symptom": {"ref": "tag.symptom"}, "protection": {"ref": "tag.protection"}, "assignment": {"ref": "tag.key"}, "axis": {"lit": "cause"}, "term": {"ref": "tag.cause"}}
+    },
+    {
+      "id": "saveCause",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Tag", "id": {"identity": "tag", "args": [{"ref": "assignment"}, {"ref": "axis"}]}, "props": {"key": {"ref": "key"}, "title": {"ref": "title"}, "workload": {"ref": "workload"}, "question": {"ref": "question"}, "cause": {"ref": "cause"}, "symptom": {"ref": "symptom"}, "protection": {"ref": "protection"}, "axis": {"ref": "axis"}, "term": {"ref": "term"}, "assignment": {"ref": "assignment"}}}]}
+    },
+    {
+      "id": "bySymptom",
+      "verb": "project",
+      "columns": {"key": {"ref": "idea.key"}, "title": {"ref": "idea.title"}, "workload": {"ref": "idea.workload"}, "question": {"ref": "tag.question"}, "cause": {"ref": "tag.cause"}, "symptom": {"ref": "tag.symptom"}, "protection": {"ref": "tag.protection"}, "assignment": {"ref": "tag.key"}, "axis": {"lit": "symptom"}, "term": {"ref": "tag.symptom"}}
+    },
+    {
+      "id": "saveSymptom",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Tag", "id": {"identity": "tag", "args": [{"ref": "assignment"}, {"ref": "axis"}]}, "props": {"key": {"ref": "key"}, "title": {"ref": "title"}, "workload": {"ref": "workload"}, "question": {"ref": "question"}, "cause": {"ref": "cause"}, "symptom": {"ref": "symptom"}, "protection": {"ref": "protection"}, "axis": {"ref": "axis"}, "term": {"ref": "term"}, "assignment": {"ref": "assignment"}}}]}
+    },
+    {
+      "id": "byProtection",
+      "verb": "project",
+      "columns": {"key": {"ref": "idea.key"}, "title": {"ref": "idea.title"}, "workload": {"ref": "idea.workload"}, "question": {"ref": "tag.question"}, "cause": {"ref": "tag.cause"}, "symptom": {"ref": "tag.symptom"}, "protection": {"ref": "tag.protection"}, "assignment": {"ref": "tag.key"}, "axis": {"lit": "protection"}, "term": {"ref": "tag.protection"}}
+    },
+    {
+      "id": "saveProtection",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Tag", "id": {"identity": "tag", "args": [{"ref": "assignment"}, {"ref": "axis"}]}, "props": {"key": {"ref": "key"}, "title": {"ref": "title"}, "workload": {"ref": "workload"}, "question": {"ref": "question"}, "cause": {"ref": "cause"}, "symptom": {"ref": "symptom"}, "protection": {"ref": "protection"}, "axis": {"ref": "axis"}, "term": {"ref": "term"}, "assignment": {"ref": "assignment"}}}]}
+    },
+    {
+      "id": "byDifficulty",
+      "verb": "project",
+      "columns": {"key": {"ref": "idea.key"}, "title": {"ref": "idea.title"}, "workload": {"ref": "idea.workload"}, "question": {"ref": "tag.question"}, "cause": {"ref": "tag.cause"}, "symptom": {"ref": "tag.symptom"}, "protection": {"ref": "tag.protection"}, "assignment": {"ref": "tag.key"}, "axis": {"lit": "difficulty"}, "term": {"ref": "tag.difficulty"}}
+    },
+    {
+      "id": "saveDifficulty",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Tag", "id": {"identity": "tag", "args": [{"ref": "assignment"}, {"ref": "axis"}]}, "props": {"key": {"ref": "key"}, "title": {"ref": "title"}, "workload": {"ref": "workload"}, "question": {"ref": "question"}, "cause": {"ref": "cause"}, "symptom": {"ref": "symptom"}, "protection": {"ref": "protection"}, "axis": {"ref": "axis"}, "term": {"ref": "term"}, "assignment": {"ref": "assignment"}}}]}
+    },
+    {
+      "id": "byWorkload",
+      "verb": "project",
+      "columns": {"key": {"ref": "idea.key"}, "title": {"ref": "idea.title"}, "workload": {"ref": "idea.workload"}, "question": {"ref": "tag.question"}, "cause": {"ref": "tag.cause"}, "symptom": {"ref": "tag.symptom"}, "protection": {"ref": "tag.protection"}, "assignment": {"ref": "tag.key"}, "axis": {"lit": "workload"}, "term": {"ref": "idea.workload"}}
+    },
+    {
+      "id": "saveWorkload",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Tag", "id": {"identity": "tag", "args": [{"ref": "assignment"}, {"ref": "axis"}]}, "props": {"key": {"ref": "key"}, "title": {"ref": "title"}, "workload": {"ref": "workload"}, "question": {"ref": "question"}, "cause": {"ref": "cause"}, "symptom": {"ref": "symptom"}, "protection": {"ref": "protection"}, "axis": {"ref": "axis"}, "term": {"ref": "term"}, "assignment": {"ref": "assignment"}}}]}
+    },
+    {
+      "id": "reviews",
+      "verb": "graph-match",
+      "graph": "archive",
+      "pattern": {"nodes": [{"var": "review", "label": "Review"}, {"var": "item", "label": "Contribution"}, {"var": "q", "label": "Question"}], "edges": [{"var": "link0", "label": "Assesses", "from": "review", "to": "item"}, {"var": "link1", "label": "Addresses", "from": "item", "to": "q"}]}
+    },
+    {
+      "id": "decisions",
+      "verb": "project",
+      "columns": {"author": {"ref": "item.author"}, "category": {"ref": "item.category"}, "question": {"ref": "item.question"}, "answer": {"ref": "item.answer"}, "pair": {"ref": "review.pair"}, "signal": {"ref": "review.signal"}, "documented": {"ref": "review.documented"}, "expected": {"ref": "q.expected"}, "key": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "item.category"}, {"lit": "answer"}]}, {"ref": "item.question"}, {"ref": "item.key"}]}}
+    },
+    {
+      "id": "evaluations",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Evaluation", "id": {"identity": "evaluation", "args": [{"ref": "author"}, {"ref": "category"}, {"ref": "key"}]}, "props": {"author": {"ref": "author"}, "category": {"ref": "category"}, "question": {"ref": "question"}, "answer": {"ref": "answer"}, "expected": {"ref": "expected"}, "key": {"ref": "key"}, "pair": {"ref": "pair"}, "signal": {"ref": "signal"}, "documented": {"ref": "documented"}}}]}
+    }
+  ],
+  "wires": [
+    {"from": "questions", "to": "baseline"},
+    {"from": "baseline", "to": "keepQuestion"},
+    {"from": "observations", "to": "applicable"},
+    {"from": "applicable", "to": "evaluate"},
+    {"from": "evaluate", "to": "measure"},
+    {"from": "measure", "to": "keepReading"},
+    {"from": "memberships", "to": "byPattern"},
+    {"from": "byPattern", "to": "savePattern"},
+    {"from": "memberships", "to": "byCause"},
+    {"from": "byCause", "to": "saveCause"},
+    {"from": "memberships", "to": "bySymptom"},
+    {"from": "bySymptom", "to": "saveSymptom"},
+    {"from": "memberships", "to": "byProtection"},
+    {"from": "byProtection", "to": "saveProtection"},
+    {"from": "memberships", "to": "byDifficulty"},
+    {"from": "byDifficulty", "to": "saveDifficulty"},
+    {"from": "memberships", "to": "byWorkload"},
+    {"from": "byWorkload", "to": "saveWorkload"},
+    {"from": "reviews", "to": "decisions"},
+    {"from": "decisions", "to": "evaluations"}
+  ]
+}

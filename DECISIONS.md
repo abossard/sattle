@@ -14,6 +14,8 @@ These decisions record the project direction agreed on 2026-12-12. Implementatio
 
 [Level 3] Use the [generality audit](knowledge-graph/GENERALITY.md) to separate subject preferences from changes to graph semantics. Prefer explicit definitions, declared roles and the active graph. Keep optional domain features available. Require the same behavior for the same graph after renaming. Independent parallel links or a different meaning for path length need their own contract.
 
+[Level 3] Retain the [classification decisions](knowledge-graph/DESIGN.md#evidence-and-grouping-decisions) separately from original contributions. Use intermediate entities before grouping. A scalar union lost the source links in the first replay. Keep the fixed answer key separate from current evidence.
+
 ## Project direction
 
 | Decision | Reason and consequence |

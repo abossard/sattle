@@ -27,8 +27,9 @@ The sequence describes when results can be accepted. Record scientific findings 
 | [x] | Keep independent contributions | Fixed questions | Compare every original with the submitted file and its digest. |
 | [x] | [Check general use first](knowledge-graph/GENERALITY.md) | Fixed product revision | Replay unrelated data and rename the subject. Record positive controls, bias, limits, failures and open risks by layer. |
 | [x] | Correct the [confirmed defaults](knowledge-graph/GENERALITY.md#results-after-the-corrections) | Completed inventory | Repeat the failing cases and the existing infrastructure checks. Record any differences. |
-| [ ] | Check the corrections | Repeatable results | Check the complete local suites and the independent review. Record exclusions. |
-| [ ] | Explain the results | Bias checks, original contributions and separate evidence | Run the projections. Check all ten questions and each change against an independent answer. |
+| [x] | Check the [corrections](EVIDENCE.md#generality-corrections) | Repeatable results | Check the complete local suites and the independent review. Record exclusions. |
+| [x] | Calculate the research graphs | Bias checks, original contributions and separate evidence | Check all eight projections. Compare the final data with the separate calculation. |
+| [ ] | Check each result and change | Running projections | Verify the ten questions, the report, each patch and each source at all eight steps. |
 | [ ] | Check the demonstration | Running engine and Canvas | Trace the result before and after withdrawal. Check recovery and independent review. Record operator evidence separately. |
 
 ## Phase 0 — recover the project

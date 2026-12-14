@@ -1,0 +1,111 @@
+{
+  "graph": "archive",
+  "ontology": "research",
+  "description": "Keep original contributions, judgments and readings separate.",
+  "history": 20,
+  "inputs": [
+    {"name": "investigatorRows", "rows": "research.InvestigatorRow"},
+    {"name": "questionRows", "rows": "research.QuestionRow"},
+    {"name": "contributionRows", "rows": "research.ContributionRow"},
+    {"name": "reviewRows", "rows": "research.ReviewRow"},
+    {"name": "classificationRows", "rows": "research.ClassificationRow"},
+    {"name": "limitRows", "rows": "research.LimitRow"},
+    {"name": "readingRows", "rows": "research.ReadingRow", "time": "observed", "lateness": "0s"}
+  ],
+  "parameters": [],
+  "verbs": [
+    {"id": "readInvestigator", "verb": "rows", "source": "investigatorRows"},
+    {
+      "id": "saveInvestigator",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Investigator", "id": {"identity": "investigator", "args": [{"ref": "alias"}]}, "props": {"alias": {"ref": "alias"}, "model": {"ref": "model"}, "file": {"ref": "file"}, "bytes": {"ref": "bytes"}, "sha256": {"ref": "sha256"}, "protocol": {"ref": "protocol"}}}]},
+      "rule": "investigatorRecord"
+    },
+    {"id": "readQuestion", "verb": "rows", "source": "questionRows"},
+    {
+      "id": "saveQuestion",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Question", "id": {"identity": "question", "args": [{"ref": "question"}]}, "props": {"question": {"ref": "question"}, "claim": {"ref": "claim"}, "probe": {"ref": "probe"}, "expected": {"ref": "expected"}, "reason": {"ref": "reason"}, "source": {"ref": "source"}}}]},
+      "rule": "questionRecord"
+    },
+    {"id": "readContribution", "verb": "rows", "source": "contributionRows"},
+    {
+      "id": "saveContribution",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Contribution", "id": {"identity": "contribution", "args": [{"ref": "key"}]}, "props": {"key": {"ref": "key"}, "author": {"ref": "author"}, "question": {"ref": "question"}, "category": {"ref": "category"}, "title": {"ref": "title"}, "answer": {"ref": "answer"}, "workload": {"ref": "workload"}, "line": {"ref": "line"}, "recordDigest": {"ref": "recordDigest"}, "raw": {"ref": "raw"}, "reason": {"ref": "reason"}, "missing": {"ref": "missing"}, "claim": {"ref": "claim"}, "observation": {"ref": "observation"}, "success": {"ref": "success"}, "failure": {"ref": "failure"}, "difficulty": {"ref": "difficulty"}, "distinguish": {"ref": "distinguish"}, "experiment": {"ref": "experiment"}, "counterexample": {"ref": "counterexample"}, "source": {"ref": "source"}, "basis": {"ref": "basis"}, "notes": {"ref": "notes"}}}]},
+      "rule": "contributionRecord"
+    },
+    {"id": "readReview", "verb": "rows", "source": "reviewRows"},
+    {
+      "id": "saveReview",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Review", "id": {"identity": "review", "args": [{"ref": "key"}]}, "props": {"key": {"ref": "key"}, "pair": {"ref": "pair"}, "signal": {"ref": "signal"}, "documented": {"ref": "documented"}, "reason": {"ref": "reason"}}}]},
+      "rule": "reviewRecord"
+    },
+    {"id": "readClassification", "verb": "rows", "source": "classificationRows"},
+    {
+      "id": "saveClassification",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Classification", "id": {"identity": "classification", "args": [{"ref": "key"}]}, "props": {"key": {"ref": "key"}, "submission": {"ref": "submission"}, "question": {"ref": "question"}, "symptom": {"ref": "symptom"}, "pattern": {"ref": "pattern"}, "cause": {"ref": "cause"}, "protection": {"ref": "protection"}, "difficulty": {"ref": "difficulty"}, "reason": {"ref": "reason"}}}]},
+      "rule": "classificationRecord"
+    },
+    {"id": "readLimit", "verb": "rows", "source": "limitRows"},
+    {
+      "id": "saveLimit",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Limit", "id": {"identity": "limit", "args": [{"ref": "area"}]}, "props": {"area": {"ref": "area"}, "limit": {"ref": "limit"}, "check": {"ref": "check"}, "source": {"ref": "source"}}}]},
+      "rule": "limitRecord"
+    },
+    {"id": "readReading", "verb": "rows", "source": "readingRows"},
+    {
+      "id": "saveReading",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Reading", "id": {"identity": "reading", "args": [{"ref": "key"}]}, "props": {"key": {"ref": "key"}, "question": {"ref": "question"}, "observed": {"ref": "observed"}, "total": {"ref": "total"}, "samples": {"ref": "samples"}, "source": {"ref": "source"}, "raw": {"ref": "raw"}}}]},
+      "rule": "readingRecord"
+    },
+    {
+      "id": "linkSubmitted",
+      "verb": "edges",
+      "target": {"nodes": [{"var": "a", "label": "Investigator", "id": {"identity": "investigator", "args": [{"ref": "author"}]}}, {"var": "b", "label": "Contribution", "id": {"identity": "contribution", "args": [{"ref": "key"}]}}], "edges": [{"var": "r", "label": "Submitted", "from": "a", "to": "b"}]},
+      "rule": "connectSubmitted"
+    },
+    {
+      "id": "linkAddresses",
+      "verb": "edges",
+      "target": {"nodes": [{"var": "a", "label": "Contribution", "id": {"identity": "contribution", "args": [{"ref": "key"}]}}, {"var": "b", "label": "Question", "id": {"identity": "question", "args": [{"ref": "question"}]}}], "edges": [{"var": "r", "label": "Addresses", "from": "a", "to": "b"}]},
+      "rule": "connectAddresses"
+    },
+    {
+      "id": "linkAssesses",
+      "verb": "edges",
+      "target": {"nodes": [{"var": "a", "label": "Review", "id": {"identity": "review", "args": [{"ref": "key"}]}}, {"var": "b", "label": "Contribution", "id": {"identity": "contribution", "args": [{"ref": "key"}]}}], "edges": [{"var": "r", "label": "Assesses", "from": "a", "to": "b"}]},
+      "rule": "connectAssesses"
+    },
+    {
+      "id": "linkClassifies",
+      "verb": "edges",
+      "target": {"nodes": [{"var": "a", "label": "Classification", "id": {"identity": "classification", "args": [{"ref": "key"}]}}, {"var": "b", "label": "Contribution", "id": {"identity": "contribution", "args": [{"ref": "submission"}]}}], "edges": [{"var": "r", "label": "Classifies", "from": "a", "to": "b"}]},
+      "rule": "connectClassifies"
+    },
+    {
+      "id": "linkTests",
+      "verb": "edges",
+      "target": {"nodes": [{"var": "a", "label": "Reading", "id": {"identity": "reading", "args": [{"ref": "key"}]}}, {"var": "b", "label": "Question", "id": {"identity": "question", "args": [{"ref": "question"}]}}], "edges": [{"var": "r", "label": "Tests", "from": "a", "to": "b"}]},
+      "rule": "connectTests"
+    }
+  ],
+  "wires": [
+    {"from": "readInvestigator", "to": "saveInvestigator"},
+    {"from": "readQuestion", "to": "saveQuestion"},
+    {"from": "readContribution", "to": "saveContribution"},
+    {"from": "readReview", "to": "saveReview"},
+    {"from": "readClassification", "to": "saveClassification"},
+    {"from": "readLimit", "to": "saveLimit"},
+    {"from": "readReading", "to": "saveReading"},
+    {"from": "readContribution", "to": "linkSubmitted"},
+    {"from": "readContribution", "to": "linkAddresses"},
+    {"from": "readReview", "to": "linkAssesses"},
+    {"from": "readClassification", "to": "linkClassifies"},
+    {"from": "readReading", "to": "linkTests"}
+  ]
+}
