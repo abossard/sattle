@@ -9,18 +9,18 @@ const lessons={
   rollup:["Health Tree","The database answered at 10:10 UTC. A minute later its check failed. Follow the web service’s branch to PostgreSQL, then move through the checks to see when the alarm clears.",exploreHealthTree,[
     ["How the graphs are connected","https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.space.sattle"],["Where the branches come from",structureFile],
     ["Database and cache rules","https://github.com/abossard/sattle/blob/fcf7725/engine/tests/Sattle.Tests/fixtures/estate/authoring/rules.ndjson"],["How the health query rolls up severity",healthFile],
-    ["How the runtime updates reachable components","engine/src/Sattle.Runtime/Engine.cs#L208"],
-    ["Recorded workload patches","canvas/public/demo/estate/workload.patches.ndjson"]]],
+    ["How the earlier engine updates reachable components","https://github.com/abossard/sattle/blob/fcf7725/engine/src/Sattle.Runtime/Engine.cs#L211"],
+    ["Recorded workload patches","https://github.com/abossard/sattle/blob/fcf7725/canvas/public/demo/estate/workload.patches.ndjson"]]],
   discovery:["System Changes","Redis already appears under web in the shop’s health model. When the API starts using the same cache, Sattle adds Redis under the API too. Follow the new branch back to the call that put it there.",exploreDiscovery,[
     ["How the structure query matches traffic",structureFile],["How the health query uses the result",healthFile],
-    ["Replay the extra Hubble flow","docs/learn/build_graph_cases.py"],["Evidence from the controlled replay","docs/learn/foundry/replay-cases.js"]]],
+    ["Earlier Hubble replay script","https://github.com/abossard/sattle/blob/fcf7725/docs/learn/build_graph_cases.py"],["Evidence from the controlled replay","docs/learn/foundry/replay-cases.js"]]],
   gkql:["Reading a GKQL program","GKQL lets you draw a query as a graph. In Sattle’s deployment-health experiment, each ready pod counts toward one workload. Follow the blocks to see how two calls from web to db produce one link.",exploreGkql,[
     ["The executable GKQL program",ShopGkqlExample.sources.program],
     ["The pod readiness events",ShopGkqlExample.sources.kubernetes],
     ["The two recorded calls",ShopGkqlExample.sources.hubble],
     ["The replay comparison",ShopGkqlExample.sources.tests],
     ["The graph-language design","paper/research/14-graph-native-projection-language.md"],
-    ["GKQL migration progress","https://github.com/abossard/sattle/issues/7"]]]
+    ["Current Canvas checks","EVIDENCE.md#phase-4-browser-checks"]]]
 };
 
 function exploreHealthTree(){

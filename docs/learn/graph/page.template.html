@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="dark"><title>$title · Sattle field guide</title>
+  <meta name="color-scheme" content="light dark"><title>$title · Sattle field guide</title>
   <link rel="stylesheet" href="film/theme.css"><link rel="stylesheet" href="learn.css">
   <script defer src="graph/stops.js"></script>
 </head>
@@ -15,6 +15,7 @@
     <a href="pg-shop.html"$current_ready><span class="chapter-number">02</span>Readiness</a>
   </nav>
 </div></header>
+<p class="record-note">[Level 3] This recording shows an earlier rule with synthetic data. <a href="README.md#compare-the-two-rules">Compare the two rules</a> or <a href="../../README.md#run-the-playground">run the local playground</a>.</p>
 <main id="lesson" tabindex="-1">
   <section id="animation" class="plate" aria-labelledby="title">
     <header class="stage-heading"><p class="eyebrow">Sattle field guide / $number</p><h1 id="title">$title</h1></header>
@@ -31,12 +32,12 @@
     <details class="passage"><summary>Listen to the opening exchange</summary>
       <audio controls preload="none" src="graph/$guide-opening.m4a" aria-label="Opening exchange: $title"></audio>
     </details>
-    <aside id="reading"><div class="label">Check the evidence</div>
-      <a href="https://github.com/abossard/sattle/blob/bb76825/$records">Source records · deploy-health fixture</a>
-      <a href="https://github.com/abossard/sattle/blob/bb76825/engine/definitions/acme.ops.ingest.gkql.json">Identity rule · site, namespace and instance name</a>
-      <a href="https://github.com/abossard/sattle/blob/bb76825/docs/learn/foundry/gkql-example.js">Recorded X12 result · workload counts, states and link ID</a>
+    <aside id="reading"><div class="label">Check the recording</div>
+      <a href="https://github.com/abossard/sattle/blob/bb76825/$records#L37-L49">Source records for the pods and traffic</a>
+      <a href="https://github.com/abossard/sattle/blob/bb76825/engine/definitions/acme.ops.ingest.gkql.json">How the rule matches a site, namespace and instance name</a>
+      <a href="https://github.com/abossard/sattle/blob/bb76825/docs/learn/foundry/gkql-example.js">Recorded workload counts, states and link identity</a>
     </aside>
-    <footer class="guide-footer"><a href="$other_page">$other_title →</a><a href="gql/">GQL health replay</a><a href="README.md#earlier-recordings">Earlier recordings</a><a href="../../paper/README.md">White paper ↗</a></footer>
+    <footer class="guide-footer"><a href="$other_page">$other_title →</a><a href="gql/">Replay a late reading</a><a href="README.md#earlier-recordings">Earlier recordings</a><a href="../../EVIDENCE.md#phase-4-browser-checks">What Canvas can show</a><a href="../../paper/README.md">White paper ↗</a></footer>
   </div>
 </main>
 </body></html>

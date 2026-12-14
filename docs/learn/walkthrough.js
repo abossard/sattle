@@ -1,12 +1,12 @@
 "use strict";
 const lessons = {
-  origins: ["The master graph", "One request travels from web to the API and on to pg-shop. The master graph shows what the sources saw across the estate. The workload view picks out what the shop depends on.", observations, [["Full master graph snapshot","canvas/public/demo/estate/master.final.snapshot.json"],["Capture format","lab/CAPTURE-FORMAT.md"],["Azure lab","lab/README.md"],["Graph space","https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.space.sattle"]]],
-  rules: ["How rules shape health", "The database answers again at 10:14. The alarm clears at 10:15. That minute of waiting comes from a rule the team can change.", author, [["Scope and bindings","https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.space.sattle"],["Shipped signal rules","https://github.com/abossard/sattle/blob/fcf7725/engine/tests/Sattle.Tests/fixtures/estate/authoring/rules.ndjson"],["Health calculation","https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.workload.workloadHealth.kql"]]],
+  origins: ["The master graph", "[Level 3] The earlier shop replay shows traffic from web to the API and from the API to pg-shop. These links do not establish the path of one request.", observations, [["Recorded master graph","https://github.com/abossard/sattle/blob/fcf7725/canvas/public/demo/estate/master.final.snapshot.json"],["Capture format","lab/CAPTURE-FORMAT.md"],["Azure lab","lab/README.md"],["Graph space","https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.space.sattle"]]],
+  rules: ["How rules shape health", "[Level 2] The database checks pass at 10:14 and 10:15. The second reading arrives at 10:16:01. The engine clears the alarm at 10:17.", author, [["Scope and bindings","https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.space.sattle"],["Recorded signal rules","https://github.com/abossard/sattle/blob/fcf7725/engine/tests/Sattle.Tests/fixtures/estate/authoring/rules.ndjson"],["Health calculation","https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.workload.workloadHealth.kql"]]],
   layers: ["Identity and projection", "Three web pods call two API pods. Those calls support a single service link. A shared resource ID also lets two Azure records describe the same server.", identity, [["Workload ontology","https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.workload.sattle"],["Paper · Identity","paper/core/ch02-values-and-identity.md"],["Paper · Ontologies","paper/ch02-ontologies-as-type-graphs.md"],["Paper · Projections","paper/ch05-projection-language.md"]]],
   incident: ["The pg-shop incident", "Read across a row to follow one service through time. Read down a minute to see which services share the outage.", incident, [["Database readings","https://github.com/abossard/sattle/blob/fcf7725/engine/tests/Sattle.Tests/fixtures/estate/azure-metrics/shop.ndjson"],["Paper · Measurements","paper/ch07-telemetry-plane.md"]]],
-  dependency: ["A new dependency", "Both runs use the same cache readings. In the second, one new dependency gives the cache warning a path to the gateway.", compareChange, [["Reproduce the experiment","docs/learn/replay_change.py"],["How dependencies are matched","https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.workload.workloadStructure.kql"]]],
-  azure: ["A change on Azure", "The API names a host. A later Azure Resource Graph result identifies the cache by name and type. Its health still needs a reading.", compareAzure, [["Reproduce both resource queries","docs/learn/replay_change.py"],["Azure input format","lab/CAPTURE-FORMAT.md"],["Paper · Incomplete sources","paper/ch10-sources-and-adapters.md"]]],
-  replay: ["Rewind a revision", "Move between versions 15 and 18 of the saved shop map. Which services change when the database goes down?", revisions, [["Exported workload patches","canvas/public/demo/estate/workload.patches.ndjson"],["Paper · Incremental updates","paper/core/ch07-requirements-on-a-projection-language.md"],["Revisions","paper/ch03-graphs-and-revisions.md"]]],
+  dependency: ["A new dependency", "Both runs use the same cache readings. In the second, one new dependency gives the cache warning a path to the gateway.", compareChange, [["Earlier replay script","https://github.com/abossard/sattle/blob/fcf7725/docs/learn/replay_change.py"],["How dependencies are matched","https://github.com/abossard/sattle/blob/fcf7725/engine/definitions/acme.workload.workloadStructure.kql"]]],
+  azure: ["A change on Azure", "The API names a host. A later Azure Resource Graph result identifies the cache by name and type. Its health still needs a reading.", compareAzure, [["Earlier resource queries","https://github.com/abossard/sattle/blob/fcf7725/docs/learn/replay_change.py"],["Azure input format","lab/CAPTURE-FORMAT.md"],["Paper · Incomplete sources","paper/ch10-sources-and-adapters.md"]]],
+  replay: ["Rewind a revision", "Move between versions 15 and 18 of the saved shop map. Which services change when the database goes down?", revisions, [["Exported workload patches","https://github.com/abossard/sattle/blob/fcf7725/canvas/public/demo/estate/workload.patches.ndjson"],["Paper · Incremental updates","paper/core/ch07-requirements-on-a-projection-language.md"],["Revisions in the earlier model","https://github.com/abossard/sattle/blob/fcf7725/paper/ch03-graphs-and-revisions.md"]]],
   inspect: ["Trace an alarm", "Open the workload tree to find pg-shop. Then use the other two Canvas views to find the query behind its health.", inspectProject, [["Engine","engine/README.md"],["Canvas","canvas/README.md"],["Paper · Evidence and lineage","paper/ch09-evolution-evidence-provenance.md"],["Paper · Evaluation","paper/ch14-evaluation.md"]]]
 };
 function incident() {
@@ -33,7 +33,7 @@ function incident() {
     $("#health").classList.toggle("danger",unhealthy);
     $("#marker").style.transform="translate("+x(i)+"px,"+y(s.value)+"px)";
     slider.setAttribute("aria-valuetext",s.minute+" UTC, reading "+s.value+", database "+(unhealthy?"unhealthy":"healthy"));
-    const why = s.value===0 ? "One low minute meets the database-down rule." : unhealthy ? "This is the first good minute. The rule waits for one more." : s.minute==="10:15" ? "Two good minutes in a row clear the database alarm." : "The database rule is clear.";
+    const why = s.value===0 ? "One low minute meets the database-down rule." : unhealthy ? "This is the first good minute. The rule waits for one more." : s.minute==="10:15" ? "This second good reading meets the rule. The engine clears the alarm at 10:17." : "The database rule is clear.";
     $("#signal-note").textContent="Reading "+s.value+" at "+s.minute+" UTC. "+why+" This sample was captured at "+s.received+" UTC.";
   }
   slider.oninput=update;update();
@@ -80,21 +80,21 @@ function revisions() {
 
 function canvas() {
   const views=[
-    ["Workload tree","incident","Which component is the origin?","In Data graph, select workload and open Tree. In the static demo, step to workload revision 16. Select pg-shop and inspect its own state and the other graphs that describe it.","data"],
-    ["Graph space","graph-space","Which graphs feed this answer?","Graph space lays out the projections. Find workloadStructure and workload, then follow their inputs back to master and the authored rules.","space"],
-    ["Projection editor","editor-kql","Which rule produced this result?","On a running engine, open the workloadHealth projection. Check a draft and preview its rows to see which step changes the result before committing.","editor"]
+    ["Workload tree","incident","Which component is the origin?","The recording shows revision 16 of the workload graph. Compare the state of pg-shop with the state of the web service."],
+    ["Graph space","graph-space","Which graphs feed this answer?","Graph space lays out the projections. Find workloadStructure and workload, then follow their inputs back to master and the authored rules."],
+    ["Projection editor","editor-kql","Which rule produced this result?","The recording shows the earlier workloadHealth projection. Its rules determine the state that the web service reports."]
   ];
-  setActivity(radioArea()+'<div id="canvas-shot"></div><p><a href="film/assets/canvas-replay.mp4">Watch the recorded Canvas replay</a></p><details><summary>Run the real Canvas locally</summary><p>From the repository root, follow the build steps in the '+link("getting started guide","README.md")+'. Then run <code>scripts/demo-replay.sh</code>. Its printed URL opens the local Canvas. Choose Synthetic estate (engine output, static files) to see the exact revisions used here. Select Engine for live replay and projection editing.</p></details>');
+  setActivity(radioArea()+'<div id="canvas-shot"></div><p><a href="film/assets/canvas-replay.mp4">Watch the recorded Canvas replay</a></p><p>[Level 3] These views use an earlier graph space. The '+link("local playground","README.md#run-the-playground")+' uses different graphs and rules.</p>');
   choices(views.map(v=>v[0]),i=>{
-    const [name,img,title,desc,view]=views[i];
-    $("#canvas-shot").innerHTML='<img class="demo-img" src="film/assets/'+img+'.webp" alt="'+name+' in the actual Sattle Canvas"><h2>'+title+'</h2><p>'+desc+'</p><a href="http://localhost:5173/#source='+(i===2?'engine':'demo')+'&amp;view='+view+'">Open '+name+' in your running Canvas ↗</a>';
+    const [name,img,title,desc]=views[i];
+    $("#canvas-shot").innerHTML='<img class="demo-img" src="film/assets/'+img+'.webp" alt="'+name+' in the recording"><h2>'+title+'</h2><p>'+desc+'</p>';
   },$("#choices"));
 }
 
 function author() {
-  setActivity('<h2>When does the alarm clear?</h2><p>The meter rises to one at 10:14. Switch between two recovery rules to see when the alarm clears.</p>'+radioArea()+'<p class="note" id="rule-result" role="status"></p><details><summary>What can a team change?</summary><p>The replay includes the shop’s scope, source mappings and signal rules. A team can select another cluster and namespace, refine a threshold or choose which calls affect health. A source mapping can bring in another kind of reading.</p></details>');
-  choices(["1 good minute · what-if","2 good minutes · shipped rule"],i=>{
-    $("#rule-result").textContent=i===0?"With this hypothetical rule, pg-shop recovers at the 10:14 sample. The meter values are identical.":"The shipped rule keeps pg-shop unhealthy at 10:14 and clears it at the 10:15 sample.";
+  setActivity('<h2>Which reading meets the recovery rule?</h2><p>The meter rises to one at 10:14. Compare the two rules for the same readings.</p>'+radioArea()+'<p class="note" id="rule-result" role="status"></p><details><summary>What can a team change?</summary><p>The replay includes the shop’s scope, source mappings and signal rules. A team can select another cluster and namespace, refine a threshold or choose which calls affect health. A source mapping can bring in another kind of reading.</p></details>');
+  choices(["1 good minute · what-if","2 good minutes · recorded rule"],i=>{
+    $("#rule-result").textContent=i===0?"[Level 3] The 10:14 sample meets the proposed rule. The reading arrives at 10:15:01.":"[Level 2] The recorded rule requires two good readings. The 10:15 sample arrives at 10:16:01. The engine clears the alarm at 10:17.";
   },$("#choices"),1);
 }
 
@@ -127,6 +127,6 @@ function compareAzure(){
 function inspectProject(){
   canvas();
   const more=document.createElement("div");
-  more.innerHTML='<details><summary>How do the repository and paper fit together?</summary><p>'+link('The lab','lab/README.md')+' captures reports. '+link('The engine','engine/README.md')+' builds the maps and tracks what changed. '+link('The Canvas','canvas/README.md')+' lets you step through past maps, inspect the evidence and edit rules. '+link('The white paper','paper/README.md')+' describes the theory and the assumptions behind it. Its real-world evaluation covers a small Azure lab. '+link('Chapter 8','paper/core/ch08-derived-results-limits-related-work.md')+' discusses scale and open questions.</p></details>';
+  more.innerHTML='<details><summary>How do the repository and paper fit together?</summary><p>'+link('The lab','lab/README.md')+' captures reports. '+link('The engine','engine/README.md')+' builds the maps and tracks what changed. '+link('The Canvas','canvas/README.md')+' lets you step through past maps, inspect the evidence and edit rules. '+link('The white paper','paper/README.md')+' describes the theory and the assumptions behind it. See the '+link('order experiment','EVIDENCE.md#phase-5-decision')+' for the limits of the available evidence. '+link('Chapter 8','paper/core/ch08-derived-results-limits-related-work.md')+' discusses scale and open questions.</p></details>';
   $("#activity").append(more);
 }

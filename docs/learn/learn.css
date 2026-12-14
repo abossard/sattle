@@ -1,4 +1,13 @@
 * { box-sizing:border-box; }
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme:light;
+    --page:#f6f8fa; --surface:#fff; --raised:#e9f1f7;
+    --ink:#182430; --muted:#45596a; --line:#bfced8; --wire:#607789;
+    --blue:#065a99; --master:#006851; --rule:#604194; --identity:#93366b;
+    --input:#804700; --healthy:#196337; --unhealthy:#a02929; --unknown:#46596c;
+  }
+}
 body {
   --page-gutter:clamp(10px,2vw,36px);
   margin:0; background:var(--page); color:var(--ink);

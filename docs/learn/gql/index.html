@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light dark">
   <title>When did CPU turn critical? · Sattle</title>
   <link rel="stylesheet" href="../film/theme.css">
   <link rel="stylesheet" href="../learn.css">
@@ -16,8 +16,9 @@
       <a href="../">Sattle learning guides</a>
       <p class="eyebrow">GQL experiment · Synthetic Azure data</p>
       <h1>When did CPU turn critical?</h1>
-      <p>A cluster reaches 97% CPU at 10:02 UTC. Sattle receives the reading a minute later.
-        Step through the replay to see when that reading changes the health graph.</p>
+      <p>[Level 2] The sample shows 97% processor use at 10:02 UTC. The reading arrives one minute later.
+        Select each time to see when the health state changes.</p>
+      <p>[Level 3] This experiment runs a GQL query in Grafeo. The <a href="https://github.com/abossard/sattle/blob/main/README.md#run-the-playground">local playground</a> runs GKQL rules in the Sattle engine.</p>
     </header>
 
     <fieldset id="timeline" disabled>
@@ -54,15 +55,15 @@
       <ol>
         <li>The Azure ontology records which readings measure the cluster. It does not assign a health state.</li>
         <li>GQL picks the newest reading that was both sampled and received by the chosen time.</li>
-        <li>The query compares the reading with the example CPU thresholds. An old reading becomes unknown, not healthy.</li>
+        <li>The query compares the reading with the example thresholds. If the reading is too old, the state becomes unknown.</li>
       </ol>
       <p id="policy"></p>
       <details>
         <summary>Show the GQL that ran in your browser</summary>
         <pre tabindex="0"><code id="projection"></code></pre>
       </details>
-      <p>Your browser runs the lab’s GQL query in Grafeo WebAssembly and draws the result.
-        It does not connect to Azure or send queries to a server. These thresholds are examples, not recommendations.</p>
+      <p>[Level 3] Your browser runs the query on the synthetic data. It needs no Azure connection.
+        The thresholds apply only to this experiment.</p>
       <p><a href="https://github.com/abossard/sattle/tree/main/lab/gql">Lab source and queries</a>
         · <a href="grafeo-license.txt">Grafeo license and notice</a></p>
     </section>

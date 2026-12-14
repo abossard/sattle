@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="dark"><title>What changed at 10:03? · Sattle field guide</title>
+  <meta name="color-scheme" content="light dark"><title>What changed at 10:03? · Sattle field guide</title>
   <link rel="stylesheet" href="film/theme.css"><link rel="stylesheet" href="learn.css">
   <script defer src="graph/stops.js"></script>
 </head>
@@ -15,6 +15,7 @@
     <a href="pg-shop.html" aria-current="page"><span class="chapter-number">02</span>Readiness</a>
   </nav>
 </div></header>
+<p class="record-note">[Level 3] This recording shows an earlier rule with synthetic data. <a href="README.md#compare-the-two-rules">Compare the two rules</a> or <a href="../../README.md#run-the-playground">run the local playground</a>.</p>
 <main id="lesson" tabindex="-1">
   <section id="animation" class="plate" aria-labelledby="title">
     <header class="stage-heading"><p class="eyebrow">Sattle field guide / 02</p><h1 id="title">What changed at 10:03?</h1></header>
@@ -26,7 +27,7 @@
     </video>
   </section>
   <div class="chapter-reading">
-    <p class="intro">Compare the same database pod at two times. Check the input row, then check the status of the workload link.</p>
+    <p class="intro">[Level 3] At 10:03 the database pod still runs. It is no longer ready. Neither state tells you whether a request succeeded.</p>
     <details class="passage"><summary>Read the timed dialogue</summary>
       <h2>00:00 · Ready count</h2>
 <p><strong>Listener:</strong> It still says Running. Why did the count drop?</p>
@@ -41,12 +42,12 @@
     <details class="passage"><summary>Listen to the opening exchange</summary>
       <audio controls preload="none" src="graph/ready-opening.m4a" aria-label="Opening exchange: What changed at 10:03?"></audio>
     </details>
-    <aside id="reading"><div class="label">Check the evidence</div>
-      <a href="https://github.com/abossard/sattle/blob/bb76825/engine/tests/Sattle.Tests/fixtures/deploy-health/records/records.ndjson">Source records · deploy-health fixture</a>
-      <a href="https://github.com/abossard/sattle/blob/bb76825/engine/definitions/acme.ops.ingest.gkql.json">Identity rule · site, namespace and instance name</a>
-      <a href="https://github.com/abossard/sattle/blob/bb76825/docs/learn/foundry/gkql-example.js">Recorded X12 result · workload counts, states and link ID</a>
+    <aside id="reading"><div class="label">Check the recording</div>
+      <a href="https://github.com/abossard/sattle/blob/bb76825/engine/tests/Sattle.Tests/fixtures/deploy-health/records/records.ndjson#L37-L49">Source records for the pods and traffic</a>
+      <a href="https://github.com/abossard/sattle/blob/bb76825/engine/definitions/acme.ops.ingest.gkql.json">How the rule matches a site, namespace and instance name</a>
+      <a href="https://github.com/abossard/sattle/blob/bb76825/docs/learn/foundry/gkql-example.js">Recorded workload counts, states and link identity</a>
     </aside>
-    <footer class="guide-footer"><a href="index.html">Follow an observed call →</a><a href="gql/">GQL health replay</a><a href="README.md#earlier-recordings">Earlier recordings</a><a href="../../paper/README.md">White paper ↗</a></footer>
+    <footer class="guide-footer"><a href="index.html">Follow an observed call →</a><a href="gql/">Replay a late reading</a><a href="README.md#earlier-recordings">Earlier recordings</a><a href="../../EVIDENCE.md#phase-4-browser-checks">What Canvas can show</a><a href="../../paper/README.md">White paper ↗</a></footer>
   </div>
 </main>
 </body></html>

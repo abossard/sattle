@@ -16,8 +16,8 @@ from build import PRONUNCIATIONS, RATE, clock, narrate
 
 PAGES = {'calls': 'index.html', 'ready': 'pg-shop.html'}
 INTRO = {
-    'calls': 'Trace two arrows to their source records. Then look for the same traffic in the workload view.',
-    'ready': 'Compare the same database pod at two times. Check the input row, then check the status of the workload link.',
+    'calls': '[Level 3] Two web pods sent traffic to one database pod. The flow records do not show whether the database answered.',
+    'ready': '[Level 3] At 10:03 the database pod still runs. It is no longer ready. Neither state tells you whether a request succeeded.',
 }
 
 

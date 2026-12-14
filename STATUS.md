@@ -6,7 +6,7 @@
 
 [Level 1] The [public guide](README.md#follow-one-change) traces the two workloads in the synthetic shop through four revisions. The [browser check](EVIDENCE.md#phase-6-presentation) confirmed the change from zero to two ready instances.
 
-[Level 2] The [paper](paper/README.md) identifies the evidence for each measurement. Check the published walkthroughs and keep the [field study](#phase-5) open.
+[Level 2] The [paper](paper/README.md) identifies the evidence for each measurement. The [packaged guides](docs/learn/README.md) passed the local checks. Check the published pages and keep the [field study](#phase-5) open.
 
 ## Phase 5
 

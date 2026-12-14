@@ -10,6 +10,10 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 2] The [statement index](research/phase-0/evidence/claims.csv) has 168 source locations. The [inventory](paper/inventory.md) and the [core paper](paper/core/README.md) have different scopes. The core has 42 numbered statements and 42 proof blocks. The [performance chapter](paper/ch13-performance.md#six-graphs-over-101-minutes) gives both six-graph measurements. The recorded times support the reported percentiles. They do not establish the cause of the difference between the runs.
 
+[Level 1] Chrome played both [recordings](docs/learn/README.md) with captions. The seven playback controls and six times in the query replay worked in the light theme at 390 pixels and the dark theme at 1,366 pixels. The recordings show earlier rules. The [comparison](docs/learn/README.md#compare-the-two-rules) gives the current readiness results.
+
+[Level 2] The package included 21 playback assets. The 21 atlas and graph checks, two readiness tests, transcript check, packaged query check and 12 query lab checks passed. The logs are in `.work/phase-6/guides/`. No new operator took part.
+
 ## Phase 5 inputs
 
 [Level 2] On 14 December 2026, the [two sample revisions](research/phase-1/sample.md#two-pins-for-one-candidate), source tree and manifest matched the recorded values. The ten image names matched.
