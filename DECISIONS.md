@@ -1,12 +1,18 @@
 # Sattle decisions
 
+These decisions record the project direction agreed on 2026-12-12. Implementation progress belongs in [status](STATUS.md). The [evidence index](EVIDENCE.md) tracks what has been established.
+
 ## Knowledge graph on 14 December 2026
 
 [Level 4] Use Sattle to inspect the research itself. Keep all submissions. Separate judgments and evidence. The user confirmed [six requirements](knowledge-graph/REQUIREMENTS.md).
 
 [Level 3] Compare the same questions across three independent contexts. Preserve the original answers before classification. Keep the [field study](PLAN.md#phase-5-checklist) separate.
 
-These decisions record the project direction agreed on 2026-12-12. Implementation progress belongs in [status](STATUS.md). The [evidence index](EVIDENCE.md) tracks what has been established.
+[Level 4] First check where Sattle depends on infrastructure. Collect problems across input, graph rules, projection, storage, output and Canvas. Correct confirmed infrastructure bias before the demonstration.
+
+[Level 3] A domain preference changes behavior because of the subject or its name. A common limit affects different subjects in the same way. Check both. A successful example establishes only the behavior it exercises.
+
+## Project direction
 
 | Decision | Reason and consequence |
 | --- | --- |

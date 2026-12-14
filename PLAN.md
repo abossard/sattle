@@ -23,9 +23,11 @@ The sequence describes when results can be accepted. Record scientific findings 
 | Done | Outcome | Prerequisite | Acceptance test |
 | --- | --- | --- | --- |
 | [x] | Set the question | User confirmation | Check the requirements and [protocol](knowledge-graph/PROTOCOL.md) before collection. |
-| [ ] | Select a design | Confirmed functions | Check the alternatives, design matrices and build sequence with the BossyCode tools. |
-| [ ] | Keep independent contributions | Fixed questions | Compare every original with the submitted file and its digest. |
-| [ ] | Explain the results | Original contributions and separate evidence | Run the projections. Check all ten questions and each change against an independent answer. |
+| [x] | Select a [design](knowledge-graph/DESIGN.md) | Confirmed functions | Check the alternatives, design matrices and build sequence with the BossyCode tools. |
+| [x] | Keep independent contributions | Fixed questions | Compare every original with the submitted file and its digest. |
+| [ ] | Check general use first | Fixed product revision | Replay unrelated data and rename the subject. Record positive controls, bias, limits, failures and open risks by layer. |
+| [ ] | Remove confirmed infrastructure bias | Completed inventory | Repeat the failing cases and the existing infrastructure checks. Record any differences and an independent review. |
+| [ ] | Explain the results | Bias checks, original contributions and separate evidence | Run the projections. Check all ten questions and each change against an independent answer. |
 | [ ] | Check the demonstration | Running engine and Canvas | Trace the result before and after withdrawal. Check recovery and independent review. Record operator evidence separately. |
 
 ## Phase 0 — recover the project

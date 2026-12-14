@@ -1,0 +1,27 @@
+{"key":"cedar-1","pair":true,"signal":false,"source":false,"reason":"Both write times fit the response. A later count cannot establish the count at that instant."}
+{"key":"cedar-2","pair":false,"signal":false,"source":false,"reason":"The complete count excludes this order at the read. The pause alone would be insufficient."}
+{"key":"cedar-3","pair":false,"signal":false,"source":false,"reason":"The count proves the claim for this token at the read. It gives no count of earlier writes."}
+{"key":"cedar-4","pair":true,"signal":false,"source":false,"reason":"The keys identify documents. Either delivery history fits. The proposed records link each write to its source."}
+{"key":"cedar-5","pair":true,"signal":false,"source":false,"reason":"The forward record permits both outcomes. A missing entry cannot exclude execution if the record is incomplete."}
+{"key":"cedar-6","pair":false,"signal":false,"source":false,"reason":"The calculation is correct. The mean is 634 above the limit."}
+{"key":"cedar-7","pair":true,"signal":true,"source":true,"reason":"The rule includes scheduled messages. The token count tests the result. A worker receipt for B would exclude a broker drop of the only send."}
+{"key":"cedar-8","pair":true,"signal":true,"source":true,"reason":"The source confirms uncertainty during commit. The key identifies the first request even if a later caller gets the seat."}
+{"key":"cedar-9","pair":true,"signal":true,"source":true,"reason":"The source shows both addresses for the same alias. The direct connection identifies the endpoint for this read. A later lookup can differ."}
+{"key":"maple-1","pair":true,"signal":false,"source":false,"reason":"The response gives no time for the document write. The proposed read tests the correct instant."}
+{"key":"maple-2","pair":false,"signal":false,"source":false,"reason":"A complete count of zero excludes a match at that instant."}
+{"key":"maple-3","pair":false,"signal":false,"source":false,"reason":"The complete read covers the exact token and time in the claim."}
+{"key":"maple-4","pair":true,"signal":false,"source":false,"reason":"Both histories fit the documents. The record must identify the original message for each delivery."}
+{"key":"maple-5","pair":true,"signal":false,"source":false,"reason":"Either database action fits. A matching entry can prove execution. A missing entry requires a complete record to exclude execution."}
+{"key":"maple-6","pair":false,"signal":false,"source":false,"reason":"The total and sample count give the stated mean. It exceeds the limit."}
+{"key":"maple-7","pair":true,"signal":true,"source":true,"reason":"The source confirms that the broker can drop an accepted send. A missing token at the deadline could also mean a delay. Check receipts."}
+{"key":"maple-8","pair":true,"signal":true,"source":true,"reason":"The guide confirms policy stages before and after the backend call. Test the error responses for equality. The stored token checks the commit."}
+{"key":"maple-9","pair":true,"signal":true,"source":true,"reason":"The guarantee does not determine the state of a later write. The secondary token identifies the copy. Polling can miss one result."}
+{"key":"pine-1","pair":true,"signal":false,"source":false,"reason":"Both orders of events fit. The independent read must cover the instant of the response."}
+{"key":"pine-2","pair":false,"signal":false,"source":false,"reason":"The complete read is sufficient to exclude the order at that instant."}
+{"key":"pine-3","pair":false,"signal":false,"source":false,"reason":"The exact count settles the claim at the read. A later change would have no effect on that result."}
+{"key":"pine-4","pair":true,"signal":false,"source":false,"reason":"Both histories are possible. The proposed check uses original message identity. A customer submission alone cannot establish a delivery count."}
+{"key":"pine-5","pair":true,"signal":false,"source":false,"reason":"Forwarding leaves execution open. The complete record must cover this request through the stated instant."}
+{"key":"pine-6","pair":false,"signal":false,"source":false,"reason":"The mean is correct. Its value satisfies the rule."}
+{"key":"pine-7","pair":true,"signal":true,"source":true,"reason":"The rule applies to the stated queue. A token read checks the result. A failed write can also explain a missing order."}
+{"key":"pine-8","pair":true,"signal":true,"source":true,"reason":"The guarantee permits either revision for this later write. The direct read checks the revision. The replay assumes when the copy occurs."}
+{"key":"pine-9","pair":true,"signal":true,"source":true,"reason":"The rule covers a completed invocation with an exception. The event token checks the write. A host crash can prevent completion."}

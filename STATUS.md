@@ -4,6 +4,10 @@
 
 [Level 4] The user confirmed all six [requirements](knowledge-graph/REQUIREMENTS.md). The [protocol](knowledge-graph/PROTOCOL.md) sets the comparison before collection. Use the [checklist](PLAN.md#knowledge-graph-checklist).
 
+[Level 2] All 27 [contributions](knowledge-graph/investigators.ndjson) match the submitted files. The [design checks](EVIDENCE.md#knowledge-graph) passed.
+
+[Level 4] Check general use before the demonstration. Use `4bf788a` for the product baseline. Complete the inventory before product changes. Keep the collector and the engine separate in the findings.
+
 [Level 2] The [Phase 5 experiment](PLAN.md#phase-5-checklist) stopped at calibration. The [Phase 6 presentation](PLAN.md#phase-6-presentation) covers the verified results and the reason for the stop. Field acceptance remains open.
 
 ## Phase 6
