@@ -145,7 +145,7 @@ static partial class Bench
         var cat = new Catalog(Program.Projections); var setup = Stopwatch.StartNew();
         var load = cat.Load(Program.ReadDefinitions(o), updatePins: true); var loadMs = setup.Elapsed.TotalMilliseconds;
         if (load.HasErrors) throw new InvalidOperationException(string.Join("\n", load.Diagnostics));
-        var spaceId = cat.Spaces.Keys.First();
+        var spaceId = cat.Spaces.Keys.FirstOrDefault() ?? throw new ArgumentException("The definitions contain no graph space. Select a project with --defs DIR.");
         var adapters = AdapterRegistry.Create(cat.Spaces[spaceId], cat);
         using var recordAdapter = adapters.OfType<RecordAdapter>().Single();
         var engine = new Engine(cat, spaceId, options);

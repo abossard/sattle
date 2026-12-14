@@ -122,8 +122,8 @@ describe("the relationships that connect a declaration's parts come from the pal
 });
 
 describe("a new projection: its GKQL program and its binding in the module's space", () => {
-  const S = "d:sp/space:s";
-  const base = mk(ent(M, "Module"), ent("d:out", "Module"), ent("d:ops", "Module"), ent(S, "GraphSpace"), ent(`${S}/graph:master`, "Graph"),
+  const S = `${M}/space:s`;
+  const base = mk(ent(M, "Module"), ent("d:out", "Module"), ent("d:ops", "Module"), ent("d:other/space:s", "GraphSpace"), ent(S, "GraphSpace"), ent(`${S}/graph:master`, "Graph"),
     ent("d:src/rows:PodRow", "RowType"), ent(`${M}/rows:CapRow`, "RowType"), ent(`${S}/source:pods`, "Source"));
   const moduleText = JSON.stringify({ module: "m", space: { graphs: [] } });
   const spec = { module: "m", name: "podReady", description: "", outputModule: "d:out", graphName: "podReady", inputs: [{ port: "master", graph: "master", ontology: "d:ops" }], params: [{ port: "minReady", kind: "long", default: "1" }] };

@@ -53,7 +53,7 @@ export function frameIndexAt(frameTimes: readonly number[], t: number): number {
 const EPOCH_FLOOR = 946684800;
 
 export function formatTime(t: number): string {
-  if (t > EPOCH_FLOOR) { const d = new Date(t * 1000).toISOString(); return `${d.slice(5, 10)} ${d.slice(11, 19)}Z`; }
+  if (t > EPOCH_FLOOR) { const d = new Date(t * 1000).toISOString(); return `${d.slice(5, 10)} ${d.slice(11).replace(".000Z", "Z")}`; }
   if (Math.abs(t) < 120) return `${Number.isInteger(t) ? t : t.toFixed(1)} s`;
   const m = Math.floor(t / 60), s = Math.round(t - m * 60);
   return m < 120 ? `${m} min ${s} s` : `${(t / 3600).toFixed(2)} h`;

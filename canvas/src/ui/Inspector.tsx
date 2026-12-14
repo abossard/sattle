@@ -188,7 +188,7 @@ function Series({ ws, sel }: { ws: Workspace; sel: Selection }) {
         const rd = readings.get(m.id);
         const series = hub.store.series(target, m.id, slot);
         const i = countAtOrBefore(series.times, hub.time) - 1;
-        const wy = m.warn !== undefined ? H - Math.min(1, (m.warn - m.min) / (m.max - m.min)) * H : null;
+        const wy = m.warn !== undefined ? H - Math.min(1, Math.max(0, (m.warn - m.min) / (m.max - m.min || 1))) * H : null;
         return (
           <div key={m.id}>
             <Text weight="semibold">{m.label}</Text> {rd ? <Badge color={rd.warn ? "danger" : "informative"}>{rd.warn ? "! " : ""}{formatValue(m, rd.value)}</Badge> : <Text size={200}>no value</Text>}

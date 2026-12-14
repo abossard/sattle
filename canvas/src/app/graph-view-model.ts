@@ -93,7 +93,7 @@ export function detectGrouping(g: Graph, type: string, childIsSource?: boolean):
   return { type, childIsSource: t.size <= s.size };
 }
 
-/** The default of `FilterState.grouping`: collapse the supporting elements the ontology points out (see `supportRelation`). */
+/** The optional group setting that uses `supportRelation`. */
 export const SUPPORT_GROUPING = "@support";
 
 /**
@@ -176,7 +176,7 @@ export function edgelessNotice(role: string, nodes: number, edges: number, decla
   return `This graph has ${nodes.toLocaleString("en")} ${nodes === 1 ? "node" : "nodes"} and no edges. Its ontology declares relationship types (${shown}), but the projection has not produced any, so nothing is missing from the drawing.`;
 }
 
-/** What `FilterState.grouping` stands for on a graph: the supporting-elements default, a relationship type, or nothing. */
+/** What `FilterState.grouping` stands for on a graph: supporting elements, a relationship type, or nothing. */
 export function resolveGrouping(info: { ontology: OntologyDefinition; presentation?: { property: string }[]; edgeKinds?: Record<string, EdgeKind> }, setting: string): { type: string; childIsSource?: boolean } | null {
   // an ontology that declares which edges are support (engine 3.17) says it itself: the supporting elements are left out by kind (Edge kinds), not grouped
   if (setting === SUPPORT_GROUPING && Object.values(info.edgeKinds ?? {}).includes("support")) return null;

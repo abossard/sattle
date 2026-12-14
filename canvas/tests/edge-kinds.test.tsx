@@ -292,8 +292,8 @@ describe("a tree nests by the kind chosen, and the other edges are links", () =>
 });
 
 const wrap = (ui: React.ReactElement) => render(<FluentProvider theme={webLightTheme}>{ui}</FluentProvider>);
-const fakeWs = (graph: Graph, kinds: Record<string, EdgeKind>, tree?: TreeSpec) => ({
-  graphInfo: () => ({ id: "g", role: "projection", descriptor: {}, ontology: ont("o"), inputs: [], edgeKinds: kinds, tree }),
+const fakeWs = (graph: Graph, kinds: Record<string, EdgeKind>, tree?: TreeSpec, restating?: string[]) => ({
+  graphInfo: () => ({ id: "g", role: "projection", descriptor: {}, ontology: ont("o"), inputs: [], edgeKinds: kinds, tree, restating }),
   ...fakeWorkspace({ g: { graph, length: 0 } }),
 }) as never;
 const hubGraph = () => Graph.fromSnapshot({ version: ver("1"), entities: [ent("a"), ent("b")], relationships: Object.keys(declared).map((t) => rel(`r-${t}`, "a", "b", t)) });
@@ -346,11 +346,23 @@ describe("the filters leave out exactly the kind the person unticks", () => {
     await userEvent.setup().click(box);
     expect(useStore.getState().filters.g?.hiddenKinds).toEqual([]);
   });
-  it("the section is not there for a graph without kinds", async () => {
-    runtime.ws = fakeWs(hubGraph(), {});
+  it.each([false, true])("a graph without edge kinds shows the section when it declares rollups (%j)", async (hasRollup) => {
+    runtime.ws = fakeWs(hubGraph(), {}, undefined, hasRollup ? ["Needs"] : undefined);
     wrap(<FiltersPanel graph="g" />);
     await screen.findByRole("button", { name: "Types" });
-    expect(screen.queryByRole("button", { name: "Edge kinds" })).toBeNull();
+    const section = screen.queryByRole("button", { name: "Edge kinds" });
+    if (!hasRollup) {
+      expect(section).toBeNull();
+      return;
+    }
+    expect(section).toBeTruthy();
+    const user = userEvent.setup();
+    await user.click(section!);
+    const box = screen.getByRole("checkbox", { name: /Edges that restate others.*Needs/ });
+    await user.click(box);
+    expect(useStore.getState().filters.g?.showRestated).toBe(true);
+    await user.click(box);
+    expect(useStore.getState().filters.g?.showRestated).toBe(false);
   });
 });
 

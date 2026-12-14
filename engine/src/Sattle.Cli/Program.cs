@@ -90,6 +90,14 @@ public static class Program
     static string FindDefinitions(Options o)
     {
         if (o.Get("defs") is { } d) return d;
+        if ((o.Get("capture") ?? o.Positional.FirstOrDefault()) is { } input
+            && Directory.GetParent(Path.TrimEndingDirectorySeparator(FindCapture(input))) is { } project)
+        {
+            var local = Path.Combine(project.FullName, "definitions");
+            if (Directory.Exists(local) && Directory.EnumerateFiles(local).Any(Projections.IsModuleFile)) return local;
+            if (project.Exists && project.EnumerateFiles().Any(f => Projections.IsModuleFile(f.Name))
+                && project.EnumerateFiles().Any(f => Projections.Language(f.Name) is not null)) return project.FullName;
+        }
         foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
             for (var dir = new DirectoryInfo(start); dir is not null; dir = dir.Parent)
             {
@@ -104,8 +112,9 @@ public static class Program
     /// <summary>The definitions directory, with `--overlay FILE[,FILE]` replacing the module document of the same name (a different space binding for a synthetic capture, for example). Committed edits are written back to the original files, not to an overlay.</summary>
     public static IReadOnlyList<SourceFile> ReadDefinitions(Options o)
     {
-        var files = Catalog.ReadDirectory(FindDefinitions(o)).ToList();
-        var overlay = o.Get("overlay") ?? LocalCaptureOverlay(o);
+        var definitions = FindDefinitions(o);
+        var files = Catalog.ReadDirectory(definitions).ToList();
+        var overlay = o.Get("overlay") ?? LocalCaptureOverlay(o, definitions);
         if (overlay is null) return files;
         foreach (var path in overlay.Split(',', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -129,16 +138,15 @@ public static class Program
     public static List<string> NotAsOnDisk(IReadOnlyList<SourceFile> files) =>
         [.. files.Where(f => !File.Exists(f.Path) || File.ReadAllText(f.Path) != f.Text).Select(f => Path.GetFileName(f.Path))];
 
-    /// <summary>The module documents for a capture that the tracked definitions do not fit, applied when no `--overlay` was given: for a capture in a folder named `captures`, the module documents (`*.module.gkql.json`) next to it there, each replacing the module of its name.</summary>
-    static string? LocalCaptureOverlay(Options o)
+    /// <summary>The local module documents for lab captures that use the default definitions.</summary>
+    static string? LocalCaptureOverlay(Options o, string definitions)
     {
-        if (o.Positional.Count == 0) return null;
-        string dir; try { dir = FindCapture(o.Positional[0]); } catch (ArgumentException) { return null; }
-        var full = Path.GetFullPath(dir.TrimEnd('/'));
-        var parent = Path.GetDirectoryName(full);
-        if (Path.GetFileName(parent) == "captures")
+        if (o.Get("defs") is not null || (o.Get("capture") ?? o.Positional.FirstOrDefault()) is not { } input) return null;
+        var parent = Directory.GetParent(Path.TrimEndingDirectorySeparator(FindCapture(input)));
+        if (parent is { Name: "captures", Parent.Name: "lab" }
+            && Path.Combine(parent.FullName, "definitions") != definitions && parent.FullName != definitions)
         {
-            var local = Directory.EnumerateFiles(parent!, "*.module.gkql.json").Order(StringComparer.Ordinal).ToList();
+            var local = Directory.EnumerateFiles(parent.FullName, "*.module.gkql.json").Order(StringComparer.Ordinal).ToList();
             return local.Count > 0 ? string.Join(',', local) : null;
         }
         return null;
@@ -225,6 +233,7 @@ public static class Program
         var cat = new Catalog(Program.Projections);
         var load = cat.Load(files, updatePins: true);
         if (load.HasErrors) { Print(load.Diagnostics); return 1; }
+        if (cat.Spaces.Count == 0) return Fail("The definitions contain no graph space. Select a project with --defs DIR.");
         var spaceId = o.Get("space") is { } sn ? cat.Spaces.Keys.FirstOrDefault(k => Ids.Name(k) == sn) ?? throw new ArgumentException($"no graph space '{sn}'") : cat.Spaces.Keys.First();
         if (serve) return Serve(o, capture, output, ext);
         var adapters = AdapterRegistry.Create(cat.Spaces[spaceId], cat);

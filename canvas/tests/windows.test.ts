@@ -76,16 +76,21 @@ describe("the store keys windows by time: a revised window replaces its frame, a
     expect(s.frameAtTime("node", "cpu", 130)!.t).toBe(120);
     expect(s.frameAtTime("node", "cpu", 10)).toBeUndefined();
   });
-  it("auto-range metrics rescale stored frames when a value exceeds the range", () => {
-    const m: Meter = { id: "rate", target: "node", label: "r", unit: "", min: 0, max: 10, auto: true };
+  it.each([
+    [0, 10, 8, 40, 0, 50],
+    [-10, 0, -8, -40, -40, 0],
+    [-10, -5, -8, -2, -10, -2],
+    [1, 5, 4, -2, -2, 5],
+    [0, 0, 0, 0, 0, 0],
+  ])("auto-range metrics rescale stored frames from %i to %i for %i and %i", (min, max, first, second, low, high) => {
+    const [m] = parseMeters({ meters: [{ id: "rate", target: "node", min, max }] }).meters;
     const s = new WindowStore([m]);
     const b = (t: number, v: number): WindowBatch => ({ graph: "g", tick: t, t, target: "node", property: "rate", ids: ["0"], values: Float32Array.from([v]) });
-    s.ingest(b(0, 8), ident, 1);
-    s.ingest(b(1, 40), ident, 1);
-    expect(m.max).toBe(50);
-    const [first, second] = s.series("node", "rate", 0).values;
-    expect(first).toBeCloseTo(8, 0);   // old frame requantized to the new range
-    expect(second).toBeCloseTo(40, 0);
+    s.ingest(b(0, first), ident, 1);
+    s.ingest(b(1, second), ident, 1);
+    expect([m.min, m.max]).toEqual([low, high]);
+    expect(s.frameAt("node", "rate", 0)!.data[0]).toBe(quantize(m, first));
+    expect(s.series("node", "rate", 0).values).toEqual([first, second]);
   });
   it("clear forgets frames but keeps meters", () => {
     const s = new WindowStore([lin]);
@@ -175,12 +180,15 @@ describe("the hub serves the frames of the GPU channels and the readings of the 
     expect([f[0], f[1]].every((v) => v > 0)).toBe(true);
     expect(f[2]).toBe(0); // slot 2 now holds "d", not the snapshot element "c"
   });
-  it("sparse batches reach elements by id, including ones added after the snapshot", () => {
+  it.each([
+    ["cpu", 1, 0, 1],
+    ["temperature", -8, -8, -8],
+  ] as const)("sparse batches reach elements added after the snapshot for %s", (property, value, min, max) => {
     const g = graph();
     const hub = new WindowHub(g, feed);
     g.apply(patch("1", "2", [addN(ent("d"))]));
-    hub.ingest({ graph: "g", tick: 0, t: 0, target: "node", property: "cpu", ids: ["d"], values: Float32Array.from([1]) });
-    expect(hub.readings("node", g.nodeSlot.get("d")!)[0].value).toBeCloseTo(1, 2);
+    hub.ingest({ graph: "g", tick: 0, t: 0, target: "node", property, ids: ["d"], values: Float32Array.from([value]) });
+    expect(hub.readings("node", g.nodeSlot.get("d")!)[0]).toMatchObject({ value, meter: { min, max } });
   });
 });
 

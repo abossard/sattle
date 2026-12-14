@@ -4,6 +4,7 @@ import { Graph } from "../core/graph";
 import type { EdgeKind } from "../source/presentation";
 import { type ChangeSet, type ElementKey, type Entity, type Rel } from "../core/model";
 import { nameGraph } from "../core/naming";
+import { shortLabel } from "../core/reference";
 import type { GraphValue } from "../core/wire-types";
 import { placeIncremental } from "../layout/force";
 import { LayoutClient } from "../layout/client";
@@ -33,12 +34,6 @@ export interface PaneEvents {
   changed(): void;
   announce(text: string): void;
   key(ev: KeyboardEvent): boolean;
-}
-
-/** A label that is a path (a resource id) is its last segment, and a long one is cut: the whole text is in the Inspector. */
-export function shortLabel(l: string, max = 30): string {
-  const t = l.includes("/") ? l.slice(l.lastIndexOf("/", l.length - 2) + 1).replace(/\/$/, "") || l : l;
-  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
 
 export class DataPane {
@@ -421,7 +416,6 @@ export class DataPane {
   private restated: ReadonlySet<string> = new Set();
   /** the parts to blame and the way to them from the top (see `blamePath`), as of the last full pass */
   private blame: ReturnType<typeof blamePath> = { blamed: new Set(), nodes: new Set(), edges: new Set() };
-  restatedTypes(): ReadonlySet<string> { return this.restated; }
   /**
    * Show the graph as the person chose: the one way to change a filter, the focus, the edge kinds, the restated types, the layout or whether the pane
    * is a tile (a tile of the graph space draws fewer kinds than the view of the graph until the person chooses). Only what the change reaches is redone.

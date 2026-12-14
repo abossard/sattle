@@ -62,7 +62,8 @@ export function OntologyView({ initialModule = "" }: { initialModule?: string } 
   const paneRef = useRef<DataPane | null>(null);
   const catalog = useMemo(() => (cat ? new Catalog(cat.graph) : null), [cat]);
   const modules = useMemo(() => catalog?.modules().filter((m) => m.name !== "sattle.kernel") ?? [], [catalog]);
-  const module = modules.find((m) => m.name === moduleName) ?? modules.find((m) => m.name === "acme.ops") ?? modules[0];
+  const activeModule = ws?.graphInfo(active)?.ontology.reference.id;
+  const module = modules.find((m) => m.name === moduleName) ?? modules.find((m) => m.name === activeModule) ?? modules[0];
   const shownModule = module?.name;
   useEffect(() => { void ws?.source.definitions?.modules().then((ms) => setTexts(new Map(ms.map((m) => [m.module, m.text])))).catch(() => {}); }, [ws, catVersion]);
   const content = useMemo(() => (!ws ? null : catalog && module ? fromModule(catalog, module.id, module.name) : fromOntology(ws, ws.graphInfo(graphId) ? graphId : active)), [ws, catalog, module, graphId, active]);

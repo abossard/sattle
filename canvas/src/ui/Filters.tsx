@@ -79,7 +79,7 @@ export function FiltersPanel({ graph }: { graph: string }) {
   const grouped = !!resolveGrouping(info, f.grouping);
   const kinds = kindsOf(info.edgeKinds);
   const hiddenKinds: ReadonlySet<EdgeKind> = new Set(f.hiddenKinds ?? pane?.hiddenKinds() ?? []);
-  const restated = [...(pane?.restatedTypes() ?? [])].sort();
+  const restated = [...(info.restating ?? [])].sort();
   const meters = (target: "node" | "edge") => tel?.meters.filter((m) => m.target === target) ?? [];
   const channel = (label: string, target: "node" | "edge", key: string, value: string) => (
     <Field label={label} key={`${target}-${key}`}>
@@ -108,7 +108,7 @@ export function FiltersPanel({ graph }: { graph: string }) {
           ))}
         </AccordionPanel>
       </AccordionItem>
-      {kinds.length > 0 && (
+      {(kinds.length > 0 || restated.length > 0) && (
         <AccordionItem value="kinds">
           <AccordionHeader>Edge kinds</AccordionHeader>
           <AccordionPanel className={s.col}>

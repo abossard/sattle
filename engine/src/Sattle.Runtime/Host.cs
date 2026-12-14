@@ -1227,7 +1227,8 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                 return (JsonNode)new JsonObject
                 {
                     ["element"] = interner.Get(x.Key.Element), ["target"] = interner.Get(x.Key.Element).StartsWith("r:", StringComparison.Ordinal) ? "edge" : "node", ["property"] = export.PropNameOf(pid),
-                    ["periodSeconds"] = period / 1_000_000_000, ["coverageScope"] = "graphInterval",
+                    ["periodSeconds"] = period % 1_000_000_000 == 0 ? (JsonNode)(period / 1_000_000_000) : period / 1_000_000_000m,
+                    ["coverageScope"] = "graphInterval",
                     ["completeness"] = reasons.Count == 0 ? "Complete" : $"Partial({string.Join(",", reasons)})",
                     ["points"] = new JsonArray([.. pts.Select(y => (JsonNode)new JsonObject { ["windowStart"] = Norm.Instant(y.Ws),
                         ["completeness"] = PointCoverage(y.Ws, period), ["value"] = (double)y.Value, ["valueText"] = Norm.Decimal(y.Value) })]),

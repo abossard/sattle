@@ -33,7 +33,8 @@ export class WindowStore {
 
   addMeter(m: Meter): void { this.meters.set(meterKey(m.target, m.id), m); }
 
-  rescale(m: Meter, max: number): void {
+  rescale(m: Meter, min: number, max: number): void {
+    m.min = min;
     m.max = max;
     for (const f of this.frames.get(meterKey(m.target, m.id)) ?? []) for (let i = 0; i < f.data.length; i++) f.data[i] = quantize(m, f.values[i]);
   }
@@ -56,7 +57,11 @@ export class WindowStore {
       if (held) for (const id of b.removed) { const s = slotOf(b.target, id); if (s !== undefined && s < held.data.length) { held.data[s] = 0; held.values[s] = NaN; } }
       if (!b.values.length) return;
     }
-    if (m.auto) { let mx = 0; for (let i = 0; i < b.values.length; i++) if (b.values[i] > mx) mx = b.values[i]; if (mx > m.max) this.rescale(m, mx * 1.25); }
+    if (m.auto) {
+      let min = m.min, max = m.max;
+      for (const v of b.values) if (Number.isFinite(v)) { min = Math.min(min, v); max = Math.max(max, v); }
+      if (min < m.min || max > m.max) this.rescale(m, min, max > m.max && max > 0 ? max * 1.25 : max);
+    }
     let list = this.frames.get(key);
     if (!list) { list = []; this.frames.set(key, list); }
     // frames are keyed by window start: a revised window updates its frame, a new one is inserted in time order

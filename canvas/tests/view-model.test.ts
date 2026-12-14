@@ -3,6 +3,7 @@ import { Graph } from "../src/core/graph";
 import { FlagLayer, SUPPORT_GROUPING, computeAnchors, detectGrouping, edgelessNotice, resolveGrouping, supportRelation, entityMatchesProp, entityMatchesSearch, hiddenCounts, neighbourhood } from "../src/app/graph-view-model";
 import type { OntologyDefinition } from "../src/core/wire-types";
 import { History } from "../src/app/history";
+import { emptyFilter } from "../src/state/types";
 import { addE, addN, delN, ent, patch, rel, setN, ver } from "./helpers";
 
 // ns <- wl1,wl2 <- pods ; MemberOf points child -> parent
@@ -141,7 +142,8 @@ describe("supporting elements, read from the ontology and its value roles", () =
     ["a relationship type with no declared ends says nothing", [["Any", [], []]], roles, null],
   ] as const)("%s", (_, rels, hinted, want) => expect(supportRelation(ont(rels as never), hinted)).toEqual(want));
   it.each([
-    ["the default is the support relation", SUPPORT_GROUPING, { type: "EvidenceFor", childIsSource: true }],
+    ["the default leaves relationships ungrouped", emptyFilter().grouping, null],
+    ["chosen supporting elements", SUPPORT_GROUPING, { type: "EvidenceFor", childIsSource: true }],
     ["none", "", null],
     ["a chosen relationship type", "Measures", { type: "Measures" }],
   ])("a setting of %s resolves to %j", (_, setting, want) => expect(resolveGrouping({ ontology: ont([["EvidenceFor", ["Evidence"], ["Component"]]]), presentation: [{ property: "state" }] }, setting)).toEqual(want));

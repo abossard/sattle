@@ -61,7 +61,7 @@ describe("the room a fitted graph leaves for the labels at its edges", () => {
 
 import { countsByType, isolatedNodes, tileThinsIsolated, TREE_TILE_NODES } from "../src/app/tile";
 import { buildTree, hasHierarchyEdges, tileRows, treeRowCount } from "../src/app/tree-model";
-import { shortLabel } from "../src/app/data-pane";
+import { shortLabel } from "../src/core/reference";
 import type { TreeSpec } from "../src/source/presentation";
 import { rel } from "./helpers";
 
@@ -118,6 +118,9 @@ describe("a label that is a path", () => {
     ["is its last segment", "/subscriptions/x/resourcegroups/rg-shop/providers/microsoft.sql/servers/pg-shop", "pg-shop"],
     ["a trailing slash does not make it empty", "rg/sub-0001/rg-shop/", "rg-shop"],
     ["a name is left alone", "aks-synth", "aks-synth"],
+    ["a slash stays in a title", "East/West", "East/West"],
+    ["a title with the same last word stays distinct", "North/West", "North/West"],
+    ["a date stays complete", "2026/12/14", "2026/12/14"],
     ["a long name is cut", "x".repeat(40), `${"x".repeat(29)}…`],
   ])("%s", (_, label, want) => expect(shortLabel(label)).toBe(want));
 });

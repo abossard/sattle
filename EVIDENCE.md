@@ -22,6 +22,16 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 2] The other local records are `engine-audit/engine/probe/result.log`, `language-audit/verify.py`, `input-audit/host.log`, `input-audit/summary.log`, `canvas-audit/browser-engine.log` and `boundary-audit/semantic-rename.log`. The [boundary checks](knowledge-graph/GENERALITY.md#repeat-the-boundary-checks) give the record changes.
 
+## Generality corrections
+
+[Level 1] The [browser and replay checks](knowledge-graph/GENERALITY.md#results-after-the-corrections) passed. See `mixed/after.log`, `verified/edits.log`, `verified/group.log`, `verified/ordinary.log`, `verified/captures.log`, `verified/explicit.log` and `boundary-audit/after/meters.log` under `.work/knowledge-graph`. The [main check](knowledge-graph/generality/check.py) gave the same observations before and after the corrections.
+
+[Level 2] The new cases failed before correction. After correction, all 21 replay and edit checks and 221 Canvas controls passed. The meter checks included ten replays. The earlier Azure controls for loss and late withdrawal still passed in Chrome. See `role-before.log`, `role-after.log`, `mixed/controls.log` and `canvas-audit/release-controls.log`.
+
+[Level 1] The independent review checked the operations case, the kiln, the museum, explicit and implicit definitions, the phase benchmark and an empty project. After correction, all ten checks passed. See `repair-review/cli-after.log`.
+
+[Level 2] The review also found the use of a previous input after a module switch, an invalid warning line for constant values and equal labels for half-second points. See `verified/dialog.log`, `repair-review/series.log` and `verified/time.log` after correction.
+
 ## Phase 6 presentation
 
 [Level 1] On 14 December 2026 Chrome opened the [saved example](README.md#run-the-playground) and selected `api`. The time control showed two ready instances at revision 5, one at revisions 4 and 3, and zero at revision 2. **Latest** returned to revision 5. The inspector showed one `Talks` link.

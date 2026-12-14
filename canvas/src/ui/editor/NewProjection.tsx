@@ -17,7 +17,7 @@ export function NewProjectionDialog({ open, onClose }: { open: boolean; onClose:
   const [output, setOutput] = useState("");
   // the graph is named like the projection until the person names it otherwise
   const [typedGraph, setTypedGraph] = useState<string | null>(null);
-  const [inputs, setInputs] = useState<ProjectionSpec["inputs"]>([{ port: "master", graph: "master", ontology: "" }]);
+  const [selectedInputs, setInputs] = useState<ProjectionSpec["inputs"]>();
   const [params, setParams] = useState<ProjectionSpec["params"]>([]);
   const [rows, setRows] = useState<NonNullable<ProjectionSpec["rows"]>>([]);
   const [history, setHistory] = useState("");
@@ -26,9 +26,13 @@ export function NewProjectionDialog({ open, onClose }: { open: boolean; onClose:
   if (!session) return null;
   const g = session.graph;
   const modules = [...g.entities()].filter((e) => e.type === "Module" && e.id !== "d:sattle.kernel").map((e) => ({ id: e.id, name: e.id.slice(2) }));
-  const spaceGraphs = [...g.entities()].filter((e) => e.type === "Graph").map((e) => e.id.slice(e.id.lastIndexOf(":") + 1));
+  const c = session.catalog;
+  const space = c.children(`d:${ed.module}`, "space")[0];
+  const spaceGraphs = c.children(space, "graph").map((id) => c.name(id));
+  const master = c.targets(space, "master")[0];
+  const inputs = selectedInputs ?? [{ port: "master", graph: master ? c.name(master) : "", ontology: "" }];
   const rowTypes = [...g.entities()].filter((e) => e.type === "RowType").map((e) => ({ id: e.id, name: e.id.slice(2) }));
-  const sources = [...g.entities()].filter((e) => e.type === "Source").map((e) => ({ id: e.id, name: e.id.slice(e.id.lastIndexOf(":") + 1) }));
+  const sources = c.children(space, "source").map((id) => ({ id, name: c.name(id) }));
   const kinds = Object.keys(PARAM_KINDS);
   const graphName = typedGraph ?? name;
   const upd = <T,>(list: T[], i: number, patch: Partial<T>, set: (l: T[]) => void) => set(list.map((x, n) => (n === i ? { ...x, ...patch } : x)));

@@ -184,8 +184,8 @@ export interface ProjectionSpec {
  * The program is stored first, then the module. Verbs come afterwards.
  */
 export function newProjection(g: Graph, spec: ProjectionSpec, moduleText?: string): Result<{ file: ProjectionFile; text: string; module: { name: string; text: string } }> {
-  const space = [...g.entities()].find((e) => e.type === "GraphSpace")?.id;
-  if (!space) return no("the catalog has no graph space");
+  const space = [...g.entities()].find((e) => e.type === "GraphSpace" && e.id.startsWith(`d:${spec.module}/`))?.id;
+  if (!space) return no("the module has no graph space");
   if (!nameOk(spec.name) || !nameOk(spec.graphName)) return no("names are letters, digits and _");
   if (g.entity(`d:${spec.module}/projection:${spec.name}`)) return no(`projection ${spec.name} already exists`);
   if (g.entity(`${space}/graph:${spec.graphName}`)) return no(`graph ${spec.graphName} already exists in the space`);
@@ -202,12 +202,12 @@ export function newProjection(g: Graph, spec: ProjectionSpec, moduleText?: strin
     const f = `${space}/graph:${i.graph}`;
     if (!g.entity(f)) return no(`unknown graph ${i.graph}`);
     if (g.entity(i.ontology)?.type !== "Module") return no(`choose the ontology that ${i.port} expects`);
-    from[i.port] = f;
+    from[i.port] = i.graph;
   }
   for (const r of rows) {
     if (g.entity(r.rowType)?.type !== "RowType") return no(`choose the row type of ${r.port}`);
-    if (g.entity(r.source)?.type !== "Source") return no(`choose the source that feeds ${r.port}`);
-    from[r.port] = r.source;
+    if (!r.source.startsWith(`${space}/source:`) || g.entity(r.source)?.type !== "Source") return no(`choose the source that feeds ${r.port}`);
+    from[r.port] = r.source.slice(space.length + "/source:".length);
   }
   for (const p of spec.params) {
     const kind = PARAM_KINDS[p.kind];
@@ -226,7 +226,7 @@ export function newProjection(g: Graph, spec: ProjectionSpec, moduleText?: strin
   try { document = readGkqlJson(moduleText ?? "") as typeof document; } catch { return no("check the GKQL module before adding a projection"); }
   if (document?.module !== spec.module || !Array.isArray(document.space?.graphs)) return no("the GKQL module must declare this graph space");
   if (!canEditGkqlStructure(moduleText ?? "")) return no("edit the graph binding in Module GKQL to preserve exact numbers");
-  const binding = { name: spec.graphName, projection: spec.name, inputs: Object.fromEntries(Object.entries(from).map(([port, id]) => [port, last(id)])) };
+  const binding = { name: spec.graphName, projection: spec.name, inputs: from };
   const program: GkqlProgram = {
     graph: spec.name, ontology: mod(spec.outputModule), history: retention,
     ...(spec.description.trim() ? { description: spec.description.trim() } : {}),

@@ -2,11 +2,12 @@ import { createRoot } from "react-dom/client";
 import { createTabster } from "tabster";
 import { installPerf } from "./app/perf";
 import { runtime } from "./state/runtime";
+import { DEFAULT_SOURCE } from "./state/sources";
 import { dispatch, useStore } from "./state/store";
 import { actionsFor, formatHash, parseHash } from "./state/url";
 import { App } from "./ui/App";
 
-const route = () => { const s = useStore.getState(); return { source: s.sourceId || "demo", view: s.view, guide: s.guide }; };
+const route = () => { const s = useStore.getState(); return { source: s.sourceId || DEFAULT_SOURCE, view: s.view, guide: s.guide }; };
 // hash to store: at start and whenever the hash changes (typed, linked, back and forward)
 const follow = () => { for (const a of actionsFor(parseHash(location.hash, route()), useStore.getState())) dispatch(a); };
 follow();

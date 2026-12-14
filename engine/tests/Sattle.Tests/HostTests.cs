@@ -278,10 +278,12 @@ public class HostTests
     }
 
     [Theory]
-    [InlineData(0, "Complete", "Partial(sourceLoss)")]
-    [InlineData(2, "Partial(sourceLoss)", "Partial(sourceLoss)")]
-    [InlineData(5, "Complete", "Complete")]
-    public void The_point_reports_only_losses_inside_its_own_period(int minute, string fast, string slow)
+    [InlineData(0, "Complete", "Partial(sourceLoss)", 60000, "7", "7")]
+    [InlineData(2, "Partial(sourceLoss)", "Partial(sourceLoss)", 60000, "-85", "-50")]
+    [InlineData(5, "Complete", "Complete", 60000, "-25", "10")]
+    [InlineData(0, "Complete", "Partial(sourceLoss)", 500, "0", "0")]
+    [InlineData(2, "Partial(sourceLoss)", "Partial(sourceLoss)", 1500, "0.0000000355", "0.00000005")]
+    public void The_point_reports_only_losses_inside_its_own_period(int minute, string fast, string slow, int fastMs, string low, string high)
     {
         SourceFile[] files =
         [
@@ -310,21 +312,31 @@ public class HostTests
                  "wires":[{"from":"rows","to":"n"},{"from":"rows","to":"w1"},{"from":"w1","to":"g1"},{"from":"g1","to":"e1"},{"from":"rows","to":"w5"},{"from":"w5","to":"g5"},{"from":"g5","to":"e5"}]}
                 """),
         ];
-        using var h = new SpaceHost(files, new HostOptions { Projections = Repo.Projections });
+        using var h = new SpaceHost(files.Select(f => f with { Text = f.Text.Replace("60s", $"{fastMs}ms") }).ToList(), new HostOptions { Projections = Repo.Projections });
         long t1000 = Norm.TryParseInstant("2026-01-01T10:00:00Z", out var n0) ? n0 : 0;
         long t1002 = t1000 + 120_000_000_000;
         long t1005 = t1000 + 300_000_000_000;
         var w = new RowWriter(h.RowLayout("r"), h.Interner);
-        w.Begin(1); w.Text("name", "a"); w.Instant("at", t1002); w.Dec(w.Col("v"), 7m);
+        w.Begin(1); w.Text("name", "a"); w.Instant("at", t1002); w.Dec(w.Col("v"), decimal.Parse(high));
+        w.Begin(1); w.Text("name", "b"); w.Instant("at", t1002); w.Dec(w.Col("v"), decimal.Parse(low));
         h.Ingest("r", w.Build()!, 1);
         h.RecordLoss(t1000 + minute * Min, 1, "sourceLoss", "r");
         h.Advance(t1005, 2);
-        foreach (var (name, expected) in new[] { ("fast", fast), ("slow", slow) })
+        var meters = h.Meters("master")["meters"]!.AsArray();
+        foreach (var (name, expected, seconds) in new[] { ("fast", fast, fastMs / 1000m), ("slow", slow, 300m) })
         {
+            var meter = meters.Single(m => m!["id"]!.ToString() == name)!;
+            Assert.Equal(low, Norm.Decimal(meter["min"]!.GetValue<decimal>()));
+            Assert.Equal(high, Norm.Decimal(meter["max"]!.GetValue<decimal>()));
+            Assert.Equal(seconds, decimal.Parse(meter["periodSeconds"]!.ToString()));
             var result = h.Windows("master", t1000, t1005, name, null, false);
-            var series = Assert.Single(result["series"]!.AsArray())!;
-            var point = Assert.Single(series["points"]!.AsArray())!;
-            Assert.Equal(expected, point["completeness"]!.ToString());
+            Assert.Equal(2, result["series"]!.AsArray().Count);
+            foreach (var series in result["series"]!.AsArray())
+            {
+                Assert.Equal(seconds, decimal.Parse(series!["periodSeconds"]!.ToString()));
+                var point = Assert.Single(series["points"]!.AsArray())!;
+                Assert.Equal(expected, point["completeness"]!.ToString());
+            }
         }
     }
 

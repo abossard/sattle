@@ -17,6 +17,7 @@ describe("the stub of a reference", () => {
 
   it.each([
     ["the last segment of a path-like key names it", ref({}), "◌ aks-prod"],
+    ["a slash stays in a short key", ref({ identity: { domain: "d", key: { title: "East/West" } } }), "◌ East/West"],
     ["a long key part is shortened", ref({ identity: { domain: "d", key: { k: "x".repeat(60) } } }), `◌ ${"x".repeat(27)}…`],
     ["without an identity it says which kind of entity is missing", ref({ identity: null }), "◌ unresolved AzureResource"],
     ["several key components are joined", ref({ identity: { domain: "d", key: { cluster: "c1", name: "web" } } }), "◌ c1 / web"],

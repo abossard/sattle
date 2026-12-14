@@ -7,13 +7,16 @@ import type { GraphValue } from "./wire-types";
 const text = (value: string): GraphValue => ({ kind: "text", value });
 export const isReferenceType = (type: string): boolean => type === "reference" || type.endsWith(" (reference)");
 
-/** The last segment of a path-like key value (`/subscriptions/x/…/aks-prod` is `aks-prod`), shortened. */
-const short = (v: string): string => { const last = v.slice(v.lastIndexOf("/") + 1) || v; return last.length > 28 ? `${last.slice(0, 27)}…` : last; };
+export function shortLabel(label: string, max = 30): string {
+  const path = label.replace(/\/+$/, "");
+  const shown = path && (label.startsWith("/") || label.endsWith("/") || label.length > max) ? path.slice(path.lastIndexOf("/") + 1) : label;
+  return shown.length > max ? `${shown.slice(0, max - 1)}…` : shown;
+}
 
 /** What the stub of `id` shows; without information from the engine only the id is known. */
 export function stubEntity(id: string, ref?: Reference): Entity {
   if (!ref) return { id, type: "reference", props: { name: text("◌ unresolved reference"), reason: text("The graph's relationships name this entity, but it is not in the graph.") } };
-  const key = ref.identity ? Object.values(ref.identity.key).map(short).join(" / ") : "";
+  const key = ref.identity ? Object.values(ref.identity.key).map((value) => shortLabel(value, 28)).join(" / ") : "";
   const type = `${ref.entityType || "entity"} (reference)`;
   const where = ref.state === "inOtherGraph" && ref.graph ? `in graph ${ref.graph}` : "in no graph";
   const props: Record<string, GraphValue> = {

@@ -55,9 +55,10 @@ export class WindowHub {
   /** Create a metric the source did not declare (live engine): range from the values seen, default channels from the first metrics. */
   private ensureMeter(b: WindowBatch): void {
     if (this.store.meter(b.target, b.property)) return;
-    let mx = 0;
-    for (const v of b.values) if (v > mx) mx = v;
-    this.store.addMeter({ id: b.property, target: b.target, label: b.property.replace(/^.*\./, ""), unit: "", min: 0, max: mx > 0 ? mx * 1.25 : 1, auto: true });
+    let min = Infinity, max = -Infinity;
+    for (const v of b.values) if (Number.isFinite(v)) { min = Math.min(min, v); max = Math.max(max, v); }
+    if (min > max) return;
+    this.store.addMeter({ id: b.property, target: b.target, label: b.property.replace(/^.*\./, ""), unit: "", min, max, auto: true });
     if (b.target === "edge") { this.edge.width ??= b.property; this.edge.flow ??= b.property; }
     else { this.node.ring ??= b.property; this.node.size ??= b.property; }
   }

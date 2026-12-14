@@ -82,7 +82,7 @@ public sealed partial class SpaceHost
     Element? Decode(JsonNode? n, Catalog cat, string graphId)
     {
         if (n is null) return null;
-        var view = cat.OntologyOf(graphId == "master" ? Engine.Master.Typed.OutputModule : Engine.Graph(graphId).Typed.OutputModule);
+        var view = cat.OntologyOf(Engine.Graph(graphId).Typed.OutputModule);
         string TypeId(string name) => view.Types.Values.FirstOrDefault(t => TypeLabel(cat, t.Id) == name)?.Id ?? throw Reject("BadEdit", $"unknown type '{name}'", graphId);
         string PropId(string type, string name) => view.PropsOf(type).Keys.FirstOrDefault(k => view.Props.TryGetValue(k, out var p) && (export.PropNameOf(k) == name || p.Name == name)) ?? throw Reject("BadEdit", $"{TypeLabel(cat, type)} has no property '{name}'", graphId);
         Props Props(string type, JsonNode? arr) => Core.Props.Of((arr?.AsArray() ?? []).Select(x => KeyValuePair.Create(PropId(type, x!["property"]!["value"]!.GetValue<string>()), DecodeValue(x["value"]!))));

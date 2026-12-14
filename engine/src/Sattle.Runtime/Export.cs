@@ -243,12 +243,16 @@ public sealed class CanvasExport(Engine engine, Catalog catalog, bool plain = fa
         }
     }
 
-    /// <summary>The largest value of each event property over every window of a graph, by property id: the scale of a meter.</summary>
-    Dictionary<string, decimal> LargestValues(GraphRuntime g)
+    /// <summary>The range of each event property over the retained windows of a graph, by property id.</summary>
+    Dictionary<string, (decimal Min, decimal Max)> MeterRanges(GraphRuntime g)
     {
-        var maxOf = new Dictionary<string, decimal>(StringComparer.Ordinal);
-        engine.Windows.ScanGraph(g.Key, (_, p, _, v) => { var id = engine.Interner.Get(p); maxOf[id] = maxOf.TryGetValue(id, out var m) ? Math.Max(m, v) : v; });
-        return maxOf;
+        var ranges = new Dictionary<string, (decimal Min, decimal Max)>(StringComparer.Ordinal);
+        engine.Windows.ScanGraph(g.Key, (_, p, _, v) =>
+        {
+            var id = engine.Interner.Get(p);
+            ranges[id] = ranges.TryGetValue(id, out var range) ? (Math.Min(range.Min, v), Math.Max(range.Max, v)) : (v, v);
+        });
+        return ranges;
     }
 
     public JsonNode Meters(GraphRuntime g)
@@ -256,11 +260,11 @@ public sealed class CanvasExport(Engine engine, Catalog catalog, bool plain = fa
         var view = catalog.OntologyOf(OutputModule(g));
         var tele = view.Props.Values.Where(p => p.Role == "events" && Ids.ModuleOf(p.Id) != Ids.KernelModule).OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
         var edgeProps = view.Types.Values.Where(t => t.IsRel).SelectMany(t => t.OwnProps.Keys).ToHashSet();
-        var maxOf = LargestValues(g);
+        var ranges = MeterRanges(g);
         return new JsonArray([.. tele.Select(p =>
         {
-            var max = maxOf.TryGetValue(p.Id, out var m) ? Math.Max((double)m, 1e-9) : 1;
-            return (JsonNode)new JsonObject { ["id"] = PropName(p.Id), ["target"] = edgeProps.Contains(p.Id) ? "edge" : "node", ["label"] = p.Name, ["unit"] = p.Unit ?? "", ["min"] = 0, ["max"] = Math.Round(max, 6), ["scale"] = "sqrt" };
+            var (min, max) = ranges.GetValueOrDefault(p.Id, (0m, 1m));
+            return (JsonNode)new JsonObject { ["id"] = PropName(p.Id), ["target"] = edgeProps.Contains(p.Id) ? "edge" : "node", ["label"] = p.Name, ["unit"] = p.Unit ?? "", ["min"] = min, ["max"] = max, ["scale"] = "sqrt" };
         })]);
     }
 
@@ -295,20 +299,22 @@ public sealed class CanvasExport(Engine engine, Catalog catalog, bool plain = fa
         return new JsonObject { ["schemaVersion"] = "1.0", ["id"] = space.Name, ["master"] = new JsonObject { ["graph"] = Id(master.Name), ["ingestionProjection"] = Projection(master) }, ["projections"] = new JsonArray([.. derived]) };
     }
 
-    /// <summary>The meter declarations of a graph: every event property of its ontology with unit, temporality, combine, period, the largest value seen (for scaling). `GET /graphs/{g}/meters` and `NAME.meters.json` of `replay --out`.</summary>
+    /// <summary>The meter declarations of a graph with unit, temporality, combine, period and observed range. `GET /graphs/{g}/meters` and `NAME.meters.json` of `replay --out`.</summary>
     public JsonNode MetersDocument(GraphRuntime rt)
     {
         var g = rt.Name;
             var view = catalog.OntologyOf(rt.Typed.OutputModule);
-            var maxOf = LargestValues(rt);
+            var ranges = MeterRanges(rt);
             var edgeProps = view.Types.Values.Where(t => t.IsRel).SelectMany(t => t.OwnProps.Keys).ToHashSet();
             var tele = view.Props.Values.Where(p => p.Role == "events" && Ids.ModuleOf(p.Id) == rt.Typed.OutputModule || p.Role == "events" && Ids.ModuleOf(p.Id) != Ids.KernelModule && rt.Typed.Ops.OfType<TEmitEntity>().Any(e => e.Sets.Any(s => s.PropId == p.Id)) ).OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
             var meters = new JsonArray([.. tele.Select(p =>
             {
+                var (min, max) = ranges.GetValueOrDefault(p.Id, (0m, 1m));
                 return (JsonNode)new JsonObject
                 {
                     ["id"] = PropNameOf(p.Id), ["target"] = edgeProps.Contains(p.Id) ? "edge" : "node", ["label"] = p.Name, ["unit"] = p.Unit ?? "", ["temporality"] = p.Temporality, ["combine"] = p.Combine,
-                    ["periodSeconds"] = p.Period / 1_000_000_000, ["min"] = 0, ["max"] = maxOf.TryGetValue(p.Id, out var m) ? Math.Round((double)m, 6) : 1, ["scale"] = "sqrt",
+                    ["periodSeconds"] = p.Period % 1_000_000_000 == 0 ? (JsonNode)(p.Period / 1_000_000_000) : p.Period / 1_000_000_000m,
+                    ["min"] = min, ["max"] = max, ["scale"] = "sqrt",
                 };
             })]);
             return new JsonObject { ["meters"] = meters, ["defaults"] = new JsonObject() };

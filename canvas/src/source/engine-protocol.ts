@@ -89,7 +89,7 @@ export function parseMeters(raw: unknown): { meters: Meter[]; defaults: Partial<
   const meters: Meter[] = (o?.meters ?? []).map((m) => ({
     id: String(m.id), target: m.target === "edge" ? "edge" : "node", label: String(m.label ?? m.id), unit: String(m.unit ?? ""),
     ...(m.percentage === true ? { percentage: true } : {}),
-    min: Number(m.min ?? 0), max: Number(m.max ?? 1) || 1,
+    min: Number(m.min ?? 0), max: Number(m.max ?? 1),
     scale: m.scale === "sqrt" ? "sqrt" : "linear",
     // the engine reports the range observed so far; live values may exceed it
     auto: true,

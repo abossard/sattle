@@ -37,6 +37,7 @@ sattle check [--defs DIR] [--update-pins] [--plan]
 ```bash
 sattle replay CAPTURE [--space NAME] [--speed N] [--advance-every 60s] [--lateness 60s] [--chunk N] [--store memory|sqlite=PATH] [--until RFC3339] [--out DIR]
 ```
+- [Level 1] Use `--defs DIR` to select the definitions. Otherwise, Sattle looks for a `definitions` directory beside the input directory. It also checks the parent for module and projection files. If neither supplies the project, Sattle uses its usual search from the current directory and the executable. See the [replay checks](../knowledge-graph/GENERALITY.md#results-after-the-corrections).
 - `CAPTURE` is a capture directory, `lab/fixtures`, or `latest` (the newest under `lab/captures`). The engine merges records in capture-time order. The adapter of each source turns them into rows. The engine inserts explicit `Advance(λ)` controls when the capture clock crosses a step boundary: `λ = floor(capturedAt / step) * step - lateness`, so logical time is a recorded input and never the wall clock.
 - `--speed N` plays N capture seconds for each wall second (0, the default, is as fast as possible). `--chunk` sets the rows for each batch. It changes the patch granularity, never the result (T6).
 - `--store memory` (the default) keeps the head number of each graph and nothing else: the graphs are the engine's own, and nothing reads history from this store. `sqlite=` (and the lab's `cosmos=`, below) keeps the whole history, and only such a store can be restarted from (`serve --store`).
@@ -294,7 +295,7 @@ Graph matches run serially by default (`SATTLE_PREPARATION_WORKERS=1`). With a h
 
 ## Synthetic estate (a fixture with data for every operator)
 - `tests/Sattle.Tests/fixtures/estate` is a synthetic capture with invented names only (site `synth`, namespace `shop`, services `web`, `api` and `database`, hosts `node-a`, `node-b`, and the resources that the workload uses). It is kept as keyed records (`records:<RowType>`): 2,831 records over 25 minutes. Most of them are flows (2,002). The others are metrics, resource metrics, endpoints, instances, hosts, units, services, accounts, events, capabilities, resources and activity.
-- Serve it: `sattle serve tests/Sattle.Tests/fixtures/estate`. No overlay is needed. `--overlay FILE[,FILE]` replaces the module document of the same name in the definitions. For a capture under `lab/captures`, a gitignored `lab/captures/acme.space.module.gkql.json` is applied automatically when it is present.
+- Serve it: `sattle serve tests/Sattle.Tests/fixtures/estate`. No overlay is needed. `--overlay FILE[,FILE]` replaces the module document of the same name in the definitions. For an input under `lab/captures`, Sattle can load local module files from `lab/captures`. Use `--defs` to prevent automatic replacement. An explicit `--overlay` still applies.
 - What it gives: a service tree with `web -> api`, capabilities with one lifted `DependsOn`, readiness for each Unit, and host and resource events. `sattle replay tests/Sattle.Tests/fixtures/estate` prints the graph lines from which these counts are read.
 - `EstateTests` check these items:
   - every graph is non-empty

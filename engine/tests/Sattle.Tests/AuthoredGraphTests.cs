@@ -87,9 +87,9 @@ public class AuthoredGraphTests
         new("t.view.module.gkql.json", View), new("t.view.v.gkql.json", Lens), new("t.space.module.gkql.json", Space(graphs, sources)),
     ];
 
-    static SpaceHost Host()
+    static SpaceHost Host(string graphs = Graphs)
     {
-        var h = new SpaceHost(Files(), new HostOptions { Projections = Repo.Projections});
+        var h = new SpaceHost(Files(graphs: graphs), new HostOptions { Projections = Repo.Projections});
         var rw = new RowWriter(h.RowLayout("items"), h.Interner);
         foreach (var k in new[] { "k1", "k2" }) { rw.Begin(); rw.Text("capId", k); rw.Text("name", "a-" + k); rw.Text("owner", "d"); rw.Text("status", "live"); }
         h.Ingest("items", rw.Build()!, 1);
@@ -112,24 +112,26 @@ public class AuthoredGraphTests
         Assert.Equal(("master", "input", "projection"), (Role(h, "master"), Role(h, "authored"), Role(h, "view")));
     }
 
-    [Fact]
-    public void A_view_edit_lands_in_the_graph_that_ingests_the_edited_type()
+    [Theory]
+    [InlineData("master", "view")]
+    [InlineData("collection", "master")]
+    public void A_view_edit_lands_in_the_graph_that_ingests_the_edited_type(string master, string view)
     {
-        using var h = Host();
-        var masterHead = Head(h, "master");
-        var shown = h.Entities("view").OrderBy(x => x["id"].Id(), StringComparer.Ordinal).First();
+        using var h = Host(Graphs.Replace("\"name\": \"master\"", $"\"name\": \"{master}\"").Replace("\"name\": \"view\"", $"\"name\": \"{view}\""));
+        var masterHead = Head(h, master);
+        var shown = h.Entities(view).OrderBy(x => x["id"].Id(), StringComparer.Ordinal).First();
         var id = shown["id"].Id();
         static JsonObject V(string id) => new() { ["value"] = id };
         JsonNode Ent(string a) => new JsonObject { ["id"] = V(id), ["type"] = V("V"), ["properties"] = new JsonArray(new JsonObject { ["property"] = V("a"), ["value"] = new JsonObject { ["kind"] = "text", ["value"] = a } }) };
-        var res = h.ApplyEdits("view", new JsonObject
+        var res = h.ApplyEdits(view, new JsonObject
         {
-            ["baseRevisions"] = new JsonObject { ["view"] = Head(h, "view"), ["authored"] = Head(h, "authored") },
+            ["baseRevisions"] = new JsonObject { [view] = Head(h, view), ["authored"] = Head(h, "authored") },
             ["edits"] = new JsonArray(new JsonObject { ["kind"] = "entity", ["id"] = id, ["before"] = Ent(shown.Prop("a")!), ["after"] = Ent("changed") }),
         });
         Assert.True(res["accepted"]!.GetValue<bool>());
         Assert.NotNull(res["revisions"]!["authored"]);
         Assert.Equal("changed", h.Entities("authored").Single(x => x["id"].Id() == id).Prop("a"));
-        Assert.Equal(masterHead, Head(h, "master"));
+        Assert.Equal(masterHead, Head(h, master));
     }
 
     [Fact]

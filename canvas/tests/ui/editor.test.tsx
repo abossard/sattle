@@ -6,7 +6,7 @@ import { History } from "../../src/app/history";
 import type { Patch } from "../../src/core/model";
 import { readGkql } from "../../src/editor/gkql";
 import { EditorSession } from "../../src/editor/session";
-import { ent, text, contains } from "../../src/editor/patches";
+import { ent, text, contains, rel } from "../../src/editor/patches";
 import { runtime } from "../../src/state/runtime";
 import { SOURCES } from "../../src/state/sources";
 import { dispatch, useStore } from "../../src/state/store";
@@ -17,11 +17,12 @@ import { openApp } from "./helpers";
 beforeAll(() => { SOURCES.push({ id: "tree-review", label: "Tree", make: () => new TreeSource() }); });
 
 const P = "d:m/projection:p", OP = `${P}/op:f`;
-const SPACE = "d:sp/space:s";
-/** The module `m` with one projection, and a graph space holding the graph `master`. */
-const seed = () => {
+const SPACE = "d:m/space:s";
+/** The module `m` with one projection, and a graph space with a master graph. */
+const seed = (master: string) => {
+  const graph = `${SPACE}/graph:${master}`;
   const edits = [ent("d:m", "Module", { name: text("m") }), ent(P, "Projection", { name: text("p"), purpose: text("view"), forward: { kind: "boolean", value: true } }), ent(OP, "Filter", { name: text("f") }), contains(P, OP, "op"),
-    ent(SPACE, "GraphSpace"), ent(`${SPACE}/graph:master`, "Graph", { name: text("master") }), contains(SPACE, `${SPACE}/graph:master`, "graph")];
+    ent(SPACE, "GraphSpace"), contains("d:m", SPACE, "space"), ent(graph, "Graph", { name: text(master) }), contains(SPACE, graph, "graph"), rel(SPACE, "master", graph)];
   return {
     entities: edits.filter((e) => e.kind === "entity").map((e) => (e as unknown as { after: never }).after),
     relationships: edits.filter((e) => e.kind === "relationship").map((e) => (e as unknown as { after: never }).after),
@@ -37,8 +38,8 @@ const seed = () => {
 const findDialog = () => screen.findByRole("dialog", { hidden: true });
 
 /** The editor over an engine in memory, with the module `m` and one projection. */
-async function openEditor() {
-  const eng = fakeEngine(seed());
+async function openEditor(master = "master") {
+  const eng = fakeEngine(seed(master));
   await openApp("tree-review", "data");
   // the catalog head the Text tab compares against
   (runtime.ws!.source as unknown as { catalogGraph: string }).catalogGraph = "catalog";
@@ -76,9 +77,9 @@ describe("the new projection dialog writes the projection's GKQL program and bin
     expect((within(dialog).getByLabelText(/^Graph it produces in the space/) as HTMLInputElement).value).toBe("serviceView");
   }, 30000);
 
-  it("stores the projection's program in the draft, then binds its graph in the module's space", async () => {
+  it.each(["master", "collection"])("stores the draft and binds its input to %s in the module's space", async (master) => {
     const user = userEvent.setup();
-    const eng = await openEditor();
+    const eng = await openEditor(master);
     // this engine keeps a text as sent and answers a module's text as stored; the projection a real engine lowers from the program is added here
     const keep = eng.svc.setDraftText.bind(eng.svc), pr = "d:m/projection:serviceView";
     eng.svc.setDraftText = async (...a) => {
@@ -100,7 +101,7 @@ describe("the new projection dialog writes the projection's GKQL program and bin
     await user.type(within(dialog).getByLabelText("Parameter"), "minReady");
     await user.type(within(dialog).getByLabelText("Default"), "0");
     await user.click(within(dialog).getByRole("button", { name: "Create projection" }));
-    await waitFor(() => expect(JSON.parse(eng.files.get("m")!).space.graphs).toEqual([{ name: "serviceView", projection: "serviceView", inputs: { master: "master" } }]));
+    await waitFor(() => expect(JSON.parse(eng.files.get("m")!).space.graphs).toEqual([{ name: "serviceView", projection: "serviceView", inputs: { master } }]));
     expect(readGkql(eng.files.get("m.serviceView.gkql.json")!)).toMatchObject({ graph: "serviceView", ontology: "m", history: 4, inputs: [{ name: "master", ontology: "m" }], parameters: [{ name: "minReady", kind: "Integer", default: 0 }] });
     expect(useStore.getState().editor.projection).toBe("d:m/projection:serviceView");
   }, 30000);

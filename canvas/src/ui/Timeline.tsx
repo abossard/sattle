@@ -87,7 +87,7 @@ export function Timeline({ graph, compact = false }: { graph: string; compact?: 
         {cut.from && cut.until && <Text>{cut.from} to {cut.until}</Text>}
         {cut.receipt?.accepted === false && <Badge color="warning">Rejected receipt</Badge>}
         {noChange && <Text>No graph change at this cut.</Text>}
-        {!ws.missingHistory && !hist.graph.nodeCount && !hist.graph.edgeCount && (gaps.length > 0 || rev !== "0") && <Text weight="semibold">Unknown</Text>}
+        {!ws.missingHistory && !hist.graph.nodeCount && !hist.graph.edgeCount && gaps.length > 0 && <Text weight="semibold">Unknown</Text>}
         {gaps.map(g => <Badge key={g.windowStart + g.reason} appearance="outline" color="warning">
           {g.until ? `Gap from ${g.windowStart} until ${g.until}` : `Gap at ${g.windowStart}`} · {g.reason} · {g.count === "0" ? "Count unknown" : g.count}
           {g.reason.split("+").includes("historyUnavailable") && " · Unknown for this window"}

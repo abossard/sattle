@@ -461,7 +461,7 @@ export function EditorView() {
         </div>
       </section>
       <CommitDialog open={dialog === "commit"} onClose={() => setDialog(null)} />
-      <NewProjectionDialog open={dialog === "new"} onClose={() => setDialog(null)} />
+      <NewProjectionDialog key={`${ed.draft}/${ed.module}`} open={dialog === "new"} onClose={() => setDialog(null)} />
     </div>
   );
 }

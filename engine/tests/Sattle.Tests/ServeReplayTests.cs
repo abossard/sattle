@@ -243,13 +243,15 @@ public class ServeReplayTests
         {
             foreach (var f in Directory.EnumerateFiles(Repo.Definitions, "*.gkql.json")) File.Copy(f, Path.Combine(defs, Path.GetFileName(f)));
             var spaceFile = Path.Combine(defs, "acme.space.module.gkql.json"); var space = File.ReadAllText(spaceFile);
-            var overlay = Path.Combine(cap, "overlay.module.gkql.json");
+            var capture = Directory.CreateDirectory(Path.Combine(cap, "captures", "example")).FullName;
+            var overlay = Path.Combine(cap, "captures", "overlay.module.gkql.json");
             var other = space.Replace("\"projection\": \"dh.readiness\", \"master\": false, \"inputs\": {\"master\": \"master\"}", "\"projection\": \"dh.readiness\", \"master\": false, \"inputs\": {\"master\": \"master\", \"minReady\": {\"lit\": 1}}");
             Assert.NotEqual(space, other);
             File.WriteAllText(overlay, other);
-            string[] args = [cap, "--defs", defs, "--write-definitions", "--overlay", overlay];
+            string[] args = [capture, "--defs", defs, "--write-definitions", "--overlay", overlay];
             Assert.Equal(["acme.space.module.gkql.json"], Program.NotAsOnDisk(Program.ReadDefinitions(Program.Options.Parse(args))));
-            Assert.Empty(Program.NotAsOnDisk(Program.ReadDefinitions(Program.Options.Parse(["--defs", defs]))));
+            Assert.Empty(Program.NotAsOnDisk(Program.ReadDefinitions(Program.Options.Parse([capture, "--defs", defs]))));
+            Assert.Contains(Program.ReadDefinitions(Program.Options.Parse([Path.Combine(Kiln, "capture")])), f => Path.GetFileName(f.Path) == "workshop.module.gkql.json");
             Assert.Equal(2, Program.Main(["serve", .. args]));                                 // refused before a host exists
             Assert.Equal(space, File.ReadAllText(spaceFile));
         }

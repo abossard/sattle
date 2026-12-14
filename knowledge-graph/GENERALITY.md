@@ -74,12 +74,12 @@ Keep the input unchanged. Select **Create projection**. Check that the new draft
 | Level 1 | [New projection](../canvas/src/ui/editor/NewProjection.tsx#L20) sets the input graph to `master`. In the museum only `collection` and `report` exist. The selector showed `collection`. Create returned `unknown graph master`. | Create a draft without changing the input. Check the actual binding. |
 | Level 1 | [Capture overlay](../engine/src/Sattle.Cli/Program.cs#L107-L144) applied a neighboring module under a directory named `captures`, even with `--defs`. The same inputs under `ordinary` gave `report` instead of `changed`. | Replay the same explicit definitions in both locations. Keep an explicit overlay available. |
 | Level 1 | [Default definitions](../engine/src/Sattle.Cli/Program.cs#L90-L101) selected [operations](../engine/definitions/acme.space.module.gkql.json#L15) at the repository root. Replay rejected all 30 kiln records. | Repeat with a separate capture and definitions in one project. Keep the default example available. |
-| Level 3 | [Latest](../engine/src/Sattle.Cli/Program.cs#L147-L159) means the newest dated directory in `lab/captures`. [Tenant](../engine/src/Sattle.Cli/Program.cs#L237) defaults to `lab`. Neither requires Azure. | Use an explicit capture path. Verify the tenant before combining outputs from different projects. |
-| Level 3 | [Grouping](../canvas/src/app/graph-view-model.ts#L96-L114) can treat an ordinary relationship as support if only one endpoint type has a state role. [Canvas](../canvas/src/app/data-pane.ts#L446) can then collapse the nodes. | Give only the book a state in an author and book graph. Both must remain visible by default. |
-| Level 3 | [Labels](../canvas/src/app/data-pane.ts#L38-L42) treat a slash as part of a resource path. `East/West` and `North/West` both show West. The inspector keeps the original. | Distinguish short titles with slashes. Keep useful labels for long paths. |
+| Level 3 | [Latest](../engine/src/Sattle.Cli/Program.cs#L147-L159) means the newest dated directory in `lab/captures`. [Tenant](../engine/src/Sattle.Cli/Program.cs#L237) defaults to `lab`. An unrecognized `--tenant museum` passed with no effect. Neither feature requires Azure. | Use an explicit capture path. Verify the tenant before combining outputs from different projects. |
+| Level 1 | [Grouping](../canvas/src/app/graph-view-model.ts#L96-L114) can treat an ordinary relationship as support if only one endpoint type has a state role. [Canvas](../canvas/src/app/data-pane.ts#L446) can then collapse the nodes. | Give only the book a state in an author and book graph. Both must remain visible by default. |
+| Level 1 | [Labels](../canvas/src/app/data-pane.ts#L38-L42) treat a slash as part of a resource path. `East/West` and `North/West` both show West. The inspector keeps the original. | Distinguish short titles with slashes. Keep useful labels for long paths. |
 | Level 1 | [Meter limits](../engine/src/Sattle.Runtime/Export.cs#L298-L314) assume a minimum of zero and round the maximum. Seven readings from −85 to −50 gave 0 to −50. Small positive readings gave 0 to 0. | Check the live and saved range for all signs, zero and small fractions. Include all observations. |
 | Level 1 | [Window period](../engine/src/Sattle.Runtime/Host.cs#L1230) and [meter period](../engine/src/Sattle.Runtime/Export.cs#L311) use whole seconds. Periods of 500 and 1,500 milliseconds became 0 and 1 second. The start times were distinct. | Check exact durations on the server and in the saved meters. Keep whole seconds for integral periods. |
-| Level 3 | [Empty result](../canvas/src/ui/Timeline.tsx#L90) can give Unknown for a graph with a nonzero revision and no known gap. | Withdraw the last item with and without loss. Distinguish a known empty graph from a missing result. |
+| Level 1 | [Empty result](../canvas/src/ui/Timeline.tsx#L90) can give Unknown for a graph with a nonzero revision and no known gap. | Withdraw the last item with and without loss. Distinguish a known empty graph from a missing result. |
 
 ## Optional conventions
 
@@ -127,6 +127,7 @@ Keep the input unchanged. Select **Create projection**. Check that the new draft
 | Level 3 | [Constraints](../engine/src/Sattle.Gkql/Module.cs#L117) | The module format exposes kind, type, side and cardinality bounds. The kernel vocabulary alone does not show that the reader can supply each constraint. |
 | Level 2 | [Names](../engine/src/Sattle.Gkql/GkqlSource.cs#L751) | A dot in `Work.Version` selected alias resolution. A graph name with spaces worked. `NoType` acquired a module prefix in the export. `windowStart` failed as a column even without windows. |
 | Level 2 | [Imports](../engine/src/Sattle.Gkql/GkqlSource.cs#L751) | Two imported Item types gave an ambiguity. Qualifying one as `gallery.Item` failed in the pattern. A [graph port](../engine/src/Sattle.Language/Checker.cs#L1327) rejected a different module with the same shape. |
+| Level 3 | [Benchmarks](../engine/src/Sattle.Cli/Bench.Latency.cs#L75-L90) | The latency tests load the built-in definitions. A result from that benchmark does not test a different catalog. The phase benchmark uses the selected project. |
 | Level 3 | [Packaging](../engine/src/Sattle.Language/Catalog.cs#L94-L152) | The directory reader expects known file names in one directory. One version of a named module can load at a time. Imports must be acyclic. These rules permit cycles in the data. |
 
 ### Projections
@@ -156,9 +157,10 @@ Keep the input unchanged. Select **Create projection**. Check that the new draft
 | Level 1 | [File names](../engine/src/Sattle.Runtime/Export.cs#L321-L349) | The live graphs `Report` and `report` had distinct contents. A file system that ignores letter case kept one final snapshot. The manifest named two. Check each graph and its version in the files. |
 | Level 1 | [Numeric export](../engine/src/Sattle.Runtime/Export.cs#L235-L241) | Readings of `85.00000000000000000001` and `85.00000000000000000002` gave different digests. All saved files were identical. Batches gave 85. The [series](../engine/PROTOCOL.md#L85-L96) retained each exact `valueText`. |
 | Level 2 | [Ontology schema](../brainstorm/contracts/schemas/OntologyDefinition.schema.json#L131) | The kiln ontology gave 15 validation errors. Removing the six display fields that [Canvas reads](../canvas/src/source/presentation.ts#L36-L63) cleared them. The space, descriptor and three patches passed unchanged. A separate reader needs the extension rules. |
+| Level 2 | [Static input](../canvas/src/source/static.ts#L59-L65) | Two graphs used the same projection. The live space named `anotherReport` as the input. The saved space identified the projection only. Canvas selected `report`, the last graph. |
 | Level 3 | [Graph space export](../engine/src/Sattle.Runtime/Export.cs#L267-L295) | The export supplies partial projection definitions. The full catalog and the original source files remain necessary for editing and rebuilding a projection. |
 | Level 3 | [Range in Canvas](../canvas/src/core/windows.ts#L59) | [Canvas](../canvas/src/source/engine-protocol.ts#L92) replaces an upper bound of zero with one. The live scale can grow only at the upper end. The [protocol](../engine/PROTOCOL.md#L83) specifies the observed minimum and maximum. |
-| Level 3 | [Meter target](../engine/src/Sattle.Runtime/Export.cs#L298-L314) | Any edge use of one event property selects edge as the target. Check the same property on an entity and a relationship before using one meter for the two. |
+| Level 1 | [Meter target](../engine/src/Sattle.Runtime/Export.cs#L298-L314) | A Book and a Wrote link each had a rating of −2. The series kept each target. The meter listed only the link. Batches marked each as a node. Canvas lost the link reading. Use separate property names. |
 
 ### Inspection and editing
 
@@ -170,8 +172,10 @@ Keep the input unchanged. Select **Create projection**. Check that the new draft
 | Level 3 | [Inspector](../canvas/src/ui/Inspector.tsx#L116-L147) | Limits include 50 connections per type, six identities per graph and 20 sources. The [workspace](../canvas/src/app/workspace.ts#L462-L567) limits selection lookups to 400. Use the paged lineage interface to check completeness. |
 | Level 3 | [Earlier data](../canvas/src/app/workspace.ts#L335-L345) | An earlier data revision can use current labels or catalog metadata. Untimed changes can use another graph's window times. Check the rule version, cut and source version together. |
 | Level 3 | [Unequal histories](../canvas/src/app/workspace.ts#L214-L220) | One missing graph can prevent inspection of available graphs at the selected cut. The latest view can still work. |
-| Level 3 | [Edit target](../engine/src/Sattle.Runtime/Edits.cs#L85) | The name `master` can select the master ontology for an edit even if a different graph has that role. Check a projection named `master` with a different ontology. |
+| Level 1 | [Edit target](../engine/src/Sattle.Runtime/Edits.cs#L85) | An editable view named `master` used the wrong ontology. The edit gave `unknown type V`. The same edit worked for `view` and `study`. |
+| Level 1 | [Separate modules](../canvas/src/editor/structures.ts#L185-L229) | A new projection in `acme.ops` failed because `acme.space` declares the space. The dialog requires a module with its own space. A single module worked after correction. |
 | Level 3 | [Editor](../canvas/src/state/editor-effects.ts#L90-L100) | Drafts require the engine catalog. The visual controls expose a subset of the language. The module selector does not give the effective ontology of each graph when the catalog is present. |
+| Level 2 | [Time labels](../canvas/src/core/time-axis.ts#L52-L59) | Two start times 500 milliseconds apart had the same label. The display also assumes times up to the year 2000 are relative. An absolute date in that range needs separate evidence about the time axis. |
 | Level 3 | [Sharing](../canvas/src/state/url.ts#L6-L24) | A link preserves the source, view and guide. It omits the graph, item, revision, layout and filters. Record these with a result. |
 | Level 3 | [Partial input](../canvas/src/source/snapshot-file.ts#L11-L23) | A snapshot can load partly with rejection notices. A failed optional [meter request](../canvas/src/source/engine.ts#L192-L194) can look like an absence of measurements. |
 
@@ -195,6 +199,21 @@ Compare the two final snapshots, the patches, the source links, the meter descri
 - For the period, change the temperature period in the module and the ingestion projection.
   Use `500ms`, then `1500ms`. Set the second sample time to `10:00:05.500Z` on the same date.
   Check `/graphs/master/meters` and `/graphs/master/windows` against the original times.
+
+## Results after the corrections
+
+- [Level 1] The museum opened directly in Chrome with examples off. Canvas selected `museum`. The draft used `collection` without a manual change. The port name stayed `master`.
+- [Level 1] The command line found the kiln and the museum without `--defs`. With explicit definitions, the two directories gave `report`. With an explicit overlay, the graph name was `changed`.
+- [Level 1] The edit changed the authored value for each view name, including `master`. The other input graph kept its revision.
+- [Level 1] The book title `East/West`, the author Rowan and their link stayed visible with and without the edition role. Grouping remains available. Short dates keep the slashes.
+- [Level 1] Withdrawal of the last record with no loss left an empty graph. The gap and late withdrawal checks kept Unknown for missing evidence and pending results.
+- [Level 2] With a rollup flag added to the ontology response and no edge kind, Chrome showed the control. The visible count changed from zero to one and back to zero.
+- [Level 1] Ten kiln runs kept the observed limits and periods. Examples include −85 to −50, −25 to 10 and 0.5 seconds. The six comparable graph digests stayed equal.
+- [Level 3] An empty meter keeps the range 0 to 1. The live display scale can expand at either end. It does not shrink after withdrawal. The separate problem with mixed targets remains open.
+
+- [Level 2] Two modules with different master graphs now give different default inputs after a switch. The dialog submitted `gallery` for the second module.
+- [Level 2] A constant series and an equal warning limit now give a finite line position. Time labels show milliseconds for distinct half-second points.
+- [Level 1] The phase benchmark read six museum records. The separate operations control read 2,831 records. The kiln read 30. No record failed. A project with no graph space gave a diagnostic and exit code 2.
 
 ## What remains open
 

@@ -39,7 +39,10 @@ describe("one position on the time axis picks the revision and the window frame 
       expect(frameIndexAt(windows, t)).toBe(frame);
     }
   });
-  it.each([[5, "5 s"], [0.5, "0.5 s"], [90, "90 s"], [185, "3 min 5 s"], [7300, "2.03 h"]])("formatTime(%f) = %s", (t, s) => expect(formatTime(t)).toBe(s));
+  it.each([
+    [5, "5 s"], [0.5, "0.5 s"], [90, "90 s"], [185, "3 min 5 s"], [7300, "2.03 h"],
+    [1767261605, "01-01 10:00:05Z"], [1767261605.5, "01-01 10:00:05.500Z"],
+  ])("formatTime(%f) = %s", (t, s) => expect(formatTime(t)).toBe(s));
 });
 
 // Whether the space follows now or shows a time is one value of the workspace: graphs, catalog and windows read it.
