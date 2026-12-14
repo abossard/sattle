@@ -329,6 +329,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     /// <summary>An engine input reaches the engine: counted, kept for a later re-activation while the inputs fit, and applied. The rows an envelope gives come here directly; they are no journal entries, the envelope is.</summary>
     void Feed(EngineInput input)
     {
+        ReleaseLineage();
         mutations++; fed++;
         inputRows += input.RowCount;
         if (kept is not null)
@@ -1255,11 +1256,28 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     }
 
     // ---- lineage ----
-    (Engine Engine, LineageReader Reader)? lineageReader;
-    LineageReader Lineages { get { var e = Engine; if (lineageReader is not { } c || !ReferenceEquals(c.Engine, e)) lineageReader = (e, new LineageReader(e)); return lineageReader!.Value.Reader; } }
+    (long Cut, Engine? Restored, LineageReader Reader)? lineageReader;
+
+    void ReleaseLineage()
+    {
+        var restored = lineageReader?.Restored;
+        lineageReader = null;
+        restored?.Dispose();
+    }
+
+    LineageReader Lineages(long cut)
+    {
+        if (lineageReader is { } saved && saved.Cut == cut) return saved.Reader;
+        ReleaseLineage();
+        var restored = cut == cutNumber ? null : InspectAt(cut).Engine;
+        var reader = new LineageReader(restored ?? Engine);
+        lineageReader = (cut, restored, reader);
+        return reader;
+    }
 
     void RecordCut(EngineInput? input)
     {
+        ReleaseLineage();
         var cut = new JsonObject
         {
             ["cut"] = Rev(++cutNumber), ["logicalTime"] = Engine.LogicalTime == long.MinValue ? null : Norm.Instant(Engine.LogicalTime),
@@ -1336,27 +1354,17 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             if (after is not null && !after.StartsWith(prefix, StringComparison.Ordinal))
                 throw new HostError("StaleCursor", "The selection changed. Read the first page again.", 409);
             var cursor = after?[prefix.Length..];
-            var (inputs, revision) = CutAt(cut);
-            Engine? restored = null;
-            try
+            var (_, revision) = CutAt(cut);
+            var reader = Lineages(cut);
+            var result = reverse ? reader.Reverse(g, element, limit, cursor) : reader.Forward(g, element, limit, cursor);
+            if (result["next"] is { } next) result["next"] = prefix + next.GetValue<string>();
+            if (run is not null || requested is not null)
             {
-                var reader = Lineages;
-                if (cut != cutNumber)
-                {
-                    restored = InspectAt(cut).Engine;
-                    reader = new LineageReader(restored);
-                }
-                var result = reverse ? reader.Reverse(g, element, limit, cursor) : reader.Forward(g, element, limit, cursor);
-                if (result["next"] is { } next) result["next"] = prefix + next.GetValue<string>();
-                if (run is not null || requested is not null)
-                {
-                    result["run"] = Instance;
-                    result["cut"] = Rev(cut);
-                    result["catalogRevision"] = Rev(revision);
-                }
-                return result;
+                result["run"] = Instance;
+                result["cut"] = Rev(cut);
+                result["catalogRevision"] = Rev(revision);
             }
-            finally { restored?.Dispose(); }
+            return result;
         }
     }
 
@@ -1553,6 +1561,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                 return new JsonObject { ["catalogRevision"] = Rev(catalogHistory.Count), ["activation"] = new JsonObject { ["graphs"] = new JsonArray(), ["replayedRows"] = "0", ["milliseconds"] = "0" } }; // no change, no revision
             Inputs();                                   // refused here, before anything is journaled, when the inputs are not to be had
 
+            ReleaseLineage();
             var sw = Stopwatch.StartNew(); mutations++;
             var activationGeneration = generation + 1;
             var activationKeys = durableKeys is null ? null : replayKeys ?? durableKeys.Plan(durable!, cand.Spaces[newSpaceId].Graphs.Select(g => g.Name), activationGeneration);
@@ -1654,6 +1663,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         lock (Gate)
         {
             foreach (var adapter in Adapters.OfType<RecordAdapter>()) adapter.Dispose();
+            ReleaseLineage();
             Engine.Dispose();
         }
     }

@@ -33,6 +33,8 @@ The sequence describes when results can be accepted. Record scientific findings 
 | [x] | Check the demonstration | Running engine and Canvas | Trace the result before and after withdrawal. Check recovery and independent review. Record operator evidence separately. |
 | [x] | [Review the design](knowledge-graph/REVIEW.md) | Verified demonstration | Remove a classification. Check all original records and run the BossyCode matrix check. |
 | [x] | Check the [instructions](knowledge-graph/README.md) | Reviewed design | Repeat the published commands from an export. State the limits of the operator simulation. |
+| [x] | [Keep the current selection](EVIDENCE.md#history-selection-during-the-research-check) | Timeout in a second export | Delay both types of lookups. Switch items and cuts. Check failures, retry, release, callback and the request limit. |
+| [x] | Check the corrected inspection | Selection and lifetime checks | Repeat the entire study and the Chrome route from a clean export. Keep the original timeout. |
 
 ## Phase 0 — recover the project
 

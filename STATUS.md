@@ -10,6 +10,8 @@
 
 [Level 1] The [corrections](EVIDENCE.md#generality-corrections) passed the independent checks. The [research graph](knowledge-graph/README.md) passed all eight steps in a separate export. The [design review](knowledge-graph/REVIEW.md) removed a dependency on classifications. The [evidence](EVIDENCE.md#research-graph) includes the restart, source and browser checks.
 
+[Level 2] A second export at `74fd033` reached the time limit during historical inspection. The [controlled cases](EVIDENCE.md#history-selection-during-the-research-check) and the complete Chrome route passed after the corrections. The original time limit stayed in effect.
+
 [Level 3] For another run, use the [local commands](knowledge-graph/README.md#run-the-example). The [operator exercise](knowledge-graph/README.md#independent-operator-exercise) has no human result. The [remaining limits](knowledge-graph/GENERALITY.md#limits-common-to-different-subjects) apply before extending the claim to another graph model.
 
 [Level 2] The [Phase 5 experiment](PLAN.md#phase-5-checklist) stopped at calibration. The [Phase 6 presentation](PLAN.md#phase-6-presentation) covers the verified results and the reason for the stop. Field acceptance remains open.

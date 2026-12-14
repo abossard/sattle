@@ -137,14 +137,20 @@ public class LineageTests
             .Select(r => r!["rule"]!.ToString()).Order().ToArray();
         var creators = creator ? 1 : 0;
         Assert.Equal(creators, Rules().Length);
+        h.Engine.Committed += _ => h.Lineage("rolled", id);
         Write(h, 2, "other", "B", 1, "x");
+        Assert.Equal(creators, Rules(1).Length);
         Assert.Equal(creator ? ["createSummary", "secondSource"] : new[] { "secondSource" }, Rules());
         Write(h, 3, "other", "C", 1, "y");
         Assert.Empty(Rules());
-        Assert.Equal(creators, Rules(1).Length);
-        Assert.Equal(1 + creators, Rules(2).Length);
+        foreach (var cut in new[] { 1, 2, 2, 1 })
+        {
+            Assert.Equal(creators + cut - 1, Rules(cut).Length);
+            Assert.Equal(cut.ToString(), h.LineageReverse("rolled", id, cut: cut)["cut"]!.ToString());
+        }
         Write(h, 4, "other", "C", -1, "y");
         Assert.Equal(1 + creators, Rules().Length);
+        Assert.Empty(Rules(3));
     }
 
     [Theory]

@@ -14,23 +14,43 @@ const labelOf = (r: Element) => r.querySelector("[data-label]")?.textContent ?? 
 const names = (tree: HTMLElement) => within(tree).getAllByRole("treeitem").map(labelOf);
 const row = (tree: HTMLElement, name: string) => within(tree).getAllByRole("treeitem").find((r) => labelOf(r) === name)!;
 
-it("waits for both direct lineage lookups before describing missing correspondence data", async () => {
+it.each(["direct", "forward", "reverse"])("waits for pending lineage on a %s selection", async (direction) => {
   let finishForward!: () => void;
   let finishReverse!: () => void;
   const forward = new Promise<null>((resolve) => { finishForward = () => resolve(null); });
   const reverse = new Promise<null>((resolve) => { finishReverse = () => resolve(null); });
-  SOURCES.push({ id: "tree-pending-lineage", label: "Tree with pending lineage", make: () => Object.assign(new TreeSource(), {
-    lineage: () => forward, reverseLineage: () => reverse,
+  const requests: string[] = [];
+  const lookup = async (graph: string, element: string) => {
+    requests.push(element);
+    if (element === "db") await (direction === "forward" ? forward : reverse);
+    if (element === "cache") return null;
+    const link = { graph, element: element === "api" ? "db" : "cache", kind: "entity" as const, role: "root", sink: null, rule: null };
+    return { graph, element, kind: "entity" as const, complete: true, sourceCount: "1", sources: [link], operators: [], projection: null,
+      sink: null, rule: null, direction: null, groupKey: null, count: "1", next: null, partOf: [link], incompleteIn: [] };
+  };
+  const id = "tree-lineage-" + direction;
+  SOURCES.push({ id, label: "Tree with pending lineage", make: () => Object.assign(new TreeSource(), {
+    lineage: direction === "forward" ? lookup : () => forward,
+    reverseLineage: direction === "reverse" ? lookup : () => reverse,
   }) });
-  await openApp("tree-pending-lineage", "data");
-  act(() => dispatch({ type: "select/element", selection: { graph: "tree", kind: "entity", id: "db" } }));
+  await openApp(id, "data");
+  const select = (id: string) => dispatch({ type: "select/element", selection: { graph: "tree", kind: "entity", id } });
+  if (direction !== "direct") {
+    await act(async () => select("api"));
+    expect(requests).toEqual(["api", "db"]);
+  }
+  act(() => select("db"));
 
   expect(await screen.findByText("Loading lineage…")).toBeTruthy();
   expect(screen.queryByText(/This source provides no correspondence data/)).toBeNull();
   await act(async () => finishForward());
-  expect(screen.getByText("Loading lineage…")).toBeTruthy();
+  if (direction !== "forward") expect(screen.getByText("Loading lineage…")).toBeTruthy();
   await act(async () => finishReverse());
-  expect(await screen.findByText(/This source provides no correspondence data/)).toBeTruthy();
+  if (direction === "direct") expect(await screen.findByText(/This source provides no correspondence data/)).toBeTruthy();
+  else {
+    expect(requests).toEqual(["api", "db", "cache"]);
+    expect(await screen.findByRole("button", { name: "cache" })).toBeTruthy();
+  }
   expect(screen.queryByText("Loading lineage…")).toBeNull();
 });
 

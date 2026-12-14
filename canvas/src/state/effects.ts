@@ -106,7 +106,7 @@ export function runEffects(a: Action, s: State, dispatch: Dispatch): void {
       else if (a.command === "firstMatch") {
         const m = pane.matchSlots();
         const n = m.length ? pane.graph.nodes[m[0]] : null;
-        if (n) { ws!.select({ graph: a.graph, kind: "entity", id: n.id }); pane.focusSlot(m[0]); dispatch({ type: "select/element", selection: { graph: a.graph, kind: "entity", id: n.id } }); }
+        if (n) { dispatch({ type: "select/element", selection: { graph: a.graph, kind: "entity", id: n.id } }); pane.focusSlot(m[0]); }
       }
       break;
     }

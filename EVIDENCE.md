@@ -58,6 +58,18 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 1] The final label check showed three different source titles under **Send succeeded**. The group kept two questions and one proposed cause. See `.work/knowledge-graph/final-browser.log` and `browser/topics.png`. A new operator has not taken the [human exercise](knowledge-graph/README.md#independent-operator-exercise).
 
+## History selection during the research check
+
+[Level 2] The [GitHub checks](https://github.com/abossard/sattle/actions/runs/49303245725) passed at `74fd033`. A separate Chrome run from a clean export reached its 30-second limit at cut 90. The inspector still showed “Loading lineage…”. This run had no request trace. A [controlled check](knowledge-graph/REVIEW.md#selection-while-a-request-is-pending) reproduced a missed update in each direction. The log is `.work/knowledge-graph/verified-export/browser.log`.
+
+[Level 2] After the selection correction, all 1,154 Canvas tests passed. An independent run with 77 checks covered overlap, failed requests, retry, late replies, cycles and the limit of 400 requests. One search made 601 requests in the first trial. The revised case with 600 children stopped at 400 in each direction and with the two directions together. Refer to `timing/canvas-all.log` and `lineage-final-review/verified.log` under `.work/knowledge-graph`.
+
+[Level 2] The host now keeps one reader for the selected cut. The reviewer confirmed release of the earlier graph after a change of cut, a new input, activation and shutdown. Two earlier trials could reuse stale data after a failure or a callback. The correction invalidates the reader before a change and when the host records a new cut. All 102 selected engine checks passed. Refer to `cache-review/final-7efa396fbf70326da0b1ab6d9fed860eb94a9d74` and `timing/checked.log`.
+
+[Level 2] With the study running, read forward and reverse lineage for Threshold at cuts 90, 90, 90, 90, 93, 93, 101, 101, 106, 90, 90, 0, 999, 90 and 106. The 30 responses matched after removal of the run identifier. The sequence took 26.1 seconds at `74fd033` and 14.6 seconds in a run with the correction. Machine load varied. These times give no upper bound or estimate for another workload. See `timing/old.log` and `timing/final.log`.
+
+[Level 1] A separate export with the selection and reader corrections passed the entire study and the Chrome route at the original 30-second browser limit. The local browser check also passed twice with identical action logs. The later callback check used the same sequence of cuts as the original host. Refer to `.work/knowledge-graph/selected-export`, `timing/normal-1.log`, `timing/normal-2.log` and `cache-review/final-7efa396fbf70326da0b1ab6d9fed860eb94a9d74/callback.log`.
+
 ## Phase 6 presentation
 
 [Level 1] On 14 December 2026 Chrome opened the [saved example](README.md#run-the-playground) and selected `api`. The time control showed two ready instances at revision 5, one at revisions 4 and 3, and zero at revision 2. **Latest** returned to revision 5. The inspector showed one `Talks` link.

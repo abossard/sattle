@@ -217,6 +217,17 @@ Compare the two final snapshots, the patches, the source links, the meter descri
 - [Level 2] A constant series and an equal warning limit now give a finite line position. Time labels show milliseconds for distinct half-second points.
 - [Level 1] The phase benchmark read six museum records. The separate operations control read 2,831 records. The kiln read 30. No record failed. A project with no graph space gave a diagnostic and exit code 2.
 
+## A problem during historical inspection
+
+[Level 2] During a [study run](README.md#follow-a-change) at `74fd033`, Chrome waited 30 seconds for an earlier reading.
+The report had the correct value. The inspector still showed “Loading lineage…”.
+A controlled test reproduced a missed refresh when the user selected a source during a request.
+The failed run had no request times. The test cannot prove the exact order of that run.
+
+[Level 3] The [selection review](REVIEW.md#selection-while-a-request-is-pending) covers the correction.
+The host now reuses one earlier graph for requests at the same cut.
+This can keep one more graph in memory. The first request at another cut can still need a replay.
+
 ## What remains open
 
 - [Level 3] The work does not test every definition, extension, upgrade, concurrent edit or input order.

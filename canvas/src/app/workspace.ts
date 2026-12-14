@@ -299,7 +299,7 @@ export class Workspace {
   }
   lineagePending(sel: Selection): boolean {
     const id = `${sel.graph}|${sel.kind}|${sel.id}`;
-    return this.lineageLookups.get(id) === "pending" || this.reverseLookups.get(id) === "pending";
+    return !!(this.lineageLookups.get(id) || this.reverseLookups.get(id));
   }
   get hasCorrespondences(): boolean { return this.corr.size > 0; }
 
@@ -463,8 +463,8 @@ export class Workspace {
    * and what it is part of above (the elements that name it, and those in turn). Followed level by level so the highlight grows while it loads;
    * at most `BUDGET` lookups per selection, so a large graph never starts a flood of requests.
    */
-  private readonly lineageLookups = new Map<string, "pending" | "done">();
-  private readonly reverseLookups = new Map<string, "pending" | "done">();
+  private readonly lineageLookups = new Map<string, Promise<void> | null>();
+  private readonly reverseLookups = new Map<string, Promise<void> | null>();
   async loadAbstraction(sel: Selection): Promise<void> {
     const BUDGET = 400;
     this.cutOff.delete(`${sel.graph}|${sel.kind}|${sel.id}`);
@@ -477,75 +477,56 @@ export class Workspace {
     const role = (g: string) => this.graphInfo(g)?.role;
     const keyOf = (kind: "entity" | "relationship", id: string) => (kind === "entity" ? "n:" : "e:") + id;
     let budget = BUDGET;
-    const down = async () => {
-      const fn = this.source.lineage;
-      if (!fn) return;
+    const walk = async (reverse: boolean) => {
+      if (!(reverse ? this.source.reverseLineage : this.source.lineage)) return;
+      const lookups = reverse ? this.reverseLookups : this.lineageLookups;
+      const links = reverse ? this.derivedOf : this.targetSources;
+      const load = async (e: Selection, id: string) => {
+        if (reverse) {
+          const r = await this.source.reverseLineage!(e.graph, e.id, cut);
+          if (!current() || !r) return;
+          this.reverseInfo.set(id, r);
+          for (const p of r.partOf) this.link(p.graph, keyOf(p.kind, p.element), { graph: e.graph, key: keyOf(e.kind, e.id) });
+        } else {
+          const l = await this.source.lineage!(e.graph, e.id, cut);
+          if (!current() || !l) return;
+          this.lineageInfo.set(id, l);
+          for (const s of l.sources) this.link(e.graph, keyOf(e.kind, e.id), { graph: s.graph, key: keyOf(s.kind, s.element) });
+        }
+      };
       const seen = new Set<string>();
       let frontier: Selection[] = [sel];
       while (frontier.length && budget > 0 && here()) {
         const next: Selection[] = [];
         for (const e of frontier) {
+          if (!here()) return;
           const id = `${e.graph}|${e.kind}|${e.id}`;
           if (seen.has(id) || role(e.graph) === "catalog") continue;
           seen.add(id);
-          if (!this.lineageLookups.has(id)) {
-            if (budget-- <= 0) break;
-            this.lineageLookups.set(id, "pending");
-            let l;
-            try { l = await fn.call(this.source, e.graph, e.id, cut); }
+          let request = lookups.get(id);
+          if (request !== null && budget-- <= 0) break;
+          if (request === undefined) {
+            request = load(e, id);
+            lookups.set(id, request);
+          }
+          if (request) {
+            try { await request; }
             catch (error) {
               if (!current()) return;
-              this.lineageLookups.delete(id);
-              this.failures.set(selectedKey, "Forward lineage. " + (error as Error).message);
+              if (lookups.get(id) === request) lookups.delete(id);
+              this.failures.set(selectedKey, (reverse ? "Reverse" : "Forward") + " lineage. " + (error as Error).message);
               continue;
             }
             if (!current()) return;
-            this.lineageLookups.set(id, "done");
-            if (!l) continue;
-            this.lineageInfo.set(id, l);
-            for (const s of l.sources) this.link(e.graph, keyOf(e.kind, e.id), { graph: s.graph, key: keyOf(s.kind, s.element) });
+            lookups.set(id, null);
           }
-          for (const s of this.targetSources.get(`${e.graph}|${keyOf(e.kind, e.id)}`) ?? []) next.push({ graph: s.graph, kind: s.key.startsWith("n:") ? "entity" : "relationship", id: s.key.slice(2) });
+          for (const s of links.get(`${e.graph}|${keyOf(e.kind, e.id)}`) ?? []) next.push({ graph: s.graph, kind: s.key.startsWith("n:") ? "entity" : "relationship", id: s.key.slice(2) });
         }
         frontier = next;
         if (here()) { this.updateCross(); this.dispatch({ type: "data/touched", graph: sel.graph }); }
       }
     };
-    const up = async () => {
-      const fn = this.source.reverseLineage;
-      if (!fn) return;
-      const seen = new Set<string>();
-      let frontier: Selection[] = [sel];
-      while (frontier.length && budget > 0 && here()) {
-        const next: Selection[] = [];
-        for (const e of frontier) {
-          const id = `${e.graph}|${e.kind}|${e.id}`;
-          if (seen.has(id) || role(e.graph) === "catalog") continue;
-          seen.add(id);
-          if (!this.reverseLookups.has(id)) {
-            if (budget-- <= 0) break;
-            this.reverseLookups.set(id, "pending");
-            let r;
-            try { r = await fn.call(this.source, e.graph, e.id, cut); }
-            catch (error) {
-              if (!current()) return;
-              this.reverseLookups.delete(id);
-              this.failures.set(selectedKey, "Reverse lineage. " + (error as Error).message);
-              continue;
-            }
-            if (!current()) return;
-            this.reverseLookups.set(id, "done");
-            if (!r) continue;
-            this.reverseInfo.set(id, r);
-            for (const p of r.partOf) this.link(p.graph, keyOf(p.kind, p.element), { graph: e.graph, key: keyOf(e.kind, e.id) });
-          }
-          for (const d of this.derivedOf.get(`${e.graph}|${keyOf(e.kind, e.id)}`) ?? []) next.push({ graph: d.graph, kind: d.key.startsWith("n:") ? "entity" : "relationship", id: d.key.slice(2) });
-        }
-        frontier = next;
-        if (here()) { this.updateCross(); this.dispatch({ type: "data/touched", graph: sel.graph }); }
-      }
-    };
-    await Promise.all([down(), up()]);
+    await Promise.all([walk(false), walk(true)]);
     if (current() && budget <= 0) this.cutOff.add(`${sel.graph}|${sel.kind}|${sel.id}`);
   }
   private reverseInfo = new Map<string, import("../source/types").ReverseLineage>();

@@ -113,3 +113,36 @@ The review covers this input format and the eight study steps.
 A damaged file or a missing file can still stop preparation.
 The checks do not cover every change to the language, a new human operator or a live Azure workload.
 Refer to the [generality audit](GENERALITY.md) for other graph limits.
+
+## Selection while a request is pending
+
+[Level 2] A clean run at `74fd033` stopped at the recorded reading.
+Chrome showed “Loading lineage…” after 30 seconds.
+A [controlled selection](../canvas/tests/ui/tree.test.tsx#L17-L55) reproduced the missing refresh in each direction.
+
+Select the first item. Hold the reply for a related item.
+Select the related item, then release the reply. The old view stored the link but did not display it.
+
+[Level 3] The selected graph, element and cut identify the request.
+The [workspace](../canvas/src/app/workspace.ts#L466-L530) owns each pending request.
+The second selection waits for that request. The request updates the links once.
+
+Only the current selection can continue the search. A cut change invalidates earlier replies.
+After a failure, the user can try again.
+
+[Level 2] The first repair let one search start two selections.
+The check counted 601 calls for a graph with 600 children.
+[Search](../canvas/src/state/effects.ts#L97-L111) now dispatches one selection.
+A pending lookup uses one place in each search that waits for it.
+The checks stopped at 400 calls for each direction and for a search in the two directions.
+
+[Level 3] The [host](../engine/src/Sattle.Runtime/Host.cs#L1258-L1285) owns one reader for one cut.
+It checks the run, cursor and cut before reuse.
+It releases a restored engine on a different selection of time, new input, activation or disposal.
+A callback can read during a change. The host also clears the reader when it records the new cut.
+The current engine stays separate from the disposable copy.
+
+[Level 2] The first reuse test exposed stale rules after a failed write and stale counts after a callback.
+The [history case](../engine/tests/Sattle.Tests/LineageTests.cs#L132-L154) checks the source rules before and after a callback.
+The review also checked failures, retry, retention and disposal.
+One old graph can remain in memory between requests. The check gives no bound on memory for a larger graph.
