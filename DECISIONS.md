@@ -116,3 +116,5 @@ Keep the product unchanged for user review.
 ## Phase 5 on 13 December 2026
 
 [Level 4] Start Phase 5 after the [Phase 4 release checks](EVIDENCE.md#phase-4-release-checks). The user approved the phases in sequence. Keep the [registered experiment](research/phase-1/protocol.md) separate from offline checks and calibration.
+
+[Level 4] On 14 December 2026 the user selected the saved Sattle subscription, the region and a daily spending limit. Use the private values in the [cost check](lab/discovery/monitor/infra/README.md#offline-capacity-and-cost-check). The cost per observed hour in the protocol measures the result of the experiment.

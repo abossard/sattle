@@ -167,8 +167,11 @@ Each task needs the result of the previous task. Independent agents can examine 
 
 | Done | Outcome | Prerequisite | Acceptance test |
 | --- | --- | --- | --- |
-| [ ] | Check the experiment inputs | Pinned sample and independent test data | Verify the sample revision, unchanged workload, separate observer and scoring controls. |
+| [x] | Verify the sample inputs | [Pinned sample](research/phase-1/sample.md) and registry records | Compare both revisions, the manifest and all ten [image records](EVIDENCE.md#phase-5-inputs). |
+| [x] | Check the scoring controls | Independent test data | [Reject ambiguous evidence](EVIDENCE.md#phase-5-inputs) and keep missing labels in the scheduled population. |
+| [ ] | Check the observer | Separate observer and evaluator | Build the three images. Verify the available inputs and check how missing evidence affects the result. |
 | [ ] | Check the operating conditions | Actual Azure access and the registered scope | Identify the subscription, region, isolation, permissions, capacity, cost limit, data retention and removal procedure. |
+| [x] | Check the pinned order path locally | Four original images on an isolated network | [Submit a synthetic order](EVIDENCE.md#local-order-check), inspect the pending list and check the available fields. Remove the local resources. |
 | [ ] | Verify the queue observations | Isolated calibration with independent labels | Distinguish publication, delivery, settlement and effects. Detect missing observations before scoring. |
 | [ ] | Freeze the experiment | Successful calibration and verified operating conditions | Record the input digests, rules, traffic, assignments, baselines, observation sources and fault controls before deployment. |
 | [ ] | Run the registered comparison | Independent deployments and frozen inputs | Collect the measurements and check the denominators, missing evidence and uncertainty for each [registered condition](research/phase-1/protocol.md#population-and-timing). |

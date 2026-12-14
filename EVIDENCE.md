@@ -2,6 +2,23 @@
 
 Start with the [findings and coverage](research/phase-0/README.md) and [independent review](research/phase-0/audit.md). All product observations refer to [5ea2db8](research/phase-0/baseline.md) unless a different revision is given. The linked reports contain inputs, commands, counterevidence and limitations. Keep subsequent results versioned and distinguish statements in a proof from conformance of a running implementation.
 
+## Phase 5 inputs
+
+[Level 2] On 14 December 2026, the [two sample revisions](research/phase-1/sample.md#two-pins-for-one-candidate), source tree and manifest matched the recorded values. The ten image names matched.
+The registry response saved on 13 December and [the pinned image list](research/phase-1/sample-images.json) had the same digest, `7d5bf8da1b7c8f929645945128b6c8c26fd78703720e5a75266315f182d8ee6c`.
+
+[Level 2] The [scorer](research/release/evaluation/README.md) passed 18 checks. The generated schedules had 486,000 starts across 30 campaigns. The missing evidence control gave no field result. The [queue checker](research/release/evaluation/queue/README.md) passed five checks with synthetic data. Its two insertion histories had identical broker records and final documents. The failed acknowledgement referred to different insertions.
+
+[Level 2] The read-only account check confirmed that the saved cluster was stopped. The selected region listed the requested machine size in three zones. The available core quota was 100. The check did not reserve capacity. See `.work/phase-5/region-review.log`.
+
+### Local order check
+
+[Level 1] On 14 December 2026 the local check used the pinned Linux images of the order service, RabbitMQ, the makeline service and DocumentDB. The four containers shared an internal Docker network. They used the settings in the [sample manifest](research/phase-1/sample.md#two-pins-for-one-candidate). This check omitted the other services and the Kubernetes resource limits.
+
+The pending list was empty. A direct order with a new customer key, product 1, quantity 2 and price 9.99 gave status 201. The next read found one matching order. It contained `customerId`, `items`, `orderId` and `status`. The consumer reported an insertion count. The check removed all four containers and the network.
+
+[Level 2] The application response and the four logs supplied no record linking a broker delivery to an identified writer, a committed document and its acknowledgement. See `.work/phase-5/local-queue/run.py` and `result.log`. The [two histories](research/release/evaluation/queue/README.md#two-possible-insertion-histories) show why this prevents calibration with these observations.
+
 ## Phase 4
 
 [Level 2] On 13 December 2026, `git rev-parse HEAD` and `git ls-remote origin refs/heads/main` gave `28833115d5eb27fa849842e956d37daa88b34127`. The [previous changes](research/phase-0/baseline.md) had the same digest. The [Phase 3 replay](research/phase-3/README.md#reproduction) gave the same bytes as both result files in Git.

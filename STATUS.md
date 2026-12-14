@@ -3,7 +3,11 @@
 ## Phase 5
 
 [Level 4] The user approved the [Azure experiment](PLAN.md#phase-5-checklist) after Phase 4. Work on `main`.
-Start with the pinned sample, observer, scoring controls and operating conditions. Check the [calibration requirement](research/phase-1/protocol.md#before-field-measurement) before a field measurement.
+[Level 2] On 14 December 2026 the [sample and scoring checks](EVIDENCE.md#phase-5-inputs) passed. The existing cluster was stopped. The [queue check](research/release/evaluation/queue/README.md) still needs live evidence that connects a delivery to the writer and committed document.
+
+[Level 4] Use the approved subscription, region and daily spending limit. The local file `.work/phase-5/approved-scope.json` identifies the configuration. Keep account details and costs outside Git.
+
+[Level 1] The [local order check](EVIDENCE.md#local-order-check) returned one matching order. The [calibration requirement](research/phase-1/protocol.md#before-field-measurement) remains open. Verify delivery, writer, commit and acknowledgement from independent records before a field measurement.
 
 ## Phase 4
 
