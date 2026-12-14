@@ -16,6 +16,7 @@ def read(name):
 def records():
     initial = []
     tags = {r["key"]: r for r in read("classifications.ndjson")}
+    assigned = {r["submission"]: r["question"] for r in tags.values()}
     for person in read("investigators.ndjson"):
         author = person["alias"]
         data = (HERE / person["file"]).read_bytes()
@@ -27,9 +28,9 @@ def records():
             item = json.loads(raw)
             category = item.pop("type")
             if category == "idea":
-                item.update(question=tags[key]["question"], answer="")
+                item.update(question=assigned[key], answer="")
             else:
-                item.update(title=item["question"], workload="")
+                item.update(title=f"{author} · {item['question']}", workload="")
             item.update(key=key, category=category, author=author, line=line,
                         raw=raw.decode(), recordDigest=sha256(raw).hexdigest())
             initial.append(("Contribution", key, item))
@@ -46,17 +47,20 @@ def records():
         initial.append(("Limit", limit["area"], limit))
 
     queue = "research/release/evaluation/queue/README.md"
-    lines = (ROOT / queue).read_text().splitlines()
-    for question, label in [("Pause", "Submit with the consumer paused"), ("Resume", "Resume the consumer")]:
-        row, = (line for line in lines if line.startswith(f"| {label} |"))
-        initial.append(("Reading", question, dict(key=question, question=question, source=queue,
-                                                  total=int(row.split("|")[-2]), samples=1, raw=row,
-                                                  observed="2026-11-25T10:00:00Z")))
+    paused, = (line for line in (ROOT / queue).read_text().splitlines() if line.startswith("| Submit with the consumer paused |"))
+    resume, = (line for line in (HERE / "PROTOCOL.md").read_text().splitlines() if line.startswith("| Resume |"))
+    if "one document with the unique test token" not in resume:
+        raise ValueError("Check the token count in the Resume question.")
+    initial.append(("Reading", "Pause", dict(key="Pause", question="Pause", scope="Whole collection", source=queue,
+                                             total=int(paused.split("|")[-2]), samples=1, raw=paused, observed="2026-11-25T10:00:00Z")))
+    initial.append(("Reading", "Resume", dict(key="Resume", question="Resume", scope="Matching token",
+                                              source="knowledge-graph/PROTOCOL.md#common-questions", total=1, samples=1,
+                                              raw=resume, observed="2026-11-25T10:00:00Z")))
     metric = "lab/collector/recordings/app-metrics.ndjson"
     sample = json.loads((ROOT / metric).read_text().splitlines()[0])["response"][0]["payload"]["records"][0]
-    original = ("Reading", "Recorded", dict(key="Recorded", question="Threshold", total=sample["total"],
+    original = ("Reading", "Recorded", dict(key="Recorded", question="Threshold", scope="Sample total", total=sample["total"],
                 samples=sample["count"], observed=sample["time"], source=metric + "#L1", raw=json.dumps(sample, separators=(",", ":"))))
-    control = [("Reading", "Control", dict(key="Control", question="Threshold", total=total, samples=2,
+    control = [("Reading", "Control", dict(key="Control", question="Threshold", scope="Sample total", total=total, samples=2,
                 observed=sample["time"], source="Controlled input", raw=f"Two samples with a total of {total}."))
                for total in (2399998, 2400000)]
     change = dict(tags["cedar-9"], pattern="Name and destination differ",
@@ -65,7 +69,7 @@ def records():
             [("Reading", "Recorded", None)], [("Classification", "cedar-9", change)], [original]]
 
 
-def prepare(folder, reverse=False, retry=False):
+def prepare(folder, reverse=False, retry=False, split=False):
     definitions = folder / "definitions"
     definitions.mkdir(parents=True, exist_ok=True)
     for path in [*HERE.glob("definitions/*.gkql.json"), ROOT / "engine/definitions/sattle.doc.module.gkql.json"]:
@@ -80,6 +84,11 @@ def prepare(folder, reverse=False, retry=False):
                     row = dict(v=1, source=f"records:{kind}Row", capturedAt=f"2026-11-25T10:{cut:02}:00Z",
                                key=f"{cut}/{kind}/{key}", payload=payload,
                                meta=dict(receiptGroup=f"study-{cut}", index=index, size=len(group)))
+                    if split and cut == 1:
+                        if index == 0:
+                            row["meta"].update(receiptGroup="intro", size=1)
+                        else:
+                            row["meta"].update(index=index - 1, size=len(group) - 1)
                     print(json.dumps(row, ensure_ascii=False, separators=(",", ":")), file=output)
 
 

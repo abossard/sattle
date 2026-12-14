@@ -10,7 +10,7 @@
     {
       "id": "counts",
       "verb": "summarize",
-      "by": {"question": {"ref": "b.question"}, "claim": {"ref": "b.claim"}, "probe": {"ref": "b.probe"}, "expected": {"ref": "b.expected"}, "reason": {"ref": "b.reason"}},
+      "by": {"question": {"ref": "b.question"}, "claim": {"ref": "b.claim"}, "probe": {"ref": "b.probe"}, "criterion": {"ref": "b.criterion"}},
       "aggregates": {"yes": {"fn": "sum", "args": [{"ref": "b.yes"}]}, "no": {"fn": "sum", "args": [{"ref": "b.no"}]}}
     },
     {
@@ -21,7 +21,7 @@
     {
       "id": "findings",
       "verb": "nodes",
-      "target": {"nodes": [{"var": "n", "label": "Finding", "id": {"identity": "finding", "args": [{"ref": "question"}]}, "props": {"question": {"ref": "question"}, "claim": {"ref": "claim"}, "result": {"ref": "result"}, "yes": {"ref": "yes"}, "no": {"ref": "no"}, "probe": {"ref": "probe"}, "reason": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "result"}, {"lit": "Conflict"}]}, {"lit": "The readings disagree."}, {"fn": "iff", "args": [{"fn": "and", "args": [{"fn": "==", "args": [{"ref": "result"}, {"lit": "Unknown"}]}, {"fn": "or", "args": [{"fn": "==", "args": [{"ref": "expected"}, {"lit": "Yes"}]}, {"fn": "==", "args": [{"ref": "expected"}, {"lit": "No"}]}]}]}, {"lit": "No current reading."}, {"ref": "reason"}]}]}}}]}
+      "target": {"nodes": [{"var": "n", "label": "Finding", "id": {"identity": "finding", "args": [{"ref": "question"}]}, "props": {"question": {"ref": "question"}, "claim": {"ref": "claim"}, "result": {"ref": "result"}, "yes": {"ref": "yes"}, "no": {"ref": "no"}, "probe": {"ref": "probe"}, "reason": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "result"}, {"lit": "Conflict"}]}, {"lit": "The readings disagree."}, {"fn": "iff", "args": [{"fn": "and", "args": [{"fn": "==", "args": [{"ref": "result"}, {"lit": "Unknown"}]}, {"fn": "or", "args": [{"fn": "==", "args": [{"ref": "question"}, {"lit": "Threshold"}]}, {"fn": "or", "args": [{"fn": "==", "args": [{"ref": "question"}, {"lit": "Pause"}]}, {"fn": "==", "args": [{"ref": "question"}, {"lit": "Resume"}]}]}]}]}, {"lit": "No current reading."}, {"ref": "criterion"}]}]}}}]}
     }
   ],
   "wires": [{"from": "observations", "to": "counts"}, {"from": "counts", "to": "answer"}, {"from": "answer", "to": "findings"}]

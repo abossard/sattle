@@ -16,32 +16,32 @@
     {
       "id": "baseline",
       "verb": "project",
-      "columns": {"question": {"ref": "q.question"}, "claim": {"ref": "q.claim"}, "probe": {"ref": "q.probe"}, "expected": {"ref": "q.expected"}, "reason": {"ref": "q.reason"}, "origin": {"lit": "Question"}, "key": {"ref": "q.question"}, "yes": {"lit": 0}, "no": {"lit": 0}}
+      "columns": {"question": {"ref": "q.question"}, "claim": {"ref": "q.claim"}, "probe": {"ref": "q.probe"}, "criterion": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Threshold"}]}, {"lit": "The total must be at least 1200000 times the sample count."}, {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Pause"}]}, {"lit": "The complete read found no documents."}, {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Resume"}]}, {"lit": "The protocol specifies one match for the test token."}, {"ref": "q.reason"}]}]}]}, "origin": {"lit": "Question"}, "key": {"ref": "q.question"}, "yes": {"lit": 0}, "no": {"lit": 0}}
     },
     {
       "id": "keepQuestion",
       "verb": "nodes",
-      "target": {"nodes": [{"var": "n", "label": "Basis", "id": {"identity": "basis", "args": [{"ref": "question"}, {"ref": "origin"}, {"ref": "key"}]}, "props": {"question": {"ref": "question"}, "claim": {"ref": "claim"}, "probe": {"ref": "probe"}, "expected": {"ref": "expected"}, "reason": {"ref": "reason"}, "origin": {"ref": "origin"}, "key": {"ref": "key"}, "yes": {"ref": "yes"}, "no": {"ref": "no"}}}]}
+      "target": {"nodes": [{"var": "n", "label": "Basis", "id": {"identity": "basis", "args": [{"ref": "question"}, {"ref": "origin"}, {"ref": "key"}]}, "props": {"title": {"fn": "concat", "args": [{"lit": "Question · "}, {"ref": "question"}]}, "question": {"ref": "question"}, "claim": {"ref": "claim"}, "probe": {"ref": "probe"}, "criterion": {"ref": "criterion"}, "origin": {"ref": "origin"}, "key": {"ref": "key"}, "yes": {"ref": "yes"}, "no": {"ref": "no"}}}]}
     },
     {
       "id": "applicable",
       "verb": "where",
-      "condition": {"fn": "and", "args": [{"fn": "or", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Threshold"}]}, {"fn": "or", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Pause"}]}, {"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Resume"}]}]}]}, {"fn": ">", "args": [{"ref": "r.samples"}, {"lit": 0}]}]}
+      "condition": {"fn": "and", "args": [{"fn": "or", "args": [{"fn": "and", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Threshold"}]}, {"fn": "==", "args": [{"ref": "r.scope"}, {"lit": "Sample total"}]}]}, {"fn": "or", "args": [{"fn": "and", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Pause"}]}, {"fn": "and", "args": [{"fn": "==", "args": [{"ref": "r.scope"}, {"lit": "Whole collection"}]}, {"fn": "==", "args": [{"ref": "r.total"}, {"lit": 0}]}]}]}, {"fn": "and", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Resume"}]}, {"fn": "and", "args": [{"fn": "==", "args": [{"ref": "r.scope"}, {"lit": "Matching token"}]}, {"fn": ">=", "args": [{"ref": "r.total"}, {"lit": 0}]}]}]}]}]}, {"fn": ">", "args": [{"ref": "r.samples"}, {"lit": 0}]}]}
     },
     {
       "id": "evaluate",
       "verb": "extend",
-      "columns": {"supports": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Threshold"}]}, {"fn": ">=", "args": [{"ref": "r.total"}, {"fn": "*", "args": [{"ref": "r.samples"}, {"lit": 1200000}]}]}, {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Pause"}]}, {"fn": ">", "args": [{"ref": "r.total"}, {"lit": 0}]}, {"fn": "==", "args": [{"ref": "r.total"}, {"lit": 1}]}]}]}}
+      "columns": {"supports": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Threshold"}]}, {"fn": ">=", "args": [{"ref": "r.total"}, {"fn": "*", "args": [{"ref": "r.samples"}, {"lit": 1200000}]}]}, {"fn": "==", "args": [{"ref": "r.total"}, {"lit": 1}]}]}}
     },
     {
       "id": "measure",
       "verb": "project",
-      "columns": {"question": {"ref": "q.question"}, "claim": {"ref": "q.claim"}, "probe": {"ref": "q.probe"}, "expected": {"ref": "q.expected"}, "reason": {"ref": "q.reason"}, "origin": {"lit": "Reading"}, "key": {"ref": "r.key"}, "yes": {"fn": "iff", "args": [{"ref": "supports"}, {"lit": 1}, {"lit": 0}]}, "no": {"fn": "iff", "args": [{"ref": "supports"}, {"lit": 0}, {"lit": 1}]}}
+      "columns": {"question": {"ref": "q.question"}, "claim": {"ref": "q.claim"}, "probe": {"ref": "q.probe"}, "criterion": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Threshold"}]}, {"lit": "The total must be at least 1200000 times the sample count."}, {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Pause"}]}, {"lit": "The complete read found no documents."}, {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "q.question"}, {"lit": "Resume"}]}, {"lit": "The protocol specifies one match for the test token."}, {"ref": "q.reason"}]}]}]}, "origin": {"lit": "Reading"}, "key": {"ref": "r.key"}, "yes": {"fn": "iff", "args": [{"ref": "supports"}, {"lit": 1}, {"lit": 0}]}, "no": {"fn": "iff", "args": [{"ref": "supports"}, {"lit": 0}, {"lit": 1}]}}
     },
     {
       "id": "keepReading",
       "verb": "nodes",
-      "target": {"nodes": [{"var": "n", "label": "Basis", "id": {"identity": "basis", "args": [{"ref": "question"}, {"ref": "origin"}, {"ref": "key"}]}, "props": {"question": {"ref": "question"}, "claim": {"ref": "claim"}, "probe": {"ref": "probe"}, "expected": {"ref": "expected"}, "reason": {"ref": "reason"}, "origin": {"ref": "origin"}, "key": {"ref": "key"}, "yes": {"ref": "yes"}, "no": {"ref": "no"}}}]}
+      "target": {"nodes": [{"var": "n", "label": "Basis", "id": {"identity": "basis", "args": [{"ref": "question"}, {"ref": "origin"}, {"ref": "key"}]}, "props": {"title": {"fn": "concat", "args": [{"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "key"}, {"ref": "question"}]}, {"lit": "Reading"}, {"ref": "key"}]}, {"fn": "concat", "args": [{"lit": " · "}, {"ref": "question"}]}]}, "question": {"ref": "question"}, "claim": {"ref": "claim"}, "probe": {"ref": "probe"}, "criterion": {"ref": "criterion"}, "origin": {"ref": "origin"}, "key": {"ref": "key"}, "yes": {"ref": "yes"}, "no": {"ref": "no"}}}]}
     },
     {
       "id": "memberships",
@@ -115,13 +115,33 @@
       "graph": "archive",
       "pattern": {"nodes": [{"var": "review", "label": "Review"}, {"var": "item", "label": "Contribution"}, {"var": "q", "label": "Question"}], "edges": [{"var": "link0", "label": "Assesses", "from": "review", "to": "item"}, {"var": "link1", "label": "Addresses", "from": "item", "to": "q"}]}
     },
+    {"id": "currentReviews", "verb": "where", "condition": {"fn": "==", "args": [{"ref": "item.recordDigest"}, {"ref": "review.reviewedDigest"}]}},
     {
       "id": "decisions",
       "verb": "project",
-      "columns": {"author": {"ref": "item.author"}, "category": {"ref": "item.category"}, "question": {"ref": "item.question"}, "answer": {"ref": "item.answer"}, "pair": {"ref": "review.pair"}, "signal": {"ref": "review.signal"}, "documented": {"ref": "review.documented"}, "expected": {"ref": "q.expected"}, "key": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "item.category"}, {"lit": "answer"}]}, {"ref": "item.question"}, {"ref": "item.key"}]}}
+      "columns": {"author": {"ref": "item.author"}, "category": {"ref": "item.category"}, "question": {"ref": "item.question"}, "answer": {"ref": "item.answer"}, "pair": {"ref": "review.pair"}, "signal": {"ref": "review.signal"}, "documented": {"ref": "review.documented"}, "expected": {"ref": "q.expected"}, "key": {"ref": "item.question"}}
     },
     {
       "id": "evaluations",
+      "verb": "nodes",
+      "target": {"nodes": [{"var": "n", "label": "Evaluation", "id": {"identity": "evaluation", "args": [{"ref": "author"}, {"ref": "category"}, {"ref": "key"}]}, "props": {"author": {"ref": "author"}, "category": {"ref": "category"}, "question": {"ref": "question"}, "answer": {"ref": "answer"}, "expected": {"ref": "expected"}, "key": {"ref": "key"}, "pair": {"ref": "pair"}, "signal": {"ref": "signal"}, "documented": {"ref": "documented"}}}]}
+    },
+    {"id": "people", "verb": "graph-match", "graph": "archive", "pattern": {"nodes": [{"var": "person", "label": "Investigator"}], "edges": []}},
+    {"id": "roster", "verb": "extend", "columns": {"cohort": {"lit": "all"}}},
+    {
+      "id": "definite",
+      "verb": "where",
+      "condition": {"fn": "or", "args": [{"fn": "==", "args": [{"ref": "q.expected"}, {"lit": "Yes"}]}, {"fn": "==", "args": [{"ref": "q.expected"}, {"lit": "No"}]}]}
+    },
+    {"id": "scope", "verb": "extend", "columns": {"pool": {"lit": "all"}}},
+    {"id": "assign", "verb": "join", "kind": "inner", "on": [{"left": "cohort", "right": "pool"}]},
+    {
+      "id": "assignments",
+      "verb": "project",
+      "columns": {"author": {"ref": "person.alias"}, "category": {"lit": "assigned"}, "question": {"ref": "q.question"}, "key": {"ref": "q.question"}, "answer": {"lit": ""}, "expected": {"ref": "q.expected"}, "pair": {"lit": false}, "signal": {"lit": false}, "documented": {"lit": false}}
+    },
+    {
+      "id": "assignedQuestions",
       "verb": "nodes",
       "target": {"nodes": [{"var": "n", "label": "Evaluation", "id": {"identity": "evaluation", "args": [{"ref": "author"}, {"ref": "category"}, {"ref": "key"}]}, "props": {"author": {"ref": "author"}, "category": {"ref": "category"}, "question": {"ref": "question"}, "answer": {"ref": "answer"}, "expected": {"ref": "expected"}, "key": {"ref": "key"}, "pair": {"ref": "pair"}, "signal": {"ref": "signal"}, "documented": {"ref": "documented"}}}]}
     }
@@ -145,7 +165,15 @@
     {"from": "byDifficulty", "to": "saveDifficulty"},
     {"from": "memberships", "to": "byWorkload"},
     {"from": "byWorkload", "to": "saveWorkload"},
-    {"from": "reviews", "to": "decisions"},
-    {"from": "decisions", "to": "evaluations"}
+    {"from": "reviews", "to": "currentReviews"},
+    {"from": "currentReviews", "to": "decisions"},
+    {"from": "decisions", "to": "evaluations"},
+    {"from": "people", "to": "roster"},
+    {"from": "questions", "to": "definite"},
+    {"from": "definite", "to": "scope"},
+    {"from": "roster", "to": "assign", "port": "left"},
+    {"from": "scope", "to": "assign", "port": "right"},
+    {"from": "assign", "to": "assignments"},
+    {"from": "assignments", "to": "assignedQuestions"}
   ]
 }

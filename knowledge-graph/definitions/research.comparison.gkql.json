@@ -3,7 +3,7 @@
   "ontology": "research",
   "description": "Apply the same answer key to every investigator. Show agreement separately.",
   "history": 20,
-  "inputs": [{"name": "facts", "ontology": "research"}, {"name": "totals", "ontology": "research"}],
+  "inputs": [{"name": "archive", "ontology": "research"}, {"name": "totals", "ontology": "research"}],
   "parameters": [],
   "verbs": [
     {"id": "readCandidate", "verb": "graph-match", "graph": "totals", "pattern": {"nodes": [{"var": "candidate", "label": "Tally"}], "edges": []}},
@@ -22,7 +22,7 @@
       "verb": "nodes",
       "target": {"nodes": [{"var": "n", "label": "Score", "id": {"identity": "score", "args": [{"ref": "author"}]}, "props": {"author": {"ref": "author"}, "correct": {"ref": "correct"}, "wrong": {"ref": "wrong"}, "missed": {"ref": "missed"}, "justified": {"ref": "justified"}, "unjustified": {"ref": "unjustified"}, "answered": {"ref": "answered"}, "possible": {"ref": "possible"}, "ideas": {"ref": "ideas"}, "paired": {"ref": "paired"}, "signals": {"ref": "signals"}, "sources": {"ref": "sources"}, "rank": {"fn": "+", "args": [{"ref": "ahead"}, {"lit": 1}]}}}]}
     },
-    {"id": "evaluations", "verb": "graph-match", "graph": "facts", "pattern": {"nodes": [{"var": "v", "label": "Evaluation"}], "edges": []}},
+    {"id": "submissions", "verb": "graph-match", "graph": "archive", "pattern": {"nodes": [{"var": "v", "label": "Contribution"}], "edges": []}},
     {"id": "common", "verb": "where", "condition": {"fn": "==", "args": [{"ref": "v.category"}, {"lit": "answer"}]}},
     {
       "id": "agreement",
@@ -43,7 +43,7 @@
     {"from": "setOther", "to": "compare", "port": "right"},
     {"from": "compare", "to": "order"},
     {"from": "order", "to": "publish"},
-    {"from": "evaluations", "to": "common"},
+    {"from": "submissions", "to": "common"},
     {"from": "common", "to": "agreement"},
     {"from": "agreement", "to": "questions"}
   ]

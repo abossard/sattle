@@ -39,7 +39,7 @@
     {
       "id": "saveReview",
       "verb": "nodes",
-      "target": {"nodes": [{"var": "n", "label": "Review", "id": {"identity": "review", "args": [{"ref": "key"}]}, "props": {"key": {"ref": "key"}, "pair": {"ref": "pair"}, "signal": {"ref": "signal"}, "documented": {"ref": "documented"}, "reason": {"ref": "reason"}}}]},
+      "target": {"nodes": [{"var": "n", "label": "Review", "id": {"identity": "review", "args": [{"ref": "key"}]}, "props": {"key": {"ref": "key"}, "pair": {"ref": "pair"}, "signal": {"ref": "signal"}, "documented": {"ref": "documented"}, "reason": {"ref": "reason"}, "reviewedDigest": {"ref": "reviewedDigest"}}}]},
       "rule": "reviewRecord"
     },
     {"id": "readClassification", "verb": "rows", "source": "classificationRows"},
@@ -60,7 +60,7 @@
     {
       "id": "saveReading",
       "verb": "nodes",
-      "target": {"nodes": [{"var": "n", "label": "Reading", "id": {"identity": "reading", "args": [{"ref": "key"}]}, "props": {"key": {"ref": "key"}, "question": {"ref": "question"}, "observed": {"ref": "observed"}, "total": {"ref": "total"}, "samples": {"ref": "samples"}, "source": {"ref": "source"}, "raw": {"ref": "raw"}}}]},
+      "target": {"nodes": [{"var": "n", "label": "Reading", "id": {"identity": "reading", "args": [{"ref": "key"}]}, "props": {"key": {"ref": "key"}, "question": {"ref": "question"}, "observed": {"ref": "observed"}, "total": {"ref": "total"}, "samples": {"ref": "samples"}, "scope": {"ref": "scope"}, "source": {"ref": "source"}, "raw": {"ref": "raw"}}}]},
       "rule": "readingRecord"
     },
     {

@@ -29,8 +29,9 @@ The sequence describes when results can be accepted. Record scientific findings 
 | [x] | Correct the [confirmed defaults](knowledge-graph/GENERALITY.md#results-after-the-corrections) | Completed inventory | Repeat the failing cases and the existing infrastructure checks. Record any differences. |
 | [x] | Check the [corrections](EVIDENCE.md#generality-corrections) | Repeatable results | Check the complete local suites and the independent review. Record exclusions. |
 | [x] | Calculate the research graphs | Bias checks, original contributions and separate evidence | Check all eight projections. Compare the final data with the separate calculation. |
-| [ ] | Check each result and change | Running projections | Verify the ten questions, the report, each patch and each source at all eight steps. |
-| [ ] | Check the demonstration | Running engine and Canvas | Trace the result before and after withdrawal. Check recovery and independent review. Record operator evidence separately. |
+| [x] | [Check each result and change](EVIDENCE.md#research-graph) | Running projections | Verify the ten questions, the report, each patch and each source at all eight steps. |
+| [x] | Check the demonstration | Running engine and Canvas | Trace the result before and after withdrawal. Check recovery and independent review. Record operator evidence separately. |
+| [ ] | Check the instructions and design | Verified demonstration | Repeat the published commands and the BossyCode review. State the limits of the operator simulation. |
 
 ## Phase 0 — recover the project
 

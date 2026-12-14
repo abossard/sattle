@@ -22,7 +22,7 @@
     {
       "id": "scope",
       "verb": "nodes",
-      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "scope"}, {"lit": "scope"}]}, "props": {"kind": {"lit": "paragraph"}, "order": {"fn": "concat", "args": [{"lit": "01/"}, {"lit": "scope"}]}, "text": {"lit": "Level 2. This replay separates recorded observations, test inputs and proposals. Open a graph to inspect its sources."}}}]}
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "scope"}, {"lit": "scope"}]}, "props": {"kind": {"lit": "paragraph"}, "order": {"fn": "concat", "args": [{"lit": "01/"}, {"lit": "scope"}]}, "text": {"lit": "Level 2. To inspect the threshold, select support in the Graph list. Select Elements, then Threshold. Follow the link to the recorded reading."}}}]}
     },
     {
       "id": "next",
@@ -48,7 +48,7 @@
     {
       "id": "distinction",
       "verb": "nodes",
-      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "distinction"}, {"lit": "distinction"}]}, "props": {"kind": {"lit": "paragraph"}, "order": {"fn": "concat", "args": [{"lit": "21/"}, {"lit": "distinction"}]}, "text": {"lit": "The comparison uses the fixed questions. This table uses only the readings present at this step. A proposal supplies no reading."}}}]}
+      "target": {"nodes": [{"var": "b", "label": "Block", "id": {"identity": "block", "args": [{"lit": "distinction"}, {"lit": "distinction"}]}, "props": {"kind": {"lit": "paragraph"}, "order": {"fn": "concat", "args": [{"lit": "21/"}, {"lit": "distinction"}]}, "text": {"lit": "These are the last published results. The inspector shows Unknown during a pending change. A later withdrawal leaves the earlier result available."}}}]}
     },
     {
       "id": "findingLabels",

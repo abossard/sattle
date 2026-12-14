@@ -42,7 +42,13 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 2] The first complete replay accepted 93 envelopes. The archive had 87 entities and 94 links at the last step. The separate calculation and Sattle agreed on the final findings, groups, members, priorities and scores. See `.work/knowledge-graph/plan.log`, `replay.log` and `oracle/results.log`.
 
-[Level 3] The [protocol](knowledge-graph/PROTOCOL.md) gives the unique token and the complete scope of the reads. The [local queue record](research/release/evaluation/queue/README.md#local-order-delivery-on-14-december-2026) supplies the two counts. It does not identify a broker delivery. The [metric](lab/collector/recordings/app-metrics.ndjson#L1) supplies two samples with a total of 2,401,268.
+[Level 3] The [protocol](knowledge-graph/PROTOCOL.md) gives the unique token and the complete scope of the reads. The [local queue record](research/release/evaluation/queue/README.md#local-order-delivery-on-14-december-2026) supplies the empty count. Only the protocol supplies the token match for the recovery case. It does not identify a broker delivery. The [metric](lab/collector/recordings/app-metrics.ndjson#L1) supplies two samples with a total of 2,401,268.
+
+[Level 1] The [browser check](knowledge-graph/canvas.mjs) followed the two reading links and all eight steps. It checked the correction, withdrawal, restoration, ranking and groups. An independent operator simulation also ran twice across a restart. It found that the sources needed different labels and that a reading repeated the answer key. The corrections passed the repeat. See `.work/knowledge-graph/browser-final.log` and `operator/repeat/run.log`.
+
+[Level 2] The [comparison](knowledge-graph/check.py) checked 3,971 elements across eight steps and 549 edits per run. Initial replay, restart, reversed input, duplicate delivery and a split group gave the same digest, `sha256:af32d4b794808533b3ab2b0ec1f694892ffc8ce43187af6726664f85d1879727`. The restart used the seal at entry 100. See `.work/knowledge-graph/complete.log`.
+
+[Level 2] All 19 controls in the independent challenge passed after correction. The last run used the revised link check for duplicate and conflicting contributions. The inputs included a missing investigator, a stale review, a changed rule, a changed header and a count for the wrong scope. See `.work/knowledge-graph/study-challenge/final/run.log`. The reviewer used copies of the study. The original files did not change.
 
 ## Phase 6 presentation
 

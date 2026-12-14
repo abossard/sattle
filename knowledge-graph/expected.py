@@ -3,6 +3,13 @@ from collections import defaultdict
 from pathlib import Path
 
 
+CRITERIA = {
+    "Pause": "The complete read found no documents.",
+    "Resume": "The protocol specifies one match for the test token.",
+    "Threshold": "The total must be at least 1200000 times the sample count.",
+}
+
+
 def expected(cut):
     study = Path(__file__).resolve().parent
     records = {
@@ -10,6 +17,7 @@ def expected(cut):
         for name in ("questions", "investigations", "investigators", "assessment", "classifications")
     }
     queue = study.parent / "research/release/evaluation/queue/README.md"
+    protocol = (study / "PROTOCOL.md").read_text()
     documents = {}
     for line in queue.read_text().splitlines():
         if line.startswith(("| Submit with the consumer paused |", "| Resume the consumer |")):
@@ -19,9 +27,11 @@ def expected(cut):
         sample = json.loads(next(metrics))["response"][0]["payload"]["records"][0]
     observed = {
         "Pause": documents["Submit with the consumer paused"] > 0,
-        "Resume": documents["Resume the consumer"] == 1,
+        "Resume": "| Resume | A complete read after recovery returns one document with the unique test token." in protocol,
         "Threshold": sample["total"] >= 1_200_000 * sample["count"],
     }
+    if documents["Submit with the consumer paused"] != 0:
+        raise ValueError("A collection count alone cannot identify this order.")
     key = dict.fromkeys(("Submission", "Repeat", "Traffic"), "Unknown")
     key.update({q: "Yes" if value else "No" for q, value in observed.items()})
     if {row["question"]: row["expected"] for row in records["questions"]} != key:
@@ -43,6 +53,7 @@ def expected(cut):
             result, reason = "Conflict", "The readings disagree."
         elif votes:
             result = "Yes" if yes else "No"
+            reason = CRITERIA[question]
         else:
             result = "Unknown"
             if question in observed:
@@ -57,15 +68,17 @@ def expected(cut):
         for probe, questions in pending.items()
     ]
 
+    tags = {r["submission"]: r["question"] for r in records["classifications"]}
     reviews = {row["key"]: row for row in records["assessment"]}
-    answers = {q: {} for q in key}
+    answers = {q: defaultdict(set) for q in key}
     ideas = {}
     scores = []
     order = []
     for investigator in records["investigators"]:
         author = investigator["alias"]
         source = study / investigator["file"]
-        proposals = []
+        proposals = {}
+        choices = defaultdict(set)
         correct = wrong = missed = justified = unjustified = 0
         for number, line in enumerate(source.read_text().splitlines(), 1):
             row = json.loads(line)
@@ -73,18 +86,22 @@ def expected(cut):
             review = reviews[submission]
             if row["type"] == "idea":
                 ideas[submission] = row
-                proposals.append(review)
+                proposals.setdefault(tags[submission], review)
                 continue
             question, answer = row["question"], row["answer"]
-            if author in answers[question]:
+            answers[question][author].add(answer)
+            choices[question].add((answer, review["pair"]))
+        for question, expected_answer in key.items():
+            if len(choices[question]) != 1:
+                missed += expected_answer != "Unknown"
                 continue
-            answers[question][author] = answer
+            (answer, paired), = choices[question]
             if answer != "Unknown":
                 correct += answer == key[question]
                 wrong += answer != key[question]
             elif key[question] != "Unknown":
                 missed += 1
-            elif review["pair"]:
+            elif paired:
                 justified += 1
             else:
                 unjustified += 1
@@ -92,15 +109,15 @@ def expected(cut):
             author=author, correct=correct, wrong=wrong, missed=missed,
             justified=justified, unjustified=unjustified, answered=correct + wrong,
             possible=len(observed), ideas=len(proposals),
-            paired=sum(p["pair"] for p in proposals),
-            signals=sum(p["signal"] for p in proposals),
-            sources=sum(p["source"] for p in proposals),
+            paired=sum(p["pair"] for p in proposals.values()),
+            signals=sum(p["signal"] for p in proposals.values()),
+            sources=sum(p["source"] for p in proposals.values()),
         ))
         order.append((wrong, -correct, -justified))
     for score, position in zip(scores, order):
         score["rank"] = 1 + sum(other < position for other in order)
     agreement = [
-        dict(question=q, variants=len(set(replies.values())), authors=len(replies))
+        dict(question=q, variants=len(set().union(*replies.values())), authors=len(replies))
         for q, replies in answers.items()
     ]
 

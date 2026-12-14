@@ -16,6 +16,10 @@ These decisions record the project direction agreed on 2026-12-12. Implementatio
 
 [Level 3] Retain the [classification decisions](knowledge-graph/DESIGN.md#evidence-and-grouping-decisions) separately from original contributions. Use intermediate entities before grouping. A scalar union lost the source links in the first replay. Keep the fixed answer key separate from current evidence.
 
+[Level 3] Count agreement from every original answer. Count performance once per investigator and question. Two incompatible answers by one person have no single score for that question. Keep the assignment in the denominator. This decision gave two correct answers out of three possible in the contradiction control. The original study had no contradiction.
+
+[Level 3] Retain the assignment table in the [protocol](knowledge-graph/PROTOCOL.md). Its prose overstates exclusivity. Maple shared each additional topic with another investigator. Give no credit for topic ownership. Bind each review to the original line, including its final line break.
+
 ## Project direction
 
 | Decision | Reason and consequence |
