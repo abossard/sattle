@@ -52,7 +52,7 @@
     },
     {
       "name": "Tag",
-      "properties": [{"name": "key", "type": "Text"}, {"name": "title", "type": "Text"}, {"name": "workload", "type": "Text"}, {"name": "question", "type": "Text"}, {"name": "cause", "type": "Text"}, {"name": "symptom", "type": "Text"}, {"name": "protection", "type": "Text"}, {"name": "axis", "type": "Text"}, {"name": "term", "type": "Text", "label": true}, {"name": "assignment", "type": "Text"}]
+      "properties": [{"name": "key", "type": "Text"}, {"name": "title", "type": "Text", "label": true}, {"name": "workload", "type": "Text"}, {"name": "question", "type": "Text"}, {"name": "cause", "type": "Text"}, {"name": "symptom", "type": "Text"}, {"name": "protection", "type": "Text"}, {"name": "axis", "type": "Text"}, {"name": "term", "type": "Text"}, {"name": "assignment", "type": "Text"}]
     },
     {
       "name": "Evaluation",

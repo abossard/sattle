@@ -8,7 +8,9 @@
 
 [Level 1] The [generality audit](knowledge-graph/GENERALITY.md) found that the same projection worked for three subjects. Chrome selected an unrelated ontology and failed to create a projection on a graph named `collection`. The command line could replace explicit definitions. Some meter descriptions lost signed values or parts of a second.
 
-[Level 1] The [corrections](EVIDENCE.md#generality-corrections) passed the independent checks. The [research graphs](EVIDENCE.md#research-graph) run locally. The eight steps passed the comparison and the browser check. The [design review](knowledge-graph/REVIEW.md) removed a dependency on classifications. Check the instructions from a separate export. No new human operator has taken the exercise.
+[Level 1] The [corrections](EVIDENCE.md#generality-corrections) passed the independent checks. The [research graph](knowledge-graph/README.md) passed all eight steps in a separate export. The [design review](knowledge-graph/REVIEW.md) removed a dependency on classifications. The [evidence](EVIDENCE.md#research-graph) includes the restart, source and browser checks.
+
+[Level 3] For another run, use the [local commands](knowledge-graph/README.md#run-the-example). The [operator exercise](knowledge-graph/README.md#independent-operator-exercise) has no human result. The [remaining limits](knowledge-graph/GENERALITY.md#limits-common-to-different-subjects) apply before extending the claim to another graph model.
 
 [Level 2] The [Phase 5 experiment](PLAN.md#phase-5-checklist) stopped at calibration. The [Phase 6 presentation](PLAN.md#phase-6-presentation) covers the verified results and the reason for the stop. Field acceptance remains open.
 

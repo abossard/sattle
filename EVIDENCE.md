@@ -54,6 +54,10 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 2] Run `matrix` and `stelint` from the BossyCode review tool on `knowledge-graph/REVIEW.md`. The first matrix was coupled. The corrected matrix was decoupled. The order now puts grouping before counting credit for each distinct research question.
 
+[Level 1] A clean export of `89e9623` passed the build, the museum controls, all eight study steps and the Chrome check. The first browser launcher failed before startup because a scratch file had the name of a Python library. Renaming the scratch file removed the conflict. The browser test used a local engine and Canvas on ports 5286 and 5287. Refer to `.work/knowledge-graph/release` and `clean.log`.
+
+[Level 1] The final label check showed three different source titles under **Send succeeded**. The group kept two questions and one proposed cause. See `.work/knowledge-graph/final-browser.log` and `browser/topics.png`. A new operator has not taken the [human exercise](knowledge-graph/README.md#independent-operator-exercise).
+
 ## Phase 6 presentation
 
 [Level 1] On 14 December 2026 Chrome opened the [saved example](README.md#run-the-playground) and selected `api`. The time control showed two ready instances at revision 5, one at revisions 4 and 3, and zero at revision 2. **Latest** returned to revision 5. The inspector showed one `Talks` link.

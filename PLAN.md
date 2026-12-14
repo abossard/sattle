@@ -32,7 +32,7 @@ The sequence describes when results can be accepted. Record scientific findings 
 | [x] | [Check each result and change](EVIDENCE.md#research-graph) | Running projections | Verify the ten questions, the report, each patch and each source at all eight steps. |
 | [x] | Check the demonstration | Running engine and Canvas | Trace the result before and after withdrawal. Check recovery and independent review. Record operator evidence separately. |
 | [x] | [Review the design](knowledge-graph/REVIEW.md) | Verified demonstration | Remove a classification. Check all original records and run the BossyCode matrix check. |
-| [ ] | Check the instructions | Reviewed design | Repeat the published commands from an export. State the limits of the operator simulation. |
+| [x] | Check the [instructions](knowledge-graph/README.md) | Reviewed design | Repeat the published commands from an export. State the limits of the operator simulation. |
 
 ## Phase 0 — recover the project
 

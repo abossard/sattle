@@ -88,6 +88,7 @@ try {
   await graph("topics");
   await select("Send succeeded");
   await show("questions\t2", "ideas\t3", "causes\t1", "sources\t3 of 3");
+  await show("facts A scheduled reminder", "facts Two orders share one", "facts Two orders share a message");
   await click("Fit");
   await page.getByText("Includes (3)", { exact: true }).click();
   await picture("topics");
