@@ -70,8 +70,8 @@ test('the engine cannot mount credentials, write observations or use the collect
   for (const inputs of [{}, { relay }, { metrics }, { relay, metrics }, { monitor }, { monitor, apiAddress: '' },
     { monitor: { ...monitor, blobAddress: '192.0.2.6' }, apiAddress: '' },
     { metrics, apiAddress: '' }, { monitor, metrics, apiAddress: '' },
-    { monitor: { ...monitor, blobAddress: '192.0.2.6' },
-      metrics: { ...metrics, identityAddress: '192.0.2.7', clientId: id.replaceAll('1', '2') } }]) {
+    { monitor: { ...monitor, blobAddress: '192.0.2.6', identityAddress: ['192.0.2.4', '192.0.2.8'] },
+      metrics: { ...metrics, identityAddress: ['192.0.2.7', '192.0.2.4'], clientId: id.replaceAll('1', '2') } }]) {
     const objects = manifests({ ...settings, ...inputs });
     assert.equal(objects.length, 8);
     assert.ok(objects.every(o => o.metadata.namespace === namespace));
@@ -84,7 +84,7 @@ test('the engine cannot mount credentials, write observations or use the collect
     const egress = sources.egress.flatMap(r => r.to.map(p => p.ipBlock?.cidr).filter(Boolean));
     const expected = [inputs.apiAddress ?? settings.apiAddress, inputs.relay?.address, inputs.metrics?.hubAddress,
       inputs.monitor?.address, inputs.monitor?.blobAddress,
-      ...new Set([inputs.metrics?.identityAddress, inputs.monitor?.identityAddress])];
+      ...new Set([inputs.metrics?.identityAddress, inputs.monitor?.identityAddress].flat())];
     assert.deepEqual(egress, expected.filter(Boolean).map(ip => ip + '/32'));
     const observer = find('Deployment', 'engine').template.spec;
     const reader = find('Deployment', 'collector').template.spec;
@@ -137,6 +137,8 @@ test('the engine cannot mount credentials, write observations or use the collect
     assert.ok(observer.containers[0].args.includes('--read-only'));
   }
   for (const invalid of [{ monitor: { ...monitor, workspace: 'https://unapproved.invalid' } },
+                          { monitor: { ...monitor, identityAddress: [] } },
+                          { metrics: { ...metrics, identityAddress: ['192.0.2.4', '0.0.0.0/0'] } },
                           { monitor, metrics: { ...metrics, clientId: '' } },
                           { metrics, monitor: { ...monitor, tenantId: '' } },
                           { monitor: { ...monitor, blobAddress: '192.0.2.6', enabled: false } },

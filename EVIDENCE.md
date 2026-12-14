@@ -13,6 +13,16 @@ The registry response saved on 13 December and [the pinned image list](research/
 
 [Level 1] The [browser client](research/release/evaluation/client/README.md#evidence-and-limits) previously combined two clocks. In two runs, three responses appeared to finish after the frame that showed their results. The corrected client uses the page clock for both events. All seven outcomes matched in each of two runs. The same verifier checked all four runs.
 
+### Observer checks
+
+[Level 2] The collector now uses the direct controller and its parent when available. A missing parent binding prevents a claim for that path. The [installation](lab/discovery/deploy/README.md#configuration-and-isolation) accepts a list of individual addresses for identity requests. The templates check each address.
+
+[Level 2] The rebuilt engine and the current definitions passed 35 Node checks and three Python checks. A query with more than 10,000 records can be split by time. If the first 10,001 records have the same time to the millisecond, the collector reports a gap. See `.work/phase-5/observer/release-node.log` and `release-review.log`.
+
+[Level 1] All three [browser checks](lab/discovery/deploy/live.test.mjs) passed with local data. The transport edge disappeared after withdrawal. A second possible receiver prevented the assisted operation link.
+
+[Level 3] The [isolated pilot](lab/discovery/pilot/README.md#sample-access) connects the evaluator to the workload. The observer has no route to the target cluster service or Hubble. The current pilot cannot supply the required transport evidence through that path.
+
 ### Local order check
 
 [Level 1] On 14 December 2026 the local check used the pinned Linux images of the order service, RabbitMQ, the makeline service and DocumentDB. The four containers shared an internal Docker network. They used the settings in the [sample manifest](research/phase-1/sample.md#two-pins-for-one-candidate). This check omitted the other services and the Kubernetes resource limits.

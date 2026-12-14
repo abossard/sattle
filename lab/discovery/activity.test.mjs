@@ -163,20 +163,24 @@ test('a packet during a relist needs a later complete list and continuous owners
 });
 
 for (const target of [0, 1]) {
-  test(`a StatefulSet at endpoint ${target} keeps its UID and packet direction`, t => {
-    const state = object('StatefulSet', 's1');
-    const pair = [...pods];
-    pair[target] = object('Pod', 'p' + (target + 1), state, pods[target].status.podIP);
-    const input = [...deployments, ...sets, state, ...pair].map(obj =>
-      native('kubernetes-list', obj, 0, { list: { kind: obj.kind + 'List' } }));
-    const { activity, owners, values, connections } = replay(t)('mixed', [...input, packet(1, false), ...confirm(2, pair)]);
-    assert.equal(connections.relationships.length, 0);
-    assert.equal(activity.relationships.length, 1);
-    const [edge] = activity.relationships;
-    for (const [i, endpoint] of [edge.source, edge.target].entries()) {
-      const owner = i === target ? values.find(v => v.kind === 'StatefulSet') : owners[i];
-      assert.deepEqual(properties(activity.entities.find(n => n.id.value === endpoint.value)),
-        { kind: owner.kind, subject: owner.subject });
+  test(`a controller at endpoint ${target} keeps its UID and packet direction`, t => {
+    const query = replay(t);
+    for (const kind of ['StatefulSet', 'DaemonSet', 'Job', 'CronJob']) {
+      const root = object(kind, 's1');
+      const chain = kind === 'CronJob' ? [root, object('Job', 'j1', root)] : [root];
+      const pair = [...pods];
+      pair[target] = object('Pod', 'p' + (target + 1), chain.at(-1), pods[target].status.podIP);
+      const input = [...deployments, ...sets, ...chain, ...pair].map(obj =>
+        native('kubernetes-list', obj, 0, { list: { kind: obj.kind + 'List' } }));
+      const { activity, owners, values, connections } = query(kind, [...input, packet(1, false), ...confirm(2, pair)]);
+      assert.equal(connections.relationships.length, 0, kind);
+      assert.equal(activity.relationships.length, 1, kind);
+      const [edge] = activity.relationships;
+      for (const [i, endpoint] of [edge.source, edge.target].entries()) {
+        const owner = i === target ? values.find(v => v.kind === kind) : owners[i];
+        assert.deepEqual(properties(activity.entities.find(n => n.id.value === endpoint.value)),
+          { kind: owner.kind, subject: owner.subject }, kind);
+      }
     }
   });
 }

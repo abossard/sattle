@@ -1,50 +1,50 @@
 {
   "graph": "activity",
   "ontology": "discovery",
-  "description": "Show forwarded packets between Deployments and StatefulSets during the last 60 seconds. The direction is the direction of the packet.",
+  "description": "Show forwarded packets between controllers during the last 60 seconds. The direction is the direction of the packet.",
   "history": 120,
   "inputs": [{"name": "master", "ontology": "discovery"}],
   "parameters": [],
   "verbs": [
     {
-      "id": "deployments",
+      "id": "parentOwners",
       "verb": "graph-match",
       "graph": "master",
       "pattern": {
         "nodes": [
           {"var": "pod", "label": "Observation", "props": {"kind": {"lit": "Pod"}}},
-          {"var": "replica", "label": "Observation", "props": {"kind": {"lit": "ReplicaSet"}}},
-          {"var": "controller", "label": "Observation", "props": {"kind": {"lit": "Deployment"}}}
+          {"var": "child", "label": "Observation"},
+          {"var": "controller", "label": "Observation"}
         ],
         "edges": [
-          {"var": "owner", "label": "Owner", "from": "pod", "to": "replica"},
-          {"var": "parent", "label": "Owner", "from": "replica", "to": "controller"}
+          {"var": "owner", "label": "Owner", "from": "pod", "to": "child"},
+          {"var": "parent", "label": "Owner", "from": "child", "to": "controller"}
         ]
       }
     },
     {
-      "id": "statefulSets",
+      "id": "directOwners",
       "verb": "graph-match",
       "graph": "master",
       "pattern": {
         "nodes": [
           {"var": "pod", "label": "Observation", "props": {"kind": {"lit": "Pod"}}},
-          {"var": "controller", "label": "Observation", "props": {"kind": {"lit": "StatefulSet"}}}
+          {"var": "controller", "label": "Observation"}
         ],
         "edges": [{"var": "owner", "label": "Owner", "from": "pod", "to": "controller"}]
       }
     },
     {
-      "id": "deploymentPath",
+      "id": "parentPath",
       "verb": "project",
       "columns": {
         "pod": {"ref": "pod"}, "subject": {"ref": "controller.subject"}, "kind": {"ref": "controller.kind"},
-        "direct": {"fn": "coalesce", "args": [{"ref": "replica.binding"}, {"lit": ""}]},
+        "direct": {"fn": "coalesce", "args": [{"ref": "child.binding"}, {"lit": ""}]},
         "root": {"fn": "coalesce", "args": [{"ref": "controller.binding"}, {"lit": ""}]}
       }
     },
     {
-      "id": "statefulPath",
+      "id": "directPath",
       "verb": "project",
       "columns": {
         "pod": {"ref": "pod"}, "subject": {"ref": "controller.subject"}, "kind": {"ref": "controller.kind"},
@@ -181,10 +181,10 @@
     }
   ],
   "wires": [
-    {"from": "deployments", "to": "deploymentPath"},
-    {"from": "statefulSets", "to": "statefulPath"},
-    {"from": "deploymentPath", "to": "paths"},
-    {"from": "statefulPath", "to": "paths"},
+    {"from": "parentOwners", "to": "parentPath"},
+    {"from": "directOwners", "to": "directPath"},
+    {"from": "parentPath", "to": "paths"},
+    {"from": "directPath", "to": "paths"},
     {"from": "paths", "to": "knownOwners"},
     {"from": "knownOwners", "to": "sources"},
     {"from": "knownOwners", "to": "targets"},

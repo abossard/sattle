@@ -48,7 +48,9 @@ An incomplete interval cannot establish that there was no traffic.
 
 [3] The [connection rules](definitions/discovery.connections.gkql.json) require two current pod generations and their direct controller UIDs.
 A forwarded TCP SYN at the source with negative reply and ACK flags supports a transport attempt for 60 seconds.
-The [activity rules](definitions/discovery.activity.gkql.json) follow ownership through ReplicaSets to Deployments and directly to StatefulSets.
+The [activity rules](definitions/discovery.activity.gkql.json) use the direct controller or its parent.
+For example, they follow a `ReplicaSet` to its `Deployment` and a `Job` to its `CronJob`.
+If the parent is specified but its binding is missing, the rules show no activity for that path.
 Recent packets can support activity after an earlier attempt expires.
 An ACK alone cannot establish a new initiation.
 An address, a grant or a readiness state alone cannot support this edge.

@@ -25,7 +25,8 @@ node --test lab/discovery/deploy/*.test.mjs
 They render the target permissions and ten observer configurations locally.
 They reject missing image digests, a different namespace and a network range in an endpoint field.
 [1] One collector received synthetic Log Analytics, blob and Event Hubs responses.
-The release engine received a diagnostic record, a flow and a metric in one graph space.
+The release engine received one diagnostic record, one flow and two metrics in one graph space.
+Each of the two hub partitions supplied one metric.
 The test used simulated identities and network requests. It did not use a live token.
 The [browser test](live.test.mjs) uses the [converter](../convert.mjs) and the [forwarder](../../capture/eh-forward.mjs) separately.
 The forwarder uses `--discovery --stdin` only. The observer image uses the converter.
@@ -42,6 +43,8 @@ See `.work/inspection.png` and `.work/application-insights.png` in this director
 Use `sattle-` followed by this ID as the release name and as the name of a new, empty observer namespace.
 Use separate clusters for the target and the observer. Keep the evaluator on a separate system.
 The [values](chart/values.yaml) have no workload names, image digests or credentials.
+For each enabled Azure source, set `identityAddress` to one approved IPv4 address or a list of approved IPv4 addresses.
+The network policy permits TCP port 443 at each address. Verify the list and token renewal before use.
 
 * For [Azure Monitor](../monitor/README.md) alone, set `monitor.enabled` to true and leave `apiAddress` empty.
   Use the [Monitor template outputs](../monitor/infra/README.md#collector-identity).
@@ -50,6 +53,8 @@ The [values](chart/values.yaml) have no workload names, image digests or credent
   Verify access to the workspace and the federation for the collector service account.
   The [reader](../monitor/query.mjs) uses the [Log Analytics endpoint](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/access-api).
   It reads three platform tables each minute with five minutes of overlap.
+  If a query returns more than 10,000 rows, the reader divides the time interval and repeats the query.
+  If the first 10,001 rows have the same time to the millisecond, the reader reports a gap for the interval.
   A late change outside the overlap can be missing. Coverage remains unknown.
   This configuration requires no Kubernetes credentials from the target.
   Leave `metrics.enabled` false unless the separate Event Hubs input is approved.
@@ -84,7 +89,9 @@ The [values](chart/values.yaml) have no workload names, image digests or credent
   Supply `ca.crt`, `tls.crt` and `tls.key` in the observer Secret `relay-client`.
   No permission to read Secrets from the target cluster is necessary.
   Without this source, this installation cannot give an observed transport edge.
+  The [isolated pilot](../pilot/README.md#sample-access) gives the observer no network path to the target API or Hubble.
 * `metrics.enabled` adds Azure Monitor metric records from the dedicated event hub.
+  The reader uses all partitions. The record key includes the partition ID.
   Use `namespaceName` and `clientId` from [sink.bicep](sink.bicep) for `metrics.namespace` and `metrics.clientId`.
   Supply the private hub address, `metrics.identityAddress` and `metrics.tenantId`.
   Enable both readers in the same chart for one collector.

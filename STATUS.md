@@ -9,7 +9,7 @@
 
 [Level 1] The [local order check](EVIDENCE.md#local-order-check) returned one matching order. The [calibration requirement](research/phase-1/protocol.md#before-field-measurement) remains open. Verify delivery, writer, commit and acknowledgement from independent records before a field measurement.
 
-[Level 1] The [client clock correction](research/release/evaluation/client/README.md#evidence-and-limits) passed twice in Chrome with simulated responses. Check the observer with the current definitions before freezing any inputs.
+[Level 1] The [client clock correction](research/release/evaluation/client/README.md#evidence-and-limits) passed twice in Chrome with simulated responses. The [observer checks](EVIDENCE.md#observer-checks) passed locally. The pilot still needs a verified source for the transport evidence.
 
 ## Phase 4
 

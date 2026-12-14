@@ -225,7 +225,7 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
                 const stable = (uid, address, binding, ownerBinding, rootBinding) => {
                   const pod = objects.get(uid);
                   const owner = ownerOf(pod, ticks(capturedAt));
-                  const root = owner?.kind === 'ReplicaSet' ? ownerOf(owner, ticks(capturedAt)) : owner;
+                  const root = owner?.ownerKind ? ownerOf(owner, ticks(capturedAt)) : owner;
                   return byAddress.get(address) === uid && pod?.binding === binding
                     && owner?.binding === ownerBinding && root?.binding === rootBinding
                     && (!releasedAt.has(address) || releasedAt.get(address) < event);
@@ -278,7 +278,7 @@ export function createDiscovery({ families = 'IPKNMLQ', owners = true, assisted 
             if (candidates.length !== 1 || candidates[0].since > event) return { address };
             const [pod] = candidates;
             const owner = ownerOf(pod, event);
-            const root = owner?.kind === 'ReplicaSet' ? ownerOf(owner, event) : owner;
+            const root = owner?.ownerKind ? ownerOf(owner, event) : owner;
             return { address, id: pod.subject, scope, binding: pod.binding, version: pod.version,
               ownerBinding: owner?.binding, rootBinding: root?.binding, owners: [owner?.kind, root?.kind] };
           };
