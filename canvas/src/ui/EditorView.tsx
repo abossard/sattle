@@ -88,10 +88,12 @@ function TextPanel() {
   );
 }
 
-function ModuleGkql({ module, source, recoveredText }: { module: string; source: string; recoveredText?: string }) {
+function ModuleGkql({ module, files, select, onEdit }: { module: string; files: string[]; select: (file: string) => void; onEdit: (file: string, text: string) => void }) {
   const s = useStyles();
   const diagnostics = useStore((x) => x.editor.diagnostics);
-  const [edited, setEdited] = useState<string | null>(recoveredText ?? null);
+  const session = runtime.session!;
+  const source = session.texts[module] ?? "";
+  const [edited, setEdited] = useState<string | null>(session.localText(module) ?? null);
   const [saving, setSaving] = useState(false);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState("");
@@ -113,14 +115,16 @@ function ModuleGkql({ module, source, recoveredText }: { module: string; source:
   return (
     <div className={s.pad}>
       <div className={s.bar}>
-        <Text font="monospace">{module}</Text>
+        <Field label="Definition file" orientation="horizontal"><Select disabled={saving} value={module} onChange={(_, d) => select(d.value)}>
+          {files.map((name) => <option key={name}>{name}</option>)}
+        </Select></Field>
         <Button size="small" appearance="primary" disabled={text === source || saving} onClick={() => void storeModule()}>{saving ? "Checking…" : "Check & store module"}</Button>
         <div aria-live="polite">
           {(error || problem) && <Text>{error || problem?.message}</Text>}
           {checked && !edited && !error && !problem && <Badge color="success" appearance="tint">Module checked</Badge>}
         </div>
       </div>
-      <Textarea className={s.mono} resize="vertical" rows={14} aria-label={`GKQL module ${module}`} value={text} readOnly={saving} onChange={(_, d) => { setEdited(d.value); runtime.session?.noteLocalText(module, d.value); setChecked(false); setError(""); }} textarea={{ style: { fontFamily: tokens.fontFamilyMonospace, whiteSpace: "pre" } }} />
+      <Textarea className={s.mono} resize="vertical" rows={14} aria-label={`GKQL module ${module}`} value={text} readOnly={saving} onChange={(_, d) => { setEdited(d.value); onEdit(module, d.value); setChecked(false); setError(""); }} textarea={{ style: { fontFamily: tokens.fontFamilyMonospace, whiteSpace: "pre" } }} />
     </div>
   );
 }
@@ -373,6 +377,8 @@ export function EditorView() {
   const s = useStyles();
   const ed = useStore((x) => x.editor);
   const session = runtime.session;
+  const [chosen, setChosen] = useState("");
+  useEffect(() => setChosen(""), [ed.draft, ed.projection]);
   const [bottom, setBottom] = useState("problems");
   const [dialog, setDialog] = useState<"commit" | "new" | null>(null);
   const picked = useStore((x) => x.selection);
@@ -382,7 +388,13 @@ export function EditorView() {
   const p = projections.find((x) => x.id === ed.projection);
   const file = p && session?.fileOf(`${p.module}.${p.name}`);
   const fileName = file?.file;
-  const noteProjectionText = useCallback((text: string) => { if (fileName) session?.noteLocalText(fileName, text); }, [session, fileName]);
+  const noteText = useCallback((file: string, text: string) => {
+    if (!session) return;
+    const pending = session.localText(file) !== undefined;
+    session.noteLocalText(file, text);
+    if (pending !== (session.localText(file) !== undefined)) dispatch({ type: "editor/summary", patch: { preview: null } });
+  }, [session]);
+  const noteProjectionText = useCallback((text: string) => { if (fileName) noteText(fileName, text); }, [noteText, fileName]);
   const onDraftError = useCallback((error: unknown) => { if (session) recoverExpiredDraft(session, error, dispatch); }, [session]);
   useEffect(() => { if (ed.phase.t === "closed") dispatch({ type: "editor/open" }); }, [ed.phase.t]);
   // restoring a release can remove the projection being edited: move to a projection of the module that still exists
@@ -398,6 +410,11 @@ export function EditorView() {
   const stack = stackOf(c, ed.projection);
   const openProjection = (id: string) => { dispatch({ type: "editor/projection", module: moduleOfId(id), projection: id }); dispatch({ type: "editor/releases", module: moduleOfId(id) }); };
   const native = file?.language === "gkql";
+  const modules = c.modules().map((m) => m.name).filter((name) => name !== "sattle.kernel");
+  const openFiles = new Set(projections.map((q) => session.fileOf(`${q.module}.${q.name}`)?.file));
+  const extraFiles = [...Object.keys(session.texts).filter((name) => name.endsWith(".gkql.json")), ...session.pendingFiles];
+  const files = [...new Set([...modules, ...extraFiles.filter((name) => !openFiles.has(name))])];
+  const selected = files.includes(chosen) ? chosen : files.includes(ed.module) ? ed.module : files[0];
   const exercise = native && lesson?.build && file.projection === `${lesson.module}.${lesson.build.name}` ? lesson.build : undefined;
   const exerciseGraph = exercise?.name;
   const reference = native && lesson?.build && file.projection === `${lesson.module}.${lesson.projection}`;
@@ -448,9 +465,13 @@ export function EditorView() {
             <ToolbarButton icon={<Save20Regular />} appearance="primary" onClick={() => setDialog("commit")}>Commit…</ToolbarButton>
           </Toolbar>
         </div>
-        <div style={{ position: "relative", minHeight: 0 }}>
+        <div style={{ display: "grid", gridTemplateRows: "auto minmax(0, 1fr)", minHeight: 0 }}>
+          <div>
+            {ed.notice && <MessageBar intent="warning"><MessageBarBody>{ed.notice}</MessageBarBody><MessageBarActions><Button size="small" onClick={() => dispatch({ type: "editor/dismiss", what: "notice" })}>Dismiss</Button></MessageBarActions></MessageBar>}
+            {ed.committed && <MessageBar intent="success"><MessageBarBody>{ed.committed}</MessageBarBody><MessageBarActions><Button size="small" onClick={() => dispatch({ type: "editor/summary", patch: { committed: "" } })}>Dismiss</Button></MessageBarActions></MessageBar>}
+          </div>
           {!file && !projections.length && <div className={s.pad}>Select New projection to create the first projection.</div>}
-          {file && Editor && <Suspense fallback={<Spinner label="Loading the projection editor…" />}><Editor key={`${ed.draft}/${file.file}`} port={session.svc} file={file} draft={ed.draft || undefined} source={session.texts[file.file]} initialTab={exerciseGraph ? "source" : undefined} starter={exercise ? printGkql(exerciseProgram(exercise)) : undefined} recoveredText={session.localText(file.file) ?? ed.recoveredText[file.file]} onEdit={noteProjectionText} onDraftError={onDraftError}
+          {file && Editor && <Suspense fallback={<Spinner label="Loading the projection editor…" />}><Editor key={`${ed.draft}/${file.file}`} port={session.svc} file={file} draft={ed.draft || undefined} source={session.texts[file.file]} initialTab={exerciseGraph ? "source" : undefined} starter={exercise ? printGkql(exerciseProgram(exercise)) : undefined} recoveredText={session.localText(file.file)} pendingFile={session.pendingFiles.find((name) => name !== file.file)} onEdit={noteProjectionText} onDraftError={onDraftError}
             diagnostics={ed.diagnostics} catalog={c} schemas={session.schemas} version={session.version}
             cuts={runtime.ws?.source.evidence?.map((e) => e.cut)}
             trace={ed.draft ? async (rowLimit, cut) => {
@@ -467,17 +488,15 @@ export function EditorView() {
             } : undefined}
             store={(text) => storeProjectionText(file.file, text, dispatch)}
             picked={picked && runtime.ws?.history(picked.graph) ? { graph: picked.graph, data: runtime.ws.history(picked.graph)!.graph, ids: [picked.id] } : null} /></Suspense>}
-          {ed.notice && <div style={{ position: "absolute", left: 36, right: 36, top: 36 }}><MessageBar intent="warning"><MessageBarBody>{ed.notice}</MessageBarBody><MessageBarActions><Button size="small" onClick={() => dispatch({ type: "editor/dismiss", what: "notice" })}>Dismiss</Button></MessageBarActions></MessageBar></div>}
-          {ed.committed && <div style={{ position: "absolute", left: 8, right: 8, top: 8 }}><MessageBar intent="success"><MessageBarBody>{ed.committed}</MessageBarBody></MessageBar></div>}
         </div>
         <div className={s.bottom}>
           <TabList size="small" selectedValue={details} onTabSelect={(_, d) => setBottom(String(d.value))} aria-label="Draft details">
             <Tab value="problems">Problems{problems.length ? ` (${problems.length})` : ""}</Tab>{native && <Tab value="bindings">Bindings</Tab>}<Tab value="text">{native ? "Module GKQL" : "Text"}</Tab>{!native && <Tab value="definitions">Definitions</Tab>}{exerciseGraph && <Tab value="draft-preview">Draft preview</Tab>}<Tab value="versions">Versions and preview</Tab>
           </TabList>
           {details === "problems" || (details === "definitions" && native) ? <Problems diagnostics={problems} other={otherProblems} /> : details === "bindings" && native
-            ? <GkqlBindings key={`${ed.draft}/${file.file}`} session={session} projection={ed.projection} file={file} space={runtime.ws?.info.id} />
+            ? <GkqlBindings key={`${ed.draft}/${file.file}`} session={session} projection={ed.projection} file={file} space={runtime.ws?.info.id} onEdit={noteText} />
             : details === "text"
-            ? native ? <ModuleGkql key={`${ed.draft}/${ed.module}`} module={ed.module} source={session.texts[ed.module] ?? ""} recoveredText={session.localText(ed.module) ?? ed.recoveredText[ed.module]} /> : <TextPanel />
+            ? selected && (native || session.pendingFiles.length) ? <ModuleGkql key={`${ed.draft}/${selected}`} module={selected} files={files} select={setChosen} onEdit={noteText} /> : <TextPanel />
             : details === "draft-preview" && exerciseGraph ? <GuidedPreview key={exerciseGraph} graphId={exerciseGraph} inScope={inScope} />
             : details === "definitions" ? <Definitions session={session} module={ed.module} /> : <Projects key={ed.module} />}
         </div>

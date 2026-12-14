@@ -14,6 +14,12 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 2] The [field controls](canvas/src/ui/editor/GkqlFields.tsx) rendered all 2,344 operations and 219 programs. A separate plugin supplied two operations and three functions in a test copy. The menu, port checks, controls, undo, redo and source all used those declarations. The extra operations had no engine implementation. Refer to `.work/gkql-editor/contract` and the [editor cases](canvas/tests/gkql-editor.test.tsx).
 
+[Level 1] In a copy of the [study](knowledge-graph), open `research: support`. Select **Debug**. Set **Evidence cut** to 93. Select **Run preview**. Select the third step, **Breakpoint**, **Restart** and **Continue**. The debugger stopped at `answer`. The 17 observations gave 13 groups. Output row 12 showed `Threshold`, one positive reading, one negative reading and `Conflict`. The fourth step used these results to create findings. Refer to `.work/gkql-editor/playground/demo.log` and `support.png`.
+
+[Level 1] A delayed save removed a later local change during the independent review. With the correction, the binding edit cleared the replay. The later module text survived the reply. Commit stayed disabled. A lost reply during Redo required a new read of the draft before rollback. The next Redo succeeded. Removing the active draft kept a new projection and its module available for review. Commit became available after both files passed their checks. Refer to `.work/gkql-editor/final-review` and the [session tests](canvas/tests/editor-session.test.ts).
+
+[Level 2] A failed preview cleared the old results. A second preview succeeded. A plugin used `target` and `pattern` as text. The editor used its field declarations. Refer to the [debugger tests](canvas/tests/gkql-editor.test.tsx) and `.work/gkql-editor/final-review`.
+
 ## Knowledge graph
 
 [Level 2] The BossyCode tools at `c61e9bde289ff619abe7a04f200554c76cf62333` checked the [requirements](knowledge-graph/REQUIREMENTS.md). The command `frlint` found six statements and no questions. The command `stelint` gave no findings for the requirements or [protocol](knowledge-graph/PROTOCOL.md).

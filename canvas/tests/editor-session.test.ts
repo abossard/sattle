@@ -131,6 +131,20 @@ describe("text applied or stored over a draft keeps the draft's other edits and 
     expect(s.revision).toBe(String(eng.rev));
     expect(s.undoStack.map((x) => x.label)).toEqual(["add 1"]);
   });
+  it.each(["rev 0", "rev 1", "changed"])("keeps the latest local text during a save of a module with a pending edit of %s", async (latest) => {
+    const { svc } = fakeEngine();
+    const s = await EditorSession.open(svc);
+    const write = svc.setDraftText;
+    svc.setDraftText = async (...args) => {
+      s.noteLocalText("m", latest);
+      return write(...args);
+    };
+    s.noteLocalText("m", "rev 1");
+    expect((await s.storeText("m", "rev 1")).ok).toBe(true);
+    expect(s.texts.m).toBe("rev 1");
+    expect(s.localText("m")).toBe(latest === "rev 1" ? undefined : latest);
+    if (latest !== "rev 1") await expect(s.commit("m", undefined, "11")).rejects.toThrow("Store your local changes");
+  });
 });
 
 describe("every engine call on a draft waits for the call started before it", () => {

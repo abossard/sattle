@@ -16,6 +16,7 @@ export interface EditorProps {
   initialTab?: "source" | "wires";
   starter?: string;
   recoveredText?: string;
+  pendingFile?: string;
   onEdit?: (text: string) => void;
   onDraftError?: (error: unknown) => void;
   diagnostics?: readonly EngineDiagnostic[];

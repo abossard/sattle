@@ -26,7 +26,9 @@ The sequence describes when results can be accepted. Record scientific findings 
 | [x] | Define and compose [plugins](canvas/src/editor/gkql-plugins/core.json) | Confirmed language | Add a verb without changing the editor. Check the menu, ports, settings, validation and undo. |
 | [x] | Edit a complete projection | Plugin definitions | Change inputs, expressions, drawings and rules. Create a projection, store the draft and check it with the engine. |
 | [x] | Debug a stored draft | Engine preview | Follow the execution order. Check intermediate rows, breakpoints, empty results and changes to a draft. |
-| [ ] | Verify the operator workflow | Running editor | Repeat in Chrome with a local engine. Run the Canvas checks and review the changes independently. |
+| [x] | Verify the operator workflow | Running editor | Repeat in Chrome with a local engine. Compare a breakpoint with the input readings. |
+| [x] | Check recovery independently | Working drafts | Delay a save, drop a reply, remove a draft and repeat the edits. Check both files before commit. |
+| [ ] | Check the final changes | Reviewed editor | Run all Canvas tests and the production build. Check the plugin and replay instructions. |
 
 ## Knowledge graph checklist
 

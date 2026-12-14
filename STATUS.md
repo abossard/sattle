@@ -4,7 +4,9 @@
 
 [Level 3] The [editor checklist](PLAN.md#gkql-editor-checklist) follows the [current engine](engine/src/Sattle.Gkql/GkqlSource.cs#L265-L291). Use `a4c7645` as the baseline. The engine supplies operator samples. The editor at the baseline displays only counts.
 
-[Level 2] The [registry check](EVIDENCE.md#gkql-editor) passed with all published programs. A local draft passed the [creation and debugger checks](EVIDENCE.md#gkql-editor). Complete the independent review and the full Canvas run.
+[Level 1] The [editor and recovery checks](EVIDENCE.md#gkql-editor) passed in Chrome. The debugger showed the conflicting readings in the study. The independent review found lost changes after a delayed save. The corrected editor retained the latest text.
+
+[Level 2] The plugin checks, 84 editor checks and the production build passed. Check the final Canvas suite and the instructions for the editor.
 
 ## Knowledge graph
 

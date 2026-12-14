@@ -21,6 +21,7 @@ export class EditorSession {
   #texts: Readonly<Record<string, string>> = {};
   #baseTexts: Readonly<Record<string, string>> = {};
   readonly #localText = new Map<string, string>();
+  #writing?: string;
   #version = 0;
   #schemas: Record<string, import("./service").OperatorSchema[]> = {};
   #graph: Graph;
@@ -41,12 +42,11 @@ export class EditorSession {
   /** canonical text per module, as of the last answer: a new object whenever a text changed, never changed in place */
   get texts(): Readonly<Record<string, string>> { return this.#texts; }
   noteLocalText(file: string, text: string): void {
-    if (this.#texts[file] === text) this.clearLocalText(file);
+    if (this.#writing !== file && this.#texts[file] === text) this.#localText.delete(file);
     else this.#localText.set(file, text);
   }
   get pendingFiles(): string[] { return [...this.#localText.keys()]; }
   localText(file: string): string | undefined { return this.#localText.get(file); }
-  clearLocalText(file: string): void { this.#localText.delete(file); }
   recoveredText(): Readonly<Record<string, string>> {
     return { ...Object.fromEntries(Object.entries(this.#texts).filter(([file, text]) => text !== this.#baseTexts[file])), ...Object.fromEntries(this.#localText) };
   }
@@ -55,7 +55,10 @@ export class EditorSession {
   get undoStack(): readonly Step[] { return this.#undo; }
   get redoStack(): readonly Step[] { return this.#redo; }
   /** A projection's file and language (`projection` is `module.name`): as the space lists it, or as this session stored it for a new projection. */
-  fileOf(projection: string): ProjectionFile | undefined { return this.#files.get(projection); }
+  fileOf(projection: string): ProjectionFile | undefined {
+    const file = `${projection}.gkql.json`;
+    return this.#files.get(projection) ?? (this.#texts[file] !== undefined ? { projection, file, language: "gkql" } : undefined);
+  }
 
   static async open(svc: EditorService, base?: string): Promise<EditorSession> {
     const [palette, draft, files] = await Promise.all([svc.palette(), svc.createDraft(base), svc.projectionFiles()]);
@@ -148,6 +151,7 @@ export class EditorSession {
         r = await this.storeTextNow(file.name, undo ? file.before : file.after);
         if (!r.ok || (step.created && !r.applied.ok)) {
           if (!step.created) return r;
+          if (!r.ok) await this.resyncNow();
           const error = r.ok ? { ok: false as const, error: r.applied.diagnostics[0]?.message ?? "Check the draft." } : r;
           for (const undoFile of [...files].reverse()) {
             const original = undo ? undoFile.after : undoFile.before;
@@ -256,6 +260,7 @@ export class EditorSession {
    */
   commit(module: string, version: string | undefined, expectedCatalogRevision: string): Promise<{ catalogRevision: string; modules: string[] }> {
     return this.serial(async () => {
+      if (this.#localText.size) throw new Error("Store your local changes before committing.");
       if (version) {
         const text = this.#texts[module];
         if (!text || !canEditGkqlStructure(text)) throw new Error("Change the version in the module file to keep all numbers exact.");
@@ -280,13 +285,18 @@ export class EditorSession {
    */
   storeText(file: string, text: string): Promise<Outcome> { return this.serial(() => this.storeTextNow(file, text)); }
   private async storeTextNow(file: string, text: string | null): Promise<Outcome> {
+    this.#writing = file;
     try {
       const applied = await this.svc.setDraftText(this.draft.draft, file, text, this.#revision);
       await this.resyncNow();
+      if (this.#localText.get(file) === text) this.#localText.delete(file);
       return { ok: true, applied };
     } catch (e) {
       if (e instanceof EngineError) { if (e.code === "UnknownDraft") throw e; if (e.code === "StaleRevision") await this.resyncNow().catch(() => {}); return { ok: false, error: e.message, code: e.code, element: e.element }; }
       return { ok: false, error: (e as Error).message };
+    } finally {
+      this.#writing = undefined;
+      if (this.#localText.get(file) === this.#texts[file]) this.#localText.delete(file);
     }
   }
 

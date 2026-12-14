@@ -1,4 +1,4 @@
-import { gkqlLanguage, initialFields } from "./gkql-language";
+import { gkqlLanguage, initialFields, type FieldSpec } from "./gkql-language";
 
 export interface GkqlVerb {
   id: string;
@@ -36,6 +36,17 @@ const drawing = (value: unknown) => value == null || record(value)
 
 const rawJson = (JSON as typeof JSON & { rawJSON?: (text: string) => object }).rawJSON;
 
+function validDrawing(field: FieldSpec, value: unknown): boolean {
+  if (value == null) return true;
+  switch (field.kind) {
+    case "drawing": return drawing(value);
+    case "list": return !Array.isArray(value) || value.every((v) => validDrawing(field.item, v));
+    case "map": return !record(value) || Object.values(value).every((v) => validDrawing(field.item, v));
+    case "record": return !record(value) || Object.entries(field.fields).every(([key, child]) => validDrawing(child, value[key]));
+    default: return true;
+  }
+}
+
 const jsonText = (text: string) => text.replace(/"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,
   (token) => token.startsWith("/") ? token.replace(/[^\r\n]/g, " ") : token);
 export const hasComments = (text: string) => jsonText(text) !== text;
@@ -54,12 +65,13 @@ export function canEditGkqlStructure(text: string): boolean {
 }
 
 /** Check the parts used by the editor. The engine validates the executable semantics on store. */
-export function readGkql(text: string): GkqlProgram {
+export function readGkql(text: string, language = gkqlLanguage): GkqlProgram {
   const value = readGkqlJson(text);
   if (!record(value) || !strings(value, "graph", "ontology")
     || !items(value.inputs, (input) => strings(input, "name"))
     || !items(value.parameters, (parameter) => strings(parameter, "name", "kind"))
-    || !items(value.verbs, (verb) => record(verb) && strings(verb, "id", "verb") && drawing(verb.pattern) && drawing(verb.target))
+    || !items(value.verbs, (verb) => record(verb) && strings(verb, "id", "verb") && Object.entries(language.nodes.get(String(verb.verb))?.fields ?? {})
+      .every(([key, field]) => validDrawing(field, verb[key])))
     || !items(value.wires, (wire) => record(wire) && strings(wire, "from", "to") && (wire.port == null || typeof wire.port === "string"))) {
     throw new Error("Expected a GKQL program with inputs, parameters, operations and wires.");
   }

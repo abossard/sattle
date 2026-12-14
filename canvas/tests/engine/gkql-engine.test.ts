@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { printGkql, readGkql } from "../../src/editor/gkql";
+import { debugSteps } from "../../src/editor/gkql-debug";
 import { EditorService } from "../../src/editor/service";
 import { EditorSession } from "../../src/editor/session";
 import { newProjection } from "../../src/editor/structures";
@@ -96,8 +97,12 @@ it("checks, previews, commits and reloads an edited GKQL projection after restar
     expect(session.fileOf("tutorial.inventory")).toEqual({ projection: "tutorial.inventory", file, language: "gkql" });
     const originalText = session.texts[file], originalModule = session.texts.tutorial;
     const program = readGkql(originalText);
-    const initial = await session.preview({ graphs: [graph], include: ["counts", "snapshots"] });
+    const initial = await session.preview({ graphs: [graph], include: ["counts", "snapshots", "rows"] });
     expect(Number(initial.graphs[0]?.counts.entities)).toBeGreaterThan(0);
+    const steps = debugSteps(program, "d:tutorial/projection:inventory", initial.graphs[0].operators!, session.catalog);
+    const filter = steps.find((step) => step.verb.id === "onlyAks")!;
+    expect(filter.operator.rows).toBe("1");
+    expect(steps.find((step) => step.verb.id === "clusters")?.inputs[0].rows).toBe(filter.operator);
 
     const rewrite = (condition: unknown) => printGkql({
       ...program,
@@ -112,7 +117,8 @@ it("checks, previews, commits and reloads an edited GKQL projection after restar
     const text = rewrite({ fn: "==", args: [{ ref: "r.resourceType" }, { lit: "microsoft.invalid" }] });
     const stored = await session.storeText(file, text);
     expect(stored.ok && stored.applied.ok).toBe(true);
-    const changed = await session.preview({ graphs: [graph], include: ["counts", "diff", "snapshots"] });
+    const changed = await session.preview({ graphs: [graph], include: ["counts", "diff", "snapshots", "rows"] });
+    expect(changed.graphs[0].operators?.find((op) => op.op === filter.operator.op)?.rows).toBe("0");
     expect(changed.graphs[0]?.counts.entities).toBe("0");
     expect(changed.graphs[0]?.diff?.edits.some((edit) => edit.kind === "entity" && !edit.after)).toBe(true);
     const committed = await session.commit("tutorial", "1.1.0", session.draft.baseRevision);

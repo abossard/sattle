@@ -46,15 +46,9 @@ export function reduce(s: State, a: Action): State {
     case "editor/event": return { ...s, editor: { ...s.editor, phase: editorTransition(s.editor.phase, a.event) } };
     case "editor/projection": return { ...s, editor: { ...s.editor, module: a.module, projection: a.projection, preview: null } };
     case "editor/dismiss": return { ...s, editor: { ...s.editor, ...(a.what === "preview" ? { preview: null } : a.what === "notice" ? { notice: "" } : { releaseDiff: null }) } };
-    case "editor/clearRecoveredText": {
-      if (!(a.file in s.editor.recoveredText)) return s;
-      const recoveredText = { ...s.editor.recoveredText };
-      delete recoveredText[a.file];
-      return { ...s, editor: { ...s.editor, recoveredText } };
-    }
     // the engine and the session answer these; effects report with editor/summary
     case "editor/open": return { ...s, editor: { ...emptyEditor(), module: s.editor.module, projection: s.editor.projection,
-      recoveredText: a.recovery ? { ...s.editor.recoveredText, ...a.recovery } : s.editor.phase.t === "failed" ? s.editor.recoveredText : {}, phase: editorTransition(s.editor.phase, { t: "open" }) } };
+      recoveredText: a.recovery ?? (s.editor.phase.t === "failed" ? s.editor.recoveredText : {}), phase: editorTransition(s.editor.phase, { t: "open" }) } };
     case "editor/do": case "editor/undo": case "editor/redo": case "editor/commit": case "editor/discard": case "editor/preview": case "editor/releases": case "editor/diffRelease": return s;
     case "pane/command": return s;
     case "hover/element": return { ...s, hover: a.selection };

@@ -455,11 +455,17 @@ describe("the step debugger", () => {
     await press("Previous step");
     expect(panel.getByText("Step 2 of 3")).toBeTruthy();
     expect(replay).toHaveBeenCalledTimes(1);
+    replay.mockRejectedValueOnce(new Error("Preview unavailable."));
+    await user.click(screen.getByRole("button", { name: "Run preview" }));
+    expect(await screen.findByText("Preview unavailable.")).toBeTruthy();
+    expect(screen.queryByLabelText("Replay step")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Run preview" }));
+    expect(await screen.findByLabelText("Replay step")).toBeTruthy();
     await user.click(screen.getByRole("tab", { name: "GKQL" }));
     fireEvent.change(screen.getByLabelText("GKQL source"), { target: { value: JSON.stringify(base) + " " } });
     await user.click(screen.getByRole("tab", { name: "Debug" }));
     expect(screen.queryByLabelText("Replay step")).toBeNull();
-    expect(replay).toHaveBeenCalledTimes(1);
+    expect(replay).toHaveBeenCalledTimes(3);
   });
   it("ignores a preview that finishes after the draft changes", async () => {
     const user = userEvent.setup();

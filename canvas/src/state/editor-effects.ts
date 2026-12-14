@@ -31,7 +31,7 @@ export function endSession(): void { generation++; runtime.session = null; runti
 
 export function recoverExpiredDraft(s: EditorSession, error: unknown, dispatch: Dispatch, text?: { file: string; value: string }): boolean {
   if (!(error instanceof EngineError) || error.code !== "UnknownDraft" || runtime.session !== s) return false;
-  dispatch({ type: "editor/open", recovery: { ...s.recoveredText(), ...(text ? { [text.file]: text.value } : {}) } });
+  dispatch({ type: "editor/open", recovery: { ...s.recoveredText(), ...(text ? { [text.file]: s.localText(text.file) ?? text.value } : {}) } });
   return true;
 }
 
@@ -66,7 +66,6 @@ export async function storeProjectionText(file: string, text: string, dispatch: 
     try {
       const o = spec ? await bindProjection(s, spec, dispatch, text) : await s.storeText(file, text);
       error = o.ok ? null : o.error;
-      if (o.ok && runtime.session === s) { s.clearLocalText(file); dispatch({ type: "editor/clearRecoveredText", file }); }
       return o;
     } catch (e) { error = (e as Error).message; throw e; }
   }, { file, value: text });
@@ -88,12 +87,12 @@ export function summarizePatch(label: string, from: string, to: string, p: Patch
 const headRevision = (): string => { const ws = runtime.ws; const id = ws?.source.catalogGraph; const h = id ? ws!.history(id) : undefined; return h ? h.revisionAt(h.length) : ""; };
 const headGraph = (): Graph | null => { const ws = runtime.ws; const id = ws?.source.catalogGraph; return id ? ws!.history(id)!.graph : null; };
 
-async function open(dispatch: Dispatch, state?: State, recovering = false): Promise<void> {
+async function open(dispatch: Dispatch, state?: State, recovery?: EditorState["recoveredText"]): Promise<void> {
   // effects run before the reducer: what is dispatched here, before the first await, would be overwritten by `editor/open` ("opening") that is still to be reduced
   const old = runtime.session;
   endSession();
   const g = generation;
-  if (old && !recovering) void old.discard();
+  if (old && !recovery) void old.discard();
   await Promise.resolve();
   const ws = runtime.ws;
   if (!ws?.source.catalogGraph) { if (g === generation) dispatch({ type: "editor/event", event: { t: "failed", message: "The projection editor needs the engine (it edits the catalog through drafts). Choose the Engine source." } }); return; }
@@ -101,6 +100,8 @@ async function open(dispatch: Dispatch, state?: State, recovering = false): Prom
     const session = await EditorSession.open(new EditorService(ws.source instanceof EngineSource ? ws.source.base : ENGINE_URL));
     // a newer draft or source took over while this one opened: it is nobody's
     if (g !== generation) { void session.discard(); return; }
+    const local = recovery ?? (state?.editor.phase.t === "failed" ? state.editor.recoveredText : undefined);
+    for (const [file, text] of Object.entries(local ?? {})) session.noteLocalText(file, text);
     runtime.session = session;
     const projections = session.catalog.projections();
     const spaces = [...session.graph.entities()].filter((e) => e.type === "GraphSpace");
@@ -112,7 +113,7 @@ async function open(dispatch: Dispatch, state?: State, recovering = false): Prom
       ?? projections.find((p) => bound.has(p.id))
       ?? projections.find((p) => p.module !== "sattle.kernel");
     const module = first?.module ?? moduleOfId(space);
-    dispatch({ type: "editor/summary", patch: { ...summary(session), headRevision: headRevision(), module, projection: first?.id ?? "", ...(recovering ? { notice: "Draft reopened. Review your changes and try again." } : {}) } });
+    dispatch({ type: "editor/summary", patch: { ...summary(session), headRevision: headRevision(), module, projection: first?.id ?? "", recoveredText: {}, ...(session.pendingFiles.length ? { notice: "Draft reopened. Check and store your changes again." } : {}) } });
     dispatch({ type: "editor/event", event: { t: "opened" } });
     if (module) void run({ type: "editor/releases", module }, dispatch);
   } catch (e) { if (g === generation) dispatch({ type: "editor/event", event: { t: "failed", message: (e as Error).message } }); }
@@ -157,7 +158,7 @@ async function perform(cmd: Command, s: EditorSession, dispatch: Dispatch): Prom
 }
 
 export async function run(a: Action, dispatch: Dispatch, st?: State): Promise<void> {
-  if (a.type === "editor/open") return open(dispatch, st, a.recovery !== undefined);
+  if (a.type === "editor/open") return open(dispatch, st, a.recovery);
   const s = runtime.session;
   if (!s) return;
   const g = generation;

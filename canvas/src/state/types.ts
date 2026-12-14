@@ -116,7 +116,6 @@ export type Action =
   | { type: "feed/connection"; status: ConnectionStatus }
   // editor
   | { type: "editor/open"; recovery?: Readonly<Record<string, string>> }
-  | { type: "editor/clearRecoveredText"; file: string }
   | { type: "editor/summary"; patch: Partial<Omit<EditorState, "phase">> }
   | { type: "editor/event"; event: EditorEvent }
   | { type: "editor/projection"; module: string; projection: string }

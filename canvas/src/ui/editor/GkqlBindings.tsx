@@ -16,7 +16,7 @@ const useStyles = makeStyles({
 
 interface Binding { name: string; inputs: Record<string, string | { lit: unknown }> }
 
-export function GkqlBindings({ session, projection, file, space }: { session: EditorSession; projection: string; file: ProjectionFile; space?: string }) {
+export function GkqlBindings({ session, projection, file, space, onEdit }: { session: EditorSession; projection: string; file: ProjectionFile; space?: string; onEdit: (file: string, text: string) => void }) {
   const s = useStyles();
   const [choice, setChoice] = useState("");
   const [error, setError] = useState("");
@@ -35,7 +35,8 @@ export function GkqlBindings({ session, projection, file, space }: { session: Ed
   try {
     document = readGkqlJson(source) as { space: { graphs: Binding[] } };
     program = readGkql(session.texts[file.file]);
-    if (!Array.isArray(document?.space?.graphs) || !canEditGkqlStructure(source)) throw new Error();
+    if (!canEditGkqlStructure(source) || !Array.isArray(document?.space?.graphs)
+      || document.space.graphs.some((g) => typeof g?.name !== "string" || (g.inputs != null && (typeof g.inputs !== "object" || Array.isArray(g.inputs))))) throw new Error();
   } catch {
     return <Text className={s.panel}>Check the module and projection text before editing the bindings.</Text>;
   }
@@ -49,7 +50,7 @@ export function GkqlBindings({ session, projection, file, space }: { session: Ed
     else next[name] = value;
     const graphs = document.space.graphs.map((g) => g === binding ? { ...g, inputs: next } : g);
     const text = JSON.stringify({ ...document, space: { ...document.space, graphs } }, null, 2) + "\n";
-    session.noteLocalText(owner, text);
+    onEdit(owner, text);
     setDraft(text);
     setError("");
   };

@@ -173,7 +173,7 @@ function WirePanel({ focus, readOnly, remove }: { focus: string; readOnly: boole
  * The editor of a GKQL projection: the outline (steps), the graph and a side panel with the selected element and the program text, all
  * showing one model (`gkql-editing.ts`). Problems from the editor's own check and from the engine's last check sit on the element they name.
  */
-export default function GkqlEditor({ file, source, initialTab = "wires", starter, recoveredText, diagnostics, store, onEdit, rows, trace, version, cuts, catalog, schemas, language = gkqlLanguage }: EditorProps) {
+export default function GkqlEditor({ file, source, initialTab = "wires", starter, recoveredText, pendingFile, diagnostics, store, onEdit, rows, trace, version, cuts, catalog, schemas, language = gkqlLanguage }: EditorProps) {
   const s = useStyles();
   const projectionId = `d:${file.projection.slice(0, file.projection.lastIndexOf("."))}/projection:${file.projection.split(".").at(-1)}`;
   const ours = useMemo(() => (diagnostics ?? []).filter((d) => d.file === file.file || d.focus === projectionId || d.focus.startsWith(projectionId + "/")), [diagnostics, file.file, projectionId]);
@@ -203,11 +203,12 @@ export default function GkqlEditor({ file, source, initialTab = "wires", starter
   const removeAndFocus = (focus: string) => { dispatch({ t: "remove", focus }); root.current?.querySelector<HTMLElement>("[aria-label='GKQL operations and wires']")?.focus(); };
   const { text, program } = model;
   const changed = text !== (source ?? "");
+  const canPreview = !changed && !pendingFile && !invalid && !model.error;
   const checking = status.phase === "checking";
   const readOnly = !store || checking;
   const structureEditable = canEditGkqlStructure(text);
   const frozen = readOnly || !structureEditable || model.error !== null;
-  const result = counted?.text === text && counted.version === version && !changed ? counted : undefined;
+  const result = counted?.text === text && counted.version === version && canPreview ? counted : undefined;
   const graphs = result?.preview ? debugGraphs(result.preview, projectionId, catalog) : [];
   const operators = result?.operators ?? (graphs.find((g) => g.id === instance) ?? graphs[0])?.operators;
   const stopped = useMemo(() => {
@@ -225,7 +226,7 @@ export default function GkqlEditor({ file, source, initialTab = "wires", starter
     setTraceError("");
     setBusy(false);
     return () => { request.current++; };
-  }, [text, version, file.file, source, cut, sample]);
+  }, [text, version, file.file, source, cut, sample, pendingFile, canPreview]);
   useEffect(() => { if (sidebar.current) sidebar.current.scrollTop = 0; }, [side, model.selected]);
   useEffect(() => {
     if (model.selected) setSide((tab) => tab === "program" ? "operation" : tab);
@@ -279,8 +280,9 @@ export default function GkqlEditor({ file, source, initialTab = "wires", starter
     catch (error) { check({ t: "answer", error: (error as Error).message }); }
   }
   async function showRows() {
-    if (!program || changed || busy || invalid) return;
+    if (!program || !canPreview || busy || checking) return;
     const token = ++request.current;
+    setCounted(undefined);
     setBusy(true);
     setTraceError("");
     try {
@@ -294,7 +296,7 @@ export default function GkqlEditor({ file, source, initialTab = "wires", starter
   }
   const selectSide = (tab: string) => {
     setSide(tab);
-    if (tab === "debug" && !result && !changed && !checking && !busy && !model.error) void showRows();
+    if (tab === "debug" && !result) void showRows();
   };
   const add = (verb: string) => {
     if (!program) return;
@@ -350,7 +352,9 @@ export default function GkqlEditor({ file, source, initialTab = "wires", starter
   const context = useMemo<FieldContext | null>(() => {
     if (!program) return null;
     const modules = catalog?.modules().filter((m) => m.name !== "sattle.kernel") ?? [];
-    const input = program.inputs.find((p) => p.name === selectedVerb?.graph);
+    const graphField = selectedVerb && Object.entries(language.nodes.get(selectedVerb.verb)?.fields ?? {})
+      .find(([, f]) => f.kind === "input" && f.accepts === "ontology")?.[0];
+    const input = program.inputs.find((p) => graphField && p.name === selectedVerb?.[graphField]);
     const relevant = new Set([input?.ontology ?? program.ontology]);
     for (const name of relevant) for (const imp of modules.find((m) => m.name === name)?.imports ?? []) relevant.add(imp);
     const names = (slot: string) => [...new Set([...relevant].flatMap((m) => catalog?.children("d:" + m, slot).map((id) => catalog.name(id)) ?? []))].sort();
@@ -391,7 +395,7 @@ export default function GkqlEditor({ file, source, initialTab = "wires", starter
         <span className={s.grow} />
         {changed && <Text size={200}>Local changes</Text>}
         {status.phase === "checked" && !invalid && !problems.length && <Badge color="success" appearance="tint">Projection checked</Badge>}
-        {(rows || trace) && <Button size="small" disabled={!program || changed || checking || !!model.error || busy || !!invalid} title="Preview the stored draft and show the rows after each operation" onClick={() => void showRows()}>Show rows</Button>}
+        {(rows || trace) && <Button size="small" disabled={!program || !canPreview || checking || busy} title="Preview the stored draft and show the rows after each operation" onClick={() => void showRows()}>Show rows</Button>}
         {store && <Button size="small" appearance="primary" disabled={!program || !changed || checking || model.error !== null || !!invalid} onClick={() => void checkAndStore()}>{checking ? "Checking…" : "Check & store"}</Button>}
       </div>
       <div aria-live="polite" className={s.messages}>
@@ -434,11 +438,12 @@ export default function GkqlEditor({ file, source, initialTab = "wires", starter
                 {!!cuts?.length && <Field size="small" label="Evidence cut"><Input style={{ width: 100 }} size="small" disabled={busy}
                   placeholder="Latest" input={{ list: sampleId }} value={cut} onChange={(_, d) => setCut(d.value)} /></Field>}
                 {cuts && <datalist id={sampleId}>{cuts.slice(-200).reverse().map((n) => <option key={n} value={n} />)}</datalist>}
-                <Button disabled={busy || changed || checking || !!model.error || (!!cut && !cuts?.includes(cut))} size="small" onClick={() => void showRows()}>{busy ? "Replaying…" : "Run preview"}</Button>
+                <Button disabled={busy || !canPreview || checking || (!!cut && !cuts?.includes(cut))} size="small" onClick={() => void showRows()}>{busy ? "Replaying…" : "Run preview"}</Button>
               </div>
               {cut && !cuts?.includes(cut) && <Text role="alert">Select an available cut or clear the field for the latest data.</Text>}
               {changed && <Text>Check and store your changes before debugging.</Text>}
-              {!changed && !result && !busy && <Text>Run a preview to inspect the stored draft.</Text>}
+              {!changed && pendingFile && <Text>Store the changes to {pendingFile} before debugging.</Text>}
+              {canPreview && !result && !busy && <Text>Run a preview to inspect the stored draft.</Text>}
             </>}
             {result?.preview && <div hidden={side !== "debug"}>
               <GkqlDebugger program={program} projectionId={projectionId} preview={result.preview} graph={instance} onGraph={setInstance}

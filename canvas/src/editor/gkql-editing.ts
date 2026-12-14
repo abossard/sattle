@@ -38,13 +38,13 @@ export type GkqlEvent =
   | { t: "connect-end"; to: string }
   | { t: "connect-cancel" };
 
-const read = (text: string): { program: GkqlProgram } | { error: string } => {
-  try { return { program: readGkql(text) }; } catch (e) { return { error: (e as Error).message }; }
+const read = (text: string, language: GkqlLanguage): { program: GkqlProgram } | { error: string } => {
+  try { return { program: readGkql(text, language) }; } catch (e) { return { error: (e as Error).message }; }
 };
 
 /** A model of `text` with empty history. */
 export function openModel(text: string, language = gkqlLanguage): GkqlModel {
-  const r = read(text);
+  const r = read(text, language);
   return { language, text, program: "program" in r ? r.program : null, error: "error" in r ? r.error : null, past: [], future: [], burst: null, selected: null, moved: {}, gesture: { t: "idle" }, notice: null };
 }
 
@@ -54,7 +54,7 @@ const keep = (program: GkqlProgram | null, focus: string | null) =>
 
 /** `text` as the new current text; a text that is not a program keeps the last good program. */
 function withText(m: GkqlModel, text: string): GkqlModel {
-  const r = read(text);
+  const r = read(text, m.language);
   const program = "program" in r ? r.program : m.program;
   return { ...m, text, program, error: "error" in r ? r.error : null, selected: keep(program, m.selected), notice: null };
 }
