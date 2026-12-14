@@ -8,7 +8,7 @@ These decisions record the project direction agreed on 2026-12-12. Implementatio
 
 [Level 3] Keep one program behind the graph, fields and text. Use the engine for execution and type checks. Step through the operator results of one draft preview. Keep each graph instance separate. A breakpoint stops the inspection of the recorded results. Live processing continues.
 
-[Level 3] Keep local text in the draft session until the engine accepts that text. A reply for an earlier edit cannot clear a later edit. After a draft expires, show the files for review before commit. See the [recovery checks](EVIDENCE.md#gkql-editor).
+[Level 3] Keep local text in the draft session until the engine accepts that text. A reply for an earlier edit cannot clear a later edit. After a draft expires, show the files for review before commit. Refer to the [recovery checks](EVIDENCE.md#gkql-editor).
 
 ## Knowledge graph on 14 December 2026
 

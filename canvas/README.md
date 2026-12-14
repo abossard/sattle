@@ -146,22 +146,36 @@ stateDiagram-v2
   }
 ```
 
-- **GKQL editor** (`src/ui/editor/GkqlEditor.tsx`): the steps (`GkqlOutline.tsx`), the graph of verb cards and wires (`GkqlGraph.tsx`) and a side panel with the selected operation or the program text (tabs Operation and GKQL).
-  - All show one model (`src/editor/gkql-editing.ts`, a pure `step(model, event)`): the text and its last good program, undo and redo, the selection (a focus as the engine names it, `verb:ID` or `wire:FROM>TO.PORT`), the cards that the author moved and the connect gesture.
-  - Add operation offers the verbs that an author can use. It wires a new verb from the selected step.
-  - To make a wire, drag the handle of a card onto the operation that it feeds. Or press Enter on the handle and then on that card.
-  - Delete removes the selection. Ctrl+Z and Ctrl+Shift+Z undo and redo. Alt+arrow moves a card (layout only, never in the text).
-  - A text that is not a program shows why and keeps the last good graph.
-  - Problems from the own check of the editor (`checkGkql`) and from the last check of the engine are on the card or wire that they name. They are also in a list that selects it.
-  - "Check & store" stores the text in the draft (`PUT /drafts/{id}/text/{file}`).
-- **Draft details** below:
-  - Problems (the check of the engine).
-  - Text (a module of the draft as the engine prints it, edited as text and checked). The space module holds the bindings of the graphs, and parameter values such as `workloadNamespace: "shop"`.
-  - Definitions (row types with fields, constraints, equivalence policies, value roles).
-  - Versions and preview (releases, compare, restore into the draft). The preview has the output graphs with counts, scope, the diff against the live graphs and the previewed graph drawn.
-- New projection (toolbar: stores the GKQL program of the projection with its inputs and parameters, then binds its graph in the space of the module), Undo and Redo of the module edits of the draft (99 steps, as inverse edits), Discard, and Commit (`Ctrl+S`; it names a new version of the module when the version is changed).
-- Tests: the vitest project `engine` (`tests/engine`) starts an engine for `gkql-engine.test.ts` and `replica.test.ts`.
-  - [2] `gkql-engine.test.ts` checks an invalid edit, a preview, a commit, a SQLite restart, a comparison and a restore.
+### Edit a projection
+
+- [Level 1] Open **Projection editor** with a writable engine. Select a projection or **New projection**. Select the module, output graph and inputs.
+- [Level 1] Use **Program** for the inputs, parameters and rules. Select **Add operation** to add a node. The editor connects the selected operation if the new node accepts it.
+- [Level 2] Drag a handle to another node. With the keyboard, press Enter on the handle and then on the destination. Use **Operation** to change an input, expression, drawing or table. **Rename** also changes the wires.
+- [Level 2] Press Delete to remove a selection. Use Ctrl+Z and Ctrl+Shift+Z to undo and redo. Alt+arrow moves a card without changing the program.
+- [Level 2] **GKQL** shows the same program as text. An invalid edit keeps the last valid graph. Use text for comments or if the browser cannot keep numbers exact.
+- [Level 1] Select **Check & store**. In **Bindings**, select the output graph. Connect the inputs and set parameter values. Select **Check & store bindings**.
+- [Level 1] Use **Versions and preview** to compare the output with the published graphs. Ctrl+S opens **Commit**. A commit activates the draft.
+- [Level 1] If the draft expires, review each local change. In **Module GKQL**, use **Definition file** for a new projection or a separate space module. Store the projection before its binding.
+
+### Step through a draft
+
+- [Level 1] **Debug** runs a preview of the stored draft. Select the graph instance if a projection has more than one output graph. Change **Sample rows** or **Evidence cut**, then select **Run preview**.
+- [Level 1] Select an operator in **Replay step**. Select **Breakpoint**, **Restart**, then **Continue**. Use **Previous** and **Next** to examine the input and output rows. A breakpoint stops the replay display. Live processing continues.
+- [Level 2] One verb can use more than one operator. A row source can have no separate step. For an output that writes a graph, inspect the input rows. A sample can have fewer rows than the operator result.
+- [Level 1] To check the [research graph](../knowledge-graph/README.md#run-the-example), use a local copy. Omit `--read-only` when starting its engine. Select `research: support` and cut 93. Stop at `answer`. The `Threshold` row shows one positive reading, one negative reading and `Conflict`.
+
+### Change the editor language
+
+- [Level 3] Put a version 1 plugin in [`src/editor/gkql-plugins`](src/editor/gkql-plugins). Vite loads the JSON files at build time. Refer to [the built-in declarations](src/editor/gkql-plugins/core.json) and [the field types](src/editor/gkql-language.ts).
+- [Level 3] Each entry in `nodes` declares a unique `verb`, a `description`, a `group`, `ports` and `fields`. The group sets the menu section. An `output` node has no row output.
+- [Level 3] Each port accepts one wire by default. Set `min` to zero for an optional port. Use `many` for multiple wires. An `input` field selects a graph or a row source. The optional `policy` declaration identifies the source port and the columns to edit.
+- [Level 3] Use `record`, `map` and `list` to join fields. Each field needs a `kind` and a `label`. Use `initial` for a default. The `program` section declares fields for the whole projection.
+- [Level 3] In `functions`, `aggregates` and `observations`, give each function its argument count or `"many"`. For a separate editor, pass the result of `composeGkql` as its `language`. Include `coreGkql` for the built-in verbs. Duplicate definitions fail registration.
+- [Level 2] A plugin can add controls and connection rules without changes to the editor. The engine must support each verb that it runs. Refer to the [plugin tests](tests/gkql-editor.test.tsx).
+
+### Check the editor
+
+- [Level 2] Run `npm --prefix canvas test` from the repository root. The [engine test](tests/engine/gkql-engine.test.ts) checks creation, intermediate rows, commit, restart and restore.
   - `replica.test.ts`: Theorem 12.1 of the paper end to end. A replica that follows the feed of the engine for each graph of the estate is equal to the state that the engine serves for that revision, after each patch.
   - `tests/engine/global-setup.ts` serves the estate fixture from the Release build on a free port and stops it afterwards. It first brings the build up to date, so `dotnet` is necessary. `ENGINE=http://127.0.0.1:5080` uses an engine that already runs instead.
   - That build is a Release build of the engine, so `npm test` counts as an engine build where engine builds run one at a time.

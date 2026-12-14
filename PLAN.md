@@ -28,7 +28,7 @@ The sequence describes when results can be accepted. Record scientific findings 
 | [x] | Debug a stored draft | Engine preview | Follow the execution order. Check intermediate rows, breakpoints, empty results and changes to a draft. |
 | [x] | Verify the operator workflow | Running editor | Repeat in Chrome with a local engine. Compare a breakpoint with the input readings. |
 | [x] | Check recovery independently | Working drafts | Delay a save, drop a reply, remove a draft and repeat the edits. Check both files before commit. |
-| [ ] | Check the final changes | Reviewed editor | Run all Canvas tests and the production build. Check the plugin and replay instructions. |
+| [x] | Check the final changes | Reviewed editor | Run all Canvas tests and the production build. Check the [plugin and replay instructions](canvas/README.md#edit-a-projection). |
 
 ## Knowledge graph checklist
 

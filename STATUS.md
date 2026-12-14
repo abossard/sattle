@@ -6,7 +6,7 @@
 
 [Level 1] The [editor and recovery checks](EVIDENCE.md#gkql-editor) passed in Chrome. The debugger showed the conflicting readings in the study. The independent review found lost changes after a delayed save. The corrected editor retained the latest text.
 
-[Level 2] The plugin checks, 84 editor checks and the production build passed. Check the final Canvas suite and the instructions for the editor.
+[Level 2] The [editor checklist](PLAN.md#gkql-editor-checklist) is complete at `a5c0a23`. All 1,174 Canvas tests and the production build passed. The build reported one large file. To run the checks again, use the [editor instructions](canvas/README.md#edit-a-projection) and the [study results](knowledge-graph/README.md#follow-a-change).
 
 ## Knowledge graph
 
