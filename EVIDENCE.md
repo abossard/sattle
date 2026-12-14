@@ -14,6 +14,17 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 2] The package included 21 playback assets. The 21 atlas and graph checks, two readiness tests, transcript check, packaged query check and 12 query lab checks passed. The logs are in `.work/phase-6/guides/`. No new operator took part.
 
+### Published guides
+
+[Level 1] On 14 December 2026, [GitHub published the guides](https://github.com/abossard/sattle/actions/runs/49250510660) at `b25b925`. Chrome opened [the call recording](https://abossard.github.io/sattle/docs/learn/) and [the readiness recording](https://abossard.github.io/sattle/docs/learn/pg-shop.html).
+The last playback buttons moved to 39.48 and 27.08 seconds. Both transcripts opened. The [query replay](https://abossard.github.io/sattle/docs/learn/gql/) showed `HEALTHY` at 10:02 and `CRITICAL` at 10:03 after the late reading. See `.work/phase-6/site.log`.
+
+[Level 2] GitHub returned the same file digests as the local commit for the project introduction, paper introduction, first guide, evidence, plan and observer instructions. Independent review checked the source references, timing figures and limits of the claims. The revised text distinguishes a traffic record from evidence of application receipt. The recorded alarm cleared at 10:17 after the second good reading arrived at 10:16:01.
+
+[Level 2] The [engine and Canvas jobs](https://github.com/abossard/sattle/actions/runs/49250510737) both passed at `b25b925`. The published pages link to the project files at that revision.
+
+[Level 3] The local checks cannot establish that a new operator can complete the [tasks](CHARTER.md#verify-approachability) without help. The [field comparison](#phase-5-decision) remains blocked.
+
 ## Phase 5 inputs
 
 [Level 2] On 14 December 2026, the [two sample revisions](research/phase-1/sample.md#two-pins-for-one-candidate), source tree and manifest matched the recorded values. The ten image names matched.

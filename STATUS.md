@@ -6,13 +6,13 @@
 
 [Level 1] The [public guide](README.md#follow-one-change) traces the two workloads in the synthetic shop through four revisions. The [browser check](EVIDENCE.md#phase-6-presentation) confirmed the change from zero to two ready instances.
 
-[Level 2] The [paper](paper/README.md) identifies the evidence for each measurement. The [packaged guides](docs/learn/README.md) passed the local checks. Check the published pages and keep the [field study](#phase-5) open.
+[Level 1] The [published guides](EVIDENCE.md#published-guides) passed the Chrome check. The [paper](paper/README.md) identifies the evidence for each measurement. Final acceptance needs the [field study](#phase-5) and observations from a new operator.
 
 ## Phase 5
 
 [Level 2] **Field measurement is blocked.** The [local comparison](EVIDENCE.md#phase-5-decision) found no independent link between a broker delivery and the document that the consumer committed. No Azure resources were created.
 
-Resume with an independent history of broker decisions, deliveries, database commits and acknowledgements. Check the two histories and the missing record controls before freezing the inputs. Verify isolation, permissions and the full cost estimate before creating resources.
+Resume with an independent history of broker decisions, deliveries, database commits and acknowledgements. Check the [two histories](research/release/evaluation/queue/README.md#two-possible-insertion-histories) and the missing record controls before freezing the inputs. Verify isolation, permissions and the full cost estimate before creating resources.
 
 [Level 4] The user approved the [Azure experiment](PLAN.md#phase-5-checklist) after Phase 4. Work on `main`.
 [Level 2] On 14 December 2026 the [sample and scoring checks](EVIDENCE.md#phase-5-inputs) passed. The existing cluster was stopped. The [queue check](research/release/evaluation/queue/README.md) still needs live evidence that connects a delivery to the writer and committed document.
