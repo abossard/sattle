@@ -83,13 +83,15 @@ async function catalog(page, origin) {
   ]);
   const payload = await response.json();
   await page.waitForFunction(() => Boolean(window.clientObservation.frame));
-  const sample = await page.evaluate(() => window.clientObservation);
-  const timing = response.request().timing();
+  const sample = await page.evaluate(url => {
+    const [request] = performance.getEntriesByName(url, 'resource');
+    return { ...window.clientObservation, fetchStart: performance.timeOrigin + request.fetchStart,
+      responseEnd: performance.timeOrigin + request.responseEnd };
+  }, response.url());
   const valid = response.status() === 200 && payload.length === products.length &&
     products.every(({ id, name, price }, i) => id === payload[i].id && name === payload[i].name &&
       price === payload[i].price && sample.cards[i].visible && sample.cards[i].name === name && sample.cards[i].price === String(price));
-  return { ...sample, payload, valid, status: response.status(), fetchStart: timing.startTime,
-    responseEnd: timing.startTime + timing.responseEnd };
+  return { ...sample, payload, valid, status: response.status() };
 }
 
 async function prepare(page, origin) {

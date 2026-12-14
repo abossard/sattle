@@ -106,6 +106,21 @@ See the [pod replacement test](research/phase-2/replacement.md).
 | Quality | The fraction of trials with a satisfactory result for the specified objective. Include all specified trials in the total. |
 | Objective | The specified condition for a satisfactory result. |
 | Trial | One operation in a test. |
+| Campaign | One run of the nine registered conditions on a separate cluster and day. |
+| Roster | The complete list of items that a test must include. |
+| Abstention | A result that gives no definite answer for a specified item. |
+| Precision | The fraction of positive answers that are correct. |
+| Recall | The fraction of actual positive cases that have a correct positive answer. |
+| Settlement | The decision of a broker about the result of a delivery. |
+| Scorer | A program that compares answers with independent results. |
+| Calibration | A comparison of an instrument with an independent reference under specified conditions. |
+| Observer | The software that collects evidence and makes the graphs under test. |
+| Pilot | A test with a smaller scope than the registered study. |
+| Census | A count of all items in a specified set at a specified time. |
+| Manifest | A file that identifies the items and versions for an operation. |
+| Image | A set of files that a system uses to start a container. |
+| Trace | A set of related records for one operation across one or more systems. |
+| Span | A record of one part of a trace. It has an identifier and time information. |
 | User outcome | The result that the user gets. A client can receive a response before the user sees the result. |
 
 ### Quality example
@@ -138,6 +153,11 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Container | An isolated environment for an application or part of an application. |
 | UID | The identifier that Kubernetes gives one object for its life in a cluster. |
 | Controller | Software that changes objects to get a specified state. |
+| ReplicaSet | A Kubernetes controller that keeps a specified number of pod replicas. |
+| StatefulSet | A Kubernetes controller that gives each replica a stable identity. |
+| DaemonSet | A Kubernetes controller that runs a pod on each eligible node. |
+| Job | A Kubernetes controller that runs pods to complete a task. |
+| CronJob | A Kubernetes controller that starts jobs on a schedule. |
 | Readiness | A Kubernetes condition that shows if a pod can accept traffic. This condition does not show the user outcome. |
 | Watch | A Kubernetes stream of changes to objects. |
 | Relist | A new list of objects after an initial list or a watch. |

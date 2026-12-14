@@ -11,6 +11,8 @@ The registry response saved on 13 December and [the pinned image list](research/
 
 [Level 2] The read-only account check confirmed that the saved cluster was stopped. The selected region listed the requested machine size in three zones. The available core quota was 100. The check did not reserve capacity. See `.work/phase-5/region-review.log`.
 
+[Level 1] The [browser client](research/release/evaluation/client/README.md#evidence-and-limits) previously combined two clocks. In two runs, three responses appeared to finish after the frame that showed their results. The corrected client uses the page clock for both events. All seven outcomes matched in each of two runs. The same verifier checked all four runs.
+
 ### Local order check
 
 [Level 1] On 14 December 2026 the local check used the pinned Linux images of the order service, RabbitMQ, the makeline service and DocumentDB. The four containers shared an internal Docker network. They used the settings in the [sample manifest](research/phase-1/sample.md#two-pins-for-one-candidate). This check omitted the other services and the Kubernetes resource limits.

@@ -46,6 +46,11 @@ The maximum differences between the scheduled and actual starts were 2.55 ms and
 In each run, the two cart preparations made 30 requests before the test minute.
 Both builds gave the same digest for `dist` in `versions.json`.
 
+[Level 1] On 14 December 2026, two Chrome runs gave three unknown scores.
+Playwright recorded the end of the response 0.33 to 9.50 ms after the browser recorded the first frame with all products.
+The [client](client.mjs) now uses the browser clock for the catalog request, response and frame.
+Two more runs gave all seven expected results each. The largest start errors were 8.30 ms and 10.75 ms.
+
 [Level 2] The [replay test](test_check.py) passed all 20 cases on each run.
 It refused 13 invalid inputs, including a hidden card, a repeated customer identifier and a changed catalog.
 Four inconsistent clock records and a 150 ms launch error gave warnings and unknown results.
