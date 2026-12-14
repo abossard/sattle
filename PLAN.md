@@ -171,13 +171,16 @@ Each task needs the result of the previous task. Independent agents can examine 
 | [x] | Check the scoring controls | Independent test data | [Reject ambiguous evidence](EVIDENCE.md#phase-5-inputs) and keep missing labels in the scheduled population. |
 | [x] | Check the client clock | The pinned store and simulated responses | Compare response and display times on the same clock. [Repeat all seven client outcomes](research/release/evaluation/client/README.md#evidence-and-limits). |
 | [x] | Check the observer locally | Separate observer and evaluator | [Check the available inputs](EVIDENCE.md#observer-checks) and the result of an interrupted source. |
-| [ ] | Build the observer | Verified observer changes | Build the three Linux images from one revision. Check local execution before release. |
+| [x] | Build the observer | Verified observer changes | [Build the three Linux images](EVIDENCE.md#observer-images) from one revision. Check local execution before release. |
+| [x] | Check the effect of stopping the consumer | Isolated local sample | [Compare the broker and database](research/release/evaluation/queue/README.md#local-order-delivery-on-14-december-2026) during and after the pause. Repeat the request. |
 | [ ] | Check the operating conditions | Actual Azure access and the registered scope | Identify the subscription, region, isolation, permissions, capacity, cost limit, data retention and removal procedure. |
 | [x] | Check the pinned order path locally | Four original images on an isolated network | [Submit a synthetic order](EVIDENCE.md#local-order-check), inspect the pending list and check the available fields. Remove the local resources. |
 | [ ] | Verify the queue observations | Isolated calibration with independent labels | Distinguish publication, delivery, settlement and effects. Detect missing observations before scoring. |
 | [ ] | Freeze the experiment | Successful calibration and verified operating conditions | Record the input digests, rules, traffic, assignments, baselines, observation sources and fault controls before deployment. |
 | [ ] | Run the registered comparison | Independent deployments and frozen inputs | Collect the measurements and check the denominators, missing evidence and uncertainty for each [registered condition](research/phase-1/protocol.md#population-and-timing). |
 | [ ] | Check removal and the results | Deployment and measurement records | Verify removal, remaining costs and independent review. Identify unsupported claims before Phase 6. |
+
+**Blocked at calibration.** The [local result](EVIDENCE.md#phase-5-decision) cannot establish which delivery caused a particular insertion. Keep the field measurement open. Retain the separate acceptance criteria for Phase 6.
 
 ## Session prompts
 

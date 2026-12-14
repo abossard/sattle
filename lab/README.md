@@ -1,5 +1,12 @@
 # Sattle Azure lab
 
+[3] Start with the [offline discovery example](discovery/README.md) and [independent observer](discovery/deploy/README.md). The [evaluation procedure](../research/phase-1/experiment.md) keeps the workload and the test answers separate. No live result is available.
+
+## Previous lab
+
+[3] The following lab changes an application and configures a named example. Its hooks and model are excluded from the independent experiment. Use its data only for the original tests.
+
+
 Makes real captured data for the engine: recorded NDJSON files and a live Event Hubs stream, from an AKS cluster with Azure CNI powered by Cilium.
 
 ## Prerequisites

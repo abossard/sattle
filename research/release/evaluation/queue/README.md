@@ -91,3 +91,27 @@ can occur asynchronously. Verify the broker decision at the queue.
 Identify each attempt by the connection, session, link and transfer within one process incarnation.
 Check the writer and committed document independently. A client response or an arrival time cannot replace this evidence.
 The check does not establish the runtime behavior of the pinned images.
+
+## Local order delivery on 14 December 2026
+
+[Level 1] The local run used the [pinned images](../../../phase-1/sample-images.json) for DocumentDB, RabbitMQ, the makeline service and the order service. It used the original commands and settings on an internal Docker network. It omitted the other services, Kubernetes limits and Azure. It used a synthetic order.
+
+| Observation | Order response | Ready messages | Unacknowledged messages | Documents |
+| --- | --- | --- | --- | --- |
+| Before submission | No request | 0 | 0 | 0 |
+| Submit with the consumer paused | 201 | 0 | 1 | 0 |
+| Resume the consumer | No new request | 0 | 0 | 1 |
+| Submit the same input again | 201 | 0 | 0 | 2 |
+
+[Level 2] The two documents had different `_id` values and the same `customerid`. Both contained `items`, `orderid` and `status`. Neither contained a delivery key. The second submission was a new request. The run did not establish redelivery.
+
+To repeat this check, use the [two sample pins](../../../phase-1/sample.md#two-pins-for-one-candidate).
+
+1. Start the four Linux images by digest on a new internal network. Use the service names as network aliases. Keep the sample settings private. Publish no ports.
+2. Wait for RabbitMQ to finish startup. Check the health of the order service and read the pending orders at `/order/fetch`. Use an empty database and queue.
+3. Pause only the makeline container. From the internal network, submit one order to the order service with a new customer key, product 1, quantity 2 and price 9.99.
+4. Read the order collection directly with `mongosh`. Read the broker totals with `rabbitmqctl list_queues name messages_ready messages_unacknowledged`. Do not consume a message.
+5. Resume the consumer. Read both sources again. Repeat the submission with the same body. Check the document keys and the customer count.
+6. Stop and remove the test containers, their temporary volumes and their network.
+
+[Level 2] One earlier startup failed when the broker could not read its local cookie. The repeat waited for broker startup before using the management command. All test containers and networks were removed. The local evidence is in `.work/phase-5/local-queue/repeat/result.log`.

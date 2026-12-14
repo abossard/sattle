@@ -23,6 +23,12 @@ The registry response saved on 13 December and [the pinned image list](research/
 
 [Level 3] The [isolated pilot](lab/discovery/pilot/README.md#sample-access) connects the evaluator to the workload. The observer has no route to the target cluster service or Hubble. The current pilot cannot supply the required transport evidence through that path.
 
+### Observer images
+
+[Level 2] All three Linux images built from [the same revision](https://github.com/abossard/sattle/commit/c1c9c6247d1ca671b9fb9b64da8970fd1673cc5c). The build could not reach package registries from inside the containers. The local build used the signed packages and the locked Node packages from a verified cache. The original build procedure with a network connection remains unverified.
+
+The engine checked six projections with no errors or warnings. Canvas contained the built entry page. The collector loaded the conversion function. The three local images ran as user 10001. The logs and image identities are in `.work/phase-5/build-main/`. No image was published.
+
 ### Local order check
 
 [Level 1] On 14 December 2026 the local check used the pinned Linux images of the order service, RabbitMQ, the makeline service and DocumentDB. The four containers shared an internal Docker network. They used the settings in the [sample manifest](research/phase-1/sample.md#two-pins-for-one-candidate). This check omitted the other services and the Kubernetes resource limits.
@@ -30,6 +36,14 @@ The registry response saved on 13 December and [the pinned image list](research/
 The pending list was empty. A direct order with a new customer key, product 1, quantity 2 and price 9.99 gave status 201. The next read found one matching order. It contained `customerId`, `items`, `orderId` and `status`. The consumer reported an insertion count. The check removed all four containers and the network.
 
 [Level 2] The application response and the four logs supplied no record linking a broker delivery to an identified writer, a committed document and its acknowledgement. See `.work/phase-5/local-queue/run.py` and `result.log`. The [two histories](research/release/evaluation/queue/README.md#two-possible-insertion-histories) show why this prevents calibration with these observations.
+
+### Phase 5 decision
+
+[Level 1] With the [consumer paused](research/release/evaluation/queue/README.md#local-order-delivery-on-14-december-2026), the order service gave 201 while the database contained no orders. After the consumer resumed, the database contained one order. A second submission created a second document.
+
+[Level 2] The [projection comparison](research/release/evaluation/projection/README.md) passed both content checks. The generic run found four inventory items, one transport attempt and zero application receipts. The assisted run answered 100 of 200 receiver questions. Nine conditions missed at least one publication deadline. The log is `.work/phase-5/evaluation/check-f182b3e/projection-main.log`.
+
+[Level 3] The current evidence cannot distinguish the [two insertion histories](research/release/evaluation/queue/README.md#two-possible-insertion-histories). The [protocol](research/phase-1/protocol.md#before-field-measurement) requires this distinction before the field study. A separate instrument that can make this distinction remains unverified. There was no Azure deployment, field score or removal test.
 
 ## Phase 4
 
