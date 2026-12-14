@@ -1,5 +1,9 @@
 # Sattle evidence index
 
+## Knowledge graph
+
+[Level 2] The BossyCode tools at `c61e9bde289ff619abe7a04f200554c76cf62333` checked the [requirements](knowledge-graph/REQUIREMENTS.md). The command `frlint` found six statements and no questions. The command `stelint` gave no findings for the requirements or [protocol](knowledge-graph/PROTOCOL.md).
+
 Start with the [findings and coverage](research/phase-0/README.md) and [independent review](research/phase-0/audit.md). All product observations refer to [5ea2db8](research/phase-0/baseline.md) unless a different revision is given. The linked reports contain inputs, commands, counterevidence and limitations. Keep subsequent results versioned and distinguish statements in a proof from conformance of a running implementation.
 
 ## Phase 6 presentation

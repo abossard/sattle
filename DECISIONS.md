@@ -1,5 +1,11 @@
 # Sattle decisions
 
+## Knowledge graph on 14 December 2026
+
+[Level 4] Use Sattle to inspect the research itself. Keep all submissions. Separate judgments and evidence. The user confirmed [six requirements](knowledge-graph/REQUIREMENTS.md).
+
+[Level 3] Compare the same questions across three independent contexts. Preserve the original answers before classification. Keep the [field study](PLAN.md#phase-5-checklist) separate.
+
 These decisions record the project direction agreed on 2026-12-12. Implementation progress belongs in [status](STATUS.md). The [evidence index](EVIDENCE.md) tracks what has been established.
 
 | Decision | Reason and consequence |

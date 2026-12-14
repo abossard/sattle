@@ -16,6 +16,18 @@ Use the [charter](CHARTER.md) for the research question and the [status page](ST
 
 The sequence describes when results can be accepted. Record scientific findings and documentation corrections as the work proceeds.
 
+## Knowledge graph checklist
+
+[Level 4] The user confirmed the [six requirements](knowledge-graph/REQUIREMENTS.md) for a separate example.
+
+| Done | Outcome | Prerequisite | Acceptance test |
+| --- | --- | --- | --- |
+| [x] | Set the question | User confirmation | Check the requirements and [protocol](knowledge-graph/PROTOCOL.md) before collection. |
+| [ ] | Select a design | Confirmed functions | Check the alternatives, design matrices and build sequence with the BossyCode tools. |
+| [ ] | Keep independent contributions | Fixed questions | Compare every original with the submitted file and its digest. |
+| [ ] | Explain the results | Original contributions and separate evidence | Run the projections. Check all ten questions and each change against an independent answer. |
+| [ ] | Check the demonstration | Running engine and Canvas | Trace the result before and after withdrawal. Check recovery and independent review. Record operator evidence separately. |
+
 ## Phase 0 — recover the project
 
 **Scope.** Recover, categorize and verify what already exists. Prepare the archive and repository records. Propose changes to the source layout, product and paper for review. Leave the existing source tree, product behavior, Azure resources and public narrative unchanged during this phase.
