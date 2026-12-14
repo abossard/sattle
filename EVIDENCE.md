@@ -2,6 +2,14 @@
 
 Start with the [findings and coverage](research/phase-0/README.md) and [independent review](research/phase-0/audit.md). All product observations refer to [5ea2db8](research/phase-0/baseline.md) unless a different revision is given. The linked reports contain inputs, commands, counterevidence and limitations. Keep subsequent results versioned and distinguish statements in a proof from conformance of a running implementation.
 
+## Phase 6 presentation
+
+[Level 1] On 14 December 2026 Chrome opened the [saved example](README.md#run-the-playground) and selected `api`. The time control showed two ready instances at revision 5, one at revisions 4 and 3, and zero at revision 2. **Latest** returned to revision 5. The inspector showed one `Talks` link.
+
+[Level 1] With the engine running at five times the recorded speed, the first browser attempt timed out after 30 seconds while the graph selector loaded. The repeat opened the report. The [document check](canvas/scripts/document-live-cdp.mjs) observed revisions 4 and 5 without a reload. The final digest matched the engine. The replay read 2,831 records. The logs are `.work/phase-6/final-guide.log`, `guide.log`, `guide2.log` and `doc-live.log`.
+
+[Level 2] The [statement index](research/phase-0/evidence/claims.csv) has 168 source locations. The [inventory](paper/inventory.md) and the [core paper](paper/core/README.md) have different scopes. The core has 42 numbered statements and 42 proof blocks. The [performance chapter](paper/ch13-performance.md#six-graphs-over-101-minutes) gives both six-graph measurements. The recorded times support the reported percentiles. They do not establish the cause of the difference between the runs.
+
 ## Phase 5 inputs
 
 [Level 2] On 14 December 2026, the [two sample revisions](research/phase-1/sample.md#two-pins-for-one-candidate), source tree and manifest matched the recorded values. The ten image names matched.

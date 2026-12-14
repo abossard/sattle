@@ -1,8 +1,8 @@
 # Ch. 13 Performance
 
-**Question.** How fast must the engine be? How much memory can it use? How does a rule decide a claim about speed, so that the claim is not only an assertion?
+[Level 2] For the release result, see [six graphs over 101 minutes](#six-graphs-over-101-minutes). One synthetic replay at `a3de1c4` met four limits. The first populated window took 22.642 seconds.
 
-**What you can state at the end.** The target of gate 1c is one million master nodes on one machine of 16 GB. Memory, throughput, collection pauses and latencies must be inside stated limits. The authors did a second run at one million master nodes, after the efficiency work. It is within the limits for peak memory and collection pauses. It is about 13 percent over the limit for live memory. It is about 1.8 times over the limit for throughput. The close of a telemetry window is not yet within its limit. Before that target existed, the authors wrote fourteen hypotheses H1 to H14 against an estate of 750,000 entities. Each has a benchmark and a rule that refutes it. A written rule decides a status. A status is true only for a named configuration: a store, a machine and its load. By that rule, three hypotheses are supported, each for one configuration. One has no status for the store that it names. The rest are met in one run, or not met, or not measured. Four cost statements are proved:
+[Level 3] Sections 13.1 to 13.7 describe the earlier engine. Section 13.1 gives the limits for one million requested nodes. The earlier hypotheses H1 to H14 use a different workload and machine. Section 13.3 gives four cost arguments under specified conditions.
 
 - A join costs in proportion to what it produces.
 - Grouping commits lowers the cost for each commit.
@@ -30,7 +30,7 @@ This chapter uses the log of versions (Ch. 3), the size of patches (Ch. 4), the 
 | commit to an open view | p99 at most 500 ms | as above |
 | restart to live | at most 30 s | as above |
 
-**Two runs against them.** Both runs replay the same input of 1,000,006 master nodes. It is a synthetic estate of 55,046 namespaces, 240,001 active pod pairs and 220,184 endpoint flows each minute, for ten minutes, with 8.16 million records. The memory store ran on a laptop of 10 cores and 64 GB. The authors made the first run before they set the limits. They made the second run after the efficiency work that followed it. Other work on the machine was paused but not stopped (load average 20 to 94). The machine is therefore not the reference hardware, the times are pessimistic, and one run is not a distribution. Bytes do not depend on the load.
+[Level 2] The [first two reports](../research/phase-0/runtime.md#scale-evidence) describe ten minutes of synthetic input on a laptop with ten cores and 64 gigabytes of memory. The generator counted 1,000,006 items. The count excludes some entities in the master graph. The original logs for these two builds were missing. The table gives 72 microseconds per record. The two process totals for the first build give 91 and 87 microseconds per record. Keep these historical figures separate from the [five later reports](#six-graphs-over-101-minutes).
 
 | Limit | First run | Second run | Against the limit |
 |---|---|---|---|
@@ -86,7 +86,7 @@ The reference load is the estimate of Ch. 11 (11.4). Every input in it is an ass
 | M11 | time of a definition edit | s |
 | M12 | delay before version rows are written (Ch. 11) | s |
 
-A *percentile* p99 is the value that 99 percent of the measured times are below.
+[Level 3] The [release test](../engine/src/Sattle.Cli/Bench.Phases.cs#L115-L122) gives the 99th percentile as `p99`. Sort the times from lowest to highest. Multiply the count by 0.99 and round up to get the position. Count from one.
 
 **Definition 13.3 (tier).** A tier is `(scale factor over the reference load, reference machine, table of targets)`. Tier 1 is the reference load. Only tier 1 has targets.
 
@@ -124,7 +124,7 @@ The proof is relative to the rule of [budiu2023] for bilinear operators, cited i
 
 *Proof.* If `L > Σ q_j`, then at least one `X_j > q_j`. If not, the sum is at most `Σ q_j`. The union bound gives the claim. ∎
 
-*Example:* take a stack of projections four deep. If each step meets 1 s at p99, the whole stack meets 4 s only at the 96th percentile. To get 4 s at p99, each step must meet 1 s at the quantile 0.9975.
+[Level 3] For four steps, suppose each step takes at most one second with probability at least 0.99. The bound guarantees that the total is at most four seconds with probability at least 0.96. The actual probability can be higher. A probability of at least 0.9975 for each step is sufficient to guarantee 0.99 for the total.
 
 **Claim 13.5 (cost of a read of the hot graph).** Take the layout of the hot graph in the design of Ch. 11 (11.5). It has small integer handles from a table of interned ids. It has one column for each property, in fixed segments. Adjacency is a sorted base plus, for each vertex, a log of changes that only grows. Each entry has an interval of versions.
 - (a) A read of one property of an element by its handle at the published base costs two array accesses, a segment and an offset. From an id, it first costs one lookup in the table: a hash of the id, and an expected constant number of probes in a table with a bounded load.
@@ -163,13 +163,13 @@ Two comparisons have no target. One would run standard queries of streaming syst
 - **The harness is deterministic.** Generators have fixed seeds. Inputs come from the recordings where possible. The project keeps the harness and the results.
 - **Runs.** A warm-up, then at least 10 independent runs for each configuration. The report has: the median, p50, p99, the 95 percent confidence interval of the median across runs, and the variance.
 - **Rule of decision.** A target of time or size is *supported* iff the reported statistic is at or below the target in every run. It is *refuted* iff the median run is above the target. Otherwise it is *inconclusive*. A target of rate is supported iff the lower bound of the 95 percent interval is at or above the target. It is refuted iff the upper bound is below the target. Otherwise it is inconclusive.
-- **Scope of a status.** The rule says nothing about the machine, and Def. 13.4 names a reference that no run used. A status is therefore stated for a *configuration*: a store, a machine and the load on it. The authors apply the rule to the runs of one configuration, and the status names it ("supported on SQLite on the laptop under load"). It is the status of the hypothesis itself only where the hypothesis names no store (H5 and H10 name none; H3 and H7 name Cosmos). For an upper bound on time, other load on the machine can only raise times. A pass under load is therefore true all the more for that configuration. A failure under load is weak evidence. The report states a `refuted` on the local emulator of Cosmos as such. It does not refute the hypothesis for a real account.
+- [Level 3] Apply each result only to the measured store, machine and load. A test on the local Cosmos emulator gives no result for a cloud account. The logs do not separate the effect of other work on the machine.
 - **What is recorded.** The machine, the build of the engine and the load that the test used.
 - **Separate causes.** Benchmarks of the hot plane run without a store, so that the store is not part of H4, H6 and H8. B3 must run against a real Cosmos account, because the emulator does not count costs.
 
 ## 13.6 Results
 
-**Setup.** One laptop with an Apple M1 Max processor (10 cores) and 64 GB of memory. A release build of the engine. The stores in memory and on SQLite and, for the Cosmos figures, the local emulator of Cosmos. One run for each figure, except H5, H7, H8 and H10, which have ten runs for each set. Other work always ran on the machine. Its load average was between 14 and 115 in the ten-run sets, and 239 during one set of three restarts. **No run was on a machine without other load**, none on the reference of Def. 13.4, and none on a real cloud account. The authors took the ten-run sets, and they are in runs of the project that the authors did not repeat (Ch. 14, 14.1). They are at three successive states of the engine. The authors did not repeat the benchmarks at later states.
+[Level 2] The earlier tests used an Apple M1 Max with ten cores and 64 gigabytes of memory. Other work ran at the same time. The tests used memory, SQLite or the local Cosmos emulator. H5, H7, H8 and H10 include repeated measurements. The [original reports](evidence/) give the sample size for each configuration.
 
 | Id | Status under the rule of 13.5 | Measured |
 |---|---|---|
@@ -177,23 +177,59 @@ Two comparisons have no target. One would run standard queries of streaming syst
 | H2 | met in one run, not supported | 7.84 million samples/s into the ring in memory. The part for the database of time series is not built |
 | H3 | not tested on Cosmos; met locally | p99 0.079 ms in memory, 4.31 ms on SQLite |
 | H4 | met in one run for two graphs at 5,000 pairs; not met in one run at 240,000 pairs; no stack of 3 steps | p99 62.3 ms; at 240,000 pairs the first window closes in 9.0 s and windows 1 to 3 in 1.5 to 1.7 s each (4 windows), above 1 s |
-| H5 | **supported** for the engine's part, in memory and on SQLite, on the laptop under load: every run of every ten-run set at the last three measured states of the engine is at or below 2,000 ms. `hypothesis` for the Cosmos store | p99 of the records that make a version of the master: 1.11 ms in memory, 23.5 ms on SQLite (the authors' last set). The worst run of any set is 25.9 ms, about 77 times below the target. One single record took 1.75 s in one set on SQLite: a target for p99 does not bound one record. On the emulator: 0.11 to 0.13 s per version, a mean and not a p99 |
+| H5 | [Level 2] The engine met the limit on the laptop with both stores. This measurement excludes window closes. | For records that changed the master graph, the median of the 99th percentiles was [1.111 milliseconds in memory](evidence/perf-h5-memory-head6-paper.txt) and [23.5 milliseconds on SQLite](evidence/perf-h5-sqlite-head6-paper.txt). The highest values for the 99th percentile were 2.813 and 25.9 milliseconds respectively. |
 | H6 | met in one run for one element and for one step | 250 to 410 ns for one element and 230 to 270 ns for 6 neighbours with the second layout (two runs); 20 ns and 109 ns with the reference structure. Three steps and the size of 2.25 million relationships not measured |
-| H7 | **no status** for a real account, which the hypothesis names. On the emulator two ten-run sets get different labels: `refuted` in the earlier set, `inconclusive` in the later | p99 for one element 22.5 ms in the first set, and 6.55 ms with a worst run of 31 ms in the second, against 10 ms. The path of the read is the same in both, so the emulator's figure follows the load of the machine it shares. SQLite: 0.05 ms, which is not a test of H7 |
-| H8 | **supported** for the plane in memory at the head version, on the laptop under load: every run of every set is at or below 100 ms since the scan of windows stopped allocating memory | median 29.5 ms, range 16.7 to 41.1 ms (the authors' last set). The worst run of any set is 49.4 ms, half the target. Before the change: median 73.5 ms, with one run of ten at 305 ms, in which the collector of unused memory ran |
+| H7 | [Level 2] No result for a real account. The emulator exceeded the 10 millisecond target in the first set. The second set was inconclusive. | The median of the 99th percentiles was [22.5 milliseconds](evidence/perf-h7-orch.txt#L46) in the first set. The [later summary](ch14-evaluation.md#L140) gives 6.55 milliseconds with a maximum of 31 milliseconds. The cause of the difference is unknown. |
+| H8 | [Level 2] All ten [view tests](evidence/perf-h8-head6-paper.txt) met the limit of 100 milliseconds in memory. | For 10,000 elements with four series and 60 windows, the median was 29.5 milliseconds. The times were between 16.7 and 41.1 milliseconds. |
 | H9 | met in one run for the hot graph, not supported | 337 MB against 400 MB, with the second layout; the reference structure took 2,395 MB. The memory of the whole engine at the size of the estate is 2.5 GB after the structure and 5.4 GB at the end, outside the scope of H9 |
-| H10 | **supported** for a restart from a SQLite journal after a clean stop, with a state seal and without, at 1.2 and 4.1 hours of repeated recording, in every set. `hypothesis` for a kill during input, for Cosmos and for new data of that length | with a seal 7.35 s at 1.2 h and 7.42 s at 4.1 h; without 7.11 s and 17.4 s (the authors' last set). With a seal the cost does not grow between the two histories; without one it grows with the journal; at 1.2 h a seal does not pay. Journals of the two real recordings: 6 to 8 s. The worst run of any set is 39.8 s |
+| H10 | [Level 2] After a clean stop, the SQLite tests with a seal met the limit in ten runs per duration. Without a seal, only three runs per duration are available in `head6`. | For 1.2 and 4.1 hours of repeated input, the median times with a seal were [7.348](evidence/perf-h10-1h-seal-head6-paper.txt) and [7.416 seconds](evidence/perf-h10-4h-seal-head6-paper.txt). Without a seal they were [7.107](evidence/perf-h10-1h-noseal-head6-paper.txt) and [17.4 seconds](evidence/perf-h10-4h-noseal-head6-paper.txt). |
 | H12 | as H4 | p99 62.3 ms at 5,000 series; 1.5 to 1.7 s per close at 240,000 pairs |
 | H11, H13, H14 | not measured, or not applicable | `Join` is built and its cost not measured; H13 does not apply, because the stores of the prototype write version rows inside the commit |
 
 **Speed of evaluation.** The program that evaluates expressions on many rows at once handles 17.0 million rows each second. A loop that a person wrote for the same computation handles 47.5 million (the loop is 2.8 times faster). The program uses 1.8 bytes for each row. The close of one window takes 29.2 ms at p50 and 62.3 ms at p99.
 
-**What the figures do not say.** Three hypotheses are supported, each for a named configuration: H5 for the part of the engine in memory and on SQLite, H8 for the plane in memory at the head, and H10 for a restart from SQLite after a clean stop. H10 is not the defined path in three ways: the stop is clean, the history is one recording that the test repeats, and a seal is valid only for the build that wrote it. H7 has two labels on the emulator and none for a real account. The figures say nothing about the reference machine of Def. 13.4, about the Cosmos store on a real account, or about a machine without other load. Ch. 14 (14.7) gives the figures of every set.
+[Level 2] The [ten-run rule](#135-method) excludes the two H10 sets with three runs each. The tests with a seal used matching builds and repeated one recording. The later [process restart tests](../EVIDENCE.md#engine-tests) checked recovery after an interruption. They do not give a restart time at one million nodes.
 
 ## 13.7 What the prototype does differently
 
-- **Method.** The benchmarks time with the own clock and memory counters of the program. They do not use a library of micro-benchmarks. Each figure is one run, except the ten-run sets.
+- [Level 2] The benchmarks use the program clock and memory counters. The number of runs varies. For example, H10 used ten restarts per duration with a seal and three per duration without a seal.
 - **Load.** The synthetic load has 1,000 pods, 5,000 pairs of pods and 100 services. The run at the size of the estate has 150,000 pods, 30,000 services, 300,000 Azure resources, 240,000 active pairs of pods, 1 million flow rows for each window of 60 s, and 4 windows. It is one run and not a distribution, so it has no p99.
 - **H4 and H12** were measured with one advance of logical time. It closes windows of the master graph and commits the derived graph. It is not a stack of three steps. At the size of the estate, a close takes 1.5 to 1.7 s. This is above the target of 1 s. The plan still keeps up with a window of 60 s on one thread. The health model of Ch. 7 (7.4) was, in its earlier form, a stack of four projections. No one measured its time for each step.
 - **The earlier health model in the last sets of H5 and H10.** The benchmarks load the definitions that the project keeps. They do not load the local names of the real cluster that the processing of a recording adds. In the last sets, those definitions bind the health model to invented names. On the real recording, the health graphs are therefore almost empty there (3 signals, not 12). The earlier sets ran the whole model and are also inside the targets. The statuses do not depend on it.
 - **Hot graph.** It is different from the design of Ch. 11 (11.5). Adjacency is a linked list for each entity, so a removal costs time in proportion to the degree. The interface takes and returns strings, so a read assembles the element from columns (250 to 410 ns).
+
+## Six graphs over 101 minutes
+
+[Level 2] The [five full reports from 19 November 2026](../research/phase-0/runtime.md#scale-evidence) used 13 graphs and 8,159,533 synthetic records each.
+The master graph had 1,814,696 entities.
+Live memory was 7.670 to 7.691 gigabytes.
+At 43.72 to 47.79 microseconds per record, every run exceeded the processor limit.
+Only nine closes followed the first populated window in each run.
+The [original logs](../research/phase-0/evidence/scale/) do not identify the exact binaries.
+
+[Level 2] On 13 December 2026 the [first test](../EVIDENCE.md#first-phase-4-scale-test) and [repeat](../EVIDENCE.md#phase-4-scale-result) used six graphs.
+The generator requested one million nodes and 101 minutes of synthetic data.
+Both tests admitted 74,320,054 records from seven files. No record was late, skipped, rejected or unbound.
+The master graph had 1,914,879 entities and 2,191,573 relationships.
+The counts, revisions, window counts and state digest agreed across both runs.
+
+| Measurement | First build | Repeat at `a3de1c4` | Release limit |
+| --- | ---: | ---: | ---: |
+| Live memory after compaction, bytes | 8,070,614,200 | 5,915,009,408 | 8,000,000,000 |
+| Peak resident memory through process exit, bytes | 10,911,924,224 | 7,821,705,216 | 12,000,000,000 |
+| Processor time per record during replay, microseconds | 13.76 | 12.50 | 37 |
+| 99th percentile of all 103 closes, seconds | 7.433 | 4.369 | 5 |
+| First populated window, seconds | 37.528 | 22.642 | No separate limit |
+| 99th percentile of the next 100 closes, seconds | 6.199 | 4.194 | No separate limit |
+
+[Level 2] Use the [commands and expected digests](../EVIDENCE.md#repeat-the-scale-test) at `a3de1c4`.
+Compare the [admission and replay logs](../research/release/scale/).
+Divide the process time for replay by the admitted record count. Use the operating system log for peak resident memory.
+The 103 closes include two before the first populated window. Sort the times from shortest to longest. The 102nd value gives the 99th percentile.
+
+[Level 2] The [repeat](../EVIDENCE.md#repeated-values) stored consecutive equal values once.
+Both tests limited graph preparation to four workers.
+The starting load averages for one minute were 86.80 and 9.63.
+These two runs cannot separate the effect of the software change from the effect of other work.
+One run per build gives no reliable estimate for future window closes.
+The test measured local replay without Canvas. It gives no user latency or live Azure performance result.

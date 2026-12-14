@@ -1,99 +1,113 @@
-# Sattle: a reproducible graph model of a cloud estate
+# What can Sattle establish from platform observations?
 
-This is a white paper. It defines how to build one graph model of everything a company runs in a cloud. The sources are incomplete and they disagree. The same recorded inputs always give the same model. The paper proves the properties that the model needs. It also reports what an early prototype measured on real data.
+[Level 3] Static rules can show that a measurement exceeded a threshold.
+They cannot always show that a user got the correct result on time.
+Two workloads can give the same platform observations and different [user outcomes](../research/phase-1/pairs.md).
 
-The reader must know mathematics: sets, relations, graphs, algebra and induction. The reader does not need to know cloud systems. Chapter 0 introduces every term.
+[Level 3] The Sattle model connects a claim to a graph revision, its supporting rules and records, and gaps in the evidence.
+We check the calculation, the changes a reader receives and the claim about the workload separately.
+The [evidence index](../EVIDENCE.md) gives the results and their limits.
 
-## The problem
+## One recorded minute
 
-A company runs programs on rented computers. It must know what exists, what depends on what, how each part is doing, and what changed. Several systems hold this knowledge. Each system sees a part, uses its own names, reports late, and loses some of what it saw. A list that does not mention a thing does not prove that the thing is gone.
+[Level 2] Use the [first Azure Monitor record](../lab/collector/recordings/app-metrics.ndjson#L1) in `eventhub:metrics/0/3338`.
+The minute started at 09:39 on 25 November 2026, Coordinated Universal Time.
+The [test oracle](../research/phase-3/expected.md#source-and-scope) uses the recorded total and count.
+The arithmetic mean was 2,401,268 ÷ 2 = **1,200,634 nanocores**.
 
-The company needs one model that
+[Level 3] The [first projection](../research/release/definitions/minute.ingest.gkql.json) connects the resource to the reading in the master graph.
+The [second projection](../research/release/definitions/minute.policy.gkql.json) compares the mean with 1,200,000 nanocores.
+The investigator chose this threshold after reading the record.
+The result is `Unhealthy` for this measurement. The record identifies no service call or user outcome.
 
-- is built from all these sources,
-- holds structure and measurements together,
-- and is **reproducible**: the same recorded inputs give the same model, so that a person can check an answer later.
+[Level 1] The [release replay](../research/release/measurement.py) checked 35 cuts across 17 inputs.
+The test applied the patches to each previous graph and compared the results with the snapshots and expected elements.
+The correction, withdrawal and loss were test inputs.
+In [Canvas](../EVIDENCE.md#phase-4-browser-checks), the result changed from `Unhealthy` to `Unknown` while a late correction was pending.
+After recalculation it was `Healthy`. A later withdrawal removed the result.
+A separate gap left the supported result visible with a warning.
 
-## The idea
-
-```mermaid
-flowchart LR
-  S["sources<br/>incomplete, late,<br/>inconsistent"] --> O["observations<br/>evidence, not facts"]
-  O --> M["master graph<br/>all that was observed"]
-  M --> L1["level 1<br/>services and<br/>their dependencies"]
-  L1 --> L2["level 2<br/>a health model"]
-  D["definitions<br/>types, naming rules,<br/>projections"] -.-> M
-  D -.-> L1
-  D -.-> L2
-  classDef a fill:#4a3b6b,stroke:#c3b1e1,color:#ffffff
-  classDef b fill:#1f4e79,stroke:#9cc3e6,color:#ffffff
-  class S,O,D a
-  class M,L1,L2 b
-```
-
-- **A graph with versions.** The model is a graph of entities and relationships. Every change of its structure makes a new version. You can reconstruct every version.
-- **Evidence, not facts.** What a source reports is evidence. Rules decide what the graph holds. The graph keeps a record of what supports each element.
-- **Levels of abstraction.** A *projection* computes a graph from the graph below it. It maps several nodes to one and lifts the edges with them. A dependency between two services is the lifted form of the calls between their running copies. A health model is such a level.
-- **Two planes.** Structure has versions. Measurements are series over time and make no versions. The value of a measurement can change structure only through a threshold with memory. This limits how often the graph changes. A definition can also make structure depend on whether a measurement exists at all, without a threshold. The separation theorems name that second channel and limit it (Ch. 5, Theorem 5.3; Ch. 7, Theorem 7.1).
-- **Definitions are data.** Types, naming rules and projections are graphs over a small fixed core. A new kind of entity or a new view does not need a new program.
-- **Determinism.** The result is a function of the recorded inputs and the definitions. A step-by-step computation gives the same result as a computation from scratch, for every way to cut the input into batches.
+[Level 2] To repeat the check, use the [build and browser commands](../EVIDENCE.md#phase-4-browser-checks) on a clean copy of `a3de1c4`.
+Compare the [earlier engine](../research/phase-3/README.md#changes-at-each-cut) separately.
+It could keep the previous result after a late withdrawal.
+A correction outside the [poll overlap](../EVIDENCE.md#collector) can still stop at the collector.
 
 ## What is established
 
-- **Canonical form and identity** (Ch. 1). Every value has one written form. The name of an entity in the model depends only on its key, not on time or state. When two names are for one entity, they merge. The result does not depend on the order of arrival.
-- **Versions and changes** (Ch. 3, 4). Changes have inverses and compose. They map into a group of signed differences.
-- **A typed definition language** (Ch. 2, 5). Checking is decidable. Measurements can change structure only through the one declared crossing. Lifting edges to a higher level is a quotient. It keeps totals and composes across levels.
-- **Step by step equals from scratch** (Ch. 6). Proved for every operator of the language, relative to two theorems from the literature. With it, replay determinism and independence of batching are proved under four stated premises.
-- **Bounded change from measurements** (Ch. 7), **laws for editable views** (Ch. 8), **change of definitions and traceable support** (Ch. 9), **loss is never read as deletion** (Ch. 10), **storage laws from five properties of a store** (Ch. 11).
+[Level 3] Fix a subject, an interval and a cut in the history.
+Let O give the permitted observations and q give the correct answer for each possible history.
+An exact answer from O exists if and only if
 
-Of the 114 numbered statements, 96 are proved in full, 2 are proved relative to a cited theorem, and 9 are proved under a named premise about a program or an outside system. 7 are properties of the prototype that are tested and not proved. Two were false as first stated, and the paper restates them (Theorems 5.3 and 7.1). No machine checked a proof. The list is in [inventory.md](inventory.md).
+`O(a) = O(b) ⇒ q(a) = q(b)` for all permitted histories a and b.
+
+A deterministic rule gives one answer for equal inputs.
+Conversely, if all histories with the same observations agree, assign that answer to those observations.
+This [proof](../research/phase-1/claims.md#information-test) gives no cost or success rate.
+For example, a client can delay display by five seconds after the last response.
+Without a further signal, Azure sees the same events. The user sees a different delay.
+
+### When incremental calculation agrees with recalculation
+
+[Level 3] In the [model](../research/phase-2/model.md), a cut specifies the available evidence and logical time.
+An observation identifies its source, subject and event interval. A replacement can reuse a name but has a different identity.
+Keep the source version, receipt, conflicts and coverage.
+Compare calculations at common cuts with the same rules and policies.
+Distinguish the records that the engine admitted from all applicable evidence.
+If you change the batch size, compare only the cuts that both runs reach. Check each publication separately.
+Reorder changes only if they have the same combined effect in both orders.
+
+[Level 3] A projection makes a graph that can supply the next projection.
+A traversal follows relationships. An aggregate combines values in a group.
+For finite collections A and B with integer row weights, let Δ give the new weights minus the old weights.
+For a join on fixed keys, multiplication distributes over addition.
+
+`Δ(A ⋈ B) = (ΔA ⋈ B) + (A ⋈ ΔB) + (ΔA ⋈ ΔB)`
+
+The last term accounts for simultaneous changes.
+If each operator gives the exact change, apply this condition in dependency order to get the exact output change.
+This [argument](core/ch07-requirements-on-a-projection-language.md#74-what-follows) requires a calculation without cycles, complete input changes and arithmetic without overflow.
+For a window, include changes from every input that can affect it.
+
+[Level 2] At `69ddfcd`, an [independent calculation](../research/phase-2/runtime.md#a-positive-bounded-result) agreed at 2,550 batch boundaries for one entity.
+In a [two-row join](../research/phase-2/runtime.md#a-window-keyed-by-one-side-of-a-join), the engine and reference evaluator both kept a total after a withdrawal.
+The remaining rows gave no pair. Agreement between the two programs missed this fault.
+
+[Level 3] A [patch](core/ch04-one-change-algebra.md) specifies edits from one graph revision to the next.
+Check the base revision and each previous value. Apply the complete sequence in order.
+Two sets of records can support the same result. Check [lineage and coverage](../research/phase-2/publication.md) separately.
+For recovery, compare the result after the same subsequent withdrawal in both runs.
 
 ## What was measured
 
-All figures are from an early prototype on one laptop-class machine. They are early evidence and not final results (see "What is open").
-
-- **Real data, end to end.** The test replayed two recordings of one small cluster with a demonstration shop. One recording is 95 minutes long with 245,345 records. The other is 17 minutes long with 160,300 records. The second gives a master graph of 48,201 entities and 5,828 relationships. From it the projections compute a health model of 11 components. One of them, a database, crossed a threshold. The model marks it as unhealthy. It also marks the two services that depend on it, and the shop as a whole, as unhealthy. It marks the other 7 as healthy. The program has no knowledge of health. It is all definitions.
-- **Reproducibility.** Each recording gives one fingerprint of the whole result. The fingerprint is the same if you replay record by record, in batches of 50, or in batches of 100,000.
-- **Against an independent implementation.** A second, simple implementation was written from the definitions of this paper. The test used 149 generated cases in 32 scenarios, with every way of cutting the input and with reordering inside a batch. In all cases, the step-by-step result of the prototype equals the from-scratch result of the simple implementation. The first run of this test found defects in seven behaviors of the prototype. The authors then corrected them.
-- **Speed and size, at the scale of the lab.** Each test had ten runs on a machine that was busy with other work. In 99 of 100 cases, the graph shows a record within 1.11 ms in memory and 23.5 ms with a file database. The target is 2 seconds. The system assembles a view of 10,000 elements with their series in 29.5 ms. The target is 100 ms. A restart after 4.1 hours of input takes 7.4 s with a saved snapshot of the state and 17.4 s without. The target is 60 s. The graph structure of 750,000 entities and 2.5 million relationships takes 337 MB.
-- **A viewer.** A browser application shows the graphs, the levels, what each element of a level stands for below it, and the health states. A user can also edit definitions in it.
+| Evidence | Result and limit |
+| --- | --- |
+| [Level 2] [Synthetic graph replay](ch13-performance.md#six-graphs-over-101-minutes) | One run at `a3de1c4` met four release limits. The 99th percentile for 103 window closes was 4.369 seconds. The first populated window took 22.642 seconds. |
+| [Level 2] [Synthetic transport test](../research/release/evaluation/projection/README.md#remove-one-source-at-a-time) | Kubernetes inventory and a Hubble record supported one transport edge. The application receiver was unknown. |
+| [Level 2] [Synthetic receiver test](../research/release/evaluation/projection/README.md#alternate-receivers) | With matching application records, the rules identified the receiver for all 100 delivered requests. They gave no answer for 100 requests without receipt. Without a common link, all 200 were unknown. |
+| [Level 1] [Local order test](../research/release/evaluation/queue/README.md#local-order-delivery-on-14-december-2026) | With the consumer paused, the order service returned status 201. The database had no order. After the consumer resumed, it held one order. |
 
 ## What is open
 
-Chapter 0 states the status of each of the three goals of Phase 1. Chapter 15 lists every limit with its reason. In short:
+[Level 2] The local order test used four containers and a synthetic order.
+A [separate synthetic control](../research/release/evaluation/queue/test_calibrate.py#L49-L62) constructed [two histories](../research/release/evaluation/queue/README.md#two-possible-insertion-histories) with identical broker records and final documents.
+In that control, the failed acknowledgement follows a different insertion in each history.
 
-- **Expressiveness is not yet stated.** The paper does not say which class of transformations the language can express and which it cannot express.
-- **Efficiency at the target scale is not shown.** The paper does not state the budgets for each node, edge and measurement. No one measured at one million nodes.
-- **Storage and evidence are narrow.** The tests used two simple stores. A cloud database was tested only on a local emulator. The health model rests on one workload of one cluster that no longer exists.
-- **Retention of measurements** is a setting of the running engine. It is not yet a declaration in the definitions.
+[Level 2] The transport and receiver results describe graph content. In [nine test conditions](../EVIDENCE.md#phase-5-decision), at least one publication missed its deadline.
+
+[Level 3] The [registered Azure comparison](../research/phase-1/protocol.md#before-field-measurement) requires independent evidence that links each delivery to its writer, committed document and acknowledgement.
+[Calibration is blocked](../EVIDENCE.md#phase-5-decision). There is no field score for discovery, health, quality or latency.
+A result for the known sample would still leave performance on an unfamiliar workload open.
+
+## Related work
+
+- [Budiu and colleagues](https://arxiv.org/abs/2203.16684) give rules for incremental view maintenance. [Differential dataflow](https://www.microsoft.com/en-us/research/wp-content/uploads/2013/01/differentialdataflow.pdf) handles changes in iterative calculations. Sattle compares graph changes at common cuts.
+- [Hidaka and colleagues](https://doi.org/10.1145/1863543.1863573) study graph transformations in both directions. The [Sattle calculation](core/ch08-derived-results-limits-related-work.md#85-related-work) follows projections from inputs to outputs.
+- [Green, Karvounarakis and Tannen](https://doi.org/10.1145/1265530.1265535) describe how records combine to support a result. [Akidau and colleagues](https://www.vldb.org/pvldb/vol14/p3135-begoli.pdf) distinguish guarantees about progress from estimates. The [model](../research/phase-2/model.md#what-was-borrowed-and-what-was-checked) keeps support and time separate.
+- [vPath](https://www.usenix.org/legacy/events/usenix09/tech/full_papers/tak/tak_html/index.html) uses information about execution and communication to identify dependencies. Sattle tests which [cloud observations](../research/phase-1/sources.md) distinguish network forwarding from application receipt.
 
 ## How to read
 
-Start with Chapter 1 of the [core paper](core/README.md). It replaces the old chapters 0, 1, 3, 4, 6 and 15.
-
-For a worked example, follow a request through two calls. Compare its ingress receipt with the declared receiver. The example uses separate keys for a call and an operation. It uses a retained graph revision for the original finding. It uses a source report to read the coverage count. [Identity](core/ch02-values-and-identity.md#22-ids) · [Reviewing a receiver](ch09-evolution-evidence-provenance.md#worked-example--reviewing-a-receiver) · [Run the example](../engine/standard/README.md)
-
-| Ch. | Title | In one line |
-|---|---|---|
-| 0 | [Problem and model, core Ch. 1](core/ch01-problem-and-model.md) | replaced by the core paper |
-| 1 | [Values and identity, core Ch. 2](core/ch02-values-and-identity.md) | replaced by the core paper |
-| 2 | [Types as graphs](ch02-ontologies-as-type-graphs.md) | definitions are graphs over a small fixed core |
-| 3 | [Graphs, type graphs and revisions, core Ch. 3](core/ch03-graphs-type-graphs-revisions.md) | replaced by the core paper |
-| 4 | [One change algebra, core Ch. 4](core/ch04-one-change-algebra.md) | replaced by the core paper |
-| 5 | [Projection language](ch05-projection-language.md) | how a graph is computed from graphs; levels |
-| 6 | [Projections as functions on runs, core Ch. 5](core/ch05-projections-as-functions-on-runs.md); [requirements, core Ch. 7](core/ch07-requirements-on-a-projection-language.md) | replaced by the core paper |
-| 7 | [Measurements](ch07-telemetry-plane.md) | series over time; the threshold; the health model |
-| 8 | [Editable views](ch08-sync-direction-and-bidirectional-consistency.md) | when an edit of a view may flow back |
-| 9 | [Changing definitions, evidence](ch09-evolution-evidence-provenance.md) | replay after a change; what supports an element |
-| 10 | [Sources](ch10-sources-and-adapters.md) | what sources promise; loss and coverage |
-| 11 | [Storage](ch11-storage-and-scale.md) | what a store must guarantee; restart |
-| 12 | [What a person sees](ch12-outputs-documents-and-canvas.md) | views, documents, the viewer |
-| 13 | [Efficiency](ch13-performance.md) | targets and cost model |
-| 14 | [Experiments](ch14-evaluation.md) | what was measured, and how |
-| 15 | [Derived results, limits, related work, core Ch. 8](core/ch08-derived-results-limits-related-work.md) | replaced by the core paper |
-
-- Symbols: [notation.md](notation.md). Terms: [glossary.md](glossary.md). Sources cited: [references.md](references.md).
-- Software, and how to repeat the experiments: appendix [Artifact](appendix-artifact.md). It is the only place with names of programs, files and commands.
-- Working documents that are not part of the paper: [inventory.md](inventory.md) (every numbered statement with its proof status) and the folder [research/](research/).
-
-**State of the text.** This page and chapter 0 are in their final form. Chapters 1 to 15 hold the same content. They still have working labels, status notes and names of files and tests. The authors rewrite them to the form of chapter 0, one at a time. Until then, the key to their labels is in [research/00-working-status.md](research/00-working-status.md).
+[Level 3] Use the [core paper](core/README.md) for definitions and proofs.
+Use the [statement inventory](inventory.md) to find an earlier statement by version, kind and number.
+The [earlier evaluation](ch14-evaluation.md) and [artifact appendix](appendix-artifact.md) describe the prototype.
+See the [Sattle glossary](../GLOSSARY.md) for current terms and the [references](references.md) for earlier sources.

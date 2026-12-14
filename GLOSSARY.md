@@ -218,6 +218,8 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Row weight | An integer that gives the number of occurrences of a row or the change to that number. A negative change removes occurrences. |
 | Partial window | A window for which a loss marker identifies a possible gap in the evidence. |
 | GKQL | The language for Sattle projection definitions. |
+| GQL | Graph Query Language. The separate lab uses this language to query a graph. |
+| Grafeo | The graph database that runs the GQL queries in the lab. |
 | Operator | One calculation in a projection. A join is an example. |
 | Port | The input or output connection of an operator or a projection. |
 | Join | A calculation that makes one result for each pair of rows that agree on the specified keys. |

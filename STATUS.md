@@ -2,6 +2,12 @@
 
 [Level 2] The [Phase 5 experiment](PLAN.md#phase-5-checklist) stopped at calibration. The [Phase 6 presentation](PLAN.md#phase-6-presentation) covers the verified results and the reason for the stop. Field acceptance remains open.
 
+## Phase 6
+
+[Level 1] The [public guide](README.md#follow-one-change) traces the two workloads in the synthetic shop through four revisions. The [browser check](EVIDENCE.md#phase-6-presentation) confirmed the change from zero to two ready instances.
+
+[Level 2] The [paper](paper/README.md) identifies the evidence for each measurement. Check the published walkthroughs and keep the [field study](#phase-5) open.
+
 ## Phase 5
 
 [Level 2] **Field measurement is blocked.** The [local comparison](EVIDENCE.md#phase-5-decision) found no independent link between a broker delivery and the document that the consumer committed. No Azure resources were created.
