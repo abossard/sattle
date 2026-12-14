@@ -78,9 +78,7 @@ def inputs(cut):
             if kind == "answer":
                 item.update(title=person["alias"] + " · " + item["question"], workload="")
             else:
-                assigned = {r["question"] for r in rows("classifications") if r["submission"] == key}
-                question, = assigned
-                item.update(answer="", question=question)
+                item.update(answer="", question="")
             yield "Contribution", dict(item, author=person["alias"], category=kind, key=key,
                                        raw=line.decode(), recordDigest=sha256(line).hexdigest(), line=i), 1
     for row in rows("questions"):
@@ -122,24 +120,29 @@ def inputs(cut):
 
 def reference(cut):
     answers = expected(cut)
-    data, records = {}, {}
+    data, records = {}, defaultdict(list)
     sources = defaultdict(list)
     for kind, row, step in inputs(cut):
         key = identify(kind, row)
         data[key] = row
-        records[key] = (kind[:1].lower() + kind[1:] + "Rows", key[1], at(step))
+        records[key].append((kind[:1].lower() + kind[1:] + "Rows", key[1], at(step)))
         if kind == "Contribution":
-            edges = [("Submitted", ("Investigator", row["author"]), key), ("Addresses", key, ("Question", row["question"]))]
+            edges = [("Submitted", ("Investigator", row["author"]), key)]
+            if row["category"] == "answer":
+                edges.append(("Addresses", key, ("Question", row["question"])))
+            else:
+                sources["Member", key[1]].append(key)
         elif kind == "Reading":
             edges = [("Tests", key, ("Question", row["question"]))]
         elif kind == "Review":
             edges = [("Assesses", key, ("Contribution", row["key"]))]
         elif kind == "Classification":
-            edges = [("Classifies", key, ("Contribution", row["submission"]))]
+            member = ("Contribution", row["submission"])
+            edges = [("Classifies", key, member), ("Addresses", member, ("Question", row["question"]))]
         else:
             edges = []
         for edge in edges:
-            records[edge] = records[key]
+            records[edge].extend(records[key])
             data[edge] = {}
 
     disputed = set()
@@ -168,14 +171,15 @@ def reference(cut):
                                  key=member[1], question=row["question"], cause=row["cause"], symptom=row["symptom"],
                                  protection=row["protection"])
                 sources[tag] = [key, member, ("Classifies", key, member)]
-                for result in (topic, ref, ("Includes", topic, ref)):
+                for result in (topic, ("Includes", topic, ref)):
                     sources[result].append(tag)
-        if kind == "Contribution":
+        if kind == "Addresses":
+            _, key, question = key
+            row = data[key]
             review = ("Review", key[1])
-            question = ("Question", row["question"])
             author, category = row["author"], row["category"]
             assert row["recordDigest"] == data[review]["reviewedDigest"], review
-            identity = row["question"]
+            identity = question[1]
             ev = ("Evaluation", author, category, identity)
             evaluation = dict(key=identity, author=author, category=category, question=question[1],
                             expected=data[question]["expected"], answer=row["answer"],
@@ -249,9 +253,11 @@ def check_cut(folder, cut):
             if graph == "archive":
                 kind = key[0]
                 rule = "connect" + kind if not data[key] else kind[:1].lower() + kind[1:] + "Record"
+                if kind == "Addresses" and data[key[1]]["category"] == "idea":
+                    rule = "assignQuestion"
                 assert trace["rule"] == rule, (key, rule)
             receipts = [(r["source"], r["key"], r["version"]) for r in trace.get("records", [])]
-            assert receipts == ([records[key]] if key in records else []), (cut, key, receipts)
+            assert sorted(receipts) == sorted(records.get(key, [])), (cut, key, receipts)
     assert visited == data.keys()
     result = data["Finding", "Threshold"]
     print(f"Step {cut}  {result['result']}  {result['yes']} for  {result['no']} against  {len(visited)} elements checked", flush=True)
@@ -365,7 +371,7 @@ def inspect(get, snapshots, cuts, run):
             assert sorted(ids[s["graph"], s["element"]] for s in trace["sources"]) == sorted(sources[key]), key
             if key in records:
                 row, = trace["records"]
-                assert (row["source"], row["key"], row["version"]) == records[key] and trace["rule"] == "readingRecord"
+                assert (row["source"], row["key"], row["version"]) == records[key][0] and trace["rule"] == "readingRecord"
     events = [c["receipt"] for c in get("evidence")["cuts"] if c.get("receipt", {}).get("key") == "Recorded"]
     assert [(r["version"], r["withdrawal"]) for r in events] == [(at(2), False), (at(6), True), (at(8), False)]
     assert events[1]["lateChange"] and all(r["accepted"] for r in events)

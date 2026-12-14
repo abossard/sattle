@@ -3,7 +3,7 @@
   "ontology": "research",
   "description": "Regroup each proposal. Count distinct questions, workloads and causes.",
   "history": 20,
-  "inputs": [{"name": "facts", "ontology": "research"}],
+  "inputs": [{"name": "archive", "ontology": "research"}, {"name": "facts", "ontology": "research"}],
   "parameters": [],
   "verbs": [
     {"id": "tags", "verb": "graph-match", "graph": "facts", "pattern": {"nodes": [{"var": "t", "label": "Tag"}], "edges": []}},
@@ -18,11 +18,13 @@
       "verb": "nodes",
       "target": {"nodes": [{"var": "n", "label": "Topic", "id": {"identity": "topic", "args": [{"ref": "axis"}, {"ref": "term"}]}, "props": {"axis": {"ref": "axis"}, "term": {"ref": "term"}, "ideas": {"ref": "ideas"}, "questions": {"ref": "questions"}, "workloads": {"ref": "workloads"}, "causes": {"ref": "causes"}, "symptoms": {"ref": "symptoms"}}}]}
     },
-    {"id": "identified", "verb": "project", "columns": {"key": {"ref": "t.key"}, "title": {"ref": "t.title"}, "axis": {"ref": "t.axis"}, "term": {"ref": "t.term"}}},
+    {"id": "identified", "verb": "project", "columns": {"key": {"ref": "t.key"}, "axis": {"ref": "t.axis"}, "term": {"ref": "t.term"}}},
+    {"id": "originals", "verb": "graph-match", "graph": "archive", "pattern": {"nodes": [{"var": "idea", "label": "Contribution"}], "edges": []}},
+    {"id": "proposals", "verb": "where", "condition": {"fn": "==", "args": [{"ref": "idea.category"}, {"lit": "idea"}]}},
     {
       "id": "members",
       "verb": "nodes",
-      "target": {"nodes": [{"var": "n", "label": "Member", "id": {"identity": "member", "args": [{"ref": "key"}]}, "props": {"key": {"ref": "key"}, "title": {"ref": "title"}}}]}
+      "target": {"nodes": [{"var": "n", "label": "Member", "id": {"identity": "member", "args": [{"ref": "idea.key"}]}, "props": {"key": {"ref": "idea.key"}, "title": {"ref": "idea.title"}}}]}
     },
     {
       "id": "connectMembers",
@@ -34,7 +36,8 @@
     {"from": "tags", "to": "measures"},
     {"from": "measures", "to": "publishTopics"},
     {"from": "tags", "to": "identified"},
-    {"from": "identified", "to": "members"},
+    {"from": "originals", "to": "proposals"},
+    {"from": "proposals", "to": "members"},
     {"from": "identified", "to": "connectMembers"}
   ]
 }

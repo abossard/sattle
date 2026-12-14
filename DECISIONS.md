@@ -20,6 +20,8 @@ These decisions record the project direction agreed on 2026-12-12. Implementatio
 
 [Level 3] Retain the assignment table in the [protocol](knowledge-graph/PROTOCOL.md). Its prose overstates exclusivity. Maple shared each additional topic with another investigator. Give no credit for topic ownership. Bind each review to the original line, including its final line break.
 
+[Level 3] Keep the question on an original answer. Derive the link between a proposal and a question from the classification. Keep an unclassified proposal in the archive and the member list. Do not award credit for a distinction until it has a question. The [review](knowledge-graph/REVIEW.md) gives the reason for this change.
+
 ## Project direction
 
 | Decision | Reason and consequence |

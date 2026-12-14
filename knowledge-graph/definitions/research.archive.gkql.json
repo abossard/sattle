@@ -69,11 +69,18 @@
       "target": {"nodes": [{"var": "a", "label": "Investigator", "id": {"identity": "investigator", "args": [{"ref": "author"}]}}, {"var": "b", "label": "Contribution", "id": {"identity": "contribution", "args": [{"ref": "key"}]}}], "edges": [{"var": "r", "label": "Submitted", "from": "a", "to": "b"}]},
       "rule": "connectSubmitted"
     },
+    {"id": "answers", "verb": "where", "condition": {"fn": "==", "args": [{"ref": "category"}, {"lit": "answer"}]}},
     {
       "id": "linkAddresses",
       "verb": "edges",
       "target": {"nodes": [{"var": "a", "label": "Contribution", "id": {"identity": "contribution", "args": [{"ref": "key"}]}}, {"var": "b", "label": "Question", "id": {"identity": "question", "args": [{"ref": "question"}]}}], "edges": [{"var": "r", "label": "Addresses", "from": "a", "to": "b"}]},
       "rule": "connectAddresses"
+    },
+    {
+      "id": "linkProposals",
+      "verb": "edges",
+      "target": {"nodes": [{"var": "a", "label": "Contribution", "id": {"identity": "contribution", "args": [{"ref": "submission"}]}}, {"var": "b", "label": "Question", "id": {"identity": "question", "args": [{"ref": "question"}]}}], "edges": [{"var": "r", "key": "proposalQuestion", "label": "Addresses", "from": "a", "to": "b"}]},
+      "rule": "assignQuestion"
     },
     {
       "id": "linkAssesses",
@@ -103,7 +110,9 @@
     {"from": "readLimit", "to": "saveLimit"},
     {"from": "readReading", "to": "saveReading"},
     {"from": "readContribution", "to": "linkSubmitted"},
-    {"from": "readContribution", "to": "linkAddresses"},
+    {"from": "readContribution", "to": "answers"},
+    {"from": "answers", "to": "linkAddresses"},
+    {"from": "readClassification", "to": "linkProposals"},
     {"from": "readReview", "to": "linkAssesses"},
     {"from": "readClassification", "to": "linkClassifies"},
     {"from": "readReading", "to": "linkTests"}

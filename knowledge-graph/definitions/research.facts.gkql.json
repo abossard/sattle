@@ -119,7 +119,7 @@
     {
       "id": "decisions",
       "verb": "project",
-      "columns": {"author": {"ref": "item.author"}, "category": {"ref": "item.category"}, "question": {"ref": "item.question"}, "answer": {"ref": "item.answer"}, "pair": {"ref": "review.pair"}, "signal": {"ref": "review.signal"}, "documented": {"ref": "review.documented"}, "expected": {"ref": "q.expected"}, "key": {"ref": "item.question"}}
+      "columns": {"author": {"ref": "item.author"}, "category": {"ref": "item.category"}, "question": {"ref": "q.question"}, "answer": {"ref": "item.answer"}, "pair": {"ref": "review.pair"}, "signal": {"ref": "review.signal"}, "documented": {"ref": "review.documented"}, "expected": {"ref": "q.expected"}, "key": {"ref": "q.question"}}
     },
     {
       "id": "evaluations",

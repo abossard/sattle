@@ -25,6 +25,12 @@ Keeping only the last decision lost the conflict and the earlier support.
 | --- | --- | --- | --- | --- |
 | FR2 Correct states in four changes | >= 4 | 4 | 2 | Both measured on the four changes. |
 
+## Initial design
+
+[Level 2] The [implementation review](REVIEW.md) found one more dependency for counts of classified cases.
+Use the order from that review for the implementation.
+The initial matrices below keep the evidence for the original choice.
+
 ## Level 1
 
 | FR | DP |

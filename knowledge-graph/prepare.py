@@ -15,8 +15,6 @@ def read(name):
 
 def records():
     initial = []
-    tags = {r["key"]: r for r in read("classifications.ndjson")}
-    assigned = {r["submission"]: r["question"] for r in tags.values()}
     for person in read("investigators.ndjson"):
         author = person["alias"]
         data = (HERE / person["file"]).read_bytes()
@@ -28,7 +26,7 @@ def records():
             item = json.loads(raw)
             category = item.pop("type")
             if category == "idea":
-                item.update(question=assigned[key], answer="")
+                item.update(question="", answer="")
             else:
                 item.update(title=f"{author} · {item['question']}", workload="")
             item.update(key=key, category=category, author=author, line=line,
@@ -41,8 +39,9 @@ def records():
     for review in read("assessment.ndjson"):
         review["documented"] = review.pop("source")
         initial.append(("Review", review["key"], review))
-    for key, tag in tags.items():
-        initial.append(("Classification", key, tag))
+    tags = read("classifications.ndjson")
+    for tag in tags:
+        initial.append(("Classification", tag["key"], tag))
     for limit in read("limits.ndjson"):
         initial.append(("Limit", limit["area"], limit))
 
@@ -63,10 +62,10 @@ def records():
     control = [("Reading", "Control", dict(key="Control", question="Threshold", scope="Sample total", total=total, samples=2,
                 observed=sample["time"], source="Controlled input", raw=f"Two samples with a total of {total}."))
                for total in (2399998, 2400000)]
-    change = dict(tags["cedar-9"], pattern="Name and destination differ",
-                  reason="The two addresses distinguish routes with the same alias.")
+    change = [("Classification", tag["key"], dict(tag, pattern="Name and destination differ",
+               reason="The two addresses distinguish routes with the same alias.")) for tag in tags if tag["key"] == "cedar-9"]
     return [initial, [original], [control[0]], [control[1]], [("Reading", "Control", None)],
-            [("Reading", "Recorded", None)], [("Classification", "cedar-9", change)], [original]]
+            [("Reading", "Recorded", None)], change, [original]]
 
 
 def prepare(folder, reverse=False, retry=False, split=False):

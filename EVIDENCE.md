@@ -44,11 +44,15 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 3] The [protocol](knowledge-graph/PROTOCOL.md) gives the unique token and the complete scope of the reads. The [local queue record](research/release/evaluation/queue/README.md#local-order-delivery-on-14-december-2026) supplies the empty count. Only the protocol supplies the token match for the recovery case. It does not identify a broker delivery. The [metric](lab/collector/recordings/app-metrics.ndjson#L1) supplies two samples with a total of 2,401,268.
 
-[Level 1] The [browser check](knowledge-graph/canvas.mjs) followed the two reading links and all eight steps. It checked the correction, withdrawal, restoration, ranking and groups. An independent operator simulation also ran twice across a restart. It found that the sources needed different labels and that a reading repeated the answer key. The corrections passed the repeat. See `.work/knowledge-graph/browser-final.log` and `operator/repeat/run.log`.
+[Level 1] The [browser check](knowledge-graph/canvas.mjs) followed the two reading links and all eight steps. It checked the correction, withdrawal, restoration, ranking and groups. An independent operator simulation also ran twice across a restart. It found that the sources needed different labels and that a reading repeated the answer key. The corrections passed the repeat. See `.work/knowledge-graph/design-browser.log` and `operator/repeat/run.log`.
 
-[Level 2] The [comparison](knowledge-graph/check.py) checked 3,971 elements across eight steps and 549 edits per run. Initial replay, restart, reversed input, duplicate delivery and a split group gave the same digest, `sha256:af32d4b794808533b3ab2b0ec1f694892ffc8ce43187af6726664f85d1879727`. The restart used the seal at entry 100. See `.work/knowledge-graph/complete.log`.
+[Level 2] The [comparison](knowledge-graph/check.py) checked 3,971 elements across eight steps and 549 edits per run. Initial replay, restart, reversed input, duplicate delivery and a split group gave the same digest, `sha256:2bc47a55f3b4b5f307951a5aba782b75d7d05a177b6a3a7fc9977418fa9a78c5`. The restart used the seal at entry 100. See `.work/knowledge-graph/design.log`.
 
-[Level 2] All 19 controls in the independent challenge passed after correction. The last run used the revised link check for duplicate and conflicting contributions. The inputs included a missing investigator, a stale review, a changed rule, a changed header and a count for the wrong scope. See `.work/knowledge-graph/study-challenge/final/run.log`. The reviewer used copies of the study. The original files did not change.
+[Level 2] All 19 controls in the independent challenge passed after correction. The last run used the revised link check for duplicate and conflicting contributions. The inputs included a missing investigator, a stale review, a changed rule, a changed header and a count for the wrong scope. See `.work/knowledge-graph/study-challenge/design/run.log`. The reviewer used copies of the study. The original files did not change.
+
+[Level 2] The [review](knowledge-graph/REVIEW.md) found a dependency between intake and grouping. At `cce01a7`, remove the assignment for `cedar-7` in a copy. Preparation failed. After correction, the same check for `cedar-7`, `cedar-9` and `maple-8` kept all 27 originals. Each run kept nine members. Logs under `.work/knowledge-graph/coupling` include `first.log` and `without-cedar-7/result.log`.
+
+[Level 2] Run `matrix` and `stelint` from the BossyCode review tool on `knowledge-graph/REVIEW.md`. The first matrix was coupled. The corrected matrix was decoupled. The order now puts grouping before counting credit for each distinct research question.
 
 ## Phase 6 presentation
 

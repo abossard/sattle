@@ -137,7 +137,7 @@
       {"name": "archive", "projection": "archive", "master": true, "inputs": {"investigatorRows": "investigatorRows", "questionRows": "questionRows", "contributionRows": "contributionRows", "reviewRows": "reviewRows", "classificationRows": "classificationRows", "limitRows": "limitRows", "readingRows": "readingRows"}},
       {"name": "facts", "projection": "facts", "inputs": {"archive": "archive"}},
       {"name": "support", "projection": "support", "inputs": {"facts": "facts"}},
-      {"name": "topics", "projection": "topics", "inputs": {"facts": "facts"}},
+      {"name": "topics", "projection": "topics", "inputs": {"archive": "archive", "facts": "facts"}},
       {"name": "totals", "projection": "totals", "inputs": {"support": "support", "facts": "facts"}},
       {"name": "priorities", "projection": "priorities", "inputs": {"totals": "totals"}},
       {"name": "comparison", "projection": "comparison", "inputs": {"archive": "archive", "totals": "totals"}},

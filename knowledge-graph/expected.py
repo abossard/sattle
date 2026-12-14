@@ -86,7 +86,8 @@ def expected(cut):
             review = reviews[submission]
             if row["type"] == "idea":
                 ideas[submission] = row
-                proposals.setdefault(tags[submission], review)
+                if submission in tags:
+                    proposals.setdefault(tags[submission], review)
                 continue
             question, answer = row["question"], row["answer"]
             answers[question][author].add(answer)
