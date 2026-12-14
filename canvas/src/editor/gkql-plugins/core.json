@@ -1,0 +1,436 @@
+{
+  "version": 1,
+  "functions": {
+    "==": 2,
+    "!=": 2,
+    "<": 2,
+    "<=": 2,
+    ">": 2,
+    ">=": 2,
+    "and": "many",
+    "or": "many",
+    "not": 1,
+    "iff": 3,
+    "coalesce": "many",
+    "startswith": 2,
+    "endswith": 2,
+    "contains": 2,
+    "concat": "many",
+    "lower": 1,
+    "trim": 1,
+    "+": 2,
+    "-": 2,
+    "*": 2,
+    "/": 2,
+    "negate": 1,
+    "todecimal": 1,
+    "round": 2,
+    "toint": 1,
+    "isnotnull": 1,
+    "rate": 1,
+    "shift": 2,
+    "id": 1
+  },
+  "aggregates": {
+    "count": 0,
+    "countif": 1,
+    "count_distinct": 1,
+    "sum": 1,
+    "min": 1,
+    "max": 1,
+    "avg": 1,
+    "arg_max": 2,
+    "arg_min": 2,
+    "percentile": 2
+  },
+  "observations": {"count": 1, "min": 1, "max": 1},
+  "nodes": [
+    {
+      "verb": "graph-match",
+      "group": "input",
+      "description": "Find connected nodes and relationships in a graph.",
+      "ports": [],
+      "fields": {
+        "graph": {"kind": "input", "label": "Source graph", "accepts": "ontology"},
+        "pattern": {"kind": "drawing", "label": "Match pattern", "mode": "match"}
+      }
+    },
+    {
+      "verb": "rows",
+      "group": "input",
+      "description": "Read rows from an input.",
+      "ports": [],
+      "fields": {"source": {"kind": "input", "label": "Source rows", "accepts": "rows"}}
+    },
+    {
+      "verb": "values",
+      "group": "input",
+      "description": "Make a table of constant values.",
+      "ports": [],
+      "fields": {"values": {"kind": "table", "label": "Table"}}
+    },
+    {
+      "verb": "where",
+      "group": "transform",
+      "description": "Keep rows that meet the condition.",
+      "ports": [{"name": "in"}],
+      "fields": {"condition": {"kind": "expression", "label": "Condition", "initial": {"lit": true}}}
+    },
+    {
+      "verb": "project",
+      "group": "transform",
+      "description": "Keep only the columns you specify.",
+      "ports": [{"name": "in"}],
+      "fields": {"columns": {"kind": "map", "label": "Columns", "item": {"kind": "expression", "label": "Column"}}}
+    },
+    {
+      "verb": "extend",
+      "group": "transform",
+      "description": "Add calculated columns to each row.",
+      "ports": [{"name": "in"}],
+      "fields": {"columns": {"kind": "map", "label": "Columns", "item": {"kind": "expression", "label": "Column"}}}
+    },
+    {
+      "verb": "distinct",
+      "group": "transform",
+      "description": "Keep one copy of each row.",
+      "ports": [{"name": "in"}],
+      "fields": {}
+    },
+    {
+      "verb": "retain",
+      "group": "transform",
+      "description": "Keep rows within a time interval.",
+      "ports": [{"name": "in"}],
+      "fields": {
+        "retain": {
+          "kind": "record",
+          "label": "Retention",
+          "initial": {"time": "time", "age": "24h"},
+          "fields": {
+            "time": {"kind": "text", "label": "Time column", "suggest": "column"},
+            "age": {"kind": "text", "label": "Age", "hint": "Use ms, s, m or h.", "optional": false}
+          }
+        }
+      }
+    },
+    {
+      "verb": "traverse",
+      "group": "transform",
+      "description": "Follow a relationship within the specified distance.",
+      "ports": [{"name": "in"}],
+      "fields": {
+        "graph": {"kind": "input", "label": "Source graph", "accepts": "ontology"},
+        "traverse": {
+          "kind": "record",
+          "label": "Traversal",
+          "fields": {
+            "edge": {"kind": "text", "label": "Relationship type", "suggest": "relationship"},
+            "from": {"kind": "text", "label": "Start column", "suggest": "column"},
+            "to": {"kind": "text", "label": "Result column"},
+            "direction": {"kind": "select", "label": "Direction", "options": ["out", "in", "either"]},
+            "min": {"kind": "number", "label": "Minimum depth", "initial": 1, "integer": true, "min": 0, "max": 64},
+            "max": {"kind": "number", "label": "Maximum depth", "integer": true, "min": 1, "max": 64}
+          }
+        }
+      }
+    },
+    {
+      "verb": "union",
+      "group": "aggregate",
+      "description": "Combine two or more inputs with the same columns.",
+      "ports": [{"name": "in", "many": true, "min": 2}],
+      "fields": {}
+    },
+    {
+      "verb": "join",
+      "group": "aggregate",
+      "description": "Match equal keys from two inputs.",
+      "ports": [{"name": "left"}, {"name": "right"}],
+      "fields": {
+        "kind": {"kind": "select", "label": "Join type", "options": ["inner"]},
+        "on": {
+          "kind": "list",
+          "label": "Join keys",
+          "min": 1,
+          "item": {
+            "kind": "record",
+            "label": "Key pair",
+            "fields": {
+              "left": {"kind": "text", "label": "Left column", "suggest": "column"},
+              "right": {"kind": "text", "label": "Right column", "suggest": "column"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "verb": "summarize",
+      "group": "aggregate",
+      "description": "Group rows and calculate one result per group.",
+      "ports": [{"name": "in"}],
+      "fields": {
+        "by": {"kind": "map", "label": "Group by", "item": {"kind": "expression", "label": "Key"}, "min": 1},
+        "aggregates": {
+          "kind": "map",
+          "label": "Aggregates",
+          "initial": {"count": {"fn": "count", "args": []}},
+          "item": {"kind": "expression", "label": "Aggregate", "mode": "aggregate", "initial": {"fn": "count", "args": []}}
+        }
+      }
+    },
+    {
+      "verb": "window",
+      "group": "aggregate",
+      "description": "Divide rows into time windows.",
+      "ports": [{"name": "in"}],
+      "fields": {
+        "window": {
+          "kind": "record",
+          "label": "Window",
+          "initial": {"time": "time", "period": "60s"},
+          "fields": {
+            "time": {"kind": "text", "label": "Time column", "suggest": "column"},
+            "period": {"kind": "text", "label": "Period", "hint": "Use ms, s, m or h.", "optional": false},
+            "hop": {"kind": "text", "label": "Hop", "hint": "Use ms, s, m or h.", "optional": true}
+          }
+        }
+      }
+    },
+    {
+      "verb": "series",
+      "group": "aggregate",
+      "description": "Read measurements for an element over time.",
+      "ports": [{"name": "in"}],
+      "fields": {
+        "graph": {"kind": "input", "label": "Source graph", "accepts": "ontology"},
+        "series": {
+          "kind": "record",
+          "label": "Series",
+          "initial": {"element": "", "property": "", "lookback": "1h"},
+          "fields": {
+            "element": {"kind": "text", "label": "Element column", "suggest": "column"},
+            "property": {"kind": "text", "label": "Property", "suggest": "property", "optional": true, "excludes": "properties"},
+            "properties": {
+              "kind": "list",
+              "label": "Properties",
+              "optional": true,
+              "excludes": "property",
+              "item": {"kind": "text", "label": "Property", "suggest": "property"},
+              "min": 1
+            },
+            "lookback": {"kind": "text", "label": "Lookback", "hint": "Use ms, s, m or h.", "optional": false},
+            "freshness": {"kind": "text", "label": "Freshness", "hint": "Use ms, s, m or h.", "optional": true},
+            "fill": {"kind": "number", "label": "Fill", "optional": true},
+            "lateness": {"kind": "text", "label": "Lateness", "hint": "Use ms, s, m or h.", "optional": true}
+          }
+        }
+      }
+    },
+    {
+      "verb": "fold",
+      "group": "aggregate",
+      "description": "Update a state at the end of each window.",
+      "ports": [{"name": "in"}, {"name": "policy"}],
+      "fields": {
+        "fold": {
+          "kind": "record",
+          "label": "State transitions",
+          "initial": {
+            "by": [],
+            "observe": {"v": {"fn": "max", "args": [{"ref": "value"}]}},
+            "policy": ["above"],
+            "state": {
+              "state": {
+                "start": {"lit": "off"},
+                "next": {"fn": "iff", "args": [{"fn": ">=", "args": [{"ref": "v"}, {"ref": "above"}]}, {"lit": "on"}, {"lit": "off"}]}
+              }
+            },
+            "show": "state"
+          },
+          "fields": {
+            "by": {"kind": "list", "label": "Group by", "item": {"kind": "text", "label": "Key", "suggest": "column"}, "min": 1},
+            "policy": {"kind": "list", "label": "Policy columns", "item": {"kind": "text", "label": "Policy column", "suggest": "column"}, "min": 1},
+            "observe": {
+              "kind": "map",
+              "label": "Observations",
+              "optional": true,
+              "item": {"kind": "expression", "label": "Observation", "mode": "observe", "initial": {"fn": "count", "args": [{"ref": ""}]}}
+            },
+            "state": {
+              "kind": "map",
+              "label": "State fields",
+              "item": {
+                "kind": "record",
+                "label": "State",
+                "fields": {"start": {"kind": "expression", "label": "Start", "initial": {"lit": ""}}, "next": {"kind": "expression", "label": "Next"}}
+              },
+              "min": 1
+            },
+            "show": {"kind": "text", "label": "State to show"}
+          }
+        }
+      },
+      "policy": {"port": "policy", "field": "fold", "names": "policy", "values": "columns"}
+    },
+    {
+      "verb": "fixpoint",
+      "group": "aggregate",
+      "description": "Propagate ordered values until they stop changing.",
+      "ports": [{"name": "in"}, {"name": "edges"}],
+      "fields": {
+        "fixpoint": {
+          "kind": "record",
+          "label": "Propagation",
+          "fields": {
+            "key": {"kind": "text", "label": "Key column", "suggest": "column"},
+            "value": {"kind": "text", "label": "Value column", "suggest": "column"},
+            "order": {"kind": "list", "label": "Order", "item": {"kind": "literal", "label": "Value"}, "min": 1},
+            "edges": {
+              "kind": "record",
+              "label": "Edge columns",
+              "fields": {"from": {"kind": "text", "label": "From", "suggest": "column"}, "to": {"kind": "text", "label": "To", "suggest": "column"}}
+            },
+            "through": {
+              "kind": "record",
+              "label": "Through",
+              "optional": true,
+              "fields": {
+                "by": {"kind": "text", "label": "Edge key", "suggest": "column"},
+                "maps": {
+                  "kind": "map",
+                  "label": "Mappings",
+                  "item": {"kind": "list", "label": "Mapping", "item": {"kind": "literal", "label": "Image"}}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "verb": "nodes",
+      "group": "output",
+      "description": "Create a node or add properties to a node.",
+      "ports": [{"name": "in"}],
+      "fields": {
+        "rule": {"kind": "text", "label": "Rule", "optional": true, "suggest": "rule"},
+        "target": {"kind": "drawing", "label": "Build output", "mode": "nodes"}
+      }
+    },
+    {
+      "verb": "edges",
+      "group": "output",
+      "description": "Write a relationship between two nodes.",
+      "ports": [{"name": "in"}],
+      "fields": {
+        "rule": {"kind": "text", "label": "Rule", "optional": true, "suggest": "rule"},
+        "target": {"kind": "drawing", "label": "Build output", "mode": "edges"}
+      }
+    },
+    {
+      "verb": "link",
+      "group": "output",
+      "description": "Associate two identities under an equivalence policy.",
+      "ports": [{"name": "in"}],
+      "fields": {
+        "rule": {"kind": "text", "label": "Rule", "optional": true, "suggest": "rule"},
+        "link": {
+          "kind": "record",
+          "label": "Identity link",
+          "fields": {
+            "policy": {"kind": "text", "label": "Policy", "suggest": "policy"},
+            "left": {"kind": "expression", "mode": "identity", "label": "Left identity"},
+            "right": {"kind": "expression", "mode": "identity", "label": "Right identity"},
+            "confidence": {"kind": "number", "label": "Confidence", "initial": 1, "min": 0, "max": 1}
+          }
+        }
+      }
+    }
+  ],
+  "program": {
+    "description": {"kind": "text", "label": "Description", "optional": true},
+    "ontology": {"kind": "text", "label": "Output ontology", "suggest": "ontology"},
+    "history": {"kind": "number", "label": "History", "integer": true, "min": 0, "optional": true},
+    "inputs": {
+      "kind": "list",
+      "label": "Inputs",
+      "item": {
+        "kind": "record",
+        "label": "Input",
+        "initial": {"name": "", "ontology": ""},
+        "fields": {
+          "name": {"kind": "text", "label": "Input name"},
+          "ontology": {"kind": "text", "label": "Graph ontology", "suggest": "ontology", "optional": true, "excludes": "rows"},
+          "rows": {"kind": "text", "label": "Row type", "suggest": "rows", "optional": true, "excludes": "ontology"},
+          "time": {"kind": "text", "label": "Time column", "optional": true},
+          "lateness": {"kind": "text", "label": "Lateness", "hint": "Use ms, s, m or h.", "optional": true}
+        }
+      }
+    },
+    "parameters": {
+      "kind": "list",
+      "label": "Parameters",
+      "item": {
+        "kind": "record",
+        "label": "Parameter",
+        "fields": {
+          "name": {"kind": "text", "label": "Parameter name"},
+          "kind": {"kind": "select", "label": "Parameter type", "options": ["Text", "Integer", "Decimal", "Boolean"]},
+          "default": {"kind": "literal", "label": "Default", "optional": true}
+        }
+      }
+    },
+    "rules": {
+      "kind": "list",
+      "label": "Rules",
+      "optional": true,
+      "item": {
+        "kind": "record",
+        "label": "Rule",
+        "fields": {
+          "name": {"kind": "text", "label": "Rule name"},
+          "description": {"kind": "text", "label": "Rule description", "optional": true},
+          "accept": {
+            "kind": "list",
+            "label": "Accepted changes",
+            "item": {"kind": "select", "label": "Change", "options": ["create", "delete"]},
+            "optional": true
+          },
+          "update": {
+            "kind": "list",
+            "label": "Editable properties",
+            "item": {"kind": "text", "label": "Property", "suggest": "property"},
+            "optional": true
+          },
+          "create": {
+            "kind": "record",
+            "label": "Create",
+            "optional": true,
+            "fields": {
+              "key": {"kind": "text", "label": "Key", "suggest": "identity"},
+              "set": {
+                "kind": "map",
+                "label": "Initial properties",
+                "optional": true,
+                "item": {"kind": "expression", "mode": "create", "label": "Property"}
+              }
+            }
+          },
+          "delete": {
+            "kind": "record",
+            "label": "Delete",
+            "optional": true,
+            "fields": {
+              "set": {
+                "kind": "map",
+                "label": "Properties to set",
+                "item": {"kind": "expression", "mode": "literal", "label": "Property", "initial": {"lit": ""}}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

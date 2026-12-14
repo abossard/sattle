@@ -3,7 +3,9 @@
 import { MessageBar, MessageBarBody, Spinner, Text, makeStyles, tokens } from "@fluentui/react-components";
 import { lazy, useEffect, useState, type ComponentType } from "react";
 import type { Graph } from "../../core/graph";
-import type { EditorService, ProjectionFile } from "../../editor/service";
+import type { Catalog } from "../../core/catalog";
+import type { GkqlLanguage } from "../../editor/gkql-language";
+import type { EditorService, OperatorSchema, Preview, ProjectionFile } from "../../editor/service";
 import type { EngineDiagnostic } from "../../source/types";
 
 /** What every editor of a projection is given. `draft`: read the text as the draft holds it; `store`: keep a changed text in the draft. */
@@ -19,6 +21,12 @@ export interface EditorProps {
   diagnostics?: readonly EngineDiagnostic[];
   /** preview the stored text and answer the rows after each engine operator */
   rows?: () => Promise<{ op: string; rows: string }[]>;
+  trace?: (rowLimit: string, cut?: string) => Promise<Preview>;
+  cuts?: readonly string[];
+  version?: number;
+  catalog?: Catalog;
+  schemas?: Readonly<Record<string, readonly OperatorSchema[]>>;
+  language?: GkqlLanguage;
   /** the element picked in a data graph (an edge brings its ends) */
   picked?: { graph: string; data: Graph; ids: string[] } | null;
   /** store the text in the draft; the engine's refusal, or null */

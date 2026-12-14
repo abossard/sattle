@@ -2,7 +2,7 @@
 // only); a card's handle starts a wire, by drag onto the card it feeds or by Enter and then Enter on that card. A pure view of the editor's
 // model: it sends events and keeps only the pointer of a gesture in progress.
 import { Badge, Text, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
-import { useId, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import { layoutGkql, verbFocus, verbStyle, VERB_HEIGHT, VERB_WIDTH, wireFocus, wirePort } from "../../editor/gkql";
 import type { GkqlEvent, GkqlModel } from "../../editor/gkql-editing";
 
@@ -19,10 +19,11 @@ const useStyles = makeStyles({
   cards: { listStyle: "none", margin: 0, padding: 0 },
   card: {
     position: "absolute", height: `${VERB_HEIGHT}px`, boxSizing: "border-box", textAlign: "start", display: "flex", flexDirection: "column",
-    justifyContent: "center", gap: "2px", padding: "0 20px 0 8px", border: `1.5px solid ${tokens.colorNeutralForeground1}`, borderRadius: 0,
+    justifyContent: "center", gap: "2px", padding: "0 20px 0 8px", border: `1.5px solid ${tokens.colorNeutralStroke1}`, boxShadow: tokens.shadow2, borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorNeutralBackground1, color: tokens.colorNeutralForeground1, cursor: "pointer", touchAction: "none", font: "inherit",
     "&:focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "2px" },
   },
+  stop: { position: "absolute", left: "-6px", top: "-6px", width: "12px", height: "12px", borderRadius: "50%", backgroundColor: tokens.colorPaletteRedForeground1, border: `1px solid ${tokens.colorNeutralBackground1}` },
   input: { border: `1.5px dashed ${tokens.colorNeutralForeground1}` },
   selected: { backgroundColor: tokens.colorBrandBackground2, border: `2px solid ${tokens.colorBrandStroke1}` },
   error: { border: `2px dashed ${tokens.colorPaletteRedBorder2}` },
@@ -30,7 +31,7 @@ const useStyles = makeStyles({
   head: { display: "flex", alignItems: "center", gap: "6px" },
   clip: { maxWidth: "100%", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" },
   handle: {
-    position: "absolute", width: "16px", height: "16px", padding: 0, borderRadius: 0, cursor: "crosshair", touchAction: "none",
+    position: "absolute", width: "16px", height: "16px", padding: 0, borderRadius: tokens.borderRadiusMedium, cursor: "crosshair", touchAction: "none",
     border: `1.5px solid ${tokens.colorNeutralForeground1}`, backgroundColor: tokens.colorNeutralBackground1,
     "&:focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "2px" },
   },
@@ -40,14 +41,17 @@ const useStyles = makeStyles({
 
 type Drag = { id: string; pointer: number; x0: number; y0: number; from: { x: number; y: number }; moved: boolean };
 
-export function GkqlGraph({ model, problems, rows, readOnly, dispatch }: {
-  model: GkqlModel; problems: ReadonlyMap<string, string[]>; rows?: ReadonlyMap<string, string>; readOnly: boolean; dispatch: (e: GkqlEvent) => void;
+export function GkqlGraph({ model, breakpoints, problems, rows, readOnly, dispatch }: {
+  model: GkqlModel; breakpoints?: ReadonlySet<string>; problems: ReadonlyMap<string, string[]>; rows?: ReadonlyMap<string, string>; readOnly: boolean; dispatch: (e: GkqlEvent) => void;
 }) {
   const s = useStyles();
   const ids = useId();
   const program = model.program!;
   const layout = useMemo(() => layoutGkql(program, model.moved, model.language), [program, model.moved, model.language]);
   const contents = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    contents.current?.querySelector<HTMLElement>("[data-verb][aria-pressed=true]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [model.selected]);
   const drag = useRef<Drag | null>(null);
   const wiring = useRef<Drag | null>(null);
   const clickAfterDrag = useRef(false);
@@ -115,7 +119,7 @@ export function GkqlGraph({ model, problems, rows, readOnly, dispatch }: {
             <marker id={`${ids}arrow`} orient="auto" markerWidth="6" markerHeight="6" refX="5" refY="3"><path d="M0 0 6 3 0 6Z" fill={tokens.colorNeutralForeground3} /></marker>
           </defs>
           {layout.wires.map(({ wire, d }, index) => {
-            const focus = wireFocus(wire);
+            const focus = wireFocus(wire, program);
             return (
               <g key={index}>
                 <path d={d} aria-hidden="true" markerEnd={`url(#${ids}arrow)`} className={mergeClasses(s.wire, model.selected === focus && s.wireSelected, problems.has(focus) && s.wireError)} />
@@ -139,7 +143,8 @@ export function GkqlGraph({ model, problems, rows, readOnly, dispatch }: {
                   className={mergeClasses(s.card, verbStyle(verb.verb, model.language) === "input" && s.input, model.selected === focus && s.selected, errors.length > 0 && s.error, connecting !== null && connecting !== verb.id && s.target)}
                   style={{ left: x, top: y, width: VERB_WIDTH }}
                   onPointerDown={(e) => cardDown(e, verb.id, { x, y })} onPointerUp={cardUp} onPointerCancel={() => { drag.current = null; }} onClick={() => cardClick(verb.id)}>
-                  <span className={s.head}><Badge size="small" appearance="outline" color="informative">{verb.verb}</Badge>{rows?.has(focus) && <Text size={100}>{rows.get(focus)} rows</Text>}</span>
+                  {breakpoints?.has(focus) && <span className={s.stop} title="Breakpoint" aria-label="Breakpoint" role="img" />}
+                  <span className={s.head}><Badge size="small" appearance="tint" color={({ input: "informative", transform: "subtle", aggregate: "brand", output: "success" } as const)[verbStyle(verb.verb, model.language)]}>{verb.verb}</Badge>{rows?.has(focus) && <Text size={100}>{rows.get(focus)} {rows.get(focus) === "1" ? "row" : "rows"}</Text>}</span>
                   <Text weight="semibold" className={s.clip} title={verb.id}>{verb.id}</Text>
                 </button>
                 {describe && <span id={describe} className={s.hidden}>{errors.join(". ")}</span>}

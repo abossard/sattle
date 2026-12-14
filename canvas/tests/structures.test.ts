@@ -148,6 +148,9 @@ describe("a new projection: its GKQL program and its binding in the module's spa
   it.each([
     ["a graph name that exists", { ...spec, graphName: "master" }],
     ["a bad name", { ...spec, name: "bad name" }],
+    ["the module file name", { ...spec, name: "module" }],
+    ["a projection outside the imports of the space", { ...spec, module: "ops", spaceModule: "m" }],
+    ["a graph without inputs", { ...spec, inputs: [] }],
     ["no output ontology", { ...spec, outputModule: "d:nope" }],
     ["a graph the space does not have", { ...spec, inputs: [{ port: "master", graph: "nope", ontology: "d:ops" }] }],
     ["a port name used twice", { ...spec, params: [{ port: "master", kind: "long", default: "1" }] }],

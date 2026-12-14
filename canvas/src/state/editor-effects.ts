@@ -1,10 +1,11 @@
 // Effects of the editor actions: they turn commands into catalog edits (pure, editor/commands.ts), hand them to the draft session
 // (which asks the engine and records undo), and report what the author must see as `editor/summary`.
+import { moduleOfId } from "../core/catalog";
 import { Graph } from "../core/graph";
 import type { Edit, Patch } from "../core/model";
 import type { Palette } from "../editor/palette";
 import { removeEdits } from "../editor/patches";
-import { addConstraintEdits, addEquivalenceEdits, addFieldEdits, addRowTypeEdits, addValueRoleEdits, newProjection, setValueRoleEdits, type Result } from "../editor/structures";
+import { addConstraintEdits, addEquivalenceEdits, addFieldEdits, addRowTypeEdits, addValueRoleEdits, newProjection, setValueRoleEdits, type ProjectionSpec, type Result } from "../editor/structures";
 import { EngineError, EditorService } from "../editor/service";
 import { EditorSession, type Outcome } from "../editor/session";
 import { lessonOf } from "../tutorial/lessons";
@@ -57,13 +58,13 @@ async function work(s: EditorSession, w: Work, dispatch: Dispatch, fn: () => Pro
 }
 
 /** Store a projection file's text in the draft (the text editor's "Store in draft"): the summary follows; the error when the engine refuses. */
-export async function storeProjectionText(file: string, text: string, dispatch: Dispatch): Promise<string | null> {
+export async function storeProjectionText(file: string, text: string, dispatch: Dispatch, spec?: ProjectionSpec): Promise<string | null> {
   const s = runtime.session;
   if (!s) return "no draft is open";
   let error: string | null = null;
   await work(s, "store", dispatch, async () => {
     try {
-      const o = await s.storeText(file, text);
+      const o = spec ? await bindProjection(s, spec, dispatch, text) : await s.storeText(file, text);
       error = o.ok ? null : o.error;
       if (o.ok && runtime.session === s) { s.clearLocalText(file); dispatch({ type: "editor/clearRecoveredText", file }); }
       return o;
@@ -102,13 +103,18 @@ async function open(dispatch: Dispatch, state?: State, recovering = false): Prom
     if (g !== generation) { void session.discard(); return; }
     runtime.session = session;
     const projections = session.catalog.projections();
+    const spaces = [...session.graph.entities()].filter((e) => e.type === "GraphSpace");
+    const space = spaces.find((e) => session.catalog.name(e.id) === ws.info.id)?.id ?? spaces[0]?.id ?? "";
+    const bound = new Set(session.catalog.children(space, "graph").flatMap((id) => session.catalog.targets(id, "producedBy")));
     const lesson = lessonOf(state?.guide ?? null);
     const first = projections.find((p) => p.id === state?.editor.projection)
       ?? projections.find((p) => p.module === lesson?.module && p.name === lesson?.projection)
+      ?? projections.find((p) => bound.has(p.id))
       ?? projections.find((p) => p.module !== "sattle.kernel");
-    dispatch({ type: "editor/summary", patch: { ...summary(session), headRevision: headRevision(), module: first?.module ?? "", projection: first?.id ?? "", ...(recovering ? { notice: "Draft reopened. Review your changes and try again." } : {}) } });
+    const module = first?.module ?? moduleOfId(space);
+    dispatch({ type: "editor/summary", patch: { ...summary(session), headRevision: headRevision(), module, projection: first?.id ?? "", ...(recovering ? { notice: "Draft reopened. Review your changes and try again." } : {}) } });
     dispatch({ type: "editor/event", event: { t: "opened" } });
-    if (first) void run({ type: "editor/releases", module: first.module }, dispatch);
+    if (module) void run({ type: "editor/releases", module }, dispatch);
   } catch (e) { if (g === generation) dispatch({ type: "editor/event", event: { t: "failed", message: (e as Error).message } }); }
 }
 
@@ -127,18 +133,25 @@ function plan(cmd: Command, g: Graph, pal: Palette): { edits: Edit[]; label: str
   }
 }
 
+async function bindProjection(s: EditorSession, spec: ProjectionSpec, dispatch: Dispatch, text?: string): Promise<Outcome> {
+  const outcome = await s.change((g) => {
+    const p = need(newProjection(g, spec, s.texts[spec.spaceModule ?? spec.module]));
+    return { edits: [], label: `bind ${spec.name}`, file: { ...p.file, text: text ?? p.text }, module: p.module };
+  });
+  const projection = `d:${spec.module}/projection:${spec.name}`;
+  if (outcome?.ok && runtime.session === s && s.graph.entity(projection)) {
+    dispatch({ type: "editor/projection", module: spec.module, projection });
+    dispatch({ type: "editor/releases", module: spec.module });
+  }
+  return outcome ?? { ok: false, error: "The projection was not created." };
+}
+
 /** A command on the draft: its edits are composed from the session's graph when the queue reaches it, so they start from the revision they apply to. */
 async function perform(cmd: Command, s: EditorSession, dispatch: Dispatch): Promise<Outcome | null | void> {
   switch (cmd.t) {
     case "text": { const head = headGraph(); return head ? s.applyText(cmd.module, cmd.text, head) : null; }
     case "restore": return s.restore(cmd.digest);
-    case "newProjection": {
-      const { spec } = cmd;
-      const o = await s.change((g) => { const p = need(newProjection(g, spec, s.texts[spec.module])); return { edits: [], label: `bind ${spec.name}`, file: { ...p.file, text: p.text }, module: p.module }; });
-      const projection = `d:${spec.module}/projection:${spec.name}`;
-      if (o?.ok && runtime.session === s && s.graph.entity(projection)) dispatch({ type: "editor/projection", module: spec.module, projection });
-      return o;
-    }
+    case "newProjection": return bindProjection(s, cmd.spec, dispatch);
     default: return s.change((g) => plan(cmd, g, s.palette));
   }
 }

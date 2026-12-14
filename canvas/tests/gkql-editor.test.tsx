@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readGkql, spanOf, type GkqlProgram } from "../src/editor/gkql";
-import { EditorService } from "../src/editor/service";
+import { composeGkql, coreGkql } from "../src/editor/gkql-language";
+import { EditorService, parseOperatorRows } from "../src/editor/service";
 import GkqlEditor from "../src/ui/editor/GkqlEditor";
 import type { EngineDiagnostic } from "../src/source/types";
 
@@ -362,5 +363,113 @@ describe("every action works from the keyboard and every view follows", () => {
     expect(document.getElementById(choose.getAttribute("aria-describedby")!)?.textContent).toBe("the input of choose is not connected");
     await user.click(card("choose: the input of choose is not connected"));
     expect(choose.getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("the editor uses the declared node behavior", () => {
+  it("edits a plugin without adding control code to the editor", async () => {
+    const user = userEvent.setup();
+    const language = composeGkql(coreGkql, {
+      functions: { classify: 1 },
+      nodes: [{ verb: "review", group: "input", description: "Review a sample.", ports: [], fields: {
+        input: { kind: "input", accepts: "rows", label: "Optional input", optional: true },
+        settings: { kind: "record", label: "Settings", fields: {
+          limit: { kind: "number", label: "Limit", min: 0, initial: 3 },
+          result: { kind: "expression", label: "Result", initial: { fn: "classify", args: [{ lit: "text" }] } },
+        } },
+      } }],
+    });
+    const store = vi.fn().mockResolvedValue(null);
+    render(<GkqlEditor language={language} file={metadata} port={new EditorService("/engine")} source={JSON.stringify(base)} store={store} />);
+    await user.click(screen.getByRole("button", { name: "Add operation" }));
+    await user.click(await screen.findByRole("menuitem", { name: "review" }));
+    expect(screen.queryByText(/needs source rows/)).toBeNull();
+    expect((screen.getByLabelText("Result function") as HTMLSelectElement).value).toBe("classify");
+    fireEvent.change(screen.getByLabelText("Argument 1 value"), { target: { value: "line one\nline two" } });
+    const input = screen.getByLabelText("Limit");
+    fireEvent.change(input, { target: { value: "2.000000000000000000001" } });
+    fireEvent.change(input, { target: { value: "2z" } });
+    const check = screen.getByRole("button", { name: "Check & store" }) as HTMLButtonElement;
+    expect(check.disabled).toBe(true);
+    fireEvent.keyDown(input, { key: "Escape" });
+    await user.click(check);
+    const text = store.mock.calls[0][0];
+    expect(text).toContain("2.000000000000000000001");
+    expect(JSON.parse(text).verbs.at(-1)).toEqual({ id: "review", verb: "review", settings: { limit: 2, result: { fn: "classify", args: [{ lit: "line one\nline two" }] } } });
+  });
+
+  it.each(["alt", "alpha"])("keeps endpoints distinct while renaming b to %s", async (name) => {
+    const { user, save } = editor({ ...base, verbs: [{ id: "write", verb: "edges", target: {
+      nodes: [{ var: "a", label: "Item" }, { var: "b", label: "Item" }],
+      edges: [{ var: "e", label: "Uses", from: "a", to: "b" }],
+    } }], wires: [] });
+    await user.click(screen.getByRole("button", { name: "edges write" }));
+    const target = screen.getAllByLabelText("Node variable")[1];
+    await user.clear(target);
+    await user.type(target, name);
+    await user.click(screen.getByRole("button", { name: "Check & store" }));
+    expect(save.mock.calls[0][0].verbs[0].target.edges[0]).toMatchObject({ from: "a", to: name });
+  });
+
+  it("creates all typed cells and updates a renamed key", async () => {
+    const { user, save } = editor({ ...base, verbs: [{ id: "table", verb: "values", values: { key: "name", columns: { name: "Text", ready: "Boolean" }, rows: [] } }], wires: [] });
+    await user.click(screen.getByRole("button", { name: "values table" }));
+    await user.click(screen.getByRole("button", { name: "Add row" }));
+    await user.type(screen.getByLabelText("name"), "West");
+    await user.click(screen.getByRole("button", { name: "Add column" }));
+    fireEvent.change(screen.getAllByLabelText("Column name")[0], { target: { value: "title" } });
+    await user.click(screen.getByRole("button", { name: "Check & store" }));
+    expect(save.mock.calls[0][0].verbs[0].values).toMatchObject({ key: "title", rows: [{ title: "West", ready: false, column1: "" }] });
+  });
+});
+
+describe("the step debugger", () => {
+  const id = "d:tutorial/projection:health";
+  const trace = (complete = true) => ({
+    scope: { complete, rows: "3", totalRows: complete ? "3" : "6", cut: "4" }, diagnostics: [],
+    graphs: ["primary", "secondary"].map((graph, i) => ({ id: graph, operators: parseOperatorRows([
+      { op: id + "/op:all_1", name: "all_1", kind: "Match", columns: ["name"], rows: "3", weight: "3", sample: [{ weight: "1", cells: { name: graph } }], truncated: true },
+      { op: id + "/op:all_2", name: "all_2", kind: "Filter", columns: ["name"], rows: String(i + 1), weight: "2", sample: [{ weight: "2", cells: { name: "kept" } }] },
+      { op: id + "/op:choose_1", name: "choose_1", kind: "Filter", columns: ["name"], rows: "0", weight: "0", sample: [] },
+    ]) })),
+  });
+  it.each([true, false])("follows physical operators in each graph instance with complete=%s", async (complete) => {
+    const user = userEvent.setup();
+    const replay = vi.fn().mockResolvedValue(trace(complete));
+    render(<GkqlEditor port={new EditorService("/engine")} file={metadata} source={JSON.stringify(base)} trace={replay} store={async () => null} />);
+    await user.click(screen.getByRole("tab", { name: "Debug" }));
+    const panel = within(await screen.findByRole("region", { name: "Step debugger" }));
+    const press = (name: string) => user.click(panel.getByRole("button", { name }));
+    expect(panel.getByText("1 of 3 rows")).toBeTruthy();
+    expect(!!panel.queryByText(/Partial replay/)).toBe(!complete);
+    await user.selectOptions(panel.getByLabelText("Graph instance"), "secondary");
+    expect(panel.getByRole("cell", { name: "secondary" })).toBeTruthy();
+    await press("Next step");
+    await user.click(panel.getByLabelText("Breakpoint"));
+    await press("Restart");
+    await press("Continue");
+    expect(panel.getByText("Step 2 of 3")).toBeTruthy();
+    expect(panel.getByText("Row weight 2")).toBeTruthy();
+    await press("Next step");
+    expect(panel.getByText("No rows.")).toBeTruthy();
+    await press("Previous step");
+    expect(panel.getByText("Step 2 of 3")).toBeTruthy();
+    expect(replay).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("tab", { name: "GKQL" }));
+    fireEvent.change(screen.getByLabelText("GKQL source"), { target: { value: JSON.stringify(base) + " " } });
+    await user.click(screen.getByRole("tab", { name: "Debug" }));
+    expect(screen.queryByLabelText("Replay step")).toBeNull();
+    expect(replay).toHaveBeenCalledTimes(1);
+  });
+  it("ignores a preview that finishes after the draft changes", async () => {
+    const user = userEvent.setup();
+    let finish!: (result: ReturnType<typeof trace>) => void;
+    const replay = vi.fn().mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const props = { file: metadata, port: new EditorService("/engine"), source: JSON.stringify(base), trace: replay };
+    const view = render(<GkqlEditor {...props} version={1} />);
+    await user.click(screen.getByRole("tab", { name: "Debug" }));
+    view.rerender(<GkqlEditor {...props} version={2} />);
+    await act(async () => finish(trace()));
+    expect(screen.queryByLabelText("Replay step")).toBeNull();
   });
 });

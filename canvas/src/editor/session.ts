@@ -11,7 +11,7 @@ import { EngineError, type Applied, type Draft, type EditorService, type Preview
 
 export const MAX_UNDO = 99;
 
-export type Step = { label: string; edits: Edit[] } | { label: string; files: { name: string; before: string | null; after: string | null }[] };
+export type Step = { label: string; edits: Edit[] } | { label: string; created?: ProjectionFile; files: { name: string; before: string | null; after: string | null }[] };
 export type Outcome = { ok: true; applied: Applied } | { ok: false; error: string; code?: string; element?: string };
 
 export class EditorSession {
@@ -40,7 +40,12 @@ export class EditorSession {
   get diagnostics(): readonly EngineDiagnostic[] { return this.#diagnostics; }
   /** canonical text per module, as of the last answer: a new object whenever a text changed, never changed in place */
   get texts(): Readonly<Record<string, string>> { return this.#texts; }
-  noteLocalText(file: string, text: string): void { this.#localText.set(file, text); }
+  noteLocalText(file: string, text: string): void {
+    if (this.#texts[file] === text) this.clearLocalText(file);
+    else this.#localText.set(file, text);
+  }
+  get pendingFiles(): string[] { return [...this.#localText.keys()]; }
+  localText(file: string): string | undefined { return this.#localText.get(file); }
   clearLocalText(file: string): void { this.#localText.delete(file); }
   recoveredText(): Readonly<Record<string, string>> {
     return { ...Object.fromEntries(Object.entries(this.#texts).filter(([file, text]) => text !== this.#baseTexts[file])), ...Object.fromEntries(this.#localText) };
@@ -135,11 +140,29 @@ export class EditorSession {
     if (!step) return null;
     let r: Outcome | null = null;
     if ("files" in step) {
+      if (step.files.some((f) => this.#localText.has(f.name))) return { ok: false, error: "Store or undo your local changes first." };
       if (step.files.some(f => (this.#texts[f.name] ?? null) !== (undo ? f.after : f.before)))
         return { ok: false, error: "A restored file has changed. Check the draft." };
-      for (const file of step.files) {
+      const files = undo && step.created ? [...step.files].reverse() : step.files;
+      for (const file of files) {
         r = await this.storeTextNow(file.name, undo ? file.before : file.after);
-        if (!r.ok) return r;
+        if (!r.ok || (step.created && !r.applied.ok)) {
+          if (!step.created) return r;
+          const error = r.ok ? { ok: false as const, error: r.applied.diagnostics[0]?.message ?? "Check the draft." } : r;
+          for (const undoFile of [...files].reverse()) {
+            const original = undo ? undoFile.after : undoFile.before;
+            if ((this.#texts[undoFile.name] ?? null) === original) continue;
+            const restored = await this.storeTextNow(undoFile.name, original);
+            if (!restored.ok) return restored;
+          }
+          return error;
+        }
+      }
+      if (step.created) {
+        const files = new Map(this.#files);
+        if (undo) files.delete(step.created.projection);
+        else files.set(step.created.projection, step.created);
+        this.#files = files;
       }
     } else r = await this.send(undo ? invertEdits(step.edits) : step.edits);
     if (r?.ok) { from.pop(); to.push(step); }
@@ -155,10 +178,18 @@ export class EditorSession {
       const c = compose(this.#graph);
       if (!c) return null;
       if (c.module && c.file) {
+        const before = this.#texts[c.module.name];
         const outcome = await this.createNativeProjection(c.file, c.module);
         if (outcome.ok) {
           const { projection, file, language } = c.file;
-          this.#files = new Map(this.#files).set(projection, { projection, file, language });
+          const created = { projection, file, language };
+          this.#files = new Map(this.#files).set(projection, created);
+          this.#undo.push({ label: c.label, created, files: [
+            { name: file, before: null, after: this.#texts[file] },
+            { name: c.module.name, before, after: this.#texts[c.module.name] },
+          ] });
+          if (this.#undo.length > MAX_UNDO) this.#undo.shift();
+          this.#redo.length = 0;
         }
         return outcome;
       }
@@ -170,6 +201,8 @@ export class EditorSession {
   }
 
   private async createNativeProjection(file: ProjectionFile & { text: string }, module: { name: string; text: string }): Promise<Outcome> {
+    if (this.#localText.has(module.name)) return { ok: false, error: `Store the changes to ${module.name} before creating a projection.` };
+    if (this.#texts[file.file] !== undefined) return { ok: false, error: `The draft already contains ${file.file}.` };
     const before = this.#texts[module.name];
     const stored = await this.storeTextNow(file.file, file.text);
     const bound = stored.ok && stored.applied.ok ? await this.storeTextNow(module.name, module.text) : stored;
@@ -183,6 +216,7 @@ export class EditorSession {
       const restored = await this.storeTextNow(module.name, before);
       if (!restored.ok) return restored;
     }
+    if (this.#localText.has(module.name)) return { ok: false, error: `Store the changes to ${module.name} before creating a projection.` };
     if (this.#texts[file.file] !== undefined) {
       const removed = await this.storeTextNow(file.file, null);
       if (!removed.ok) return removed;

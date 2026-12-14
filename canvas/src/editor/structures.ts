@@ -168,7 +168,7 @@ export const setValueRoleEdits = (g: Graph, id: string, role: string): Edit[] =>
 export const PARAM_KINDS: Record<string, string> = { string: "Text", long: "Integer", real: "Decimal", bool: "Boolean" };
 
 export interface ProjectionSpec {
-  module: string; name: string; description: string; outputModule: string; graphName: string;
+  module: string; spaceModule?: string; name: string; description: string; outputModule: string; graphName: string;
   /** inputs the graph keeps per element; left out when empty */
   history?: string;
   /** rows inputs: the port, the row type it reads and the source of the space that feeds it */
@@ -179,20 +179,21 @@ export interface ProjectionSpec {
   params: { port: string; kind: string; default?: string }[];
 }
 
-/**
- * A new projection: its GKQL program (inputs and parameters, no verbs yet) and the module text with the graph's binding added to its space.
- * The program is stored first, then the module. Verbs come afterwards.
- */
+/** A GKQL program and the module text with the new graph binding. Store the program first. */
 export function newProjection(g: Graph, spec: ProjectionSpec, moduleText?: string): Result<{ file: ProjectionFile; text: string; module: { name: string; text: string } }> {
-  const space = [...g.entities()].find((e) => e.type === "GraphSpace" && e.id.startsWith(`d:${spec.module}/`))?.id;
+  const spaceModule = spec.spaceModule ?? spec.module;
+  const space = [...g.entities()].find((e) => e.type === "GraphSpace" && e.id.startsWith(`d:${spaceModule}/`))?.id;
   if (!space) return no("the module has no graph space");
+  if (g.entity(`d:${spec.module}`)?.type !== "Module") return no("Select a projection module.");
   if (!nameOk(spec.name) || !nameOk(spec.graphName)) return no("names are letters, digits and _");
+  if (spec.name === "module") return no("Select a projection name other than “module”.");
   if (g.entity(`d:${spec.module}/projection:${spec.name}`)) return no(`projection ${spec.name} already exists`);
   if (g.entity(`${space}/graph:${spec.graphName}`)) return no(`graph ${spec.graphName} already exists in the space`);
   if (g.entity(spec.outputModule)?.type !== "Module") return no("choose the output ontology");
   const history = spec.history?.trim() ?? "";
   if (history && !/^\d+$/.test(history)) return no("history is a whole number: how many inputs the graph keeps per element");
   const rows = spec.rows ?? [];
+  if (!spec.inputs.length && !rows.length) return no("Add a graph input or a row input.");
   const ports = [...spec.inputs.map((i) => i.port), ...rows.map((r) => r.port), ...spec.params.map((p) => p.port)];
   if (ports.some((p) => !nameOk(p)) || new Set(ports).size !== ports.length) return no("input and parameter names are distinct names of letters, digits and _");
   const mod = (id: string) => id.slice(2, id.indexOf("/") < 0 ? undefined : id.indexOf("/"));
@@ -222,20 +223,26 @@ export function newProjection(g: Graph, spec: ProjectionSpec, moduleText?: strin
   }
   const retention = Number(history);
   if (!Number.isSafeInteger(retention)) return no("history must be a safe whole number");
-  let document: { module?: string; space?: { graphs?: unknown[] } };
+  let document: { module?: string; imports?: { module: string; alias: string }[]; space?: { graphs?: unknown[] } };
   try { document = readGkqlJson(moduleText ?? "") as typeof document; } catch { return no("check the GKQL module before adding a projection"); }
-  if (document?.module !== spec.module || !Array.isArray(document.space?.graphs)) return no("the GKQL module must declare this graph space");
+  if (document?.module !== spaceModule || !Array.isArray(document.space?.graphs)) return no("the GKQL module must declare this graph space");
   if (!canEditGkqlStructure(moduleText ?? "")) return no("edit the graph binding in Module GKQL to preserve exact numbers");
-  const binding = { name: spec.graphName, projection: spec.name, inputs: from };
+  let projection = spec.name;
+  if (spaceModule !== spec.module) {
+    const alias = Array.isArray(document.imports) && document.imports.find((i) => i?.module === spec.module)?.alias;
+    if (!alias) return no(`The module ${spaceModule} must import ${spec.module}.`);
+    projection = `${alias}.${spec.name}`;
+  }
+  const binding = { name: spec.graphName, projection, inputs: from };
   const program: GkqlProgram = {
     graph: spec.name, ontology: mod(spec.outputModule), history: retention,
     ...(spec.description.trim() ? { description: spec.description.trim() } : {}),
     inputs: [...spec.inputs.map((i) => ({ name: i.port, ontology: mod(i.ontology) })), ...rows.map((r) => ({ name: r.port, rows: `${mod(r.rowType)}.${last(r.rowType)}` }))],
-    parameters, verbs: [], wires: [],
+    parameters, verbs: rows.map(({ port }) => ({ id: port, verb: "rows", source: port })), wires: [],
   };
   return ok({
     file: { projection: `${spec.module}.${spec.name}`, file: `${spec.module}.${spec.name}.gkql.json`, language: "gkql" },
     text: printGkql(program),
-    module: { name: spec.module, text: JSON.stringify({ ...document, space: { ...document.space, graphs: [...document.space.graphs, binding] } }, null, 2) + "\n" },
+    module: { name: spaceModule, text: JSON.stringify({ ...document, space: { ...document.space, graphs: [...document.space.graphs, binding] } }, null, 2) + "\n" },
   });
 }

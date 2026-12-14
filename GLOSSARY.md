@@ -222,6 +222,15 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Row weight | An integer that gives the number of occurrences of a row or the change to that number. A negative change removes occurrences. |
 | Partial window | A window for which a loss marker identifies a possible gap in the evidence. |
 | GKQL | The language for Sattle projection definitions. |
+| Verb | The name of a GKQL operation. One operation can use more than one engine operator. |
+| Wire | A connection that sends rows from an operation to an input port. |
+| Plugin | A set of declarations that adds behavior to a program. An editor plugin can define operations and controls. |
+| Expression | A rule for one value. A column name, a literal value and a function call are examples. |
+| Draft | A copy of definitions that a person can change and check before publication. |
+| Preview | A calculation of the output of a draft. The live graph does not change. |
+| Schema | The names, types and conditions for the columns of a row. |
+| Step debugger | A tool that shows input and output at each operator of a draft replay. |
+| Breakpoint | A mark on an operator. The debugger stops there when the user selects Continue. |
 | GQL | Graph Query Language. The separate lab uses this language to query a graph. |
 | Grafeo | The graph database that runs the GQL queries in the lab. |
 | Operator | One calculation in a projection. A join is an example. |

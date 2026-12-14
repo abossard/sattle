@@ -6,6 +6,7 @@ import {
 import { Checkmark12Regular, ArrowRedo20Regular, ArrowUndo20Regular, Eye20Regular, Keyboard20Regular, Save20Regular } from "@fluentui/react-icons";
 import { Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { DataPane } from "../app/data-pane";
+import { EngineSource } from "../source/engine";
 import { History } from "../app/history";
 import { Graph } from "../core/graph";
 import { moduleOfId } from "../core/catalog";
@@ -24,6 +25,7 @@ import { webgl2Available } from "./CanvasHost";
 import { DirectionBadge, useRevision } from "./common";
 import { Definitions } from "./editor/Definitions";
 import { editorFor } from "./editor/languages";
+import { GkqlBindings } from "./editor/GkqlBindings";
 import { NewProjectionDialog } from "./editor/NewProjection";
 
 const useStyles = makeStyles({
@@ -345,6 +347,7 @@ export function IdentityEffectTable({ identity }: { identity: IdentityEffect }) 
 
 function CommitDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ed = useStore((x) => x.editor);
+  const pending = runtime.session?.pendingFiles ?? [];
   const header = runtime.session?.catalog.modules().find(m => m.name === ed.module)?.version ?? "";
   const [version, setVersion] = useState(header);
   useEffect(() => setVersion(header), [header, open]);
@@ -354,10 +357,11 @@ function CommitDialog({ open, onClose }: { open: boolean; onClose: () => void })
       <DialogSurface><DialogBody>
         <DialogTitle>Commit the draft</DialogTitle>
         <DialogContent>
+          {!!pending.length && <MessageBar intent="warning"><MessageBarBody>Store your local changes before committing. Files with changes include {pending.join(", ")}.</MessageBarBody></MessageBar>}
           {header && <Field label={`Version of ${ed.module}`}><Input value={version} onChange={(_, d) => setVersion(d.value)} /></Field>}
           <Text block>Draft base revision {ed.base}, now at {ed.revision}. {errors ? `${errors} problem${errors === 1 ? "" : "s"} must be fixed first.` : "The engine accepts the draft."} Committing activates the definitions: the engine replays the retained inputs and every output graph receives one patch.</Text>
         </DialogContent>
-        <DialogActions><Button onClick={onClose}>Cancel</Button><Button appearance="primary" disabled={errors > 0 || !!header && !version.trim()} onClick={() => { dispatch({ type: "editor/commit", version: version !== header ? version : undefined }); onClose(); }}>Commit</Button></DialogActions>
+        <DialogActions><Button onClick={onClose}>Cancel</Button><Button appearance="primary" disabled={errors > 0 || pending.length > 0 || !!header && !version.trim()} onClick={() => { dispatch({ type: "editor/commit", version: version !== header ? version : undefined }); onClose(); }}>Commit</Button></DialogActions>
       </DialogBody></DialogSurface>
     </Dialog>
   );
@@ -403,11 +407,11 @@ export function EditorView() {
   const otherProblems = exercise ? ed.diagnostics.filter((d) => !problems.includes(d)) : undefined;
   const details = bottom === "draft-preview" && !exerciseGraph ? "problems" : bottom;
   const Editor = file && editorFor(file.language);
-  const onKeyDown = (e: React.KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); setDialog("commit"); } };
+  const onKeyDown = (e: React.KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (!dialog) setDialog("commit"); } };
 
   return (
     <div className={s.root} onKeyDown={onKeyDown}>
-      <section className={s.center} aria-label="Projection editor">
+      <section className={s.center} style={details === "problems" && !ed.diagnostics.length ? { gridTemplateRows: "auto auto auto minmax(0, 1fr) auto" } : undefined} aria-label="Projection editor">
         <div className={s.bar}>
           <Field label="Projection" orientation="horizontal" className={s.pick}><Select value={ed.projection} onChange={(_, d) => { const q = projections.find((x) => x.id === d.value)!; dispatch({ type: "editor/projection", module: q.module, projection: q.id }); dispatch({ type: "editor/releases", module: q.module }); }}>
             {projections.map((q) => <option key={q.id} value={q.id}>{q.module}: {q.name}</option>)}</Select></Field>
@@ -423,7 +427,7 @@ export function EditorView() {
               <BreadcrumbItem key={i} className={s.level}>{level.map((u) => u.projection ? <BreadcrumbButton key={u.graph} onClick={() => openProjection(u.projection!)}>{c.name(u.graph)} ({c.name(u.projection)})</BreadcrumbButton> : <BreadcrumbButton key={u.graph} disabled>{c.name(u.graph)}</BreadcrumbButton>)}</BreadcrumbItem>,
               <BreadcrumbDivider key={`${i}>`} />,
             ])}
-            <BreadcrumbItem><BreadcrumbButton current>{c.name(ed.projection)}</BreadcrumbButton></BreadcrumbItem>
+            <BreadcrumbItem><BreadcrumbButton current>{p ? c.name(ed.projection) : "No projection"}</BreadcrumbButton></BreadcrumbItem>
             {stack.down.length > 0 && <BreadcrumbDivider />}
             {stack.down.map((d, i) => <BreadcrumbItem key={d}><BreadcrumbButton onClick={() => openProjection(d)}>{i === 0 ? "feeds " : ""}{c.name(d)}</BreadcrumbButton></BreadcrumbItem>)}
           </Breadcrumb>
@@ -445,23 +449,41 @@ export function EditorView() {
           </Toolbar>
         </div>
         <div style={{ position: "relative", minHeight: 0 }}>
-          {file && Editor && <Suspense fallback={<Spinner label="Loading the projection editor…" />}><Editor key={`${ed.draft}/${file.file}`} port={session.svc} file={file} draft={ed.draft || undefined} source={session.texts[file.file]} initialTab={exerciseGraph ? "source" : undefined} starter={exercise ? printGkql(exerciseProgram(exercise)) : undefined} recoveredText={ed.recoveredText[file.file]} onEdit={noteProjectionText} onDraftError={onDraftError} diagnostics={ed.diagnostics} rows={ed.draft ? () => session.preview({ include: ["rows"], rowLimit: "1" }).then((pv) => pv.graphs.flatMap((g) => g.operators ?? []), (error) => { onDraftError(error); throw error; }) : undefined} store={(text) => storeProjectionText(file.file, text, dispatch)}
+          {!file && !projections.length && <div className={s.pad}>Select New projection to create the first projection.</div>}
+          {file && Editor && <Suspense fallback={<Spinner label="Loading the projection editor…" />}><Editor key={`${ed.draft}/${file.file}`} port={session.svc} file={file} draft={ed.draft || undefined} source={session.texts[file.file]} initialTab={exerciseGraph ? "source" : undefined} starter={exercise ? printGkql(exerciseProgram(exercise)) : undefined} recoveredText={session.localText(file.file) ?? ed.recoveredText[file.file]} onEdit={noteProjectionText} onDraftError={onDraftError}
+            diagnostics={ed.diagnostics} catalog={c} schemas={session.schemas} version={session.version}
+            cuts={runtime.ws?.source.evidence?.map((e) => e.cut)}
+            trace={ed.draft ? async (rowLimit, cut) => {
+              const ws = runtime.ws;
+              const run = ws?.source instanceof EngineSource ? ws.source.space?.run : undefined;
+              const graphs = stack.outputs.filter((g) => c.name(g.split("/graph:")[0]) === ws?.info.id).map((g) => c.name(g));
+              const draftVersion = session.version;
+              try {
+                const preview = await session.preview({ include: ["rows", "counts"], graphs, rowLimit, scope: cut ? { cut, run } : undefined });
+                if (session.version !== draftVersion || session !== runtime.session) throw new Error("The draft changed. Run the debugger again.");
+                if (cut && (preview.scope.cut !== cut || preview.scope.run !== run)) throw new Error("The preview returned a different cut.");
+                return preview;
+              } catch (error) { onDraftError(error); throw error; }
+            } : undefined}
+            store={(text) => storeProjectionText(file.file, text, dispatch)}
             picked={picked && runtime.ws?.history(picked.graph) ? { graph: picked.graph, data: runtime.ws.history(picked.graph)!.graph, ids: [picked.id] } : null} /></Suspense>}
           {ed.notice && <div style={{ position: "absolute", left: 36, right: 36, top: 36 }}><MessageBar intent="warning"><MessageBarBody>{ed.notice}</MessageBarBody><MessageBarActions><Button size="small" onClick={() => dispatch({ type: "editor/dismiss", what: "notice" })}>Dismiss</Button></MessageBarActions></MessageBar></div>}
           {ed.committed && <div style={{ position: "absolute", left: 8, right: 8, top: 8 }}><MessageBar intent="success"><MessageBarBody>{ed.committed}</MessageBarBody></MessageBar></div>}
         </div>
         <div className={s.bottom}>
           <TabList size="small" selectedValue={details} onTabSelect={(_, d) => setBottom(String(d.value))} aria-label="Draft details">
-            <Tab value="problems">Problems{problems.length ? ` (${problems.length})` : ""}</Tab><Tab value="text">{native ? "Module GKQL" : "Text"}</Tab>{!native && <Tab value="definitions">Definitions</Tab>}{exerciseGraph && <Tab value="draft-preview">Draft preview</Tab>}<Tab value="versions">Versions and preview</Tab>
+            <Tab value="problems">Problems{problems.length ? ` (${problems.length})` : ""}</Tab>{native && <Tab value="bindings">Bindings</Tab>}<Tab value="text">{native ? "Module GKQL" : "Text"}</Tab>{!native && <Tab value="definitions">Definitions</Tab>}{exerciseGraph && <Tab value="draft-preview">Draft preview</Tab>}<Tab value="versions">Versions and preview</Tab>
           </TabList>
-          {details === "problems" || (details === "definitions" && native) ? <Problems diagnostics={problems} other={otherProblems} /> : details === "text"
-            ? native ? <ModuleGkql key={`${ed.draft}/${ed.module}`} module={ed.module} source={session.texts[ed.module] ?? ""} recoveredText={ed.recoveredText[ed.module]} /> : <TextPanel />
+          {details === "problems" || (details === "definitions" && native) ? <Problems diagnostics={problems} other={otherProblems} /> : details === "bindings" && native
+            ? <GkqlBindings key={`${ed.draft}/${file.file}`} session={session} projection={ed.projection} file={file} space={runtime.ws?.info.id} />
+            : details === "text"
+            ? native ? <ModuleGkql key={`${ed.draft}/${ed.module}`} module={ed.module} source={session.texts[ed.module] ?? ""} recoveredText={session.localText(ed.module) ?? ed.recoveredText[ed.module]} /> : <TextPanel />
             : details === "draft-preview" && exerciseGraph ? <GuidedPreview key={exerciseGraph} graphId={exerciseGraph} inScope={inScope} />
             : details === "definitions" ? <Definitions session={session} module={ed.module} /> : <Projects key={ed.module} />}
         </div>
       </section>
       <CommitDialog open={dialog === "commit"} onClose={() => setDialog(null)} />
-      <NewProjectionDialog key={`${ed.draft}/${ed.module}`} open={dialog === "new"} onClose={() => setDialog(null)} />
+      {dialog === "new" && <NewProjectionDialog key={`${ed.draft}/${ed.module}`} open onClose={() => setDialog(null)} />}
     </div>
   );
 }

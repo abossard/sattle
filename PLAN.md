@@ -23,9 +23,9 @@ The sequence describes when results can be accepted. Record scientific findings 
 | Done | Outcome | Prerequisite | Acceptance test |
 | --- | --- | --- | --- |
 | [x] | Identify the current language | Inspect the GKQL reader | Compare the 19 verbs with the published projections. Check the preview data. |
-| [ ] | Define and compose plugins | Confirmed language | Add a verb without changing the editor. Check the menu, ports, settings, validation and undo. |
-| [ ] | Edit a complete projection | Plugin definitions | Change inputs, expressions, drawings and rules. Create a projection, store the draft and check it with the engine. |
-| [ ] | Debug a stored draft | Engine preview | Follow the execution order. Check intermediate rows, breakpoints, empty results and changes to a draft. |
+| [x] | Define and compose [plugins](canvas/src/editor/gkql-plugins/core.json) | Confirmed language | Add a verb without changing the editor. Check the menu, ports, settings, validation and undo. |
+| [x] | Edit a complete projection | Plugin definitions | Change inputs, expressions, drawings and rules. Create a projection, store the draft and check it with the engine. |
+| [x] | Debug a stored draft | Engine preview | Follow the execution order. Check intermediate rows, breakpoints, empty results and changes to a draft. |
 | [ ] | Verify the operator workflow | Running editor | Repeat in Chrome with a local engine. Run the Canvas checks and review the changes independently. |
 
 ## Knowledge graph checklist

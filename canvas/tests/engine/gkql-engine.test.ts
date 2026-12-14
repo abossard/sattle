@@ -17,6 +17,40 @@ const engineDir = fileURLToPath(new URL("../../../engine/", import.meta.url));
 const file = "tutorial.inventory.gkql.json";
 const graph = "inventory";
 
+it.each([
+  ["acme.ops", "ops.overview"],
+  ["acme.space", "overview"],
+])("creates a projection in %s and binds its graph in acme.space", async (module, binding) => {
+  const host = await serveEngine([resolve(engineDir, "tests/Sattle.Tests/fixtures/estate")]);
+  try {
+    const service = new EditorService(host.url);
+    const draft = await EditorSession.open(service);
+    const original = draft.texts["acme.space"];
+    const created = newProjection(draft.graph, {
+      module, spaceModule: "acme.space", name: "overview", graphName: "summary", description: "", outputModule: "d:acme.ops", params: [],
+      inputs: [{ port: "items", graph: "master", ontology: "d:acme.ops" }],
+    }, original);
+    if (!created.ok) throw new Error(created.reason);
+    const { file, text, module: space } = created.value;
+    expect(await draft.change(() => ({ file: { ...file, text }, module: space, edits: [], label: "Create overview" }))).toMatchObject({ ok: true });
+    expect(JSON.parse(draft.texts["acme.space"]).space.graphs.at(-1)).toEqual({ name: "summary", projection: binding, inputs: { items: "master" } });
+    expect(await draft.undo()).toMatchObject({ ok: true });
+    expect(draft.texts["acme.space"]).toBe(original);
+    expect(draft.texts[file.file]).toBeUndefined();
+    expect(draft.fileOf(file.projection)).toBeUndefined();
+    expect(await draft.redo()).toMatchObject({ ok: true });
+    expect(draft.fileOf(file.projection)).toEqual(file);
+    await draft.commit(module, undefined, draft.draft.baseRevision);
+    const reopened = await EditorSession.open(service);
+    expect(reopened.fileOf(`${module}.overview`)).toEqual(file);
+    expect(reopened.texts[file.file]).toBe(text);
+    expect(reopened.catalog.targets("d:acme.space/space:operations/graph:summary", "producedBy")).toEqual([`d:${module}/projection:overview`]);
+    const preview = await reopened.preview({ graphs: ["summary"], include: ["counts"] });
+    expect(preview.graphs[0]).toMatchObject({ id: "summary", counts: { entities: "0" } });
+    await reopened.discard();
+  } finally { await host.stop(); }
+}, 120_000);
+
 it("checks, previews, commits and reloads an edited GKQL projection after restart", async () => {
   const directory = await mkdtemp(join(tmpdir(), "sattle-gkql-editor-"));
   const storage = ["--store", `sqlite=${join(directory, "journal.sqlite")}`];

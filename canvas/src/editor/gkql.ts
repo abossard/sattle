@@ -36,13 +36,18 @@ const drawing = (value: unknown) => value == null || record(value)
 
 const rawJson = (JSON as typeof JSON & { rawJSON?: (text: string) => object }).rawJSON;
 
+const jsonText = (text: string) => text.replace(/"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,
+  (token) => token.startsWith("/") ? token.replace(/[^\r\n]/g, " ") : token);
+export const hasComments = (text: string) => jsonText(text) !== text;
+
 /** GKQL distinguishes integers from decimals and can represent integers larger than Number.MAX_SAFE_INTEGER. */
-export const readGkqlJson = (text: string): unknown => JSON.parse(text, (_, value, context?: { source?: string }) => {
+export const readGkqlJson = (text: string): unknown => JSON.parse(jsonText(text), (_, value, context?: { source?: string }) => {
   const spelling = context?.source;
   return typeof value === "number" && spelling && rawJson && spelling !== JSON.stringify(value) ? rawJson(spelling) : value;
 });
 
 export function canEditGkqlStructure(text: string): boolean {
+  if (hasComments(text)) return false;
   if (rawJson) return true;
   const tokens = text.matchAll(/"(?:[^"\\]|\\.)*"|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/gs);
   return [...tokens].every(([, number]) => number === undefined || number === JSON.stringify(Number(number)));
@@ -76,9 +81,9 @@ export function appendVerb(program: GkqlProgram, verb: string, language = gkqlLa
   const used = new Set(program.verbs.map((node) => node.id));
   let id = prefix;
   for (let index = 2; used.has(id); ++index) id = `${prefix}${index}`;
-  const fields = initialFields(plugin.fields);
+  const fields = initialFields(plugin.fields, language);
   for (const [key, spec] of Object.entries(plugin.fields)) {
-    if (spec.kind === "input") fields[key] = program.inputs.find((input) => input[spec.accepts])?.name ?? "";
+    if (spec.kind === "input" && !spec.optional) fields[key] = program.inputs.find((input) => input[spec.accepts])?.name ?? "";
   }
   return { ...program, verbs: [...program.verbs, { ...fields, verb, id }] };
 }
@@ -95,19 +100,22 @@ export function removeVerb(program: GkqlProgram, id: string): GkqlProgram {
   return { ...program, verbs: program.verbs.filter((verb) => verb.id !== id), wires: program.wires.filter((wire) => wire.from !== id && wire.to !== id) };
 }
 
-export function rewire(program: GkqlProgram, to: string, port: string, from: string, previous?: GkqlWire): GkqlProgram {
+export function rewire(program: GkqlProgram, to: string, port: string, from: string, previous?: GkqlWire, language = gkqlLanguage): GkqlProgram {
   if (!from) return { ...program, wires: program.wires.filter((wire) => wire !== previous) };
-  if (program.wires.some((wire) => wire.from === from && wire.to === to && wirePort(wire) === port)) return program;
+  const target = program.verbs.find((node) => node.id === to);
+  const many = target && language.nodes.get(target.verb)?.ports.find((p) => p.name === port)?.many;
+  if (!many && program.wires.some((wire) => wire.from === from && wire.to === to && wirePort(wire) === port)) return program;
   const wire = port === "in" ? { from, to } : { from, to, port };
   return { ...program, wires: previous ? program.wires.map((item) => item === previous ? wire : item) : [...program.wires, wire] };
 }
 
 /** A fold's policy: the step on its policy input and the policy columns it names, each with the literal that step gives it (none when computed). */
-export function foldPolicy(program: GkqlProgram, fold: GkqlVerb, port = "policy"): { source?: GkqlVerb; columns: { name: string; lit?: { value: unknown } }[] } {
-  const wire = program.wires.find((item) => item.to === fold.id && wirePort(item) === port);
+export function foldPolicy(program: GkqlProgram, fold: GkqlVerb, policy = gkqlLanguage.nodes.get(fold.verb)?.policy): { source?: GkqlVerb; columns: { name: string; lit?: { value: unknown } }[] } {
+  if (!policy) return { columns: [] };
+  const wire = program.wires.find((item) => item.to === fold.id && wirePort(item) === policy.port);
   const source = program.verbs.find((verb) => verb.id === wire?.from);
-  const names = (fold.fold as { policy?: unknown } | undefined)?.policy;
-  const given = (source?.columns ?? {}) as Record<string, { lit?: unknown } | undefined>;
+  const names = (fold[policy.field] as Record<string, unknown> | undefined)?.[policy.names];
+  const given = (source?.[policy.values] ?? {}) as Record<string, { lit?: unknown } | undefined>;
   const columns = (Array.isArray(names) ? names.filter((name): name is string => typeof name === "string") : [])
     .map((name) => record(given[name]) && "lit" in given[name] ? { name, lit: { value: given[name].lit } } : { name });
   return { source, columns };
@@ -131,7 +139,10 @@ export function sourcesFor(program: GkqlProgram, to: string, language = gkqlLang
  * The editor selects and marks elements by this name, so its own findings and the engine's land on the same element.
  */
 export const verbFocus = (id: string) => `verb:${id}`;
-export const wireFocus = (wire: GkqlWire) => `wire:${wire.from}>${wire.to}.${wirePort(wire)}`;
+export const wireFocus = (wire: GkqlWire, program?: GkqlProgram) => {
+  const index = program?.wires.filter((w) => w.from === wire.from && w.to === wire.to && wirePort(w) === wirePort(wire)).indexOf(wire) ?? 0;
+  return `wire:${wire.from}>${wire.to}.${wirePort(wire)}${index > 0 ? "#" + (index + 1) : ""}`;
+};
 
 /** The element a diagnostic of projection `projectionId` names, or null: an operator `op:ID_n` the engine lowered from verb ID (or a port of it) names that verb. */
 export function focusOf(program: GkqlProgram, projectionId: string, focus: string): string | null {
@@ -140,7 +151,7 @@ export function focusOf(program: GkqlProgram, projectionId: string, focus: strin
   const op = /^op:(.+)_\d+$/.exec(local.split("/")[0]);
   const verb = op ? op[1] : local.startsWith("verb:") ? local.slice(5) : null;
   if (verb !== null) return program.verbs.some((v) => v.id === verb) ? verbFocus(verb) : null;
-  if (local.startsWith("port:") || program.wires.some((wire) => wireFocus(wire) === local)) return local;
+  if (local.startsWith("port:") || program.wires.some((wire) => wireFocus(wire, program) === local)) return local;
   return null;
 }
 
@@ -171,9 +182,9 @@ export function checkGkql(program: GkqlProgram, language = gkqlLanguage): GkqlPr
   }
   for (const wire of program.wires) {
     const to = byId.get(wire.to);
-    if (!byId.has(wire.from) || !to) problems.push({ focus: wireFocus(wire), message: `the wire ${wire.from} → ${wire.to} joins an operation the program does not have` });
-    else if (verbStyle(byId.get(wire.from)!.verb, language) === "output") problems.push({ focus: wireFocus(wire), message: `${wire.from} does not produce rows.` });
-    else if (language.nodes.has(to.verb) && !portsFor(to.verb, language).includes(wirePort(wire))) problems.push({ focus: wireFocus(wire), message: `${wire.to} has no input ${wirePort(wire)}` });
+    if (!byId.has(wire.from) || !to) problems.push({ focus: wireFocus(wire, program), message: `the wire ${wire.from} → ${wire.to} joins an operation the program does not have` });
+    else if (verbStyle(byId.get(wire.from)!.verb, language) === "output") problems.push({ focus: wireFocus(wire, program), message: `${wire.from} does not produce rows.` });
+    else if (language.nodes.has(to.verb) && !portsFor(to.verb, language).includes(wirePort(wire))) problems.push({ focus: wireFocus(wire, program), message: `${wire.to} has no input ${wirePort(wire)}` });
   }
   for (const verb of program.verbs) {
     if (duplicate.has(verb.id)) continue;
@@ -191,7 +202,7 @@ export function checkGkql(program: GkqlProgram, language = gkqlLanguage): GkqlPr
       if (count > 1 && !many) problems.push({ focus, message: `${verb.id} accepts only one connection on ${name}.` });
     }
     for (const [key, field] of Object.entries(plugin.fields)) {
-      if (field.kind === "input" && !program.inputs.some((p) => p[field.accepts] && p.name === verb[key]))
+      if (field.kind === "input" && !(field.optional && verb[key] == null) && !program.inputs.some((p) => p[field.accepts] && p.name === verb[key]))
         problems.push({ focus, message: `${verb.id} needs ${field.accepts === "rows" ? "source rows" : "a source graph"}` });
     }
   }
@@ -218,18 +229,19 @@ export function connect(program: GkqlProgram, from: string, to: string, language
   const count = (port: string) => program.wires.filter((wire) => wire.to === to && wirePort(wire) === port).length;
   const port = (ports.find((p) => count(p.name) < (p.min ?? 1)) ?? ports.find((p) => p.many || !count(p.name)))?.name;
   if (!port) return `every input of ${to} is connected; change one in the Operation panel`;
-  const next = rewire(program, to, port, from);
+  const next = rewire(program, to, port, from, undefined, language);
   return next === program ? `${from} already feeds ${to} on ${port}.` : next;
 }
 
 /** Remove a verb (with its wires) or a wire, named as a focus. */
 export function removeFocus(program: GkqlProgram, focus: string): GkqlProgram {
   if (focus.startsWith("verb:")) return removeVerb(program, focus.slice(5));
-  return { ...program, wires: program.wires.filter((wire) => wireFocus(wire) !== focus) };
+  return { ...program, wires: program.wires.filter((wire) => wireFocus(wire, program) !== focus) };
 }
 
 /** The [start, end) of verb `id`'s object in the program text, or null. */
 export function spanOf(text: string, id: string): [number, number] | null {
+  text = jsonText(text);
   const name = new RegExp(`"id"\\s*:\\s*${JSON.stringify(id).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).exec(text);
   if (!name) return null;
   const opens: number[] = [];

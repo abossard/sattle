@@ -2,7 +2,6 @@
 // (a focus as the engine names it: `verb:ID` or `wire:FROM>TO.PORT`), the cards the author moved and the connect gesture. The graph, the
 // outline and the text only send events; `step` is pure, so each view shows the same program and the same selection.
 import { connect, printGkql, readGkql, removeFocus, verbFocus, wireFocus, type GkqlProgram } from "./gkql";
-
 import { gkqlLanguage, type GkqlLanguage } from "./gkql-language";
 
 export type Position = { x: number; y: number };
@@ -51,7 +50,7 @@ export function openModel(text: string, language = gkqlLanguage): GkqlModel {
 
 /** The selection, if it still names an element of `program`. */
 const keep = (program: GkqlProgram | null, focus: string | null) =>
-  focus && program && (program.verbs.some((v) => verbFocus(v.id) === focus) || program.wires.some((w) => wireFocus(w) === focus)) ? focus : null;
+  focus && program && (program.verbs.some((v) => verbFocus(v.id) === focus) || program.wires.some((w) => wireFocus(w, program) === focus)) ? focus : null;
 
 /** `text` as the new current text; a text that is not a program keeps the last good program. */
 function withText(m: GkqlModel, text: string): GkqlModel {

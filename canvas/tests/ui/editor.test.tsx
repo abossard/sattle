@@ -17,12 +17,17 @@ import { openApp } from "./helpers";
 beforeAll(() => { SOURCES.push({ id: "tree-review", label: "Tree", make: () => new TreeSource() }); });
 
 const P = "d:m/projection:p", OP = `${P}/op:f`;
-const SPACE = "d:m/space:s";
+const SPACE = "d:m/space:s", SECOND = "d:n/space:museum";
 /** The module `m` with one projection, and a graph space with a master graph. */
 const seed = (master: string) => {
   const graph = `${SPACE}/graph:${master}`;
   const edits = [ent("d:m", "Module", { name: text("m") }), ent(P, "Projection", { name: text("p"), purpose: text("view"), forward: { kind: "boolean", value: true } }), ent(OP, "Filter", { name: text("f") }), contains(P, OP, "op"),
-    ent(SPACE, "GraphSpace"), contains("d:m", SPACE, "space"), ent(graph, "Graph", { name: text(master) }), contains(SPACE, graph, "graph"), rel(SPACE, "master", graph)];
+    ent(SPACE, "GraphSpace"), contains("d:m", SPACE, "space"), ent(graph, "Graph", { name: text(master) }), contains(SPACE, graph, "graph"), rel(SPACE, "master", graph),
+    rel(graph, "producedBy", P), rel(P, "outputOntology", "d:m"),
+    ent("d:n", "Module", { name: text("n") }), ent("d:m@1", "Release"), rel("d:n", "imports", "d:m@1"), rel("d:m@1", "releaseOf", "d:m"),
+    ent(SECOND, "GraphSpace"), contains("d:n", SECOND, "space"), ent(`${SECOND}/graph:gallery`, "Graph"), contains(SECOND, `${SECOND}/graph:gallery`, "graph"),
+    rel(SECOND, "master", `${SECOND}/graph:gallery`), rel(`${SECOND}/graph:gallery`, "producedBy", P),
+    ent("d:n/rows:Visit", "RowType"), ent(`${SECOND}/source:visits`, "Source"), contains(SECOND, `${SECOND}/source:visits`, "source"), rel(`${SECOND}/source:visits`, "provides", "d:n/rows:Visit")];
   return {
     entities: edits.filter((e) => e.kind === "entity").map((e) => (e as unknown as { after: never }).after),
     relationships: edits.filter((e) => e.kind === "relationship").map((e) => (e as unknown as { after: never }).after),
@@ -77,33 +82,67 @@ describe("the new projection dialog writes the projection's GKQL program and bin
     expect((within(dialog).getByLabelText(/^Graph it produces in the space/) as HTMLInputElement).value).toBe("serviceView");
   }, 30000);
 
-  it.each(["master", "collection"])("stores the draft and binds its input to %s in the module's space", async (master) => {
+  it.each([
+    ["master", "m", "m"], ["collection", "m", "m"], ["gallery", "n", "m"], ["visits", "n", "n"],
+  ])("binds %s in %s to the new projection in %s", async (master, owner, module) => {
     const user = userEvent.setup();
-    const eng = await openEditor(master);
+    const eng = await openEditor(owner === "m" ? master : "master");
     // this engine keeps a text as sent and answers a module's text as stored; the projection a real engine lowers from the program is added here
-    const keep = eng.svc.setDraftText.bind(eng.svc), pr = "d:m/projection:serviceView";
+    const keep = eng.svc.setDraftText.bind(eng.svc), pr = `d:${module}/projection:serviceView`;
     eng.svc.setDraftText = async (...a) => {
       const done = await keep(...a);
-      if (a[1] === "m") return { ...done, modules: { m: { text: a[2] } } };
+      if (a[1] === owner) return done;
       eng.g.apply({ from: eng.g.version, to: { ...eng.g.version!, revision: String(eng.rev) }, edits: [ent(pr, "Projection")] } as Patch);
       return done;
     };
     const check = eng.svc.check.bind(eng.svc);
-    eng.svc.check = async (...a) => ({ ...(await check(...a)), modules: { m: { text: eng.files.get("m") ?? null } } });
-    await runtime.session!.storeText("m", JSON.stringify({ module: "m", space: { graphs: [] } }));
+    eng.svc.check = async (...a) => ({ ...(await check(...a)), modules: Object.fromEntries([...eng.files].map(([name, text]) => [name, { text }])) });
+    eng.svc.releases = async () => [];
+    await runtime.session!.storeText(owner, JSON.stringify({ module: owner, imports: owner === "m" ? [] : [{ module: "m", alias: "art" }], space: { graphs: [] } }));
     await user.click(await screen.findByRole("button", { name: /New projection/ }));
     const dialog = await findDialog();
     await user.type(within(dialog).getByLabelText(/^Name/), "serviceView");
     await user.type(within(dialog).getByLabelText(/^History/), "4");
-    await user.selectOptions(within(dialog).getByLabelText(/^Output ontology/), "d:m");
-    await user.selectOptions(within(dialog).getByLabelText("Expects ontology"), "d:m");
+    if (owner === "n") {
+      await user.click(within(dialog).getByRole("button", { name: "Add graph input" }));
+      await user.selectOptions(within(dialog).getByLabelText(/^Graph space/), owner);
+      expect((within(dialog).getByLabelText("Fed by graph") as HTMLSelectElement).value).toBe("gallery");
+    }
+    if (module === "n") {
+      await user.selectOptions(within(dialog).getByLabelText(/^Projection module/), module);
+      await user.click(within(dialog).getByRole("button", { name: "Remove" }));
+      await user.click(within(dialog).getByRole("button", { name: "Add rows input" }));
+      await user.type(within(dialog).getByLabelText("Port"), "master");
+      expect((within(dialog).getByLabelText("Row type") as HTMLInputElement).value).toBe("n.Visit");
+    }
     await user.click(within(dialog).getByRole("button", { name: "Add parameter" }));
     await user.type(within(dialog).getByLabelText("Parameter"), "minReady");
     await user.type(within(dialog).getByLabelText("Default"), "0");
-    await user.click(within(dialog).getByRole("button", { name: "Create projection" }));
-    await waitFor(() => expect(JSON.parse(eng.files.get("m")!).space.graphs).toEqual([{ name: "serviceView", projection: "serviceView", inputs: { master } }]));
-    expect(readGkql(eng.files.get("m.serviceView.gkql.json")!)).toMatchObject({ graph: "serviceView", ontology: "m", history: 4, inputs: [{ name: "master", ontology: "m" }], parameters: [{ name: "minReady", kind: "Integer", default: 0 }] });
-    expect(useStore.getState().editor.projection).toBe("d:m/projection:serviceView");
+    if (module === "n") {
+      await user.click(within(dialog).getByRole("button", { name: "Edit projection" }));
+      const editor = within(await findDialog());
+      await user.click(await editor.findByRole("option", { name: /master.*rows/ }));
+      await user.click(editor.getByRole("button", { name: "Add operation" }));
+      await user.click(await screen.findByRole("menuitem", { name: "nodes" }));
+      await user.click(editor.getByRole("button", { name: "Add rule" }));
+      await user.type(editor.getByLabelText("Rule"), "recordVisit");
+      await user.click(editor.getByRole("button", { name: "Add node" }));
+      await user.type(editor.getByLabelText("Node type"), "Visit");
+      await user.selectOptions(editor.getByLabelText("Identity expression"), "Identity");
+      await user.type(editor.getByLabelText("Identity domain"), "visit");
+      await user.click(editor.getByRole("button", { name: "Add argument" }));
+      await user.type(editor.getByLabelText("Argument 1 column"), "name");
+      expect(eng.files.size).toBe(1);
+      await user.click(editor.getByRole("button", { name: "Check & store" }));
+      expect(readGkql(eng.files.get("n.serviceView.gkql.json")!)).toMatchObject({
+        verbs: [{ id: "master", verb: "rows", source: "master" }, { id: "nodes", verb: "nodes", rule: "recordVisit" }],
+        wires: [{ from: "master", to: "nodes" }],
+      });
+    } else await user.click(within(dialog).getByRole("button", { name: "Create projection" }));
+    await waitFor(() => expect(JSON.parse(eng.files.get(owner)!).space.graphs).toEqual([{ name: "serviceView", projection: module === owner ? "serviceView" : "art.serviceView", inputs: { master } }]));
+    const input = module === "n" ? { name: "master", rows: "n.Visit" } : { name: "master", ontology: "m" };
+    expect(readGkql(eng.files.get(`${module}.serviceView.gkql.json`)!)).toMatchObject({ graph: "serviceView", ontology: module, history: 4, inputs: [input], parameters: [{ name: "minReady", kind: "Integer", default: 0 }] });
+    expect(useStore.getState().editor.projection).toBe(pr);
   }, 30000);
 
   it("a graph name the space has already says why it cannot be made and stores nothing", async () => {

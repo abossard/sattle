@@ -1,7 +1,7 @@
 // The outline of a GKQL program: its verbs as a step list in reading order (inputs first, outputs last), each with what it reads and its
 // problems. Arrow keys, Home and End move the selection; Delete (the editor's) removes the step. A pure view of the editor's model, like the graph.
 import { Badge, Text, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
-import { useMemo, useRef, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 import { layoutGkql, verbFocus, wirePort } from "../../editor/gkql";
 import type { GkqlEvent, GkqlModel } from "../../editor/gkql-editing";
 
@@ -18,8 +18,8 @@ const useStyles = makeStyles({
   error: { gridColumn: "1 / -1", color: tokens.colorPaletteRedForeground1, fontSize: tokens.fontSizeBase100 },
 });
 
-export function GkqlOutline({ model, problems, dispatch }: {
-  model: GkqlModel; problems: ReadonlyMap<string, string[]>; dispatch: (e: GkqlEvent) => void;
+export function GkqlOutline({ model, breakpoints, problems, dispatch }: {
+  model: GkqlModel; breakpoints?: ReadonlySet<string>; problems: ReadonlyMap<string, string[]>; dispatch: (e: GkqlEvent) => void;
 }) {
   const s = useStyles();
   const program = model.program!;
@@ -27,6 +27,9 @@ export function GkqlOutline({ model, problems, dispatch }: {
   // reading order: by column of the layout, then by row
   const steps = useMemo(() => layoutGkql(program, {}, model.language).cards.slice().sort((a, b) => a.x - b.x || a.y - b.y).map((c) => c.verb), [program, model.language]);
   const at = steps.findIndex((v) => verbFocus(v.id) === model.selected);
+  useEffect(() => {
+    list.current?.querySelector<HTMLElement>("[aria-selected=true]")?.scrollIntoView?.({ block: "nearest" });
+  }, [at]);
   const go = (index: number) => {
     const verb = steps[Math.max(0, Math.min(steps.length - 1, index))];
     if (!verb) return;
@@ -50,7 +53,7 @@ export function GkqlOutline({ model, problems, dispatch }: {
         return (
           <li key={steps.findIndex((v) => v.id === verb.id) === index ? verb.id : `${verb.id}/${index}`} data-step={verb.id} role="option" aria-selected={model.selected === focus} tabIndex={current ? 0 : -1}
             className={mergeClasses(s.row, model.selected === focus && s.selected)} onClick={() => dispatch({ t: "select", focus })}>
-            <Text className={s.id} title={verb.id}>{verb.id}</Text>
+            <Text className={s.id} title={verb.id}>{breakpoints?.has(focus) && <span title="Breakpoint" style={{ color: tokens.colorPaletteRedForeground1 }}>● </span>}{verb.id}</Text>
             <Badge size="small" appearance="outline" color="informative">{verb.verb}</Badge>
             {reads.length > 0 && <Text className={s.reads}>reads {reads.join(", ")}</Text>}
             {errors.length > 0 && <Text className={s.error}>{errors.length === 1 ? errors[0] : `${errors.length} problems`}</Text>}

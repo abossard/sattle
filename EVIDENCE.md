@@ -8,6 +8,12 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 2] The file check read all 219 projections at `a4c7645`. It parsed and printed the programs, then applied and reversed an edit. All 1,318 number tokens kept their spelling. The programs contain 2,344 operations and 2,016 wires. The operator list matched all 19 verbs, 29 scalar functions, ten aggregates and three fold observations. The inventory and results are in `.work/gkql-editor/contract`.
 
+[Level 1] In Chrome, a user action created a projection with a match, a filter and an output node. The match returned three works. The filter kept two. Changing the evidence cut gave one work. A changed filter cleared the trace. A parameter binding survived commit and reload. The output then contained West and 孤. Refer to `.work/gkql-editor/flow/author.log` and `breakpoint.png`.
+
+[Level 1] A second case used an input with rows. The engine refused the first draft without a rule. The visual controls kept the changes. After correction and publication, the replay gave one work titled Evening. Separate checks covered a projection in `acme.ops` and the first projection in `acme.space`. The [integration test](canvas/tests/engine/gkql-engine.test.ts) covers creation, undo, redo, commit and reload. Refer to `.work/gkql-editor/binding`.
+
+[Level 2] The [field controls](canvas/src/ui/editor/GkqlFields.tsx) rendered all 2,344 operations and 219 programs. A separate plugin supplied two operations and three functions in a test copy. The menu, port checks, controls, undo, redo and source all used those declarations. The extra operations had no engine implementation. Refer to `.work/gkql-editor/contract` and the [editor cases](canvas/tests/gkql-editor.test.tsx).
+
 ## Knowledge graph
 
 [Level 2] The BossyCode tools at `c61e9bde289ff619abe7a04f200554c76cf62333` checked the [requirements](knowledge-graph/REQUIREMENTS.md). The command `frlint` found six statements and no questions. The command `stelint` gave no findings for the requirements or [protocol](knowledge-graph/PROTOCOL.md).

@@ -53,6 +53,14 @@ describe("connecting two operations", () => {
     if (typeof r === "string") throw new Error(r);
     expect(r.wires.map((w) => `${w.from}>${w.to}.${w.port ?? "in"}`)).toContain(wire);
   });
+  it("keeps repeated inputs on a union independently selectable", () => {
+    const p = appendVerb(program, "union");
+    const twice = run([{ t: "connect-start", from: "keep" }, { t: "connect-end", to: "union" }, { t: "connect-start", from: "keep" }, { t: "connect-end", to: "union" }], openModel(printGkql(p)));
+    const focus = "wire:keep>union.in#2";
+    expect(checkGkql(twice.program!)).toEqual([]);
+    expect(step(twice, { t: "select", focus }).selected).toBe(focus);
+    expect(step(twice, { t: "remove", focus }).program?.wires).toEqual([...program.wires, { from: "keep", to: "union" }]);
+  });
   it.each([
     ["into a source", "keep", "match", "match reads no other operation"],
     ["from downstream", "out", "keep", "out cannot feed keep: it is an output or reads from keep"],
@@ -107,7 +115,7 @@ describe("the palette", () => {
     expect(appendVerb(program, "choose-path")).toBe(program);
     expect(() => composeGkql(plugin, plugin)).toThrow(/Duplicate/);
   });
-  it("offers no other verb", () => expect(authorableVerbs).toHaveLength(19));
+  it("keeps the installed menu unambiguous", () => expect(new Set(authorableVerbs).size).toBe(authorableVerbs.length));
 });
 
 describe("a verb's place in the text", () => {
@@ -115,6 +123,12 @@ describe("a verb's place in the text", () => {
     const span = spanOf(text, id)!;
     expect(JSON.parse(text.slice(...span)).id).toBe(id);
     expect(verbAt(text, program, span[0] + 2)).toBe(id);
+  });
+  it("keeps comments in source edits and skips them during selection", () => {
+    const commented = '// {"id":"keep"}\n' + text.replace('"graph":', '/* { */ "graph":');
+    expect(readGkql(commented)).toEqual(program);
+    expect(JSON.parse(commented.slice(...spanOf(commented, "keep")!)).id).toBe("keep");
+    expect(openModel(commented).text).toBe(commented);
   });
   it("outside every verb nothing is selected", () => expect(verbAt(text, program, 1)).toBeNull());
 });
