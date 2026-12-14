@@ -1,0 +1,15 @@
+{
+  "graph": "count",
+  "ontology": "museum",
+  "history": 10,
+  "inputs": [{"name": "collection", "ontology": "museum"}],
+  "parameters": [],
+  "verbs": [
+    {"id": "read", "verb": "graph-match", "graph": "collection", "pattern": {"nodes": [{"var": "work", "label": "Work of art"}]}},
+    {"id": "total", "verb": "summarize", "by": {"group": {"lit": "all"}}, "aggregates": {"n": {"fn": "count", "args": []}}},
+    {"id": "publish", "verb": "nodes", "target": {
+      "nodes": [{"var": "total", "label": "Total", "id": {"identity": "cohort", "args": [{"ref": "group"}]}, "props": {"count": {"ref": "n"}}}]
+    }}
+  ],
+  "wires": [{"from": "read", "to": "total", "port": "in"}, {"from": "total", "to": "publish", "port": "in"}]
+}

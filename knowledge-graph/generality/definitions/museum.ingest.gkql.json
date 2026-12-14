@@ -1,0 +1,22 @@
+{
+  "graph": "ingest",
+  "ontology": "museum",
+  "history": 10,
+  "inputs": [{"name": "items", "rows": "museum.Work"}, {"name": "links", "rows": "museum.Citation"}],
+  "parameters": [],
+  "verbs": [
+    {"id": "items", "verb": "rows", "source": "items"},
+    {"id": "links", "verb": "rows", "source": "links"},
+    {"id": "works", "verb": "nodes", "rule": "catalogWork", "target": {
+      "nodes": [{"var": "item", "label": "Work of art", "id": {"identity": "catalog", "args": [{"ref": "title"}]}, "props": {"title": {"ref": "title"}}}]
+    }},
+    {"id": "citations", "verb": "edges", "rule": "catalogCitation", "target": {
+      "nodes": [
+        {"var": "a", "label": "Work of art", "id": {"identity": "catalog", "args": [{"ref": "original"}]}},
+        {"var": "b", "label": "Work of art", "id": {"identity": "catalog", "args": [{"ref": "cited"}]}}
+      ],
+      "edges": [{"var": "link", "label": "Cites", "from": "a", "to": "b"}]
+    }}
+  ],
+  "wires": [{"from": "items", "to": "works", "port": "in"}, {"from": "links", "to": "citations", "port": "in"}]
+}

@@ -12,6 +12,8 @@ These decisions record the project direction agreed on 2026-12-12. Implementatio
 
 [Level 3] A domain preference changes behavior because of the subject or its name. A common limit affects different subjects in the same way. Check both. A successful example establishes only the behavior it exercises.
 
+[Level 3] Use the [generality audit](knowledge-graph/GENERALITY.md) to separate subject preferences from changes to graph semantics. Prefer explicit definitions, declared roles and the active graph. Keep optional domain features available. Require the same behavior for the same graph after renaming. Independent parallel links or a different meaning for path length need their own contract.
+
 ## Project direction
 
 | Decision | Reason and consequence |

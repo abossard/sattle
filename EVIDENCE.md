@@ -12,6 +12,16 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 3] The [answer key](knowledge-graph/questions.ndjson) and [independent assessment](knowledge-graph/assessment.ndjson) are separate inputs. The reviewer received the aliases without the model assignments. Each investigator had instructions to use only its assigned inputs. The files were on one computer. Access was not isolated.
 
+## Generality audit
+
+[Level 1] At product revision `4bf788a`, the [museum check](knowledge-graph/generality/check.py) gave the same three nodes and directed links for three subjects. A fourth record for a link added a source. It did not add a fourth link. The two-step result disappeared when a shorter route became available.
+
+[Level 1] Chrome selected an unused module and attempted to use a graph absent from the space. See the [inventory and controls](knowledge-graph/GENERALITY.md). Local evidence under `.work/knowledge-graph` includes `controls.log`, `mixed/before.log`, `mixed/before-ontology.png`, `mixed/before-editor.png` and `boundary-audit/meter-http.log`.
+
+[Level 1] An independent replay reproduced the browser failures twice. Changing the selected input and returning to `collection` allowed creation. The name check found three additional failures. See `.work/knowledge-graph/challenge/third.log` and `names.log`.
+
+[Level 2] The other local records are `engine-audit/engine/probe/result.log`, `language-audit/verify.py`, `input-audit/host.log`, `input-audit/summary.log`, `canvas-audit/browser-engine.log` and `boundary-audit/semantic-rename.log`. The [boundary checks](knowledge-graph/GENERALITY.md#repeat-the-boundary-checks) give the record changes.
+
 ## Phase 6 presentation
 
 [Level 1] On 14 December 2026 Chrome opened the [saved example](README.md#run-the-playground) and selected `api`. The time control showed two ready instances at revision 5, one at revisions 4 and 3, and zero at revision 2. **Latest** returned to revision 5. The inspector showed one `Talks` link.

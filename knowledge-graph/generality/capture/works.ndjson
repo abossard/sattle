@@ -1,0 +1,6 @@
+{"source":"records:Work","capturedAt":"2026-01-01T00:00:00Z","payload":{"key":"east","values":{"title":"East"}}}
+{"source":"records:Work","capturedAt":"2026-01-01T00:00:00Z","payload":{"key":"west","values":{"title":"West"}}}
+{"source":"records:Work","capturedAt":"2026-01-01T00:00:00Z","payload":{"key":"alone","values":{"title":"孤"}}}
+{"source":"records:Citation","capturedAt":"2026-01-01T00:00:00Z","payload":{"key":"first","values":{"original":"East","cited":"West"}}}
+{"source":"records:Citation","capturedAt":"2026-01-01T00:00:00Z","payload":{"key":"reply","values":{"original":"West","cited":"East"}}}
+{"source":"records:Citation","capturedAt":"2026-01-01T00:00:00Z","payload":{"key":"self","values":{"original":"East","cited":"East"}}}

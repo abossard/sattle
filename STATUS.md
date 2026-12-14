@@ -6,7 +6,9 @@
 
 [Level 2] All 27 [contributions](knowledge-graph/investigators.ndjson) match the submitted files. The [design checks](EVIDENCE.md#knowledge-graph) passed.
 
-[Level 4] Check general use before the demonstration. Use `4bf788a` for the product baseline. Complete the inventory before product changes. Keep the collector and the engine separate in the findings.
+[Level 1] The [generality audit](knowledge-graph/GENERALITY.md) found that the same projection worked for three subjects. Chrome selected an unrelated ontology and failed to create a projection on a graph named `collection`. The command line could replace explicit definitions. Some meter descriptions lost signed values or parts of a second.
+
+[Level 4] Correct the confirmed preferences before the research demonstration. Repeat the [main checks](knowledge-graph/GENERALITY.md#repeat-the-main-checks) and the existing cases. Keep the original observations for comparison.
 
 [Level 2] The [Phase 5 experiment](PLAN.md#phase-5-checklist) stopped at calibration. The [Phase 6 presentation](PLAN.md#phase-6-presentation) covers the verified results and the reason for the stop. Field acceptance remains open.
 

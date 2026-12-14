@@ -1,0 +1,35 @@
+{
+  "module": "museum",
+  "version": "1.0.0",
+  "entities": [
+    {"name": "Work of art", "properties": [{"name": "title", "type": "Text", "label": true}]},
+    {"name": "Total", "properties": [{"name": "count", "type": "Integer"}]}
+  ],
+  "relationships": [
+    {"name": "Cites", "from": "Work of art", "to": "Work of art"}
+  ],
+  "identities": [
+    {"name": "catalog", "type": "Work of art", "components": [{"name": "title", "type": "Text"}]},
+    {"name": "cohort", "type": "Total", "components": [{"name": "group", "type": "Text"}]}
+  ],
+  "rows": [
+    {"name": "Work", "fields": [
+      {"name": "title", "type": "Text"}, {"name": "$recordKey", "type": "Text"}, {"name": "$recordVersion", "type": "Instant"}
+    ]},
+    {"name": "Citation", "fields": [
+      {"name": "original", "type": "Text"}, {"name": "cited", "type": "Text"},
+      {"name": "$recordKey", "type": "Text"}, {"name": "$recordVersion", "type": "Instant"}
+    ]}
+  ],
+  "space": {
+    "name": "museum",
+    "sources": [
+      {"name": "works", "adapter": "record", "rows": "Work"},
+      {"name": "citations", "adapter": "record", "rows": "Citation"}
+    ],
+    "graphs": [
+      {"name": "collection", "projection": "ingest", "master": true, "inputs": {"items": "works", "links": "citations"}},
+      {"name": "report", "projection": "count", "inputs": {"collection": "collection"}}
+    ]
+  }
+}

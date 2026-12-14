@@ -134,6 +134,8 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Term | Definition |
 | --- | --- |
 | Identity | The information that identifies one item in a specified scope. |
+| Identity domain | A set of keys with the same rules for identification. |
+| Alias | A different name or key for the same item. |
 | Identifier (ID) | A value that identifies an item in a specified scope. |
 | Scope | The items, sources or operations for a specified rule or observation. |
 | Instance | One specified copy of an item in operation. |
@@ -201,6 +203,8 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Entity | Data that identify one item and give its properties. A pod is an example of this item. |
 | Relationship | A connection from a source entity ID to a target entity ID. One or more of the entities can be missing. |
 | Edge | A relationship in a graph. Canvas can show an edge as a line. |
+| Self-loop | A relationship from an entity to itself. |
+| Parallel relationships | Different relationships of the same type from one entity to the same target. |
 | Property | A value with a name on an entity or a relationship. |
 | Fact | An element ID and its state in a graph. A fact can be the result of a rule. |
 | State | The values and conditions of an item at a specified point. |
@@ -240,6 +244,7 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Arrival time | The logical time at which a row becomes part of the input. |
 | Frontier | The logical time at the last clock advance. The frontier does not give evidence of full coverage. |
 | Window | A time interval for a calculation. It includes its start time. It does not include its end time. |
+| Meter | The name, unit, scale and range that Canvas uses to show a measurement. |
 | Window close | The calculation that completes a window when the logical clock reaches or passes its end. A later change can require a new calculation. |
 | Millisecond | One thousandth of a second. |
 | Microsecond | One millionth of a second. |
@@ -303,6 +308,10 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | ASD-STE100 | The standard for Simplified Technical English. |
 | Project | A set of related tasks with a specified objective. |
 | Investigation | Work to find the cause of a problem or to examine a claim. |
+| Investigator | A person or program that examines a question and submits a result. |
+| Hypothesis | A possible explanation that evidence can support or disprove. |
+| Classification | A decision that assigns an item to a group. |
+| Domain bias | A change in behavior because the software assumes a particular subject for the data. |
 | Definition | Text that tells you how to use a term. For a projection, the definition gives the rules for a calculation. |
 | Technical term | A word or group of words for one specified technical item or operation. |
 | Glossary | The list of technical terms and their definitions. |
