@@ -278,7 +278,7 @@ for (const n of [7, 8]) {
 }
 
 if (pond) {
-  const { add, match, node, edge } = projection("habitat");
+  const { add, match, node, edge, where } = projection("habitat");
   node("species", match("inhabitants", "Species", "a"), "Species", { tag: ref("a.tag") });
   const eats = add("meals", "values", { values: { columns: { hunter: "Text", food: "Text" }, rows: meals } });
   edge("diet", eats, "Eats", ref("hunter"), ref("food"));
@@ -286,6 +286,10 @@ if (pond) {
     columns: { tag: "Text", amount: "Integer", tick: "Integer" }, rows: [{ tag: "Inlet", amount: 100, tick: 0 }],
   } });
   node("observations", samples, "Reading", refs("", ["tag", "amount", "tick"]));
+  const inlet = where("inlet", samples, eq(ref("tag"), lit("Inlet")));
+  node("supply", inlet, "Reading", {
+    tag: lit("Nutrients"), amount: choose(fn(">", ref("amount"), lit(0)), lit(152), lit(48)), tick: ref("tick"),
+  });
   module.space.sources = module.space.sources.filter(s => s.name === "facts");
   module.space.graphs = module.space.graphs.filter(g => ["world", "habitat", "case9"].includes(g.name));
   module.space.graphs.find(g => g.name === "case9").inputs.world = "habitat";

@@ -30,7 +30,7 @@ function interpret(view: Preview) {
   }
   const edges = (s: Snapshot, label: string) => s.relationships.filter(r => r.type === label)
     .map(r => ({ hunter: tags.get(r.source)!, food: tags.get(r.target)! }));
-  if (readings.Inlet === undefined) throw new Error("The draft has no inlet reading.");
+  if (!Number.isFinite(readings.Nutrients)) throw new Error("The draft has no nutrient reading.");
   return { tick, readings, meals: edges(water, "Eats"), links: edges(web, "DependsOn"), web };
 }
 
@@ -53,6 +53,11 @@ export async function openStudy() {
   const habitat = readGkql(habitatText);
   const draft = await port.createDraft();
   let revision = draft.revision, text = original;
+  const paths = () => readGkql(text).verbs.filter(v => v.verb === "traverse" && (v.traverse as { edge?: string })?.edge === "Eats");
+  const range = () => {
+    const food = paths();
+    return food.length === 1 ? food[0].traverse as { min: number; max: number } : undefined;
+  };
   let queue = Promise.resolve();
   const serial = <T,>(action: () => Promise<T>) => {
     const pending = queue.then(action);
@@ -75,15 +80,18 @@ export async function openStudy() {
   return {
     port, draft: draft.draft,
     get source() { return text; },
-    get depth() { return (readGkql(text).verbs.find(v => v.id === "food")?.traverse as { max?: number })?.max; },
+    original,
+    get depth() { return range()?.max; },
+    get minimum() { return Math.max(1, range()?.min ?? 1); },
     async sample(pond: Pond, challenge: boolean, rule?: number | string) {
       const rows = observe(pond);
       return serial(async () => {
         if (rule === undefined) return measure(rows, challenge);
         let source: string;
         if (typeof rule === "number") {
-          const program = readGkql(original);
-          const food = program.verbs.find(v => v.id === "food")!;
+          const program = readGkql(text);
+          const food = program.verbs.find(v => v.id === paths()[0]?.id);
+          if (!food || !range()) throw new Error("Select the path length in the editor.");
           food.traverse = { ...food.traverse as object, max: rule };
           source = printGkql(program);
         } else source = rule;

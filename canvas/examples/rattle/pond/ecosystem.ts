@@ -23,7 +23,7 @@ export function morning() {
     memory: 0, bestX: .39, bestZ: .2, lastSeen: -1, watch: -1, lunge: -1, lastAttempt: -1200, attempts: 0, visits: 0,
   };
   return {
-    tick: 0, inlet: false, changedAt: 0, rain: 0, algae: .31, plankton: .26, grazing: 0, fish, heron, school: { x: -.69, y: -.56, z: .22 },
+    tick: 0, inlet: false, nutrients: .048, changedAt: 0, rain: 0, algae: .31, plankton: .26, grazing: 0, fish, heron, school: { x: -.69, y: -.56, z: .22 },
     wakes: [] as Wake[], events: [{ tick: 0, text: "The heron returns to the shallows." }] as Observation[],
   };
 }
@@ -37,6 +37,7 @@ export function disturb(pond: Pond, x: number, z: number, strength: number) {
 export function setInlet(pond: Pond, open: boolean) {
   if (pond.inlet === open) return;
   pond.inlet = open;
+  pond.nutrients = open ? .152 : .048;
   pond.changedAt = pond.tick;
   pond.events.unshift({ tick: pond.tick, text: open ? "The inlet brings fresh nutrients." : "The inlet closes. The nutrient supply falls." });
   disturb(pond, -1.65, -.35, .9);
@@ -136,7 +137,7 @@ export function advance(p: Pond, ticks: number) {
     const sunlight = .94 + .06 * Math.cos(.081 * t) - .17 * p.rain;
     if (p.tick % (246 * stepsPerSecond) === 84 * stepsPerSecond) note("A light shower darkens the pond.");
     if (p.tick % (246 * stepsPerSecond) === 139 * stepsPerSecond) note("The shower passes. Sunlight returns.");
-    const growth = p.inlet ? .152 : .048;
+    const growth = p.nutrients;
     p.algae = clamp(p.algae + dt * p.algae * (sunlight * growth * (1 - p.algae) - .023 * p.plankton - .024));
     p.plankton = clamp(p.plankton + dt * (.13 * (p.algae - p.plankton) - p.grazing * .012));
     if (p.tick % 101 === 3) {

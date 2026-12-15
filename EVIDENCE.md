@@ -10,6 +10,12 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 2] The first motion check found 14 abrupt turns with the inlet closed and ten with it open. A turn exceeded 90 degrees in one step. The [simulation](canvas/examples/rattle/pond/ecosystem.ts) now limits turning and separates nearby bodies. A 120-second check with each inlet setting found no such turns. Local evidence is in `.work/pond/astra/motion.log` and `.work/pond/motion.log`.
 
+[Level 1] The [browser check](canvas/scripts/check-pond.mjs) ran in Chrome at 1360 by 820 pixels. The player followed the food path, changed the traversal limit and stopped in the debugger. The pond with an open inlet had two strikes. The other pond had none. The journal showed an absent reading, then conflicting counts. Refer to `.work/pond/check` and `.work/pond/check.log`.
+
+[Level 2] The first recording of the dive and return contained 375 frames. The median display interval was 16.7 milliseconds in each three-second sample. The first two changes of the rule took 239 milliseconds each on average. These results apply to this Mac and these samples.
+
+[Level 2] Chrome rendered 30 frames in each of three views. A wake changed 3,650 pixels above water, 1,895 below and 1,155 when looking up. No graphics errors occurred. The sound check found that sound above 1,500 hertz fell by 11.4 decibels under water. Refer to `.work/pond/water/motion-repeat.log` and `.work/pond/audio/report.txt`.
+
 ## GKQL editor
 
 [Level 3] At `a4c7645`, the [editor](https://github.com/abossard/sattle/blob/a4c7645/canvas/src/ui/editor/GkqlEditor.tsx) has a graph, a source view and some field controls. The [reader](engine/src/Sattle.Gkql/GkqlSource.cs#L265-L291) accepts 19 verbs. The [preview](engine/PROTOCOL.md#v3-preview) can include a sample after each operator.

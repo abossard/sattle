@@ -1,4 +1,4 @@
-export const chain = ["Heron", "Minnow", "Daphnia", "Algae"];
+export const chain = ["Heron", "Minnow", "Daphnia", "Algae"] as const;
 export const meals = chain.slice(1).map((food, i) => ({ hunter: chain[i], food }));
 export const backwater = [
   { hunter: "Heron", food: "Perch" }, { hunter: "Perch", food: "Minnow" },

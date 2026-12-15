@@ -4,7 +4,7 @@
 
 [Level 4] Use the [pond checklist](PLAN.md#rattle-in-sattle--the-pond) for the current work. Keep the existing game available.
 
-[Level 2] The [simulation and food web tests](canvas/tests/engine/pond.test.ts) passed. The new example uses a separate input directory. Check the live views, player controls and projection editor next.
+[Level 2] The [simulation and food web tests](canvas/tests/engine/pond.test.ts) passed. The new example uses a separate input directory. The [browser check](canvas/scripts/check-pond.mjs) passed. Recheck the close view through the water flea and the camera on small screens before the final review.
 
 ## GKQL editor
 
