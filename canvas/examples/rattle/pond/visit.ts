@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chain } from "../../../../engine/examples/rattle/pond";
 import { advance, morning, setInlet, stepsPerSecond, type Encounter, type Pond } from "./ecosystem";
+import { pondName } from "./glossary";
 import { checkFood, openStudy, type Study, type Survey } from "./projection";
 
 export function useVisit() {
@@ -132,11 +133,11 @@ export function useVisit() {
     if (id !== generation.current) return;
     const name = challenge ? "Backwater" : "Pond";
     const missing = test.issue?.match(/Missing DependsOn Species\/(.+) to Species\/(.+)/);
-    const message = missing ? "The rule missed the link from " + missing[1].toLowerCase() + " to " + missing[2].toLowerCase() + ". Follow the next meal."
+    const message = missing ? "The rule missed the link from " + pondName(missing[1]).toLowerCase() + " to " + pondName(missing[2]).toLowerCase() + ". Check how many links the rule can use."
       : test.issue || "All " + test.dependencies + " food links match the observations.";
-    const conclusion = challenge && guess ? (guess === "4" ? "You predicted four links. " : "You predicted " + guess + ". Each path to the algae has four links. ") + message : message;
+    const conclusion = challenge && guess ? (guess === "4" ? "You predicted four links. " : "You predicted " + guess + (guess === "1" ? " link." : " links.") + " Each path to the algae has four links. ") + message : message;
     setResult(conclusion);
-    setAttempts(a => [name + " · " + (study?.depth ?? "Edited rule") + " · " + conclusion, ...a]);
+    setAttempts(a => [name + ". " + (study?.depth ? "The limit was " + study.depth + (study.depth === 1 ? " link. " : " links. ") : "") + conclusion, ...a]);
   };
 
   return {

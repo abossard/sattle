@@ -12,6 +12,8 @@
 
 [Level 2] Two fresh automated visitors answered the five questions correctly. The comparison omits one other visit because the answers were visible at startup. The next check needs first-time players.
 
+[Level 1] The pond now uses short questions about meals. The [glossary](canvas/examples/rattle/pond/glossary.ts) is available in the lesson and in free exploration. The [session audit](EVIDENCE.md#session-audit-and-wording) confirms the earlier exposure of answers.
+
 ## GKQL editor
 
 [Level 3] The [editor checklist](PLAN.md#gkql-editor-checklist) follows the [current engine](engine/src/Sattle.Gkql/GkqlSource.cs#L265-L291). Use `a4c7645` as the baseline. The engine supplies operator samples. The editor at the baseline displays only counts.

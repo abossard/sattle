@@ -4,7 +4,7 @@ Which rule still works after the input changes? Use the [projection editor](../.
 
 ## Stillwater
 
-- [Level 1] Follow one meal through a living pond. Watch the heron, follow a minnow, then examine a water flea and the algae it eats.
+- [Level 1] Follow one meal through a living pond. Watch a small fish. Find out what the fish eats and how the heron gets its food.
 - [Level 3] Use a separate folder for this version of the food web. The commands below use the repository root, Node 26 and .NET 11. Use a browser with WebGL 2.
 
 Start the local engine in the first terminal.
@@ -23,12 +23,12 @@ npm ci --prefix canvas --no-audit --no-fund
 ENGINE_PORT=5390 npm --prefix canvas run dev -- --host 127.0.0.1 --port 5391 --strictPort
 ```
 
-- [Level 1] Open [Stillwater](http://127.0.0.1:5391/pond.html). The first lesson starts at the pond. Each choice changes the path you can see. You can go back and try again.
+- [Level 1] Open [Stillwater](http://127.0.0.1:5391/pond.html). The pond is a study for the food web in case 9. Select **Glossary** to find the meaning of a word. You can go back and try again.
 - [Level 1] Select **Explore freely** to leave the lesson. Select **Underwater** to dive and **Skylight** to look up. Click the water to make a wave. Select the eye to hide the controls. Click or press Escape to show them.
 - [Level 3] In free exploration, **Tutorial** opens a separate visit. The current draft stays open.
 - [Level 1] Select **Trace the food web**. Select an animal. Select **Follow this path in the pond**. Each stop comes from the current rule. Increase the number of links and follow the path again.
 - [Level 1] Select **Try the backwater**. Make a prediction. Select **Check the rule**. For the calculation, select **Edit and debug the rule**. In **Debug**, examine the rows that reach each operation.
-- [Level 1] Select **Experiment**. Predict the first change and open the inlet. One pond keeps the inlet closed. The two ponds have the same starting state. Switch between them. Open **Journal** to compare the counts from the two cameras.
+- [Level 1] Select **Experiment**. Predict the first change. Select **Add nutrients**. The second pond gets no extra nutrients. The two ponds have the same starting state. Switch between them. Open **Journal** to compare the counts from the two cameras.
 - [Level 1] After the heron strikes, select **Watch the last strike**. Move the slider to frame 11. Select **See underwater** to examine the same frame from below. Compare the gap with the limit for that fish. Close the review to return to the same instant.
 - [Level 3] A visit uses its own draft. Reloading starts a new visit. Written field notes stay in this browser if storage is available.
 
@@ -43,7 +43,7 @@ NODE_PATH="$PWD/out/pond/browser/node_modules" node canvas/scripts/check-pond.mj
 
 - [Level 1] Inspect the screenshots and `dive.webm`. Check the crossing in motion. Check the fish through the water, the reflections, the shadows and the light on the bed.
 - [Level 2] The [engine checks](../../../canvas/tests/engine/pond.test.ts) compare each food link with an independent calculation. They also compare two ways of grouping the same simulation steps.
-- [Level 3] The [simulation](../../../canvas/examples/rattle/pond/ecosystem.ts) uses 30 steps per second. Sattle calculates the nutrient supply from the inlet and the dependencies from the food web. The browser sends samples to the draft every two simulation seconds and after each change. A change to the food rule changes the path the player can follow. It leaves the observations intact.
+- [Level 3] The [simulation](../../../canvas/examples/rattle/pond/ecosystem.ts) uses 30 steps per second. Sattle calculates the nutrient supply and the food sources for each animal. The browser sends samples to the draft every two simulation seconds and after each change. A change to the food rule changes the path the player can follow. It leaves the observations intact.
 - [Level 3] Growth is faster than in nature. The missing and conflicting camera readings are deliberate. The animals have limited perception and memory. The [water shader](../../../canvas/examples/rattle/pond/water.ts) approximates light and waves. The pond has no calibration against a real site.
 
 ## Start

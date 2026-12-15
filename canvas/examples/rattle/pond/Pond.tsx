@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
-import { ArrowRight, AudioLines, BookOpen, GraduationCap, ChevronLeft, ChevronRight, EyeOff, Fish, Focus, Leaf, Microscope, Pause, Play, RotateCcw, Sunrise, Telescope, VolumeX, Waves, X } from "lucide-react";
+import { ArrowRight, AudioLines, BookA, BookOpen, GraduationCap, ChevronLeft, ChevronRight, EyeOff, Fish, Focus, Leaf, Microscope, Pause, Play, RotateCcw, Sunrise, Telescope, VolumeX, Waves, X } from "lucide-react";
 import { disturb, stepsPerSecond } from "./ecosystem";
 import Fieldbook, { clockTime, type Page } from "./Fieldbook";
 import Lesson, { type Stop } from "./Lesson";
+import { glossary, pondName } from "./glossary";
 import { waterSounds } from "./sound";
 import { createScene, type View } from "./scene";
 import { useVisit } from "./visit";
@@ -11,13 +12,13 @@ import "./stillwater.css";
 const ProjectionEditor = lazy(() => import("./ProjectionEditor"));
 
 const spots = {
-  Surface: { icon: Sunrise, title: "What feeds the heron?", description: "Follow a meal from the shallows to a world too small to see." },
-  Underwater: { icon: Waves, title: "Beneath the surface", description: "A school of minnows moves between open water and the reeds." },
-  Skylight: { icon: Focus, title: "A window to the sky", description: "Look past the circle of daylight. The surface reflects the pond below." },
-  Heron: { icon: Telescope, title: "The patient hunter", description: "Follow the angle of the bill. A fish must come close before the heron strikes." },
-  Minnow: { icon: Fish, title: "The shoal", description: "Watch a minnow leave the safety of its neighbours to feed." },
-  Daphnia: { icon: Microscope, title: "A single water flea", description: "Watch the antennae and the tiny legs that sweep algae into its mouth." },
-  Algae: { icon: Leaf, title: "Where a meal begins", description: "Algae use nutrients and sunlight. A change here reaches the whole pond." },
+  Surface: { icon: Sunrise, title: "What does the heron eat?", description: "The heron catches small fish. Find out what the fish eat." },
+  Underwater: { icon: Waves, title: "Beneath the surface", description: "Small fish swim between the reeds and the open water." },
+  Skylight: { icon: Focus, title: "The sky from below", description: "Look at the water from below. You can see the sky through a circle of light." },
+  Heron: { icon: Telescope, title: "The heron waits", description: "Watch where the heron looks. It strikes when a fish comes close." },
+  Minnow: { icon: Fish, title: "Small fish", description: "Watch a fish leave the group to find food." },
+  Daphnia: { icon: Microscope, title: "A single water flea", description: "The water flea uses its legs to collect food from the water." },
+  Algae: { icon: Leaf, title: "Algae", description: "Algae use nutrients and sunlight. Water fleas feed on them." },
 };
 
 export default function Pond() {
@@ -25,6 +26,9 @@ export default function Pond() {
   const [view, setView] = useState<View>("Surface");
   const [stop, move] = useState<Stop | null>("Surface");
   const [page, open] = useState<Page | null>(null);
+  const terms = useRef<HTMLDialogElement>(null);
+  const [search, setSearch] = useState("");
+  const matches = Object.entries(glossary).filter(([term, text]) => (term + " " + text).toLowerCase().includes(search.toLowerCase().trim()));
   const [quiet, setQuiet] = useState(false);
   const [sound, setSound] = useState(false);
   const [ready, setReady] = useState(false);
@@ -103,7 +107,7 @@ export default function Pond() {
   }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (visit.inspecting || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+      if (terms.current?.open || visit.inspecting || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
       if (e.key === "Escape") { if (event) visit.examine(undefined); else if (walking) stopWalk(); else if (stop && !visit.busy) move(null); else { setQuiet(false); open(null); } }
       if (e.key === " " && e.target === document.body) { e.preventDefault(); if (event) play(!playing); else visit.setPaused(!visit.paused); }
     };
@@ -130,11 +134,11 @@ export default function Pond() {
     <canvas ref={canvas} className="pond-view" aria-label={"Living pond • " + spot.title} onClick={() => { if (quiet) setQuiet(false); }} />
     {!ready && <div className="pond-wait" role="status">Stillwater</div>}
     {walking && <div className="walk">
-      <nav aria-label="Follow the food path">{visit.walk.map((name,i) => <button key={name} aria-current={leg === i ? "step" : undefined} onClick={() => step(i)}>{name}</button>)}</nav>
+      <nav aria-label="Follow the food path">{visit.walk.map((name,i) => <button key={name} aria-current={leg === i ? "step" : undefined} onClick={() => step(i)}>{pondName(name)}</button>)}</nav>
       <button className="pond-icon" aria-label="End the walk" onClick={stopWalk}><X /></button>
       <section>
         <div key={target}><h2>{spot.title}</h2>
-          <p>{leg < visit.walk.length - 1 ? spot.description : target === "Algae" ? "Look for the green film on the stones. Follow the path back to the heron." : "Your rule stops here. Change its path length to see what feeds this animal."}</p>
+          <p>{leg < visit.walk.length - 1 ? spot.description : target === "Algae" ? "Algae feed water fleas. Small fish eat the water fleas. The heron eats the fish." : "Your rule stops here. Increase the limit to see what this animal eats."}</p>
         </div>
         <div className="actions">
           <button aria-label="Previous stop" disabled={leg === 0} onClick={() => step(leg - 1)}><ChevronLeft /></button>
@@ -145,7 +149,7 @@ export default function Pond() {
       </section>
     </div>}
     {event && <div className="walk replay">
-      <nav>Strike at {clockTime(event.tick)} · Minnow {event.fish + 1}</nav>
+      <nav>Strike at {clockTime(event.tick)} · Fish {event.fish + 1}</nav>
       <button className="angle" onClick={() => submerge(!below)}>{below ? <Sunrise /> : <Waves />}{below ? "See from above" : "See underwater"}</button>
       <button className="pond-icon" aria-label="End review" onClick={() => visit.examine(undefined)}><X /></button>
       <section>
@@ -178,6 +182,7 @@ export default function Pond() {
         })}</div>}
         <div className="utility">
           <button className="pond-icon" aria-label={sound ? "Mute pond" : "Listen to pond"} aria-pressed={sound} title="Pond sounds" onClick={ambient}>{sound ? <AudioLines /> : <VolumeX />}</button>
+          <button className="terms-link" aria-label="Glossary" title="Glossary" onClick={() => { setSearch(""); terms.current?.showModal(); }}><BookA /><span>Glossary</span></button>
           {stop ? <>
             <button className="pond-icon" onClick={() => visit.setPaused(!visit.paused)} aria-label={visit.paused ? "Resume" : "Pause"}>{visit.paused ? <Play /> : <Pause />}</button>
             <button className="journal-link" disabled={visit.busy} onClick={() => finish(null)}>Explore freely</button>
@@ -190,7 +195,7 @@ export default function Pond() {
       {stop ? <Lesson game={visit} stop={stop} move={move} finish={finish} /> : <>
       {page ? <Fieldbook game={visit} page={page} open={open} focus={focus} close={() => open(null)} /> :
         <section className="invitation" key={view}>
-          <div className="eyebrow"><i />{visit.comparison ? "Inlet closed" : visit.world.current.inlet ? "Inlet open" : "Rattle in Sattle"}</div>
+          <div className="eyebrow"><i />{visit.comparison ? "Unchanged pond" : visit.world.current.inlet ? "With added nutrients" : "Rattle in Sattle"}</div>
           <h1>{spot.title}</h1><p>{spot.description}</p>
           <div className="actions">
             <button className="action" onClick={() => open("Food web")}>Trace the food web <ArrowRight /></button>
@@ -205,13 +210,24 @@ export default function Pond() {
         </div>
         <nav className="lenses" aria-label="Watch closely">{(["Heron","Minnow","Daphnia","Algae"] as const).map(n => {
           const Icon = spots[n].icon;
-          return <button key={n} aria-pressed={view === n} onClick={() => focus(n)}><Icon/>{n}</button>;
+          return <button key={n} aria-pressed={view === n} onClick={() => focus(n)}><Icon/>{pondName(n)}</button>;
         })}</nav>
       </footer>
       </>}
       {visit.error && <div className="disconnection" role="alert">The live graph is unavailable. {visit.error}
         <button onClick={visit.reconnect}><RotateCcw />Reconnect</button></div>}
     </>}
+    <dialog className="pond-terms" ref={terms} aria-labelledby="terms-heading">
+      <div className="row">
+        <h2 id="terms-heading">Glossary</h2>
+        <button aria-label="Close glossary" onClick={() => terms.current?.close()}><X /></button>
+      </div>
+      <input type="search" aria-label="Find a term" placeholder="Find a term" value={search} onChange={e => setSearch(e.target.value)} />
+      <dl key={search}>
+        {matches.map(([term, text]) => <div key={term}><dt>{term}</dt><dd>{text}</dd></div>)}
+      </dl>
+      {!matches.length && <p role="status">No term matches your search.</p>}
+    </dialog>
     {quiet && <button className="quiet-exit" aria-label="Show controls" onClick={() => setQuiet(false)}>Show controls</button>}
     {failure && <div className="disconnection" role="alert">The scene could not start. {failure}</div>}
     {visit.inspecting && visit.study && <Suspense fallback={<div className="pond-wait">Loading the editor…</div>}>

@@ -1,13 +1,13 @@
 import { ArrowLeft, ArrowRight, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { chain } from "../../../../engine/examples/rattle/pond";
+import { pondName } from "./glossary";
 import { checkFood } from "./projection";
 import type { Visit } from "./visit";
 import type { Page } from "./Fieldbook";
 
 export type Stop = "Surface" | "Minnow" | "Daphnia" | "Algae" | "Heron";
 const order: Stop[] = ["Surface", "Minnow", "Daphnia", "Algae", "Heron"];
-const names = { Heron: "Heron", Minnow: "Minnow", Daphnia: "Water flea", Algae: "Algae" };
 
 export default function Lesson({ game, stop, move, finish }: {
   game: Visit; stop: Stop; move: (stop: Stop) => void; finish: (page: Page) => void;
@@ -27,27 +27,27 @@ export default function Lesson({ game, stop, move, finish }: {
   }, [step]);
   useEffect(() => { if (feedback) end.current?.scrollIntoView({ block: "nearest" }); }, [feedback]);
 
-  const trace = async (limit: number) => {
+  const trace = async (food: typeof chain[number]) => {
     if (!ready) return;
     explain("");
+    const hunter = chain[reached];
+    const meal = survey.meals.some(m => m.hunter === hunter && m.food === food);
+    const limit = meal ? reached + 1 : Math.max(1, reached);
     const found = await game.traceMeal(limit);
     if (!found) return;
-    if (limit <= reached) {
-      explain(limit === 1 ? "One arrow stops at the minnow. Count the next arrow to reach its food."
-        : "Two arrows reach the water flea. Include one more arrow to see what it eats.");
+    if (!meal && hunter === "Minnow" && food === "Algae") {
+      explain("Small fish eat a tiny animal. Algae are not animals. Try again.");
       return;
     }
-    const target = chain[limit];
-    if (!found.links.some(l => l.hunter === "Heron" && l.food === target)
-      || !found.meals.some(m => m.hunter === chain[limit - 1] && m.food === target)) {
-      explain("The rule did not find the next meal. Check the food web in the guide.");
+    if (!meal || !found.links.some(l => l.hunter === "Heron" && l.food === food)) {
+      explain("The rule did not find this food. Check the food web in the guide.");
       return;
     }
     if (limit === 3 && (await checkFood(found)).issue) {
       explain("Some food links are missing. Open the food web to check the rule.");
       return;
     }
-    move(target);
+    move(food);
   };
   const back = async () => {
     if (!ready) return;
@@ -58,7 +58,7 @@ export default function Lesson({ game, stop, move, finish }: {
   return <>
     <div className="lesson-trail" aria-label="What the heron needs">
       {step > 0 && chain.slice(0, reached + 1).map((animal, i) => <div key={animal} aria-current={i === reached && step !== 4 ? "step" : undefined}>
-        {i > 0 && <span>eats<ArrowRight /></span>}<strong>{names[animal]}</strong>
+        {i > 0 && <span>eats<ArrowRight /></span>}<strong>{pondName(animal)}</strong>
       </div>)}
     </div>
     <section className="lesson" aria-label="Guided lesson">
@@ -67,48 +67,49 @@ export default function Lesson({ game, stop, move, finish }: {
       </div>
       <div key={stop} className="prompt">
         {stop === "Surface" && <>
-          <h1 ref={title} tabIndex={-1}>What feeds the heron?</h1>
-          <p>This heron catches small fish called minnows. Follow their food to find out why the bird needs algae.</p>
-          <button className="action" disabled={!ready} onClick={() => void trace(1)}>
-            {ready ? "Follow the minnow" : "Connecting to the pond…"}<ArrowRight />
+          <h1 ref={title} tabIndex={-1}>What does the heron need?</h1>
+          <p>The heron catches small fish. Find out what the fish eat and where their food comes from.</p>
+          <button className="action" disabled={!ready} onClick={() => void trace("Minnow")}>
+            {ready ? "Watch a small fish" : "Connecting to the pond…"}<ArrowRight />
           </button>
         </>}
         {stop === "Minnow" && <>
-          <h1 ref={title} tabIndex={-1}>What does the minnow eat?</h1>
-          <p>Each arrow means “eats”. Your rule sets how many arrows to follow. How many do you need from the heron to the minnow’s food?</p>
+          <h1 ref={title} tabIndex={-1}>What do small fish eat in this pond?</h1>
+          <p>The fish catch tiny animals that swim. Water fleas are tiny animals. Algae float in the water.</p>
           <div className="actions">
-            <button className="secondary" disabled={!ready} onClick={() => void trace(1)}>Follow 1 arrow</button>
-            <button className="secondary" disabled={!ready} onClick={() => void trace(2)}>Follow 2 arrows</button>
+            <button className="secondary" disabled={!ready} onClick={() => void trace("Algae")}>They eat algae.</button>
+            <button className="secondary" disabled={!ready} onClick={() => void trace("Daphnia")}>They eat water fleas.</button>
           </div>
         </>}
         {stop === "Daphnia" && <>
-          <h1 ref={title} tabIndex={-1}>Meet the water flea</h1>
-          <p>Minnows eat this water flea, called Daphnia. Watch its legs collect food. Add one arrow to your rule to identify that food.</p>
-          <button className="action" disabled={!ready} onClick={() => void trace(3)}>Follow 3 arrows <ArrowRight /></button>
+          <h1 ref={title} tabIndex={-1}>What do water fleas eat?</h1>
+          <p>Small fish eat water fleas. Watch how this water flea uses its legs to collect food from the water.</p>
+          <button className="action" disabled={!ready} onClick={() => void trace("Algae")}>Find their food <ArrowRight /></button>
         </>}
         {stop === "Algae" && <>
-          <h1 ref={title} tabIndex={-1}>Why do algae matter?</h1>
-          <p>The green film on the stones is algae. Water fleas eat algae. Which statement about the heron fits the arrows above?</p>
+          <h1 ref={title} tabIndex={-1}>Does the heron need algae?</h1>
+          <p>Water fleas eat algae that float in the water. Small fish eat the water fleas. Look at the whole food chain.</p>
           <div className="actions">
-            <button className="secondary" onClick={() => move("Heron")}>Its food depends on algae</button>
-            <button className="secondary" onClick={() => explain("Read the first arrow. The heron eats the minnow. Follow the next two arrows to see how algae help feed it.")}>It eats algae directly</button>
+            <button className="secondary" onClick={() => move("Heron")}>Yes. Its food depends on algae.</button>
+            <button className="secondary" onClick={() => explain("Small fish eat water fleas. Without algae, the water fleas lose their food. Try again.")}>No. It eats small fish.</button>
           </div>
         </>}
         {stop === "Heron" && <>
-          <h1 ref={title} tabIndex={-1}>You found an indirect link</h1>
-          <p>The graph records each meal. Your rule followed three arrows to show that the heron depends on algae. This new view is a <strong>projection</strong>.</p>
-          <details className="pair-count" onToggle={e => { if (e.currentTarget.open) end.current?.scrollIntoView({ block: "end" }); }}><summary>Why does the guide count {survey?.links.length} links?</summary>
-            <p>Three is the longest path. The guide counts each pair once, starting from every animal.</p>
-            <ul>{chain.map((name, i) => counts[i] > 0 && <li key={name}><strong>{names[name]}</strong> reaches {counts[i]}</li>)}</ul>
+          <h1 ref={title} tabIndex={-1}>The heron needs algae indirectly.</h1>
+          <p>The heron eats small fish. The fish need water fleas, and the water fleas need algae.</p>
+          <p>Your rule follows food links to make a graph of direct and indirect needs. Sattle calls this calculation a <strong>projection</strong>.</p>
+          <details className="pair-count" onToggle={e => { if (e.currentTarget.open) end.current?.scrollIntoView({ block: "end" }); }}><summary>Why does the rule find {survey?.links.length} links?</summary>
+            <p>The longest path has three links. The rule counts each food source once for each animal.</p>
+            <p>The heron has {counts[0]} food sources. Small fish have {counts[1]}. Water fleas have {counts[2]}.</p>
           </details>
-          <p>Next, change the pond itself and compare it with an unchanged pond.</p>
+          <p>Now you can add nutrients to one pond and compare it with an unchanged pond.</p>
           <div className="actions">
             <button className="action" onClick={() => finish("Experiment")}>Try the experiment <ChevronRight /></button>
             <button className="secondary" onClick={() => finish("Food web")}>Inspect my rule</button>
           </div>
         </>}
       </div>
-      <div className="lesson-feedback" ref={end} role="status">{game.busy ? "Following the arrows…" : feedback}</div>
+      <div className="lesson-feedback" ref={end} role="status">{game.busy ? "Sattle is checking the food chain." : feedback}</div>
     </section>
   </>;
 }

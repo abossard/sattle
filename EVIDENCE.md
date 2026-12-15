@@ -46,6 +46,14 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 1] The [browser check](canvas/scripts/check-pond.mjs) followed a short path, tried a second answer, went back and finished the lesson. It checked the three-link rule in the guide. The experiment stayed open at 390 pixels. At 320 pixels, Pause originally covered Experiment. The corrected layout gave each control its own space. Refer to `.work/pond/lesson/verify` and `layout`.
 
+### Session audit and wording
+
+[Level 2] The audit checked the tool calls and browser output in the three original session logs. They contain 49, 45 and 32 calls to the computer interface. Each visitor requested the browser and application lists. The first received 45 application names. The other two filtered that list to browsers. All three opened Safari. The logs show no terminal commands, project file reads or web searches by those visitors.
+
+[Level 2] Safari exposed an existing page address during the first visit. In the second session the fourth call returned the six-link and fourteen-link answers from the previous journal. Exclude that session. The fourth call of the third session returned a blank page. The records support the exclusion, but the original setup did not prevent other access. The local audit summary in `.work/pond/audit/prior.txt` omits other page addresses.
+
+[Level 1] The [revised lesson](canvas/examples/rattle/pond/Lesson.tsx) asks what the fish eat. It uses the same graph keys as before. Chrome found the meaning of a projection in the [glossary](canvas/examples/rattle/pond/glossary.ts), checked an incorrect choice and completed the comparison with and without extra nutrients. Refer to `.work/pond/audit/clear` and `clear.log`.
+
 ## GKQL editor
 
 [Level 3] At `a4c7645`, the [editor](https://github.com/abossard/sattle/blob/a4c7645/canvas/src/ui/editor/GkqlEditor.tsx) has a graph, a source view and some field controls. The [reader](engine/src/Sattle.Gkql/GkqlSource.cs#L265-L291) accepts 19 verbs. The [preview](engine/PROTOCOL.md#v3-preview) can include a sample after each operator.

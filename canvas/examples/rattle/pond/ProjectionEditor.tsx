@@ -15,7 +15,7 @@ export default function ProjectionEditor({ study, save, close }: {
     if (!saving && (local === study.source || confirm("Discard your changes to the food rule?"))) close();
   };
   return <dialog ref={modal} className="rule-modal" onCancel={e => { e.preventDefault(); exit(); }} aria-label="Projection editor">
-    <div className="rule-title"><strong>Food rule</strong><span>Choose food to change the path length. Check and store the rule before you debug it.</span>
+    <div className="rule-title"><strong>Food rule</strong><span>Select the operation named food to change the limit. Check and store the rule before you debug it.</span>
       <button className="pond-icon" aria-label="Back to the pond" onClick={exit}><X /></button></div>
     <FluentProvider theme={webDarkTheme} style={{ minHeight: 0 }}>
       <GkqlEditor file={file} draft={study.draft} port={study.port} source={study.source}

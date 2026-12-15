@@ -42,7 +42,7 @@ export function setInlet(pond: Pond, open: boolean) {
   pond.inlet = open;
   pond.nutrients = open ? .152 : .048;
   pond.changedAt = pond.tick;
-  pond.events.unshift({ tick: pond.tick, text: open ? "The inlet brings fresh nutrients." : "The inlet closes. The nutrient supply falls." });
+  pond.events.unshift({ tick: pond.tick, text: open ? "The pond gets more nutrients." : "The supply of nutrients returns to its usual level." });
   disturb(pond, -1.65, -.35, .9);
 }
 
@@ -164,7 +164,7 @@ export function advance(p: Pond, ticks: number) {
     if (sight) {
       if (p.tick - h.lastSeen > 90 || h.lastSeen < 0) {
         h.visits++;
-        note("The heron spots a minnow in the shallows.");
+        note("The heron sees a small fish in shallow water.");
       }
       h.lastSeen = p.tick;
       h.bestX += (sight.x - h.bestX) * dt * .34;
@@ -199,8 +199,8 @@ export function advance(p: Pond, ticks: number) {
         if (prey && encounter.distance < encounter.reach) {
           p.fish.splice(p.fish.indexOf(prey), 1);
           h.hunger = .05;
-          note("A minnow came within reach. The heron caught it.");
-        } else note("The minnow escaped the strike. The school scattered.");
+          note("A small fish came close. The heron caught it.");
+        } else note("The fish escaped. The other fish swam away.");
       }
       if (elapsed >= 33) h.lunge = h.watch = -1;
     }

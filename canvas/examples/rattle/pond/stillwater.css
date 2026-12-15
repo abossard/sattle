@@ -344,3 +344,46 @@
 @media (prefers-reduced-motion:no-preference) {
   .lesson .prompt {animation:appear .52s ease-out;}
 }
+.terms-link { height:46px; padding:0 15px; }
+.pond-terms {
+  width:min(440px,calc(100vw - 72px)); max-height:78dvh; padding:22px;
+  border:var(--line); border-radius:22px; background:#112923; color:var(--ivory);
+}
+.pond-terms[open] { display:flex; flex-direction:column; gap:14px; }
+.pond-terms::backdrop { background:#051b177d; backdrop-filter:blur(7px); }
+.pond-terms h2 { font:450 32px Newsreader,serif; margin:5px 0 0; }
+.pond-terms button { padding:10px; }
+.pond-terms input { font:inherit; background:#0a201b; color:inherit; padding:11px 14px; border:var(--line); border-radius:12px; }
+.pond-terms dl { overflow-y:auto; margin:0; }
+.pond-terms dt { font-weight:700; color:var(--fern); }
+.pond-terms dd { margin:3px 0 13px; font-size:14px; }
+.fieldbook .choices button,.fieldbook .switch button,.fieldbook .text-action { white-space:normal; text-align:left; }
+.fieldbook .switch button { text-align:center; padding:9px; }
+.fieldbook .recorded-web span {flex-wrap:wrap;gap:4px;}
+@media(max-width:1240px) {
+  .stillwater:not(.learning) .terms-link { width:46px; padding:0; }
+  .stillwater:not(.learning) .terms-link span { display:none; }
+}
+@media (min-width:761px) and (max-width:920px) {
+  .utility {gap:5px;}
+  .water-modes button {padding-inline:9px;}
+  .water-modes { left:46%; }
+}
+@media(max-width:600px) {
+  .learning .terms-link { width:40px; padding:0; }
+  .learning .terms-link span { display:none; }
+  .learning .lesson .secondary { white-space:normal; height:auto; min-height:42px; padding:8px 15px; }
+}
+@media(max-width:424px) {
+  .pond-header .brand svg {display:none;}
+  .utility {gap:4px;}
+  .utility button,.stillwater:not(.learning) .terms-link {width:36px;height:36px;}
+  .learning .journal-link {padding:0 9px;}
+  .lenses button {padding-inline:6px;}
+}
+@media(max-width:370px) {
+  .learning .brand {font-size:20px;}
+  .learning .utility button {min-width:31px; height:32px; width:31px;}
+  .learning .utility .journal-link {width:auto;}
+  .lenses button {font-size:10px;padding-inline:4px;}
+}
