@@ -23,7 +23,9 @@ npm ci --prefix canvas --no-audit --no-fund
 ENGINE_PORT=5390 npm --prefix canvas run dev -- --host 127.0.0.1 --port 5391 --strictPort
 ```
 
-- [Level 1] Open [Stillwater](http://127.0.0.1:5391/pond.html). Select **Underwater** to dive and **Skylight** to look up. Click the water to make a wave. Turn on the sound if you want to listen. Select the eye to hide the controls. Click or press Escape to show them.
+- [Level 1] Open [Stillwater](http://127.0.0.1:5391/pond.html). The first lesson starts at the pond. Each choice changes the path you can see. You can go back and try again.
+- [Level 1] Select **Explore freely** to leave the lesson. Select **Underwater** to dive and **Skylight** to look up. Click the water to make a wave. Select the eye to hide the controls. Click or press Escape to show them.
+- [Level 3] In free exploration, **Tutorial** opens a separate visit. The current draft stays open.
 - [Level 1] Select **Trace the food web**. Select an animal. Select **Follow this path in the pond**. Each stop comes from the current rule. Increase the number of links and follow the path again.
 - [Level 1] Select **Try the backwater**. Make a prediction. Select **Check the rule**. For the calculation, select **Edit and debug the rule**. In **Debug**, examine the rows that reach each operation.
 - [Level 1] Select **Experiment**. Predict the first change and open the inlet. One pond keeps the inlet closed. The two ponds have the same starting state. Switch between them. Open **Journal** to compare the counts from the two cameras.

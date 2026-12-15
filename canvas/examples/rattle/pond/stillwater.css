@@ -187,7 +187,9 @@
   .pond-header .brand { font-size:26px; }
   .pond-footer { justify-content:center; bottom:16px; padding-top: 13px; }
   .lenses button { flex-direction:column; font-size:11px; gap:3px; padding:7px 15px; }
-  .playback { position:absolute; bottom:84px; right:0; }
+  .pond-footer { gap:8px; }
+  .playback { gap:5px; }
+  .playback .lesson-link { margin:0; padding:11px; }
   .playback .pond-icon { width:41px; height:41px; }
   .playback span { display:none; }
   .invitation { bottom:104px; max-width: calc(100% - 2 * var(--pad)); }
@@ -200,15 +202,18 @@
   .pages { padding:20px; }
   .rule-title span { display:none; }
 }
+@media (min-width:406px) and (max-width:486px) {
+  .lenses button {padding-inline:9px;}
+}
 @media (max-width:405px) {
   .water-modes button { gap:7px;padding-inline:9px;font-size:12px; }
   .actions { gap:6px; }
   .actions button { padding:0 11px; }
   .invitation { bottom:108px; }
-  .lenses button { padding-inline:11px; }
+  .lenses button { padding-inline:6px; }
 }
 @media (max-height:625px) {
-  .invitation p,.eyebrow,.playback span { display:none; }
+  .invitation p,.invitation .eyebrow,.playback span { display:none; }
   .pond-header { top:12px; }
   .pond-footer { padding-top:7px; bottom:9px; }
   .invitation { bottom:93px; }
@@ -256,4 +261,86 @@
 }
 @media(max-width:760px) {
   .replay .angle { top:80px;left:auto;padding:9px 15px; }
+}
+.learning .shade {
+  background:linear-gradient(#071e1890,transparent 23%,transparent 68%,#031812bf),
+             radial-gradient(ellipse 73% 78% at bottom left,#031810f7 10%,#03181083 54%,transparent);
+}
+.learning .journal-link { width:auto; }
+.lesson {
+  position:absolute; left:var(--pad); bottom:clamp(35px,8.5vh,100px);
+  max-width:min(540px,47vw); max-height:calc(100% - 185px); overflow-y:auto;
+  text-wrap:pretty; text-shadow:0 2px 18px #071910ad;
+}
+.lesson .eyebrow button,.lesson .action,.lesson .secondary,.lesson-link,.lesson-trail,.lesson-trail div {
+  display:inline-flex; align-items:center; justify-content:center; gap:10px;
+}
+.lesson .eyebrow button { padding:7px; border:var(--line); border-radius:50%;background:var(--glass); }
+.lesson .eyebrow { margin-bottom:16px; }
+.lesson h1 { margin:0; font:420 clamp(40px,4.1vw,68px)/1.03 Newsreader,Georgia,serif; letter-spacing:-.038em; outline:0; text-wrap:balance; }
+.lesson p { font-size:clamp(16px,1.19vw,19px); margin:12px 0 21px; max-width:48ch; }
+.lesson .secondary { background:#132a22bf; border-color:#f3f8e694; }
+.lesson .actions { flex-wrap:wrap; }
+.lesson-feedback:not(:empty) { margin-top:14px; padding:10px 14px; background:#0a231ee8; border-inline-start:2px solid var(--fern); color:var(--ivory); font-size:15px; }
+.lesson-link { color:var(--ivory); margin-inline-start:14px; text-decoration:none; padding:8px 14px; border:var(--line);border-radius:25px;background:var(--glass); }
+.lesson-link:hover,.lesson button:hover { border-color:var(--fern); }
+.lesson-trail:not(:empty) {
+  position:absolute; left:50%; transform:translateX(-50%); top:28px; color:var(--ivory); background:#0d251fe0; border:var(--line); border-radius:40px;
+  font-size:14px; padding:8px 21px; backdrop-filter:blur(15px); min-height:30px; white-space:nowrap;
+}
+.lesson-trail strong { font-weight:600; }
+.lesson-trail div[aria-current] strong,.lesson-trail span,.pair-count summary { color:var(--fern); }
+.lesson-trail span { display:flex; flex-direction:column; gap:0; align-items:center; font-size:11px; line-height:1; }
+.lesson-trail svg { height:16px; }
+.pair-count { font-size:14px; border:var(--line); padding:11px 14px; border-radius:14px; background:#142f28c9; }
+.pair-count summary { cursor:pointer; font-weight:700; }
+.pair-count ul { padding:0; display:flex; flex-wrap:wrap; gap:5px 16px; margin-bottom:4px; list-style:none; font-size:13px; }
+.pair-count p { font-size:14px; margin:8px 0 0; }
+@media (max-width:1080px) {
+  .lesson-trail:not(:empty) {top:88px;}
+}
+@media (max-width:760px) {
+  .learning .shade { background:linear-gradient(#021a13a6,transparent 27%,transparent 45%,#021b1390 63%,#021b13fb); }
+  .learning .journal-link {padding:0 12px;}
+  .lesson { max-width:none; right:var(--pad); bottom:max(25px,env(safe-area-inset-bottom)); max-height:calc(100% - 155px); }
+  .lesson .eyebrow { margin-bottom:8px; }
+  .lesson h1 { font-size:clamp(31px,8vw,41px); }
+  .lesson p { font-size:15px; line-height:1.43; margin:8px 0 16px; }
+  .lesson-trail:not(:empty) { font-size:12px; top:72px; padding:5px 14px; }
+  .lesson-trail,.lesson-trail div {gap:6px;}
+  .lesson .secondary,.lesson .action { font-size:13px; }
+  .lesson-feedback:not(:empty) { margin-top:9px; font-size:14px; }
+  .lesson-link { margin:0; padding:11px; }
+}
+@media (max-width:450px) {
+  .learning .brand svg { width:30px; }
+  .learning .brand { font-size:22px; }
+  .learning .utility button {font-size:12px;}
+  .lesson-trail:not(:empty) {font-size:11px; padding-inline:10px;}
+  .lesson-trail span {font-size:10px;}
+}
+@media (max-width:363px) {
+  .learning .brand svg {display:none;}
+  .pond-footer { inset-inline:9px; gap:5px; }
+  .playback .lesson-link { padding:8px; }
+  .playback .pond-icon { width:36px; height:36px; }
+  .lenses button { font-size:10px; padding-inline:5px; }
+  .learning .utility button {height:36px; min-width:36px;}
+  .lesson-trail,.lesson-trail div {gap:4px;}
+  .lesson-trail:not(:empty) {font-size:10.5px;}
+}
+@media (max-height:540px) and (min-width:600px) {
+  .lesson-trail:not(:empty) { top:65px; min-height:24px; font-size:12px;padding:5px 12px; }
+  .lesson {bottom:10px;max-height:calc(100% - 126px);max-width:57vw;}
+  .lesson .eyebrow {margin:0 0 4px;}
+  .lesson .eyebrow button {padding:4px;}
+  .lesson .action,.lesson .secondary {font-size:12px; height:37px; padding-inline:13px;}
+  .lesson-feedback:not(:empty) {padding:4px 9px;margin-top:6px;font-size:13px;}
+  .pair-count { padding:5px 10px; font-size:12px; }
+  .pair-count ul { margin:0; font-size:11px; gap:2px 10px; }
+  .lesson h1 {font-size:28px;}
+  .lesson p {font-size:13px; margin:6px 0;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .lesson .prompt {animation:appear .52s ease-out;}
 }

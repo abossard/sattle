@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
-import { ArrowRight, AudioLines, BookOpen, ChevronLeft, ChevronRight, EyeOff, Fish, Focus, Leaf, Microscope, Pause, Play, RotateCcw, Sunrise, Telescope, VolumeX, Waves, X } from "lucide-react";
+import { ArrowRight, AudioLines, BookOpen, GraduationCap, ChevronLeft, ChevronRight, EyeOff, Fish, Focus, Leaf, Microscope, Pause, Play, RotateCcw, Sunrise, Telescope, VolumeX, Waves, X } from "lucide-react";
 import { disturb, stepsPerSecond } from "./ecosystem";
 import Fieldbook, { clockTime, type Page } from "./Fieldbook";
+import Lesson, { type Stop } from "./Lesson";
 import { waterSounds } from "./sound";
 import { createScene, type View } from "./scene";
 import { useVisit } from "./visit";
@@ -22,6 +23,7 @@ const spots = {
 export default function Pond() {
   const visit = useVisit();
   const [view, setView] = useState<View>("Surface");
+  const [stop, move] = useState<Stop | null>("Surface");
   const [page, open] = useState<Page | null>(null);
   const [quiet, setQuiet] = useState(false);
   const [sound, setSound] = useState(false);
@@ -43,7 +45,7 @@ export default function Pond() {
   }, [event, moment, playing, last]);
   const [leg, step] = useState(0);
   const walking = visit.walk.length > 0;
-  const target = event ? "Heron" : (visit.walk[leg] as View | undefined) ?? view;
+  const target = event ? "Heron" : stop ?? (visit.walk[leg] as View | undefined) ?? view;
   const spot = spots[target];
   const stopWalk = () => {
     setView(target);
@@ -58,7 +60,7 @@ export default function Pond() {
   const frame = useEffectEvent((scene: ReturnType<typeof createScene>, steps: number, now: number) => {
     visit.tick(steps);
     const pond = visit.active;
-    const y = scene.render(event?.frames[moment] ?? pond, target, now, !!page && !walking && !event, !!event, below ? event?.frames[10].heron : undefined);
+    const y = scene.render(event?.frames[moment] ?? pond, target, now, !!page && !walking && !event, !!event, below ? event?.frames[10].heron : undefined, !!stop);
     audio.current?.update(y, !visit.paused && !visit.inspecting && !event, pond);
   });
   const ripple = useEffectEvent((x: number, z: number) => {
@@ -102,24 +104,29 @@ export default function Pond() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (visit.inspecting || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
-      if (e.key === "Escape") { if (event) visit.examine(undefined); else if (walking) stopWalk(); else { setQuiet(false); open(null); } }
+      if (e.key === "Escape") { if (event) visit.examine(undefined); else if (walking) stopWalk(); else if (stop && !visit.busy) move(null); else { setQuiet(false); open(null); } }
       if (e.key === " " && e.target === document.body) { e.preventDefault(); if (event) play(!playing); else visit.setPaused(!visit.paused); }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [visit.inspecting, visit.paused, target, walking, event, playing]);
+  }, [visit.inspecting, visit.paused, target, stop, visit.busy, walking, event, playing]);
   const ambient = () => {
     if (audio.current) { void audio.current.close(); audio.current = null; }
     else audio.current = waterSounds();
     setSound(!!audio.current);
   };
-  const focus = (next: View) => {
+  const finish = (next: Page | null) => {
+    setView(stop === "Heron" ? "Surface" : stop ?? view);
+    move(null);
+    open(next);
+  };
+  const focus = (next: View, keepGuide = false) => {
     setView(next);
-    if (matchMedia("(max-width: 760px)").matches) open(null);
+    if (!keepGuide && matchMedia("(max-width: 760px)").matches) open(null);
   };
   const show = (p: Page) => open(page === p ? null : p);
   const enter = () => { open(null); setQuiet(true); };
-  return <main className={"stillwater" + (page ? " studying" : "")} aria-label="Stillwater">
+  return <main className={"stillwater" + (stop ? " learning" : page ? " studying" : "")} aria-label="Stillwater">
     <canvas ref={canvas} className="pond-view" aria-label={"Living pond • " + spot.title} onClick={() => { if (quiet) setQuiet(false); }} />
     {!ready && <div className="pond-wait" role="status">Stillwater</div>}
     {walking && <div className="walk">
@@ -159,22 +166,28 @@ export default function Pond() {
     {ready && !quiet && !walking && !event && <>
       <div className="shade" />
       <header className="pond-header">
-        <button className="brand" aria-label="Stillwater home" onClick={() => { open(null); setView("Surface"); }}>
+        <button className="brand" aria-label="Stillwater home" onClick={() => { open(null); setView("Surface"); if (stop) move("Surface"); }}>
           <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M2 32c8 0 8-3 14-3s8 3 14 3 8-3 15-3M9 38c7-3 10-3 15-1s8 2 14 0M13 29c-2-7 3-9 7-15 1-2 1-6-4-5l-11 3 10 1c0 6-10 8-6 17M20 14c0 5 5 4 10 7l10 9M17 25c6-6 11 3 17 3M21 32l1 4m5-4 2 6"/>
             <path d="m20 10 5 1M15.5 11h.1" />
           </svg>Stillwater
         </button>
-        <div className="water-modes">{(["Surface","Underwater","Skylight"] as const).map(name => {
+        {!stop && <div className="water-modes">{(["Surface","Underwater","Skylight"] as const).map(name => {
           const Icon = spots[name].icon;
           return <button key={name} onClick={() => focus(name)} aria-pressed={view === name}><Icon/>{name}</button>;
-        })}</div>
+        })}</div>}
         <div className="utility">
           <button className="pond-icon" aria-label={sound ? "Mute pond" : "Listen to pond"} aria-pressed={sound} title="Pond sounds" onClick={ambient}>{sound ? <AudioLines /> : <VolumeX />}</button>
+          {stop ? <>
+            <button className="pond-icon" onClick={() => visit.setPaused(!visit.paused)} aria-label={visit.paused ? "Resume" : "Pause"}>{visit.paused ? <Play /> : <Pause />}</button>
+            <button className="journal-link" disabled={visit.busy} onClick={() => finish(null)}>Explore freely</button>
+          </> : <>
           <button className="pond-icon" title="Hide controls. Click or press Escape to return." aria-label="Hide controls" onClick={enter}><EyeOff /></button>
           <button className="journal-link" onClick={() => show("Journal")} aria-label="Field notes"><BookOpen /><span>Field notes</span></button>
+          </>}
         </div>
       </header>
+      {stop ? <Lesson game={visit} stop={stop} move={move} finish={finish} /> : <>
       {page ? <Fieldbook game={visit} page={page} open={open} focus={focus} close={() => open(null)} /> :
         <section className="invitation" key={view}>
           <div className="eyebrow"><i />{visit.comparison ? "Inlet closed" : visit.world.current.inlet ? "Inlet open" : "Rattle in Sattle"}</div>
@@ -188,12 +201,14 @@ export default function Pond() {
         <div className="playback">
           <button className="pond-icon" onClick={() => visit.setPaused(!visit.paused)} aria-label={visit.paused ? "Resume" : "Pause"}>{visit.paused ? <Play /> : <Pause />}</button>
           <span><time>{clockTime(visit.clock)}</time><small>{visit.paused ? "Paused" : "Pond time"}</small></span>
+          <a className="lesson-link" href="./pond.html" target="_blank" rel="noopener" aria-label="Open tutorial in a new tab"><GraduationCap /><span>Tutorial</span></a>
         </div>
         <nav className="lenses" aria-label="Watch closely">{(["Heron","Minnow","Daphnia","Algae"] as const).map(n => {
           const Icon = spots[n].icon;
           return <button key={n} aria-pressed={view === n} onClick={() => focus(n)}><Icon/>{n}</button>;
         })}</nav>
       </footer>
+      </>}
       {visit.error && <div className="disconnection" role="alert">The live graph is unavailable. {visit.error}
         <button onClick={visit.reconnect}><RotateCcw />Reconnect</button></div>}
     </>}

@@ -65,7 +65,7 @@ export function useVisit() {
       setChallenge(transfer);
       setData(next);
       setError("");
-      return null;
+      return next;
     } catch (e) {
       const message = (e as Error).message;
       if (generation.current === id && typeof rule !== "string") setError(message);
@@ -104,7 +104,8 @@ export function useVisit() {
       advance(next, 15 * stepsPerSecond);
       if (twin) advance(twin, 15 * stepsPerSecond);
     }
-    if (await refresh(compare && twin ? twin : next, action === "reset" ? false : challenge, action === "reset" ? study?.original : undefined)) return;
+    const survey = await refresh(compare && twin ? twin : next, action === "reset" ? false : challenge, action === "reset" ? study?.original : undefined);
+    if (typeof survey === "string") return;
     if (action === "open") original.current = structuredClone(world.current);
     if (action === "reset") { original.current = null; select("Heron"); setPrediction(""); }
     world.current = next;
@@ -141,7 +142,14 @@ export function useVisit() {
   return {
     world, alternative, active, clock, review, examine, subject, select, walk, setWalk, follow, tick, change, study, busy, paused, setPaused, inspecting, setInspecting,
     data, error, reconnect, challenge, result, check, attempts, prediction, setPrediction, comparison,
-    rule: (rule: number | string) => refresh(active, challenge, rule),
+    rule: async (rule: number | string) => {
+      const survey = await refresh(active, challenge, rule);
+      return typeof survey === "string" ? survey : null;
+    },
+    traceMeal: async (limit: number) => {
+      const survey = study?.depth === limit ? data : await refresh(active, false, limit);
+      return typeof survey === "string" ? undefined : survey;
+    },
     transfer: () => refresh(active, !challenge),
   };
 }

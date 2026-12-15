@@ -39,7 +39,7 @@ export function createScene(canvas: HTMLCanvasElement) {
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   return {
-    render(pond: Pond | Encounter["frames"][number], next: View, now: number, guide = false, reviewing = false, below?: { aimX: number; aimZ: number }) {
+    render(pond: Pond | Encounter["frames"][number], next: View, now: number, guide = false, reviewing = false, below?: { aimX: number; aimZ: number }, lesson = false) {
       if (next !== view) {
         origin = current;
         view = next;
@@ -68,11 +68,12 @@ export function createScene(canvas: HTMLCanvasElement) {
       camera.updateProjectionMatrix();
       camera.lookAt(gaze.set(tx, ty + drift * .012 * Math.sin(.25 * t), tz));
       const width = canvas.clientWidth;
-      const occupied = guide && width > 760 && view !== "Surface" ? Math.min(.49, 455 / width) : 0;
+      const occupied = (guide || lesson) && width > 760 && view !== "Surface" ? Math.min(.49, 455 / width) : 0;
       const centre = occupied * Math.tan(THREE.MathUtils.degToRad(camera.fov * .5)) * camera.aspect;
       offset += (Math.atan(centre) - offset) * (duration === 1 ? 1 : 1 - Math.exp(-(now - previous) / 460));
       previous = now;
       camera.rotateY(offset);
+      if (lesson && width <= 760) camera.rotateX(-.105);
       if (below) {
         camera.position.set(below.aimX - .12, -.29, below.aimZ + 1.16 + .32 * portrait);
         camera.fov = 38;

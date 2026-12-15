@@ -14,6 +14,10 @@ Use [waves at two scales](https://developer.nvidia.com/gpugems/gpugems/part-i-na
 
 [Level 3] Use [prediction, observation and explanation](https://learningandteaching.anu.edu.au/resources/predict-observe-explain-activity/) to structure the visit. Use a second food web to check whether a player can use the rule in another situation. Keep player learning separate from the correctness of the calculation.
 
+[Level 4] The first player could not tell how to start. Put the objective, the next action and the reason for the result inside the tutorial. Keep free exploration available.
+
+[Level 3] The first visit now changes one real rule in the player's draft. Show each meal when the rule reaches it. Teach the difference between the longest path and the total number of pairs. Make the experiment a separate choice. A new lesson opens its own draft to keep edits to an existing rule.
+
 ## GKQL editor
 
 [Level 4] Give each operation a declarative editor plugin. The editor must accommodate changes to GKQL.

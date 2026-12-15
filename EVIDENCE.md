@@ -24,6 +24,28 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 2] The command `npm --prefix canvas test` passed 1,180 tests in 57 files. The production build passed with a size warning for the pond file of 653.44 kB. The 21 original input and definition files matched `c62d12f` byte for byte. The original [game check](canvas/scripts/check-rattle.mjs) passed 17 cases at seven revisions each. Refer to `.work/pond/all-tests.log`, `production.log`, `transfer/bytes.log` and `original/chrome.log` under the same folder.
 
+### First visit
+
+[Level 4] A player could not identify the first task. The earlier [test](https://github.com/abossard/sattle/blob/f01ed6f/canvas/scripts/check-pond.mjs) supplied the exact sequence of actions. It did not check whether the visitor could discover them.
+
+[Level 2] The automated visitor received the address of the build at `f01ed6f` and an open request to do the activity. The brief limited the visitor to the visible browser. The visitor received no procedure, solutions or questions in advance. The assessment followed the visit. This check did not measure prior knowledge.
+
+[Level 2] The first visitor reported six pond links and fourteen backwater links. A three-step rule missed the link from the heron to algae in the backwater. The fourth step found it. The visitor used the editor to understand why three steps gave six links. The [independent calculation](canvas/examples/rattle/oracle.ts) confirmed the counts.
+
+[Level 2] The visitor recorded one strike in the open pond and none in the closed pond after 23 seconds. The fifth minnow escaped. A separate simulation reproduced the figures with the inlet opened at step 1,417 and the counts read 694 steps later. This checks consistency. The coordinator could not reopen the Safari tab. Refer to `.work/pond/lesson/score.log`.
+
+[Level 2] The five questions covered an indirect need, an unfamiliar graph, a projection, missing and conflicting counts, and a controlled comparison. The first visitor gave correct answers to all five. In the unfamiliar example an otter ate a crab and a fish. They ate the same snail. The snail ate algae. The answer gave two, three and four distinct foods at successive limits, counting the snail once.
+
+[Level 2] The comparison omits one trial of the revised lesson. The browser showed the previous visitor's answers at startup. The next trial used a blank window, a fresh task and a separate browser origin.
+
+[Level 2] The fresh visitor completed the four steps and gave the reason for the total. The heron reached three foods, the minnow two and the water flea one. The visitor used the same rule in the backwater, found the missing dependency and corrected the limit. The visitor did not open the rule editor.
+
+[Level 2] The revised visit used a different start time. At 26 seconds, the open pond showed 67% algae and the closed pond showed 31%. Each pond had 14 minnows and one strike. A replay with the inlet opened at 73 seconds reproduced the five displayed measurements in each pond. The visitor correctly limited the conclusion to that interval. Refer to `.work/pond/lesson/revised-exact.log`.
+
+[Level 2] The two visitors each answered the five questions correctly without returning to the page. Each counted the shared food once and kept the missing count separate from a zero. Each recognized that one comparison could not show a general effect. The second visitor gave the correct meaning of a projection without the editor. The visits give no evidence of a change in score or of retention. A check with first-time players remains open.
+
+[Level 1] The [browser check](canvas/scripts/check-pond.mjs) followed a short path, tried a second answer, went back and finished the lesson. It checked the three-link rule in the guide. The experiment stayed open at 390 pixels. At 320 pixels, Pause originally covered Experiment. The corrected layout gave each control its own space. Refer to `.work/pond/lesson/verify` and `layout`.
+
 ## GKQL editor
 
 [Level 3] At `a4c7645`, the [editor](https://github.com/abossard/sattle/blob/a4c7645/canvas/src/ui/editor/GkqlEditor.tsx) has a graph, a source view and some field controls. The [reader](engine/src/Sattle.Gkql/GkqlSource.cs#L265-L291) accepts 19 verbs. The [preview](engine/PROTOCOL.md#v3-preview) can include a sample after each operator.

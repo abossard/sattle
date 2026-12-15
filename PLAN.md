@@ -32,6 +32,9 @@ The sequence describes when results can be accepted. Record scientific findings 
 | [x] | Learn through experiments | World and projection linked | Predict a change. Inspect the cause, step through the result, compare an alternative and return to the original. Include a gap and a conflicting report. |
 | [x] | Check an unfamiliar food web | An independent calculation | Reject a three-link shortcut. Check branching, shared food and the eight-link limit. Preserve results from incorrect attempts. |
 | [x] | Check the actual experience | Running browser and engine | Capture frames above, at and below the surface. Record frame times, errors and event delays. Review motion, depth, scale, anatomy and clarity independently. Recheck each correction. |
+| [x] | Check the first visit | Keep the original site available | Give a fresh agent the site address and no instructions for the activity. Check the result and give a new problem after the visit. |
+| [x] | Teach inside the pond | A first-time visitor could not identify the first action | State a goal. Guide one action at a time. Let the player try a short path, correct it and distinguish a meal from an indirect need. Check the result in the browser. |
+| [x] | Check the revised lesson | A separate build and a fresh session | Use the same brief and questions. Record the [results](EVIDENCE.md#first-visit). Keep automated checks separate from human learning. |
 | [ ] | Check learning with people | A working experience | Record unaided predictions, explanations, voluntary observation and a later attempt with new data. Keep this open until actual players take part. |
 
 [Level 4] Use these checks as the minimum. Look for other changes that a player can see or hear. Check how a recent strike changes the next approach. Follow a feeding water flea at close range. Listen during a shower and a dive.

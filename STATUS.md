@@ -8,6 +8,10 @@
 
 [Level 2] All 1,180 Canvas tests and the production build passed. Refer to [the evidence](EVIDENCE.md#rattle-in-sattle--the-pond). The remaining [player check](PLAN.md#rattle-in-sattle--the-pond) needs first-time players and a later visit. The checks did not measure learning.
 
+[Level 1] A new visit starts with the [first lesson](canvas/examples/rattle/pond/Lesson.tsx). The browser check covers a short path, correction, the comparison and free exploration. The [first visit record](EVIDENCE.md#first-visit) separates the automated checks from the player study.
+
+[Level 2] Two fresh automated visitors answered the five questions correctly. The comparison omits one other visit because the answers were visible at startup. The next check needs first-time players.
+
 ## GKQL editor
 
 [Level 3] The [editor checklist](PLAN.md#gkql-editor-checklist) follows the [current engine](engine/src/Sattle.Gkql/GkqlSource.cs#L265-L291). Use `a4c7645` as the baseline. The engine supplies operator samples. The editor at the baseline displays only counts.

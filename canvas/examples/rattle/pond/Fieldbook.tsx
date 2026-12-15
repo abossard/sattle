@@ -79,7 +79,7 @@ function Food({ game, focus, open }: { game: Visit; focus: (v: View) => void; op
   </>;
 }
 
-function Experiment({ game, focus }: { game: Visit; focus: (v: View) => void }) {
+function Experiment({ game, focus }: { game: Visit; focus: (v: View, keepGuide?: boolean) => void }) {
   const { prediction, setPrediction, alternative, data, comparison, change, active } = game;
   const twin = alternative.current;
   const available = !!data && !game.busy && !game.error;
@@ -92,7 +92,7 @@ function Experiment({ game, focus }: { game: Visit; focus: (v: View) => void }) 
       <p>Fresh water carries nutrients into the pond. Which change do you expect to see first?</p>
       <div className="choices">{["More algae", "More water fleas", "A heron strike"].map(v =>
         <button aria-pressed={prediction === v} key={v} onClick={() => setPrediction(v)}><span />{v}</button>)}</div>
-      <button className="action" disabled={!available || !prediction} onClick={() => { focus("Underwater"); void change("open"); }}>Open the inlet <ArrowRight /></button>
+      <button className="action" disabled={!available || !prediction} onClick={() => { focus("Underwater", true); void change("open"); }}>Open the inlet <ArrowRight /></button>
       <p className="detail">Keep a second pond with the inlet closed. Both start with the same animals, weather and history. Growth runs faster here than in nature.</p>
     </> : <>
       <p>You predicted <strong>{prediction.toLowerCase()}</strong> first. Watch the two ponds at the same time after the change.</p>
@@ -144,7 +144,7 @@ function Journal({ game }: { game: Visit }) {
   </>;
 }
 
-export default function Fieldbook({ game, page, open, focus, close }: { game: Visit; page: Page; open: (p: Page) => void; focus: (v: View) => void; close: () => void }) {
+export default function Fieldbook({ game, page, open, focus, close }: { game: Visit; page: Page; open: (p: Page) => void; focus: (v: View, keepGuide?: boolean) => void; close: () => void }) {
   return <aside className="fieldbook" aria-label="Field guide">
     <div className="tabs">{pages.map(p => <button key={p} aria-pressed={page === p} onClick={() => open(p)}>{p}</button>)}
       <button aria-label="Close guide" onClick={close}><X /></button>
