@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import type { Wake } from "./ecosystem";
 import { submergedLight, underwaterMist } from "./habitat";
+import { daphniaLayer } from "./wildlife";
 
 const spectrum = [
   [1.47, .26, .0026], [.98, -.48, .0018], [.714, 1.2, .00137], [.508, 2.25, .00104],
@@ -199,14 +200,27 @@ void main() {
     vec3 lit = submergedLight(color, cameraPosition, ray, range, clock);
     color = mix(color, lit, wet * (1. - .49 * rain));
   }
-  if (rain > 0.) {
-    float light = dot(color, vec3(.2126,.7152,.0722));
-    float air = smoothstep(-.31,.16,cameraPosition.y);
-    vec3 mist = vec3(.011,.017,.023) * air;
-    vec3 cloud = color * vec3(.63,.76,.89) / (1. + .35 * light) + mist;
-    color = mix(color, cloud, rain * mix(.74,.95,air));
-  }
   gl_FragColor = vec4(color, 1.);
+}
+`;
+
+const screenVertex = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }";
+const backgroundShader = `
+varying vec2 vUv;
+uniform sampler2D pondView;
+uniform vec2 resolution;
+uniform float aperture;
+void main() {
+  float radius = aperture * .023 / resolution.y;
+  float lod = max(.0, log2(radius * .35));
+  vec3 sum = vec3(0.);
+  for (int i=0; i<24; ++i) {
+    float angle = float(i) * 2.399963;
+    vec2 offset = vec2(cos(angle), sin(angle)) * sqrt((float(i)+.5) / 24.);
+    vec2 at = vUv + offset * radius * resolution;
+    sum += textureLod(pondView, at, lod).rgb;
+  }
+  gl_FragColor = vec4(sum / 24., 1.);
 }
 `;
 
@@ -216,32 +230,15 @@ const finishShader = `
 ${FXAAShader.fragmentShader}
 #undef texture
 #undef main
-uniform highp sampler2D distanceMap;
-uniform vec4 projection;
-uniform float aperture;
-float focus(vec2 at) {
-  float depth = projection.w / (2. * texture2D(distanceMap, at).r - 1. + projection.z);
-  return max(1. - smoothstep(.004,.011,depth), smoothstep(.017,.058,depth));
-}
+uniform float rain;
 void main() {
   applyEdges();
-  if (aperture > .0) {
-    float blur = aperture * focus(vUv);
-    if (blur > .02) {
-      float radius = blur * .023 / resolution.y;
-      float lod = max(.0, log2(radius * .36));
-      vec3 sum = gl_FragColor.rgb * .22;
-      float count = .22;
-      for (int i=0; i<24; ++i) {
-        float angle = float(i) * 2.399963;
-        vec2 offset = vec2(cos(angle), sin(angle)) * sqrt((float(i)+.5) / 24.);
-        vec2 at = vUv + offset * radius * resolution;
-        float weight = smoothstep(.0, .55, focus(at));
-        sum += weight * textureLod(tDiffuse, at, lod).rgb;
-        count += weight;
-      }
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, sum / count, smoothstep(.02,.28,blur));
-    }
+  if (rain > 0.) {
+    float light = dot(gl_FragColor.rgb, vec3(.2126,.7152,.0722));
+    float air = smoothstep(-.31,.16,cameraPosition.y);
+    vec3 mist = vec3(.011,.017,.023) * air;
+    vec3 cloud = gl_FragColor.rgb * vec3(.63,.76,.89) / (1. + .35 * light) + mist;
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, cloud, rain * mix(.74,.95,air));
   }
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -255,6 +252,8 @@ export function createWater(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   const frame = new THREE.WebGLRenderTarget(1, 1, { type, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const cameraMirror = new THREE.PerspectiveCamera();
   cameraMirror.userData.pondMirror = true;
+  cameraMirror.layers.enable(daphniaLayer);
+  scene.traverse(obj => { if (obj instanceof THREE.Light) obj.layers.enable(daphniaLayer); });
   const up = new THREE.Vector3(1, -1, 1);
   const target = new THREE.Vector3();
   const plane = new THREE.Plane();
@@ -306,13 +305,14 @@ export function createWater(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   });
   const resolution = new THREE.Vector2();
   const aperture = { value: 0 };
+  const texture = { value: frame.texture };
+  const background = new THREE.ShaderMaterial({
+    uniforms: { pondView: { value: frame.texture }, resolution: { value: resolution }, aperture },
+    vertexShader: screenVertex, fragmentShader: backgroundShader, depthTest: false, depthWrite: false,
+  });
   const finish = new THREE.ShaderMaterial({
-    uniforms: {
-      tDiffuse: { value: frame.texture }, resolution: { value: resolution },
-      projection: uniforms.projection, distanceMap: uniforms.distanceMap, aperture,
-    },
-    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
-    fragmentShader: finishShader, depthTest: false, depthWrite: false,
+    uniforms: { tDiffuse: texture, resolution: { value: resolution }, rain: uniforms.rain },
+    vertexShader: screenVertex, fragmentShader: finishShader, depthTest: false, depthWrite: false,
   });
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), water);
   screen.frustumCulled = false;
@@ -364,19 +364,35 @@ export function createWater(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     cameraMirror.projectionMatrixInverse.copy(cameraMirror.projectionMatrix).invert();
     mirror.multiplyMatrices(cameraMirror.projectionMatrix, cameraMirror.matrixWorldInverse);
 
-    rainDrops.visible = rain > 0 && camera.position.y > 0;
-    renderer.setRenderTarget(view);
-    renderer.render(scene, camera);
-    rainDrops.visible = false;
+    const layers = camera.layers.mask;
+    const clear = renderer.autoClear;
     const shadows = renderer.shadowMap.autoUpdate;
-    renderer.shadowMap.autoUpdate = false;
     try {
+      if (aperture.value > 0) camera.layers.disable(daphniaLayer);
+      else camera.layers.enable(daphniaLayer);
+      rainDrops.visible = rain > 0 && camera.position.y > 0;
+      renderer.setRenderTarget(view);
+      renderer.render(scene, camera);
+      rainDrops.visible = false;
+      renderer.shadowMap.autoUpdate = false;
       renderer.setRenderTarget(reflection);
       renderer.render(scene, cameraMirror);
       screen.material = water;
       renderer.setRenderTarget(frame);
       renderer.render(composite, camera);
+      texture.value = frame.texture;
+      if (aperture.value > 0) {
+        renderer.autoClear = false;
+        screen.material = background;
+        renderer.setRenderTarget(view);
+        renderer.render(composite, camera);
+        camera.layers.set(daphniaLayer);
+        renderer.render(scene, camera);
+        texture.value = view.texture;
+      }
     } finally {
+      camera.layers.mask = layers;
+      renderer.autoClear = clear;
       renderer.shadowMap.autoUpdate = shadows;
       renderer.setRenderTarget(null);
     }
@@ -395,6 +411,7 @@ export function createWater(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
       frame.dispose();
       screen.geometry.dispose();
       water.dispose();
+      background.dispose();
       finish.dispose();
     },
   };

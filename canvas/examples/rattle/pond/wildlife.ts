@@ -413,6 +413,8 @@ function shoal(group: THREE.Group) {
   };
 }
 
+export const daphniaLayer = 1;
+
 export function daphniaPosition(id: number, time: number, target: THREE.Vector3) {
   const phase = time * 4.4 + id * 2.73;
   const range = id === 0 ? 0 : id < 22 ? .046 : .67;
@@ -494,6 +496,7 @@ function waterFleas(root: THREE.Group) {
   far.scale.setScalar(.001);
   flea.addLevel(hero, 0);
   flea.addLevel(far, .33);
+  flea.traverse(part => part.layers.set(daphniaLayer));
   root.add(colony, flea);
   const pose = new THREE.Object3D();
   return (t: number, abundance: number) => {

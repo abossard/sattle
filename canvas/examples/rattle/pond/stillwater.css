@@ -246,3 +246,14 @@
   .walk .pond-icon { width:34px; height:34px; right:10px; top:25px; }
   .walk section { flex-direction:column; align-items:center; text-align:center; font-size:13px; }
 }
+.replay nav { padding: 10px 20px; font-size: 13px; }
+.replay input { width: clamp(115px, 20vw, 280px); pointer-events:auto; accent-color:var(--fern); }
+.replay output { font-variant-numeric:tabular-nums; font-size:13px; min-width:50px; }
+.fieldbook .log .text-action { display:flex; min-height:28px; }
+.replay .angle {
+  position:absolute; top:34px; left:var(--pad); display:flex; align-items:center; gap:10px;
+  background:var(--glass); border: var(--line); padding:11px 17px; border-radius: 30px; backdrop-filter:blur(16px);
+}
+@media(max-width:760px) {
+  .replay .angle { top:80px;left:auto;padding:9px 15px; }
+}

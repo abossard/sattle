@@ -2,6 +2,9 @@ export interface Fish {
   id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; length: number; fear: number;
 }
 export type Wake = { x: number; z: number; age: number; strength: number };
+export type Encounter = {
+  tick: number; fish: number; distance: number; reach: number; frames: Pick<Pond, "tick" | "heron" | "fish" | "wakes" | "rain" | "algae" | "plankton" | "school">[];
+};
 type Observation = { tick: number; text: string };
 export const stepsPerSecond = 30;
 const dt = 1 / stepsPerSecond;
@@ -24,7 +27,7 @@ export function morning() {
   };
   return {
     tick: 0, inlet: false, nutrients: .048, changedAt: 0, rain: 0, algae: .31, plankton: .26, grazing: 0, fish, heron, school: { x: -.69, y: -.56, z: .22 },
-    wakes: [] as Wake[], events: [{ tick: 0, text: "The heron returns to the shallows." }] as Observation[],
+    encounters: [] as Encounter[], wakes: [] as Wake[], events: [{ tick: 0, text: "The heron returns to the shallows." }] as Observation[],
   };
 }
 
@@ -176,6 +179,8 @@ export function advance(p: Pond, ticks: number) {
       h.x += (reef + .037 * Math.sin(t * .48) - .084 * h.memory - h.x) * dt * .9;
       if (sight && sight.y > -.4 && nearest < .397 && h.hunger > .35 && h.hunger + h.memory > 1.04 && p.tick - h.lastAttempt > 12 * stepsPerSecond) {
         h.lastAttempt = h.lunge = p.tick;
+        p.encounters.unshift({ tick: p.tick + 10, fish: sight.id, distance: 0, reach: sight.length * .18, frames: [] });
+        p.encounters.length = Math.min(p.encounters.length, 4);
       }
     } else {
       const elapsed = p.tick - h.lunge;
@@ -189,14 +194,20 @@ export function advance(p: Pond, ticks: number) {
         h.attempts++;
         disturb(p, h.aimX, h.aimZ, 1);
         const prey = target;
-        const success = prey && Math.hypot(prey.x - h.aimX, prey.z - h.aimZ, prey.y + .16) < prey.length * .18;
-        if (success) {
+        const encounter = p.encounters[0];
+        encounter.distance = prey ? Math.hypot(prey.x - h.aimX, prey.z - h.aimZ, prey.y + .16) : Infinity;
+        if (prey && encounter.distance < encounter.reach) {
           p.fish.splice(p.fish.indexOf(prey), 1);
           h.hunger = .05;
           note("A minnow came within reach. The heron caught it.");
         } else note("The minnow escaped the strike. The school scattered.");
       }
       if (elapsed >= 33) h.lunge = h.watch = -1;
+    }
+    const encounter = p.encounters[0];
+    if (encounter && p.tick <= encounter.tick + 23) {
+      const { tick, heron, fish, wakes, rain, algae, plankton, school } = p;
+      encounter.frames.push(structuredClone({ tick, heron, fish, wakes, rain, algae, plankton, school }));
     }
   }
 }

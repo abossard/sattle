@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createWater } from "./water";
 import { createHabitat } from "./habitat";
 import { createWildlife, daphniaPosition } from "./wildlife";
-import { stepsPerSecond, type Pond } from "./ecosystem";
+import { stepsPerSecond, type Encounter, type Pond } from "./ecosystem";
 
 export const views = {
   Surface: [0, 1.07, 4.55, 0, .63, -1, 42],
@@ -39,12 +39,13 @@ export function createScene(canvas: HTMLCanvasElement) {
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   return {
-    render(pond: Pond, next: View, now: number, guide = false) {
+    render(pond: Pond | Encounter["frames"][number], next: View, now: number, guide = false, reviewing = false, below?: { aimX: number; aimZ: number }) {
       if (next !== view) {
         origin = current;
         view = next;
         start = now;
       }
+      if (reviewing) { start = 0; offset = 0; }
       const t = pond.tick / stepsPerSecond;
       const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 2900;
       const u = start === 0 ? 1 : THREE.MathUtils.smootherstep(now - start, 0, duration);
@@ -72,6 +73,12 @@ export function createScene(canvas: HTMLCanvasElement) {
       offset += (Math.atan(centre) - offset) * (duration === 1 ? 1 : 1 - Math.exp(-(now - previous) / 460));
       previous = now;
       camera.rotateY(offset);
+      if (below) {
+        camera.position.set(below.aimX - .12, -.29, below.aimZ + 1.16 + .32 * portrait);
+        camera.fov = 38;
+        camera.updateProjectionMatrix();
+        camera.lookAt(below.aimX, -.1, below.aimZ);
+      }
       habitat.update(t, camera, pond.algae);
       wildlife.update(t, pond.heron, pond.fish, pond.plankton);
       water.render(camera, t, pond.wakes, pond.rain);

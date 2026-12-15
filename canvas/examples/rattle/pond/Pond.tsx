@@ -29,9 +29,21 @@ export default function Pond() {
   const [failure, setFailure] = useState("");
   const audio = useRef<ReturnType<typeof waterSounds> | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [below, submerge] = useState(false);
+  const [moment, seek] = useState(0);
+  const [playing, play] = useState(false);
+  const event = visit.review;
+  const last = (event?.frames.length ?? 1) - 1;
+  useEffect(() => { seek(0); play(false); submerge(false); }, [event]);
+  useEffect(() => {
+    if (!playing || !event) return;
+    if (moment === last) { play(false); return; }
+    const timer = setTimeout(() => seek(moment + 1), 100);
+    return () => clearTimeout(timer);
+  }, [event, moment, playing, last]);
   const [leg, step] = useState(0);
   const walking = visit.walk.length > 0;
-  const target = (visit.walk[leg] as View | undefined) ?? view;
+  const target = event ? "Heron" : (visit.walk[leg] as View | undefined) ?? view;
   const spot = spots[target];
   const stopWalk = () => {
     setView(target);
@@ -46,11 +58,11 @@ export default function Pond() {
   const frame = useEffectEvent((scene: ReturnType<typeof createScene>, steps: number, now: number) => {
     visit.tick(steps);
     const pond = visit.active;
-    const y = scene.render(pond, target, now, !!page && !walking);
-    audio.current?.update(y, !visit.paused && !visit.inspecting, pond);
+    const y = scene.render(event?.frames[moment] ?? pond, target, now, !!page && !walking && !event, !!event, below ? event?.frames[10].heron : undefined);
+    audio.current?.update(y, !visit.paused && !visit.inspecting && !event, pond);
   });
   const ripple = useEffectEvent((x: number, z: number) => {
-    if (visit.paused || visit.inspecting || visit.busy) return;
+    if (visit.paused || visit.inspecting || visit.busy || event) return;
     disturb(visit.world.current, x, z, .91);
     if (visit.alternative.current) disturb(visit.alternative.current, x, z, .91);
   });
@@ -90,12 +102,12 @@ export default function Pond() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (visit.inspecting || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
-      if (e.key === "Escape") { if (walking) stopWalk(); else { setQuiet(false); open(null); } }
-      if (e.key === " " && e.target === document.body) { e.preventDefault(); visit.setPaused(!visit.paused); }
+      if (e.key === "Escape") { if (event) visit.examine(undefined); else if (walking) stopWalk(); else { setQuiet(false); open(null); } }
+      if (e.key === " " && e.target === document.body) { e.preventDefault(); if (event) play(!playing); else visit.setPaused(!visit.paused); }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [visit.inspecting, visit.paused, target, walking]);
+  }, [visit.inspecting, visit.paused, target, walking, event, playing]);
   const ambient = () => {
     if (audio.current) { void audio.current.close(); audio.current = null; }
     else audio.current = waterSounds();
@@ -125,7 +137,26 @@ export default function Pond() {
         </div>
       </section>
     </div>}
-    {ready && !quiet && !walking && <>
+    {event && <div className="walk replay">
+      <nav>Strike at {clockTime(event.tick)} · Minnow {event.fish + 1}</nav>
+      <button className="angle" onClick={() => submerge(!below)}>{below ? <Sunrise /> : <Waves />}{below ? "See from above" : "See underwater"}</button>
+      <button className="pond-icon" aria-label="End review" onClick={() => visit.examine(undefined)}><X /></button>
+      <section>
+        <div><h2>{moment < 10 ? "Within reach?" : event.distance < event.reach ? "The catch" : "The escape"}</h2>
+          <p>{moment < 10 ? "Watch the distance from the bill to the fish." :
+            "The gap was " + (event.distance * 1000).toFixed(1) + " mm. It " + (event.distance < event.reach ? "was inside" : "reached or exceeded") + " the " + (event.reach * 1000).toFixed(1) + " mm limit for this fish."}</p>
+        </div>
+        <div className="actions">
+          <button aria-label={playing ? "Pause strike" : "Play strike"} onClick={() => {
+            if (moment === last) seek(0);
+            play(!playing);
+          }}>{playing ? <Pause /> : <Play />}</button>
+          <input type="range" aria-label="Strike frame" min={0} max={last} value={moment} onChange={e => { play(false); seek(Number(e.target.value)); }} />
+          <output>{moment + 1} / {last + 1}</output>
+        </div>
+      </section>
+    </div>}
+    {ready && !quiet && !walking && !event && <>
       <div className="shade" />
       <header className="pond-header">
         <button className="brand" aria-label="Stillwater home" onClick={() => { open(null); setView("Surface"); }}>

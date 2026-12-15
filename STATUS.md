@@ -4,7 +4,9 @@
 
 [Level 4] Use the [pond checklist](PLAN.md#rattle-in-sattle--the-pond) for the current work. Keep the existing game available.
 
-[Level 2] The [simulation and food web tests](canvas/tests/engine/pond.test.ts) passed. The new example uses a separate input directory. The [browser check](canvas/scripts/check-pond.mjs) passed. Recheck the close view through the water flea and the camera on small screens before the final review.
+[Level 1] The [pond](engine/examples/rattle/README.md#stillwater) and the [original cases](engine/examples/rattle/README.md#start) passed the browser checks. The guide links the food web, the projection editor and the debugger. The player can inspect the same strike above and below the surface.
+
+[Level 2] All 1,180 Canvas tests and the production build passed. Refer to [the evidence](EVIDENCE.md#rattle-in-sattle--the-pond). The remaining [player check](PLAN.md#rattle-in-sattle--the-pond) needs first-time players and a later visit. The checks did not measure learning.
 
 ## GKQL editor
 

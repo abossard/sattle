@@ -16,6 +16,14 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 2] Chrome rendered 30 frames in each of three views. A wake changed 3,650 pixels above water, 1,895 below and 1,155 when looking up. No graphics errors occurred. The sound check found that sound above 1,500 hertz fell by 11.4 decibels under water. Refer to `.work/pond/water/motion-repeat.log` and `.work/pond/audio/report.txt`.
 
+[Level 1] The independent review used desktop Chrome and touch emulation. A longer rule extended the walk past the minnow to the water flea and algae. The reviewer found problems with selection, saved rules, the camera and the transparent shell. After the corrections, the selection and rule stayed intact, and the guide left the catch visible. The water flea stayed sharp while the image of the fish behind its shell stayed soft. Refer to `.work/pond/astra/REPORT.md`.
+
+[Level 1] In the [strike review](canvas/examples/rattle/pond/Pond.tsx), frame 11 shows the instant when the simulation checks the catch. The underwater view at 380 by 840 pixels showed an escape. The gap was 109.0 millimetres. The limit for this fish was 61.2 millimetres. Closing the review restored the visit. Refer to `.work/pond/strike0.png` and `.work/pond/review.log`.
+
+[Level 2] The production check passed. During concurrent checks, the recorder saved 78 frames for the dive. The earlier recording had 375 frames. Browser display times do not measure video recording performance. Refer to `.work/pond/release.log` and `.work/pond/release/dive.webm`.
+
+[Level 2] The command `npm --prefix canvas test` passed 1,180 tests in 57 files. The production build passed with a size warning for the pond file of 653.44 kB. The 21 original input and definition files matched `c62d12f` byte for byte. The original [game check](canvas/scripts/check-rattle.mjs) passed 17 cases at seven revisions each. Refer to `.work/pond/all-tests.log`, `production.log`, `transfer/bytes.log` and `original/chrome.log` under the same folder.
+
 ## GKQL editor
 
 [Level 3] At `a4c7645`, the [editor](https://github.com/abossard/sattle/blob/a4c7645/canvas/src/ui/editor/GkqlEditor.tsx) has a graph, a source view and some field controls. The [reader](engine/src/Sattle.Gkql/GkqlSource.cs#L265-L291) accepts 19 verbs. The [preview](engine/PROTOCOL.md#v3-preview) can include a sample after each operator.

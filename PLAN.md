@@ -20,7 +20,7 @@ The sequence describes when results can be accepted. Record scientific findings 
 
 [Level 4] Rework the learning experience around one living pond. Start with a heron that returns to a familiar feeding place. Use Three.js for a continuous view above and below the water. Let the player observe without a time limit.
 
-[Level 3] The [food web](engine/examples/rattle/cases.ts#L53) gives the first question. Which food source does the heron need even if it never eats that food? The player must be able to predict, observe, revise a projection and explain an unexpected result.
+[Level 3] The [food web](engine/examples/rattle/cases.ts#L53) gives the first question. Which food source does the heron need even if it never eats that food? The player must be able to predict, observe, revise a projection and identify the cause of an unexpected result.
 
 | Done | Outcome | Prerequisite | Acceptance test |
 | --- | --- | --- | --- |
@@ -31,12 +31,14 @@ The sequence describes when results can be accepted. Record scientific findings 
 | [x] | Cross the water surface | Water depth, wind and animal motion | Record an uninterrupted descent and return. Inspect the waterline, reflections, refraction, wakes, underwater visibility and moving light on the bed. |
 | [x] | Learn through experiments | World and projection linked | Predict a change. Inspect the cause, step through the result, compare an alternative and return to the original. Include a gap and a conflicting report. |
 | [x] | Check an unfamiliar food web | An independent calculation | Reject a three-link shortcut. Check branching, shared food and the eight-link limit. Preserve results from incorrect attempts. |
-| [ ] | Check the actual experience | Running browser and engine | Capture frames above, at and below the surface. Record frame times, errors and event delays. Review motion, depth, scale, anatomy and clarity independently. Recheck each correction. |
+| [x] | Check the actual experience | Running browser and engine | Capture frames above, at and below the surface. Record frame times, errors and event delays. Review motion, depth, scale, anatomy and clarity independently. Recheck each correction. |
 | [ ] | Check learning with people | A working experience | Record unaided predictions, explanations, voluntary observation and a later attempt with new data. Keep this open until actual players take part. |
 
-[Level 4] Use these checks as the minimum. Go further where a player can see or hear the effect. Check how a recent strike changes the next approach. Follow a feeding water flea at close range. Listen during a shower and a dive.
+[Level 4] Use these checks as the minimum. Look for other changes that a player can see or hear. Check how a recent strike changes the next approach. Follow a feeding water flea at close range. Listen during a shower and a dive.
 
-[Level 3] A passing graph check cannot establish realism, calm or learning. Report separate results for the calculations, browser, visual review and player observations. Keep recordings and logs in `.work/pond`.
+[Level 3] A passing graph check cannot prove realism, calm or learning. Report separate results for the calculations, browser, visual review and player observations. Keep recordings and logs in `.work/pond`.
+
+[Level 3] For the [player check](engine/examples/rattle/README.md#stillwater), ask a first-time player to predict which change will reach the heron. Record their reason before they test the idea without a hint. Ask which observation changed their view. On a later visit, ask them to find the missing dependency in the backwater. Report whether they can identify the full path and account for food on two paths. Record pauses and voluntary observation separately.
 
 ## GKQL editor checklist
 

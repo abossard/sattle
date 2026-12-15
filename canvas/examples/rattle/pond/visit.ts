@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chain } from "../../../../engine/examples/rattle/pond";
-import { advance, morning, setInlet, stepsPerSecond, type Pond } from "./ecosystem";
+import { advance, morning, setInlet, stepsPerSecond, type Encounter, type Pond } from "./ecosystem";
 import { checkFood, openStudy, type Study, type Survey } from "./projection";
 
 export function useVisit() {
@@ -18,6 +18,7 @@ export function useVisit() {
   const [prediction, setPrediction] = useState("");
   const [subject, select] = useState<typeof chain[number]>("Heron");
   const [walk, setWalk] = useState<string[]>([]);
+  const [review, examine] = useState<Encounter>();
   const [clock, setClock] = useState(0);
   const world = useRef(morning());
   const original = useRef<Pond | null>(null);
@@ -26,7 +27,7 @@ export function useVisit() {
   const reading = useRef(false);
   const update = useRef(false);
   const active = comparison && alternative.current ? alternative.current : world.current;
-  const hold = paused || busy || inspecting;
+  const hold = paused || busy || inspecting || !!review;
   const reconnect = () => setConnection(i => i + 1);
 
   useEffect(() => {
@@ -138,7 +139,7 @@ export function useVisit() {
   };
 
   return {
-    world, alternative, active, clock, subject, select, walk, setWalk, follow, tick, change, study, busy, paused, setPaused, inspecting, setInspecting,
+    world, alternative, active, clock, review, examine, subject, select, walk, setWalk, follow, tick, change, study, busy, paused, setPaused, inspecting, setInspecting,
     data, error, reconnect, challenge, result, check, attempts, prediction, setPrediction, comparison,
     rule: (rule: number | string) => refresh(active, challenge, rule),
     transfer: () => refresh(active, !challenge),

@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { backwater, meals } from "../../../engine/examples/rattle/pond";
 import { answer, difference } from "../../examples/rattle/oracle";
-import { advance, morning, setInlet, stepsPerSecond } from "../../examples/rattle/pond/ecosystem";
+import { advance, morning, observe, setInlet, stepsPerSecond } from "../../examples/rattle/pond/ecosystem";
 import { printGkql, readGkql } from "../../src/editor/gkql";
 import { EditorService } from "../../src/editor/service";
 import { EditorSession } from "../../src/editor/session";
@@ -21,12 +21,12 @@ const chain = Array.from({ length: 10 }, (_, i) => "Species" + i);
 const nine = chain.slice(1).map((food, i) => ({ hunter: chain[i], food }));
 
 it.each([
-  { name: "the pond", rows: meals, max: 3, count: 6 },
+  { name: "the pond and the open inlet", rows: meals, max: 3, count: 6, open: true },
   { name: "a shortcut in the backwater", rows: backwater, max: 3, count: 13, missing: "Species/Heron to Species/Algae" },
   { name: "two paths and a duplicate meal", rows: [...backwater, backwater[0]], max: 8, count: 14 },
   { name: "a missing meal", rows: meals.slice(0, 2), max: 8, count: 3 },
   { name: "eight links but no ninth link", rows: nine, max: 8, count: 44, extra: chain },
-])("checks case 9 with $name", async ({ rows, max, count, missing, extra }) => {
+])("checks case 9 with $name", async ({ rows, max, count, missing, extra, open = false }) => {
   const directory = await mkdtemp(join(tmpdir(), "sattle-pond-"));
   let host: Awaited<ReturnType<typeof serveEngine>> | undefined;
   try {
@@ -48,8 +48,11 @@ it.each([
     ]);
     host = await serveEngine([capture, "--defs", join(directory, "definitions"), "--space", "rattle", "--lateness", "0s"]);
     const draft = await EditorSession.open(new EditorService(host.url));
+    const pond = morning();
+    setInlet(pond, open);
     for (const [file, id, field, edit] of [
       ["rattle.habitat.gkql.json", "meals", "values", { rows }],
+      ["rattle.habitat.gkql.json", "samples", "values", { rows: observe(pond) }],
       ["rattle.case9.gkql.json", "food", "traverse", { max }],
     ] as const) {
       const program = readGkql(draft.texts[file]);
@@ -57,10 +60,16 @@ it.each([
       verb[field] = { ...verb[field] as object, ...edit };
       expect(await draft.storeText(file, printGkql(program))).toMatchObject({ ok: true, applied: { ok: true } });
     }
-    const result = await draft.preview({ graphs: ["case9"], include: ["snapshots"] });
+    const result = await draft.preview({ graphs: ["habitat", "case9"], include: ["snapshots"] });
     expect(result.scope.complete).toBe(true);
-    expect(result.graphs[0].truncated).toBe(false);
-    const web = result.graphs[0].snapshot!;
+    expect(result.graphs.some(g => g.truncated)).toBe(false);
+    const habitat = result.graphs.find(g => g.id === "habitat")!.snapshot!;
+    for (const [tag, amount] of [["Inlet", open ? "100" : "0"], ["Nutrients", open ? "152" : "48"]]) {
+      expect(habitat.entities).toContainEqual(expect.objectContaining({
+        type: "Reading", props: { tag: { kind: "text", value: tag }, amount: { kind: "integer", value: amount }, tick: { kind: "integer", value: "0" } },
+      }));
+    }
+    const web = result.graphs.find(g => g.id === "case9")!.snapshot!;
     expect(web.relationships).toHaveLength(count);
     if (missing) expect(await difference(expected, web)).toBe("Missing DependsOn " + missing);
     expect(await difference(expected.filter(row => row.tag !== missing), web)).toBeNull();

@@ -1,6 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { backwater, meals } from "./pond.ts";
 import { cases } from "./cases.ts";
 import { at, changes } from "./world.ts";
 
@@ -52,8 +51,12 @@ function projection(graph, ports = ["world"]) {
     inputs: ports.map(name => sources[name] ? { name, rows: "rattle." + sources[name], time: "at", lateness: name === "winds" ? "0s" : "2h" } : { name, ontology: "rattle" }),
     verbs: [], wires: [],
   };
-  programs.push(program);
-  module.space.graphs.push({ name: graph, projection: graph, master: graph === "world", inputs: Object.fromEntries(ports.map(p => [p, p])) });
+  if (!pond || ["world", "habitat", "case9"].includes(graph)) {
+    const inputs = Object.fromEntries(ports.map(p => [p, p]));
+    if (pond && graph === "case9") inputs.world = "habitat";
+    programs.push(program);
+    module.space.graphs.push({ name: graph, projection: graph, master: graph === "world", inputs });
+  }
   const add = (id, verb, settings, ...from) => {
     program.verbs.push({ id, verb, ...(sources[ports[0]] && (verb === "nodes" || verb === "edges") ? { rule: id } : {}), ...settings });
     from.forEach((f, i) => program.wires.push({ from: f, to: id, ...(verb === "join" ? { port: i ? "right" : "left" } : i ? { port: verb === "fold" ? "policy" : "edges" } : {}) }));
@@ -277,7 +280,10 @@ for (const n of [7, 8]) {
     { tag: ref("tag"), amount, blame: choose(eq(amount, lit(0)), lit(""), ref("culprit")) });
 }
 
+let inhabitants;
 if (pond) {
+  const { backwater, meals } = await import("./pond.ts");
+  inhabitants = [...new Set(backwater.flatMap(({ hunter, food }) => [hunter, food]))];
   const { add, match, node, edge, where } = projection("habitat");
   node("species", match("inhabitants", "Species", "a"), "Species", { tag: ref("a.tag") });
   const eats = add("meals", "values", { values: { columns: { hunter: "Text", food: "Text" }, rows: meals } });
@@ -291,8 +297,6 @@ if (pond) {
     tag: lit("Nutrients"), amount: choose(fn(">", ref("amount"), lit(0)), lit(152), lit(48)), tick: ref("tick"),
   });
   module.space.sources = module.space.sources.filter(s => s.name === "facts");
-  module.space.graphs = module.space.graphs.filter(g => ["world", "habitat", "case9"].includes(g.name));
-  module.space.graphs.find(g => g.name === "case9").inputs.world = "habitat";
 }
 
 const folder = process.argv[2];
@@ -300,7 +304,6 @@ mkdirSync(folder, { recursive: true });
 mkdirSync(join(folder, "definitions"));
 mkdirSync(join(folder, "capture"));
 for (const original of [module, ...programs]) {
-  if (pond && original.graph && !module.space.graphs.some(g => g.name === original.graph)) continue;
   const program = structuredClone(original);
   const filename = "rattle." + (program.graph ?? "module") + ".gkql.json";
   const item = program.graph?.startsWith("case") && cases[Number(program.graph.slice(4))];
@@ -315,7 +318,6 @@ for (const original of [module, ...programs]) {
   }
   writeFileSync(join(folder, "definitions", filename), JSON.stringify(program, null, 2) + "\n");
 }
-const inhabitants = [...new Set(backwater.flatMap(({ hunter, food }) => [hunter, food]))];
 const batches = pond ? [inhabitants.map(groupTag => ({ kind: "Animal", tag: groupTag, groupTag }))] : changes();
 const records = batches.flatMap((facts, minute) => {
   const capture = at(minute);

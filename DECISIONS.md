@@ -10,6 +10,10 @@ These decisions record the project direction agreed on 2026-12-12. Implementatio
 
 Use [waves at two scales](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models), [reflection and refraction](https://www.pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission), [absorption along the light path](https://www.pbr-book.org/4ed/Volume_Scattering/Transmittance) and [light patterns on the bed](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-2-rendering-water-caustics). Check the pixels and motion in a browser.
 
+[Level 3] Use a second simulation with the same starting state to check the effect of opening the inlet. Apply the same surface disturbances to the two ponds. The rule controls which food links the player can follow. It cannot change the feeding records. Keep the latest four strikes for review. Show the same positions from above and below.
+
+[Level 3] Use [prediction, observation and explanation](https://learningandteaching.anu.edu.au/resources/predict-observe-explain-activity/) to structure the visit. Use a second food web to check whether a player can use the rule in another situation. Keep player learning separate from the correctness of the calculation.
+
 ## GKQL editor
 
 [Level 4] Give each operation a declarative editor plugin. The editor must accommodate changes to GKQL.

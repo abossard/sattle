@@ -108,6 +108,7 @@ function Experiment({ game, focus }: { game: Visit; focus: (v: View) => void }) 
       <p className="outcome">{elapsed < 8 * stepsPerSecond ? "Watch the algae. The water fleas need time to feed." : "Nutrients change the algae first. The minnows follow the water fleas. The heron can strike only when a fish comes within reach."}</p>
       <button className="text-action" onClick={() => focus("Heron")}><Telescope />Watch the heron</button>
       <p className="detail">{active.events[0].text}</p>
+      {active.encounters.some(e => e.frames.length === 34) && <button className="text-action" onClick={() => game.examine(active.encounters.find(e => e.frames.length === 34))}><Play />Watch the last strike</button>}
       <button className="text-action" disabled={!available} onClick={() => void change("reset")}><RotateCcw />Return to the first morning</button>
     </>}
   </>;
@@ -127,7 +128,12 @@ function Journal({ game }: { game: Visit }) {
         "The cameras agree. They observe the same fish. Adding their counts would count each fish twice."}</p>
     </div>}
     <div className="section-label">{game.comparison ? "Inlet closed" : "Observations"}</div>
-    <ol className="log">{active.events.map((e,i) => <li key={e.tick + "/" + i}><time>{clockTime(e.tick)}</time>{e.text}</li>)}</ol>
+    <ol className="log">{active.events.map((e,i) => {
+      const encounter = active.encounters.find(t => t.tick === e.tick && t.frames.length === 34);
+      return <li key={e.tick + "/" + i}><time>{clockTime(e.tick)}</time><span>{e.text}
+        {encounter && <button className="text-action" onClick={() => game.examine(encounter)}><Play />Review strike</button>}
+      </span></li>;
+    })}</ol>
     <label className="answer">What evidence changed your mind?
       <textarea value={note} rows={3} onChange={e => {
         write(e.target.value);

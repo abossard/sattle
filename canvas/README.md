@@ -4,6 +4,8 @@ Canvas shows the graphs of a Sattle graph space. Use the Projection editor to ch
 
 ## Run
 
+- [Level 1] [Stillwater](../engine/examples/rattle/README.md#stillwater) follows a heron through a pond above and below the surface. Use the food web to change your path. Test an inlet change against a second pond.
+
 - [Rattle in Sattle](../engine/examples/rattle/README.md) has 17 cases. Use the visual editor or GKQL. Examine the first incorrect result on the input graph.
 
 - `npm install`

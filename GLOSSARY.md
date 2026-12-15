@@ -50,6 +50,17 @@ See the [pod replacement test](research/phase-2/replacement.md).
 | Network address | A value that identifies a location on a network. |
 | Clock | A device or software that supplies time values. |
 | Model | A description of a system and the rules for its operation. |
+| Simulation | A calculation that uses rules to change a model over time. |
+| Simulation step | One change of the model for a specified time interval. |
+| Frame | One image in a sequence of images. |
+| Shader | A program that calculates part of an image on the graphics processor. |
+| Refraction | A change in the direction of light when it moves between two materials. |
+| Wake | A set of waves that a moving object makes in water. |
+| Food web | A graph that shows which organisms eat other organisms. |
+| Habitat | The place and conditions in which an organism lives. |
+| Algae | Organisms that use light to make food. In the pond, some grow on stones and some float in the water. |
+| Daphnia | A group of small animals that live in water. They filter food from the water. |
+| Inlet | The place where water enters the pond. |
 | Language model | Software that uses text as input and makes new text. |
 | Git | Software that keeps the history of files. |
 | Git index | The set of files and file versions that Git will use for the next commit. |
