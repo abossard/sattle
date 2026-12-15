@@ -4,7 +4,7 @@
 
 [Level 4] Use the [pond checklist](PLAN.md#rattle-in-sattle--the-pond) for the current work. Keep the existing game available.
 
-[Level 3] Start from `c62d12f`. Check the food web and the visual result against separate evidence.
+[Level 2] The [simulation and food web tests](canvas/tests/engine/pond.test.ts) passed. The new example uses a separate input directory. Check the live views, player controls and projection editor next.
 
 ## GKQL editor
 

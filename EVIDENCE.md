@@ -6,6 +6,10 @@ Start with the [findings and coverage](research/phase-0/README.md) and [independ
 
 [Level 2] At `c62d12f`, [the inputs](engine/examples/rattle/world.ts) for [Who eats whom](engine/examples/rattle/cases.ts#L53) have three food links at the first three revisions. The [independent answer](canvas/examples/rattle/oracle.ts#L84) has six dependencies. Each later revision has one link and one dependency. A traversal that stops after three links gives the same result as a traversal of eight. Include a longer path in the new check.
 
+[Level 2] The [pond tests](canvas/tests/engine/pond.test.ts) passed for the first web, the backwater, a missing meal and a path of nine links. The shortcut missed the dependency from heron to algae. Two paths to the same food gave one dependency. The eight-link rule gave 44 dependencies for the longer path. Two runs of 45 seconds at one and three simulation steps per frame gave identical states.
+
+[Level 2] The first motion check found 14 abrupt turns with the inlet closed and ten with it open. A turn exceeded 90 degrees in one step. The [simulation](canvas/examples/rattle/pond/ecosystem.ts) now limits turning and separates nearby bodies. A 120-second check with each inlet setting found no such turns. Local evidence is in `.work/pond/astra/motion.log` and `.work/pond/motion.log`.
+
 ## GKQL editor
 
 [Level 3] At `a4c7645`, the [editor](https://github.com/abossard/sattle/blob/a4c7645/canvas/src/ui/editor/GkqlEditor.tsx) has a graph, a source view and some field controls. The [reader](engine/src/Sattle.Gkql/GkqlSource.cs#L265-L291) accepts 19 verbs. The [preview](engine/PROTOCOL.md#v3-preview) can include a sample after each operator.

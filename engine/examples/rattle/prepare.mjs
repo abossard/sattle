@@ -1,9 +1,12 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { backwater, meals } from "./pond.ts";
 import { cases } from "./cases.ts";
 import { at, changes } from "./world.ts";
 
+const pond = process.argv.includes("--pond");
 const entities = {
+  ...(pond ? { Reading: ["tag", "amount", "tick"] } : {}),
   Atom: ["tag", "rank", "symbol", "mass?"], Water: ["tag"], Molecule: ["tag", "formula"],
   Animal: ["tag", "rank", "groupTag", "sex"], Species: ["tag", "total?", "females?", "males?"],
   Report: ["tag", "rank", "groupTag", "sex"], Loan: ["tag", "groupTag", "tick", "status"], Book: ["tag", "status"],
@@ -81,7 +84,7 @@ function projection(graph, ports = ["world"]) {
 {
   const { add, where, summarize, node, edge } = projection("world", ["facts"]);
   add("inputs", "rows", { source: "facts" });
-  for (const label of ["Resident", "Atom", "Animal", "Report", "Loan", "Weight", "Wind", "Letter", "Clock", "Station", "Bond", "SameAs", "Eats", "Track"]) {
+  for (const label of pond ? ["Animal"] : ["Resident", "Atom", "Animal", "Report", "Loan", "Weight", "Wind", "Letter", "Clock", "Station", "Bond", "SameAs", "Eats", "Track"]) {
     const rows = where("read" + label, "inputs", eq(ref("kind"), lit(label)));
     if (pairs[label]) edge("write" + label, rows, label, ref("leftTag"), ref("rightTag"));
     else node("write" + label, rows, label, refs("", entities[label].filter(n => !n.endsWith("?"))));
@@ -274,11 +277,26 @@ for (const n of [7, 8]) {
     { tag: ref("tag"), amount, blame: choose(eq(amount, lit(0)), lit(""), ref("culprit")) });
 }
 
+if (pond) {
+  const { add, match, node, edge } = projection("habitat");
+  node("species", match("inhabitants", "Species", "a"), "Species", { tag: ref("a.tag") });
+  const eats = add("meals", "values", { values: { columns: { hunter: "Text", food: "Text" }, rows: meals } });
+  edge("diet", eats, "Eats", ref("hunter"), ref("food"));
+  const samples = add("samples", "values", { values: {
+    columns: { tag: "Text", amount: "Integer", tick: "Integer" }, rows: [{ tag: "Inlet", amount: 100, tick: 0 }],
+  } });
+  node("observations", samples, "Reading", refs("", ["tag", "amount", "tick"]));
+  module.space.sources = module.space.sources.filter(s => s.name === "facts");
+  module.space.graphs = module.space.graphs.filter(g => ["world", "habitat", "case9"].includes(g.name));
+  module.space.graphs.find(g => g.name === "case9").inputs.world = "habitat";
+}
+
 const folder = process.argv[2];
 mkdirSync(folder, { recursive: true });
 mkdirSync(join(folder, "definitions"));
 mkdirSync(join(folder, "capture"));
 for (const original of [module, ...programs]) {
+  if (pond && original.graph && !module.space.graphs.some(g => g.name === original.graph)) continue;
   const program = structuredClone(original);
   const filename = "rattle." + (program.graph ?? "module") + ".gkql.json";
   const item = program.graph?.startsWith("case") && cases[Number(program.graph.slice(4))];
@@ -293,7 +311,9 @@ for (const original of [module, ...programs]) {
   }
   writeFileSync(join(folder, "definitions", filename), JSON.stringify(program, null, 2) + "\n");
 }
-const records = changes().flatMap((facts, minute) => {
+const inhabitants = [...new Set(backwater.flatMap(({ hunter, food }) => [hunter, food]))];
+const batches = pond ? [inhabitants.map(groupTag => ({ kind: "Animal", tag: groupTag, groupTag }))] : changes();
+const records = batches.flatMap((facts, minute) => {
   const capture = at(minute);
   const group = facts.flatMap(fact => {
     const event = fact.kind === "Weight" || fact.kind === "Wind";
