@@ -2,6 +2,10 @@
 
 Start with the [findings and coverage](research/phase-0/README.md) and [independent review](research/phase-0/audit.md). All product observations refer to [5ea2db8](research/phase-0/baseline.md) unless a different revision is given. The linked reports contain inputs, commands, counterevidence and limitations. Keep subsequent results versioned and distinguish statements in a proof from conformance of a running implementation.
 
+## Rattle in Sattle • The pond
+
+[Level 2] At `c62d12f`, [the inputs](engine/examples/rattle/world.ts) for [Who eats whom](engine/examples/rattle/cases.ts#L53) have three food links at the first three revisions. The [independent answer](canvas/examples/rattle/oracle.ts#L84) has six dependencies. Each later revision has one link and one dependency. A traversal that stops after three links gives the same result as a traversal of eight. Include a longer path in the new check.
+
 ## GKQL editor
 
 [Level 3] At `a4c7645`, the [editor](https://github.com/abossard/sattle/blob/a4c7645/canvas/src/ui/editor/GkqlEditor.tsx) has a graph, a source view and some field controls. The [reader](engine/src/Sattle.Gkql/GkqlSource.cs#L265-L291) accepts 19 verbs. The [preview](engine/PROTOCOL.md#v3-preview) can include a sample after each operator.

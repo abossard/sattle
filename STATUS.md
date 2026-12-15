@@ -1,5 +1,11 @@
 # Sattle handoff
 
+## Rattle in Sattle • The pond
+
+[Level 4] Use the [pond checklist](PLAN.md#rattle-in-sattle--the-pond) for the current work. Keep the existing game available.
+
+[Level 3] Start from `c62d12f`. Check the food web and the visual result against separate evidence.
+
 ## GKQL editor
 
 [Level 3] The [editor checklist](PLAN.md#gkql-editor-checklist) follows the [current engine](engine/src/Sattle.Gkql/GkqlSource.cs#L265-L291). Use `a4c7645` as the baseline. The engine supplies operator samples. The editor at the baseline displays only counts.

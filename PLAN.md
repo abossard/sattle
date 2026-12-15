@@ -16,6 +16,26 @@ Use the [charter](CHARTER.md) for the research question and the [status page](ST
 
 The sequence describes when results can be accepted. Record scientific findings and documentation corrections as the work proceeds.
 
+## Rattle in Sattle • The pond
+
+[Level 4] Rework the learning experience around one living pond. Start with a heron that returns to a familiar feeding place. Use Three.js for a continuous view above and below the water. Let the player observe without a time limit.
+
+[Level 3] The [food web](engine/examples/rattle/cases.ts#L53) gives the first question. Which food source does the heron need even if it never eats that food? The player must be able to predict, observe, revise a projection and explain an unexpected result.
+
+| Done | Outcome | Prerequisite | Acceptance test |
+| --- | --- | --- | --- |
+| [ ] | Distinguish facts, inferences and actions | A recorded food web | Use Sattle to follow directed food links. Change a projection without changing a measured fact. Change the habitat and record new evidence. |
+| [ ] | Give the pond a history | Stable identities and a simulation clock | Replay the same actions with two display rates. Compare the state. Confirm that a change can alter a later decision. Show the evidence behind the decision. |
+| [ ] | Observe autonomous animals | Recorded food, water and shelter | Observe the heron, its prey and smaller animals. Check perception, memory, competing needs, movement and encounters. Check the pond while the player is idle. |
+| [ ] | Render a continuous habitat | Shared positions and time | Inspect generated banks, foliage, lighting, atmosphere and sound in motion. Follow a familiar animal without the controls. Check the same site on return. |
+| [ ] | Cross the water surface | Water depth, wind and animal motion | Record an uninterrupted descent and return. Inspect the waterline, reflections, refraction, wakes, underwater visibility and moving light on the bed. |
+| [ ] | Learn through experiments | World and projection linked | Predict a change. Inspect the cause, step through the result, compare an alternative and return to the original. Include a gap and a conflicting report. |
+| [ ] | Check an unfamiliar food web | An independent calculation | Reject a three-link shortcut. Check branching, shared food and the eight-link limit. Preserve results from incorrect attempts. |
+| [ ] | Check the actual experience | Running browser and engine | Capture frames above, at and below the surface. Record frame times, errors and event delays. Review motion, depth, scale, anatomy and clarity independently. Recheck each correction. |
+| [ ] | Check learning with people | A working experience | Record unaided predictions, explanations, voluntary observation and a later attempt with new data. Keep this open until actual players take part. |
+
+[Level 3] A passing graph check cannot establish realism, calm or learning. Report separate results for the calculations, browser, visual review and player observations. Keep recordings and logs in `.work/pond`.
+
 ## GKQL editor checklist
 
 [Level 4] The user requested a complete projection editor with a step debugger and declarative node plugins.

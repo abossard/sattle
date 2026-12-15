@@ -2,6 +2,14 @@
 
 These decisions record the project direction agreed on 2026-12-12. Implementation progress belongs in [status](STATUS.md). The [evidence index](EVIDENCE.md) tracks what has been established.
 
+## Rattle in Sattle • The pond
+
+[Level 4] Use a Three.js scene with a physical simulation above and below the water. Keep the old cases available. Check the new experience against the [pond plan](PLAN.md#rattle-in-sattle--the-pond).
+
+[Level 3] Keep habitat events separate from observations and conclusions. A changed rule can change a conclusion. Only an action in the habitat can change its physical state. Use a private Sattle draft for each visit.
+
+Use [waves at two scales](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models), [reflection and refraction](https://www.pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission), [absorption along the light path](https://www.pbr-book.org/4ed/Volume_Scattering/Transmittance) and [light patterns on the bed](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-2-rendering-water-caustics). Check the pixels and motion in a browser.
+
 ## GKQL editor
 
 [Level 4] Give each operation a declarative editor plugin. The editor must accommodate changes to GKQL.
