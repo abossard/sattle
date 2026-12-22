@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const dist = new URL("../../../brainstorm/dist/docs/learn/gql/", import.meta.url);
+const dist = new URL("../../../out/site/docs/learn/gql/", import.meta.url);
 const read = (file, encoding) => readFile(new URL(file, dist), encoding);
 
 test("the Pages replay projects the normalized capture with the lab's GQL", async () => {

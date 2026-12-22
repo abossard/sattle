@@ -1,4 +1,4 @@
-"""Add the learning guides to an existing Pages atlas without rebuilding the films."""
+"""Add the learning guides to the built site. The films stay as they are."""
 
 import argparse
 import html
@@ -128,25 +128,12 @@ def package_walkthroughs(site, source_base):
 def package(site, source_base):
     count = package_walkthroughs(site, source_base)
     package_gql(site)
-
-    # Add the guides to the hosted atlas without changing its standalone download.
-    home = site / "index.html"
-    contents = home.read_text()
-    entries = ('<a href="docs/learn/">Graph walkthroughs</a>',
-               '<a href="docs/learn/data-flow/">Data flow map</a>',
-               '<a href="docs/learn/gql/">GQL health replay</a>')
-    missing = "".join(entry for entry in entries if entry not in contents)
-    if missing:
-        navigation = '<nav aria-label="Main navigation">'
-        if navigation not in contents:
-            raise ValueError("Missing atlas home navigation")
-        home.write_text(contents.replace(navigation, navigation + missing, 1))
     print(f"Packaged the guides, data flow map, GQL replay, and {count} playback assets in {site / GUIDE}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("site", type=Path, help="the directory containing the built atlas")
+    parser.add_argument("site", type=Path, help="the folder of the built site")
     parser.add_argument("source_base", help="the GitHub blob URL for the deployed commit")
     args = parser.parse_args()
     package(args.site, args.source_base.rstrip("/") + "/")

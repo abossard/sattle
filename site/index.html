@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Sattle</title>
+<meta name="claude:search" content="Sattle is a research project about graphs that show the reason for each result. The site has a live pond graph, a short white paper with moving figures, a workspace, eight small puzzle games, a correctness check that runs in the browser, and a plan. It looks like an engineering drawing of a pond.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="style.css"></head><body>
+<svg class="defs" width="0" height="0" aria-hidden="true"><defs><linearGradient id="deep" x2="0" y2="1"><stop stop-color="var(--water)"/><stop offset="1" stop-color="var(--deep)"/></linearGradient><pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="var(--bg)" fill-opacity=".45"/><path d="M0 0 V12" stroke="var(--ink)" stroke-width="2" stroke-opacity=".5"/></pattern><pattern id="chipHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--bg)"/><path d="M0 0 V7" stroke="var(--ink)" stroke-width="1.6" stroke-opacity=".35"/></pattern><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="var(--ink)"/></marker><marker id="tipHot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="var(--live)"/></marker></defs></svg>
+<header class="top"><a class="mark" href="#start"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 2H22V22H2Z M2 12H5 M19 12H22 M12 2V5 M12 19V22 M8 15L12 9L16 15" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Sattle</a>
+<nav aria-label="Main"><a href="#start">Start</a><a href="#read">Read</a><a href="#explore">Explore</a><a href="#play">Play</a><a href="#check">Check</a><a href="#plan">Plan</a></nav></header>
+<main>
+
+<section id="start">
+  <div class="hero"><div class="lead"><h1>Graphs that show why</h1>
+    <p>Sattle reads records and calculates graphs. When a record changes, it calculates only the items that the change can reach. Each result keeps the evidence that supports it. If a source reports a gap that can change a result, the result is Unknown.</p>
+    <p class="try"><b>Try it.</b> Each circle is a record: one animal eats another. Select the kite to see why it is Fed. Then withdraw record 10.</p>
+    <p class="note">The pond is an invented example. Its rule also operates in the Sattle engine.</p></div>
+    <div id="hero"></div></div>
+  <div class="band"><h2>Six ideas and four ways to learn each one</h2><p class="intro">Read about an idea, play with it, use it in the workspace, and then check it.</p>
+    <div class="spine" id="spine"></div></div>
+  <div class="band"><h2>Continue in the repository</h2><div class="doorlist">
+    <a href="canvas/index.html"><b>Canvas</b><span>The full workspace with a saved example. It operates in the browser without an engine.</span></a>
+    <a href="https://github.com/abossard/sattle/blob/main/engine/README.md"><b>Engine</b><span>Build the engine, load your records and write your rules.</span></a>
+    <a href="https://github.com/abossard/sattle/blob/main/engine/examples/rattle/README.md"><b>The town archive</b><span>A story in 17 cases. You write real rules to find out why two reports disagree.</span></a>
+    <a href="https://github.com/abossard/sattle/blob/main/paper/core/README.md"><b>Core paper</b><span>The definitions and the proofs.</span></a></div></div>
+</section>
+
+<section id="read" hidden><article class="paper">
+<!-- paper -->
+</article></section>
+
+<section id="explore" hidden><div class="band"><h1>Explore</h1><p class="intro">Withdraw a record, set a camera to off or change the rule. The page shows the new result, the reason and the work. You can change the names from the pond to cloud services. The graph, the records and the rule stay the same.</p><div id="bench"></div></div></section>
+
+<section id="play" hidden><div class="band"><h1>Play</h1><p class="intro">Each game takes a few minutes. You do not write code. Six games teach the six ideas of the paper. Two more games are extra.</p><div id="games"></div></div></section>
+
+<section id="check" hidden><div class="band"><h1>Check</h1><p class="intro">Do not trust this page. Start the check in your browser. Then put a fault into the small engine and see if the check finds it. The list below gives the results for the Sattle engine.</p><div id="live"></div></div><div class="band" id="today"></div></section>
+
+<section id="plan" hidden><div class="band" id="route"></div></section>
+</main>
+<footer><p><a href="https://github.com/abossard/sattle">Sattle on GitHub</a>. The licence is MIT.</p></footer>
+<script type="module" src="app.js"></script></body></html>

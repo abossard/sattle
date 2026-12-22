@@ -1,0 +1,193 @@
+{
+  "graph": "answer",
+  "ontology": "rattle",
+  "inputs": [
+    {
+      "name": "pond",
+      "ontology": "rattle"
+    }
+  ],
+  "parameters": [],
+  "verbs": [
+    {
+      "id": "watch",
+      "verb": "graph-match",
+      "graph": "pond",
+      "pattern": {
+        "nodes": [
+          {
+            "var": "a",
+            "label": "Thing"
+          },
+          {
+            "var": "b",
+            "label": "Sensor"
+          }
+        ],
+        "edges": [
+          {
+            "var": "e",
+            "label": "WatchedBy",
+            "from": "a",
+            "to": "b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "own",
+      "verb": "project",
+      "columns": {
+        "tag": {
+          "ref": "a.tag"
+        },
+        "state": {
+          "fn": "iff",
+          "args": [
+            {
+              "fn": "==",
+              "args": [
+                {
+                  "ref": "a.base"
+                },
+                {
+                  "lit": 1
+                }
+              ]
+            },
+            {
+              "lit": "Yes"
+            },
+            {
+              "fn": "iff",
+              "args": [
+                {
+                  "fn": "==",
+                  "args": [
+                    {
+                      "ref": "b.on"
+                    },
+                    {
+                      "lit": 1
+                    }
+                  ]
+                },
+                {
+                  "lit": "No"
+                },
+                {
+                  "lit": "Unknown"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "diet",
+      "verb": "graph-match",
+      "graph": "pond",
+      "pattern": {
+        "nodes": [
+          {
+            "var": "a",
+            "label": "Thing"
+          },
+          {
+            "var": "b",
+            "label": "Thing"
+          }
+        ],
+        "edges": [
+          {
+            "var": "e",
+            "label": "Eats",
+            "from": "a",
+            "to": "b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "links",
+      "verb": "project",
+      "columns": {
+        "hunter": {
+          "ref": "a.tag"
+        },
+        "food": {
+          "ref": "b.tag"
+        }
+      }
+    },
+    {
+      "id": "spread",
+      "verb": "fixpoint",
+      "fixpoint": {
+        "key": "tag",
+        "value": "state",
+        "order": [
+          "No",
+          "Unknown",
+          "Yes"
+        ],
+        "edges": {
+          "from": "hunter",
+          "to": "food"
+        }
+      }
+    },
+    {
+      "id": "answers",
+      "verb": "nodes",
+      "target": {
+        "nodes": [
+          {
+            "var": "n",
+            "label": "Answer",
+            "id": {
+              "identity": "answer",
+              "args": [
+                {
+                  "ref": "tag"
+                }
+              ]
+            },
+            "props": {
+              "tag": {
+                "ref": "tag"
+              },
+              "state": {
+                "ref": "state"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": "watch",
+      "to": "own"
+    },
+    {
+      "from": "diet",
+      "to": "links"
+    },
+    {
+      "from": "own",
+      "to": "spread"
+    },
+    {
+      "from": "links",
+      "to": "spread",
+      "port": "edges"
+    },
+    {
+      "from": "spread",
+      "to": "answers"
+    }
+  ]
+}

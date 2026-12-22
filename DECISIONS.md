@@ -183,4 +183,4 @@ Keep the product unchanged for user review.
 
 ## Phase 6 on 14 December 2026
 
-[Level 4] The user approved the presentation after Phase 4. The [public report](README.md#what-the-evidence-supports) includes the [blocked comparison](EVIDENCE.md#phase-5-decision). Leave the field results and operator assessment open. The [published guides](EVIDENCE.md#published-guides) identify the rules used in each recording.
+[Level 4] The user approved the presentation after Phase 4. The [public report](README.md#what-holds-and-what-is-open) includes the [blocked comparison](EVIDENCE.md#phase-5-decision). Leave the field results and operator assessment open. The [published guides](EVIDENCE.md#published-guides) identify the rules used in each recording.

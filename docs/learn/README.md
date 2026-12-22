@@ -71,7 +71,7 @@ Run these commands from the repository root.
 repo="$(git rev-parse --show-toplevel)"
 preview="$(mktemp -d)"
 npm --prefix "$repo/docs/learn/gql" ci --ignore-scripts
-cp -R "$repo/brainstorm/dist/." "$preview"
+node "$repo/site/build.mjs" "$preview"
 "$HOME/.venvs/sattle-gql/bin/python" -B "$repo/scripts/package-learn.py" \
   "$preview" https://github.com/abossard/sattle/blob/main/
 python3 -m http.server 8398 --bind 127.0.0.1 --directory "$preview"

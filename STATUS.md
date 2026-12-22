@@ -46,7 +46,7 @@
 
 ## Phase 6
 
-[Level 1] The [public guide](README.md#follow-one-change) traces the two workloads in the synthetic shop through four revisions. The [browser check](EVIDENCE.md#phase-6-presentation) confirmed the change from zero to two ready instances.
+[Level 1] The [public guide](docs/learn/README.md) traces the two workloads in the synthetic shop through four revisions. The [browser check](EVIDENCE.md#phase-6-presentation) confirmed the change from zero to two ready instances.
 
 [Level 1] The [published guides](EVIDENCE.md#published-guides) passed the Chrome check. The [paper](paper/README.md) identifies the evidence for each measurement. Final acceptance needs the [field study](#phase-5) and observations from a new operator.
 

@@ -262,8 +262,8 @@ Each task needs the result of the previous task. Independent agents can examine 
 
 | Done | Outcome | Prerequisite | Acceptance test |
 | --- | --- | --- | --- |
-| [x] | Explain one workload change | Public replay and rules | [Trace the readiness change and traffic link](README.md#follow-one-change) to their inputs. State what remains unknown. |
-| [x] | Reconcile the paper and measurements | Proof inventory, original reports and current results | [Check the version, scope, sources and limits](paper/README.md#what-was-measured) of each headline claim. |
+| [x] | Explain one workload change | Public replay and rules | [Trace the readiness change and traffic link](docs/learn/README.md) to their inputs. State what remains unknown. |
+| [x] | Reconcile the paper and measurements | Proof inventory, original reports and current results | [Check the version, scope, sources and limits](archive/paper/platform-observations.md#what-was-measured) of each headline claim. |
 | [x] | Connect the playground and demo | Public example and guides | [Check the local instructions](EVIDENCE.md#phase-6-presentation), report, rule changes, links and packaged walkthroughs. |
 | [x] | Verify the public account | Published project records and independent review | [Check the results from GitHub](EVIDENCE.md#published-guides). Identify missing user and field evidence. |
 | [ ] | Accept the complete presentation | Independent field comparison | Reconcile the paper, pitch, playground and demo with the registered results and the operator checks. |

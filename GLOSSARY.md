@@ -216,11 +216,14 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Entity | Data that identify one item and give its properties. A pod is an example of this item. |
 | Node | A representation of an entity in a graph or an operation in the editor. |
 | Relationship | A connection from a source entity ID to a target entity ID. One or more of the entities can be missing. |
+| Link | The word for a relationship on the public site. |
+| Path | A sequence of links from one item to a different item. |
 | Edge | A relationship in a graph. Canvas can show an edge as a line. |
 | Self-loop | A relationship from an entity to itself. |
 | Parallel relationships | Different relationships of the same type from one entity to the same target. |
 | Property | A value with a name on an entity or a relationship. |
 | Fact | An element ID and its state in a graph. A fact can be the result of a rule. |
+| Item | A person, an animal, an object or a part of a system that a record describes. |
 | State | The values and conditions of an item at a specified point. |
 | Ontology | The set of permitted types, properties and relationships in a graph. |
 | Master graph | The graph that the engine calculates directly from source rows for the graph space. |
@@ -259,6 +262,7 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Series | A sequence of values for one property at different times. |
 | Traversal | A procedure that follows relationships from one entity to other entities. |
 | Fixpoint | A result that stays the same when the engine applies the rule again. |
+| Least solution | The smallest values that agree with all the equations of a rule. |
 | Lifted relationship | A relationship between groups that a rule calculates from relationships between their members. |
 
 ## Time and evidence
@@ -296,6 +300,7 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Lineage | The connections from a result to the inputs and rules that gave that result. |
 | Provenance | Information about the source, version and changes of data. |
 | Unknown | A result that shows that the evidence is not sufficient for a decision. |
+| World | One possible state of all items and events. It includes the parts that no record shows. |
 | Withdrawal | An input that tells the engine to remove a previous input. The result can stay the same. |
 | Retraction | The removal of a result that the engine gave before. |
 | Correction | A change to previous data or to a previous result. |
@@ -323,6 +328,7 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Checkpoint | A point in a procedure where you keep data to start again. Identify the work that can continue. |
 | Replay | A calculation that uses a recorded sequence of inputs again. |
 | Recovery | The procedure to get the correct state again after an interruption. |
+| Site | The public pages of Sattle. They contain the pond, the paper, the games and the check. |
 | Canvas | The part of Sattle that shows graphs and lets a user examine rules and results. |
 | Page | One part of a result that a client can get in one request. |
 | Cursor | A value that tells a server where to start the next page. |
