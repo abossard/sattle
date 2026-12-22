@@ -115,20 +115,13 @@ def package_walkthroughs(site, source_base):
         output.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, output)
 
-    flow_source = ROOT / GUIDE / "data-flow" / "index.html"
-    if not flow_source.is_file() or flow_source.is_symlink():
-        raise ValueError(f"Expected a standalone data flow page: {flow_source}")
-    flow_target = target / "data-flow" / "index.html"
-    flow_target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(flow_source, flow_target)
-
     return len(assets.paths)
 
 
 def package(site, source_base):
     count = package_walkthroughs(site, source_base)
     package_gql(site)
-    print(f"Packaged the guides, data flow map, GQL replay, and {count} playback assets in {site / GUIDE}")
+    print(f"Packaged the guides, the GQL replay and {count} playback assets in {site / GUIDE}")
 
 
 if __name__ == "__main__":

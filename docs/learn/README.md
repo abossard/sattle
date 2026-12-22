@@ -56,7 +56,6 @@ This records a listener and a guide for each exchange. It takes caption times fr
 
 [Level 3] The [shop recording](foundry/shop.mp4) and [estate recording](sattle.mp4) use the [earlier graph definitions](https://github.com/abossard/sattle/tree/fcf7725/engine/definitions).
 Use the [guide for those recordings](https://github.com/abossard/sattle/blob/bb76825/docs/learn/README.md) and the [historical export](https://github.com/abossard/sattle/tree/fcf7725/canvas/public/demo/estate).
-The [data flow map](https://abossard.github.io/sattle/docs/learn/data-flow/) shows the implementation at [d2b772f](https://github.com/abossard/sattle/tree/d2b772f).
 
 ## Try the GQL replay
 

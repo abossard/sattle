@@ -1,6 +1,0 @@
-dist/
-node_modules/
-.wrangler/
-/public/review.json
-/public/shots/
-.dev.vars

@@ -561,4 +561,4 @@ The [pre-closure snapshot](archive/github/README.md) has 214 issues, 48 then ope
 
 ## Architecture review
 
-The [root README](architecture-review/README.md) describes the earlier writer. The [dashboard README](architecture-review/README.md) describes the later static review. [Implementation, deployment and replacement checks](research/phase-0/baseline.md#decision-paths-and-writer-check) explain both accounts. Independent private copies and feedback remain unverified.
+The root README of that time described the earlier writer. The [dashboard README](https://github.com/abossard/sattle/blob/e202100/architecture-review/README.md) describes the later static review. [Implementation, deployment and replacement checks](research/phase-0/baseline.md#decision-paths-and-writer-check) explain both accounts. Independent private copies and feedback remain unverified.
