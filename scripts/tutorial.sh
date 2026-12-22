@@ -17,7 +17,6 @@ usage() {
 ./scripts/tutorial.sh serve
 ./scripts/tutorial.sh verify
 ./scripts/tutorial.sh compare-health [entry-windows]
-./scripts/tutorial.sh live [event-hubs-namespace]
 ./scripts/tutorial.sh reset
 EOF
 }
@@ -96,9 +95,6 @@ case "${1:-serve}" in
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
     node "$root/scripts/compare-tutorial-health.mjs" "$data" "$source_defs" "$dll" "$work" "${2:-4}"
-    ;;
-  live)
-    exec "$root/scripts/demo-live.sh" --namespace "${2:-${SATTLE_EVENTHUB_NAMESPACE:-}}"
     ;;
   reset)
     if [[ -d "$local_defs" ]]; then

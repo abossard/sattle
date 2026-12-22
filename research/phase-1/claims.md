@@ -1,10 +1,34 @@
 # When a claim is justified
 
-1.1 · 2026-12-12 · [Charter](../../CHARTER.md) · [Starting revision](README.md#starting-checkpoint)
+12 December 2026 · [Charter](../../CHARTER.md) · [Starting revision](https://github.com/abossard/sattle/commit/d6d5b40ed821502933773fcbb6ffd228d1fbf484)
+
+**A record shows what an instrument saw. It does not always show what a person wants to know.** This page lists eleven questions about a running system. For each question, it shows if records can answer it.
+
+A rule can answer a question only if all the [worlds](../../GLOSSARY.md#limits) with the same records have the same answer. If two of these worlds have different answers, the correct result is Unknown. The [pairs](pairs.md) give examples.
+
+| Question | Can records answer it? | Limit |
+| --- | --- | --- |
+| Did the platform report this resource at this time? | Yes. One record from the platform is sufficient. | A name does not show that it is still the same resource. A unique ID or the full history of creation and deletion can show this. |
+| Did this account try to use this resource? | Only with a record of this access from the resource. | A permission does not show use. If several pods share one account, the pod stays unknown. |
+| Was this instance ready? | Yes, for the time of the record. | The record does not show the state until the next record. |
+| Did service A try to call service B? | Yes, if a network record shows the direction and the two addresses identify one instance each at that time. | A proxy, an address translation or a reused address can leave more than one candidate. |
+| Did service B receive the request of A? | Only with a receipt from B for this request, or with equivalent evidence. | A forwarded packet is not sufficient. |
+| Does A need B to operate correctly? | No, not without more evidence. A controlled experiment can estimate the effect. | A sequence in time does not show a cause. |
+| Did this client get a successful response in time? | Only with the full record of the client. | A forwarded packet, a record of the server or a total cannot show what this client received. |
+| Did this consumer process this message in time? | Only if the records connect the message, the consumer and the effect. | The number of messages in the queue or an acknowledgement is not sufficient. |
+| Did nothing occur in this interval? | Only if the source is complete for the interval, or if an independent counter shows zero. | A heartbeat does not show that no event was lost. |
+| Did the user get a correct result quickly? | Only with the start, the end and a check of the result at the user. | The time on the server is not the time of the user. |
+| Was the service satisfactory in this interval? | Only with the number of trials, their results and an objective. | A person sets the objective. Unknown results can leave the answer Unknown. See the [example](../../GLOSSARY.md#quality-example). |
+
+An answer applies to one interval and to the evidence at one cut. Later evidence can change the answer. Keep the earlier answers.
+
+## Exact statement
+
+The [registered protocol](protocol.md) uses this part and calls it 1.1. Thus its text stays the same.
 
 **An edge needs a verb.** An observer can establish that a packet was forwarded at one point. Two separately justified joins can attribute that observation to a pair of deployments. Neither join tells us whether removing the destination would break the caller. We want to test all three questions.
 
-## Information test
+### Information test
 
 Fix a scope, permitted instruments and permissions, observation schedule, rule and policy versions, clock and loss model, and logical cut c. A world w includes workload state and history, users, hidden effects, faults, and observer behavior allowed by assumptions A. O(w,c) is **all** available input through c, including missingness, ordering, timestamps, metadata, configuration, earlier retained state and side channels. Compare source projections N, collected envelopes C, retained rows R and projection-visible facts G separately. Do not silently give one world a different observer. Static rules are fixed before exposure to the workload. They can maintain state and use published platform semantics. No sample constants, tuning, inferred model supplied by a person, AI or answer-dependent collection.
 
@@ -14,7 +38,7 @@ For target q define S(o) = {q(w,c) for admissible w with O(w,c) = o}. An exact a
 * Any sufficient extra observation must separate every pair with equal old input and unequal truth. Separating one binary pair needs only one bit on that pair. An operational certificate below is one sufficient way to obtain the relevant information under stated assumptions. Other instruments can supply it. A single ambiguous trace refutes a universal guarantee, even for a randomized rule required to be always correct. It does not establish equal likelihoods or a bound on average accuracy in a deployment.
 * Keep direct reports, conditional derivations, statistical predictions, authored objectives and unknown/conflict distinct. A deterministic calculation of a proxy remains a proxy. A fixed threshold is authored even when shared by every deployment. Store the precise predicate, evidence tier, units, denominator, validity interval, as-of cut, support IDs and versions, conflicting IDs, transformation versions, author, coverage and reason for every revision.
 
-## Claim table
+### Claim table
 
 W is a half-open event-time interval. t means the source instant or version, with any clock uncertainty carried through. The last column gives the policy authority and invalidation trigger. For every row remove the current assertion on loss of necessary support, recompute dependents and retain prior as-of answers. Expiry limits current validity. It does not erase a historical observation. Certificates marked external belong to evaluation unless independently present in the declared source set.
 
@@ -34,8 +58,8 @@ W is a half-open event-time interval. t means the source instant or version, wit
 
 For N known trials with s confirmed successes and u unknown, quality is in [s/N, (s+u)/N] for N > 0, sharp if all unknown assignments are feasible. Health for objective ≥ h is established when the lower bound reaches h, failure when the upper bound is below h. For 98 successes, one failure and one missing at h = 0.99 either outcome is possible. With unknown total there need be no useful bound. This is logical uncertainty, separate from sampling uncertainty.
 
-## Causality and policy
+### Causality and policy
 
 [Lamport, 1978](https://lamport.azurewebsites.net/pubs/time-clocks.pdf) gives ordering from local order and message passage. Earlier timestamps do not prove a link. [vPath, §§2–3](https://www.usenix.org/legacy/events/usenix09/tech/full_papers/tak/tak_html/index.html) illustrates stronger path inference with thread/socket observations and synchronous execution assumptions. Check for multiplexing, async handoff and retries before borrowing such assumptions. Even perfect factual paths can leave intervention effects unidentified. Let U be a fair binary common condition, B = U, success Y = B in one system and Y = U in another. Both observe only (0,0) and (1,1) equally often for (B,Y). Forcing B to 0 yields success probabilities 0 and 1/2 respectively. This is a **distributional** counterexample for those variables under [Pearl's intervention semantics, §3](https://ftp.cs.ucla.edu/pub/stat_ser/r350-reprint.pdf).
 
-[serviceDeps](../../engine/definitions/acme.svc.serviceDeps.gkql.json#L23) chooses initial ok, entry at drop ratio ≥ 0.05, exit ≤ 0.02, streaks of three, a 24 h lookback and 3 min lateness. A missing observation can preserve state. [Mirror](../../lab/health-mirror/definitions/mirror.projectHealth.gkql.json#L7) chooses CPU 70/90 and memory 75/90 percent. These are authored examples. None establishes a user's objective. The 0.99 example above is illustrative. Later cut and scoring constants are study decisions, never discovered service thresholds.
+[serviceDeps](https://github.com/abossard/sattle/blob/d6d5b40/engine/definitions/acme.svc.serviceDeps.gkql.json#L23) chooses initial ok, entry at drop ratio ≥ 0.05, exit ≤ 0.02, streaks of three, a 24 h lookback and 3 min lateness. A missing observation can preserve state. [Mirror](https://github.com/abossard/sattle/blob/e202100/lab/health-mirror/definitions/mirror.projectHealth.gkql.json#L7) chooses CPU 70/90 and memory 75/90 percent. These are authored examples. None establishes a user's objective. The 0.99 example above is illustrative. Later cut and scoring constants are study decisions, never discovered service thresholds.

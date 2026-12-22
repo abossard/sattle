@@ -29,7 +29,7 @@ export function fakeEngine(seed: { entities?: Snapshot["entities"]; relationship
       rev++; log.push(p);
       return { revision: String(rev), ok: true, diagnostics: [], modules: { m: { text: `rev ${rev}` } } };
     },
-    // a projection file's text in the draft (PROTOCOL 3.19): kept as sent, one revision on
+    // a projection file's text in the draft: kept as sent, one revision on
     setDraftText: async (_: string, file: string, text: string, expected: string): Promise<Applied> => {
       if (expected !== String(rev)) throw new EngineError("StaleRevision", "stale", 409);
       files.set(file, text); rev++;

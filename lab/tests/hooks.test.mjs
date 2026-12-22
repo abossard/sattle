@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -227,39 +227,6 @@ test('all watches healthy: exit 0', async () => {
   const r = await sb.runUntil(() => sb.lines('pods').length >= 1 && sb.lines('services').length >= 1, { ANSWERS: sb.answers([['watch=1', watchEvent(101)]]) });
   assert.equal(r.status, 0, r.stderr);
 });
-
-// ---------- one command from a capture to fixtures ----------
-// Run in a copy of the script next to stand-ins for capture.sh and build.sh.
-function pipelineSandbox({ captureExit = 0, buildExit = 0 } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'pipeline-'));
-  const lab = join(dir, 'lab'); mkdirSync(join(lab, 'capture'), { recursive: true }); mkdirSync(join(lab, 'fixtures'));
-  const script = join(LAB, 'capture-to-fixtures.sh');
-  if (existsSync(script)) cpSync(script, join(lab, 'capture-to-fixtures.sh'));
-  const log = join(dir, 'calls.log'); writeFileSync(log, '');
-  const tool = (f, body) => { writeFileSync(f, `#!/usr/bin/env bash\n${body}\n`); chmodSync(f, 0o755); };
-  tool(join(lab, 'capture', 'capture.sh'), `echo "capture $* ts=$CAPTURE_TS" >> "${log}"; mkdir -p "$(dirname "$0")/../captures/$CAPTURE_TS"; exit ${captureExit}`);
-  tool(join(lab, 'fixtures', 'build.sh'), `echo "build $*" >> "${log}"; exit ${buildExit}`);
-  const r = spawnSync('bash', [join(lab, 'capture-to-fixtures.sh'), '30'], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin', HOME: dir } });
-  return { r, lab, calls: readFileSync(log, 'utf8').split('\n').filter(Boolean), captures: existsSync(join(lab, 'captures')) ? readdirSync(join(lab, 'captures')) : [] };
-}
-test('capture-to-fixtures runs the capture, then builds fixtures from exactly that capture', () => {
-  const p = pipelineSandbox();
-  assert.equal(p.r.status, 0, p.r.stderr);
-  assert.equal(p.captures.length, 1);
-  assert.match(p.captures[0], /^\d{8}T\d{6}Z$/);
-  assert.match(p.calls[0], /^capture 30 /);
-  assert.ok(p.calls[1].startsWith('build ') && p.calls[1].endsWith(`/captures/${p.captures[0]}`), p.calls[1]);
-});
-for (const [what, opts, built] of [
-  ['the capture has a hole (a stream died)', { captureExit: 1 }, false],
-  ['the build or its verify fails', { buildExit: 1 }, true],
-])
-  test(`capture-to-fixtures fails when ${what}`, () => {
-    const p = pipelineSandbox(opts);
-    assert.notEqual(p.r.status, 0);
-    assert.equal(p.calls.some((c) => c.startsWith('build ')), built);
-    if (!built) assert.match(p.r.stderr, new RegExp(`fixtures/build.sh .*${p.captures[0]}`), 'it does not say how to build from the incomplete capture anyway');
-  });
 
 // ---------- Bicep: the principal type is not fixed to a user ----------
 test('role assignments take the principal type from the azd environment', () => {

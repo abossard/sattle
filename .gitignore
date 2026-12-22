@@ -1,6 +1,6 @@
 # Real Azure/Kubernetes captures contain subscription IDs, IPs and names. The repo is public.
 lab/captures/
-# Fixtures derived from real captures stay local: scrubbing cannot be proven complete. Generate them with lab/fixtures/build.sh.
+# Fixtures derived from real captures stay local: scrubbing cannot be proven complete.
 lab/fixtures/**/*.ndjson
 lab/tutorial-fixtures/
 lab/tutorial-state/
@@ -8,12 +8,13 @@ lab/.kube/
 lab/.env
 **/node_modules/
 **/bin/
+**/__pycache__/
 **/obj/
 .DS_Store
 engine/out/
 # Work folders and live runs: their recordings and stores hold real subscription ids, pod names and IPs.
 /tmp/
+.work/
 /out/
 lab/health-mirror/fixture/
 lab/health-mirror/state/
-lab/health-mirror/__pycache__/

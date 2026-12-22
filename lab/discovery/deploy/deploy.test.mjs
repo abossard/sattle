@@ -39,9 +39,8 @@ test('all image inputs have digests and the collector uses the public converter'
   for (const base of bases) assert.match(base, /@sha256:[a-f0-9]{64}$/);
   assert.match(recipe, /^FROM node AS collector$/m);
   const validator = readFileSync(new URL('../../../canvas/src/core/validate.ts', import.meta.url), 'utf8');
-  for (const [, schema] of validator.matchAll(/from "\.\.\/\.\.\/\.\.\/(brainstorm\/contracts\/schemas\/[^"]+)"/g)) {
-    assert.ok(recipe.includes('COPY ' + schema + ' /app/brainstorm/contracts/schemas/'), schema);
-  }
+  assert.equal([...validator.matchAll(/from "\.\/schemas\/[^"]+\.schema\.json"/g)].length, 5);
+  assert.match(recipe, /^COPY canvas\/src src$/m);
   for (const tool of ['kubectl', 'hubble']) {
     const source = recipe.split('\n').find(s => s.startsWith('ADD ') && s.includes('/tmp/' + tool));
     assert.match(source, /^ADD --checksum=sha256:[a-f0-9]{64} https:\/\//);

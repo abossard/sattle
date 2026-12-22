@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// A projection opens in the editor of its file's language (PROTOCOL 3.50). Unsupported languages use the read-only fallback.
+// A projection opens in the editor of its file's language. Unsupported languages use the read-only fallback.
 import { cleanup, render, screen } from "@testing-library/react";
 import { Suspense } from "react";
 import { afterEach, describe, expect, it } from "vitest";

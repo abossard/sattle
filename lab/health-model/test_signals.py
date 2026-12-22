@@ -1,6 +1,6 @@
 """Signal list tests: python3 -B lab/health-model/test_signals.py
 
-reference/model.json is the deployed health model, exported and scrubbed by lab/health-mirror/export-model.py --scrub.
+reference/model.json is the deployed health model, exported and scrubbed by lab/health-model/export-model.py --scrub.
 The gkql program in definitions/ must compute each of its 26 platform metric and 21 log query signals, with the
 model's thresholds, and hold its entities, edges and impacts.
 """

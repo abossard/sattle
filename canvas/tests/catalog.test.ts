@@ -9,7 +9,7 @@ import { coalesce, contains, ent as catalogEnt, text } from "../src/editor/patch
 import { ont } from "./fixtures/engine-fake";
 import { ver } from "./helpers";
 
-const raw = import.meta.glob("/public/demo/engine/catalog.snapshot.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const raw = import.meta.glob("./fixtures/catalog.snapshot.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const file = JSON.parse(Object.values(raw)[0]) as { descriptor: unknown; extent: GraphExtentWire };
 const catalog = () => {
   const d = checkDescriptor(file.descriptor);

@@ -1,4 +1,4 @@
-// The editor a projection opens in, by the language the engine names for its file (GET /definitions, PROTOCOL 3.50). This is the one place the
+// The editor a projection opens in, by the language the engine names for its file (GET /definitions). This is the one place the
 // canvas maps a projection language to editor support. Unknown languages open as read-only text.
 import { MessageBar, MessageBarBody, Spinner, Text, makeStyles, tokens } from "@fluentui/react-components";
 import { lazy, useEffect, useState, type ComponentType } from "react";

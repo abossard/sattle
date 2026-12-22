@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 import socket
 import subprocess
 import sys
@@ -265,7 +264,7 @@ def heartbeat_control(case, inputs, expected, ids, history, measured):
     return result
 
 
-def run(work, pictures):
+def run(work):
     frozen = HERE / "expected.json"
     assert digest(frozen) == "5f275fc356dd5b113285574604e21892c0cf2dbaa2255e2316b4568b706d11ff"
     assert subprocess.check_output([sys.executable, "-B", HERE / "oracle.py"]) == frozen.read_bytes()
@@ -295,7 +294,7 @@ def run(work, pictures):
             prefix.mkdir()
             (prefix / "rows.ndjson").write_bytes(b"".join(inputs[:n]))
             replay_digest = replay(case, prefix, n)
-            with host(case, n) as (get, port):
+            with host(case, n) as (get, _):
                 cut = check_cut(get, expected[:n], inputs[:n], ids, history, authority[name][n-1])
                 assert cut["digest"] == replay_digest
                 observed[name].append(cut)
@@ -311,10 +310,6 @@ def run(work, pictures):
                         assert error.code == 404 and json.load(error)["error"]["code"] == "UnknownElement"
                     else:
                         raise AssertionError("Examine the lineage of the removed signal.")
-                if pictures and name in ("base", "withdraw", "marked", "late", "late_delete", "lost", "expiry") and n == len(inputs):
-                    env = dict(os.environ, TEST_CASE=name, WITHDRAWAL="0", MARKED="0")
-                    subprocess.run(["node", HERE / "canvas.mjs", str(port), pictures],
-                                   env=env, check=True, cwd=ROOT, timeout=150)
         if name in ("lost", "marked"):
             controls[name] = heartbeat_control(case, inputs, expected, ids, history, observed[name][-1])
         if name == "expiry":
@@ -338,11 +333,10 @@ if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Enable Python assertions.")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pictures", type=Path, help="Run the browser tests. Keep the pictures in this directory.")
     parser.add_argument("--output", type=Path, required=True, help="Write the results to a new file.")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as directory:
-        report = run(Path(directory).resolve(), args.pictures.resolve() if args.pictures else None)
+        report = run(Path(directory).resolve())
     with args.output.open("x") as out:
         print(json.dumps(report, indent=2), file=out)
     print("10 tests and 16 cuts passed.")

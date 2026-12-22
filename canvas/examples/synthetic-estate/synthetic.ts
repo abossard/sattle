@@ -166,7 +166,7 @@ export class SyntheticSource implements GraphSource {
       const tree = ownershipTree(estate.snapshot);
       const deps = workloadDependencies(estate.snapshot, estate.serviceOf);
       const master = estate.snapshot;
-      // a presentation hint in the engine's shape (PROTOCOL.md, version 3.2: value roles): the values of `health` mean ok, warning, danger
+      // a presentation hint in the engine's shape (PROTOCOL.md: value roles): the values of `health` mean ok, warning, danger
       const { hints } = readPresentation({ properties: [{ id: { value: "health" }, presentation: [{ value: { kind: "text", value: "healthy" }, role: "ok" }, { value: { kind: "text", value: "degraded" }, role: "warning" }, { value: { kind: "text", value: "unhealthy" }, role: "danger" }] }] });
       const graphs: GraphInfo[] = [
         { id: "master", role: "master", descriptor: descriptor("master", "ingestion", "1", ref(estateOntology)), ontology: estateOntology, inputs: [] },

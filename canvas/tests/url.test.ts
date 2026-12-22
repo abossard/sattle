@@ -30,7 +30,7 @@ describe("url hash", () => {
     ["#source=engine&view=space&graph=master&time=1767261605.5&cut=37&edge=capabilities/r:%20a%26b%3D%C3%BC", { source: "engine", view: "space", place: { graph: "master", time: 1767261605.5, cut: "37", selection: link } }],
   ])("%s formats and parses to the same route", (hash, route) => expect([formatHash(route), parseHash(hash)]).toEqual([hash, route]));
   it("keeps a scoped lesson on its declared data source", () => {
-    expect(parseHash("#source=synth-small&guide=core-health")).toEqual({ source: "health-mirror", view: "data", guide: "core-health" });
+    expect(parseHash("#source=synth-small&guide=trace-submission")).toEqual({ source: "flow-review", view: "data", guide: "trace-submission" });
   });
   it.each([["trace-submission", "flow-review"], ["inspect-coverage", "flow-review"], ["kiln-policy", "kiln-example"]])(
     "opens %s on its example engine", (guide, source) =>

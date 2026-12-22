@@ -91,7 +91,7 @@ export class EditorService {
     return json;
   }
   async palette(): Promise<Palette> { return parsePalette(await this.call("GET", "/palette")); }
-  /** Every projection file of the space with its language (PROTOCOL 3.50), from the modules' `projections`. */
+  /** Every projection file of the space with its language (PROTOCOL.md), from the modules' `projections`. */
   async projectionFiles(): Promise<ProjectionFile[]> {
     return ((await this.call("GET", "/definitions")) as { projections?: Record<string, unknown>[] }[]).flatMap((m) => (m.projections ?? []).map((p) => ({ projection: String(p.projection), file: String(p.file), language: String(p.language) })));
   }

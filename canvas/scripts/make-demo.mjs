@@ -1,6 +1,6 @@
 // Generates the default source from real engine output: the synthetic estate fixture replayed by the engine, written in the layout of the
 // canvas StaticSource (`replay --out`) into public/demo/estate. The output is committed; only the question in manifest.json is hand-authored.
-// Run: npm run demo   (runs the engine's built Release binaries in place; it never builds `engine/`: the engine session owns those binaries.
+// Run: npm run demo   (runs the engine's built Release binaries in place; it does not build `engine/`.
 // It stops with a clear message when they are missing or older than the engine's sources. `ENGINE_DLL=path/to/sattle.dll` names other binaries,
 // `npm run demo -- --build` builds and runs with `dotnet run`, only on request.)
 // It fails when a graph that should have edges has none, so a projection that lost its edges can never be committed as the demo.
@@ -54,8 +54,8 @@ export function newestSource(dir = join(root, "engine")) {
 }
 /** Why binaries cannot be used as they are: missing, or older than the sources they should have been built from (null when fine). */
 export function binariesProblem(dll, builtAt, sourcesAt) {
-  if (builtAt === null) return `the engine binaries are not built (${dll}). The engine session builds them; ask it for a consistent build.`;
-  if (builtAt < sourcesAt) return `the engine binaries (${dll}) are older than the engine's sources by ${Math.round((sourcesAt - builtAt) / 60000)} minutes. Ask the engine session whether a rebuild is under way and wait for a consistent build.`;
+  if (builtAt === null) return `the engine binaries are not built (${dll}). Build them with: npm run demo -- --build`;
+  if (builtAt < sourcesAt) return `the engine binaries (${dll}) are older than the engine's sources by ${Math.round((sourcesAt - builtAt) / 60000)} minutes. Build them with: npm run demo -- --build`;
   return null;
 }
 

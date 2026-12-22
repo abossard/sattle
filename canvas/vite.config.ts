@@ -1,5 +1,4 @@
 import connections from "./connections.json" with { type: "json" };
-import { localEvidence } from "./scripts/local-evidence.mjs";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 
@@ -29,7 +28,7 @@ export default defineConfig(({ mode }) => {
     ...(enabled ? connections : []).map(c => [c.url, proxy(c.url, env[c.portEnv] ?? String(c.port))])]);
   return {
     base: "./",
-    plugins: [react(), exampleRegistry(enabled), ...(enabled ? [localEvidence()] : [])],
+    plugins: [react(), exampleRegistry(enabled)],
     publicDir: enabled ? "public" : false,
     server: { fs: { allow: [".."] }, proxy: engine },
     preview: { proxy: engine },

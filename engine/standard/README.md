@@ -39,8 +39,8 @@ If the finding shows a source reference, you can paste an assistant suggestion w
 | --- | --- | --- |
 | Which operations gave work to each other? | Send spans for a source, correlated counts or versioned claims to the [flow module](flows/definitions/sattle.flow.module.gkql.json). | Directed occurrences, shared patterns, cited lineage and unresolved parents. |
 | What does my ontology explain? | Put the binding, declaration or exclusion of the project in the [rules table](coverage/sattle.coverage.rules.gkql.json). Select the source, the role and the time interval on the [coverage projection](coverage/sattle.coverage.coverage.gkql.json). | Each eligible item, each declaration, disagreements, exclusions and source limits at the selected revision. |
-| When should health change? | Bind the metric and edit the [kiln policy](health/workshop.rating.gkql.json). Its [impact policy](health/workshop.impact.gkql.json) selects how each dependency affects its consumer. | The input window and the catalog revision for a transition, and both uses of the same instrument. |
-| Did the work finish? | Match the submission and the terminal receipt on the [batch identity](health/workshop.progress.gkql.json). | Submission and completion for each task. |
+| When should health change? | Bind the metric and edit the [kiln policy](../examples/kiln/workshop.rating.gkql.json). Its [impact policy](../examples/kiln/workshop.impact.gkql.json) selects how each dependency affects its consumer. | The input window and the catalog revision for a transition, and both uses of the same instrument. |
+| Did the work finish? | Match the submission and the terminal receipt on the [batch identity](../examples/kiln/workshop.progress.gkql.json). | Submission and completion for each task. |
 
 ## Replay coverage with an empty policy
 
@@ -55,7 +55,32 @@ dotnet run --project engine/src/Sattle.Cli -- replay "$PWD/engine/examples/cover
 
 Examine `coverage.final.snapshot.json` in the output directory. Each `BasedOn` edge links a finding to a receipt. Two receipts for the same source, item and role count one time in the eligible population. This is true also if they arrived at different times in the selected interval. In a record row contract, the reserved Text field `$recordKey` reads `payload.key` of the envelope. Coverage stores it as `receiptKey`. Because of this, distinct records can cite the same source reference.
 
-To narrow the query, set parameters on the space binding of the coverage graph. For example, `"scopeSource": {"lit":"requests"}` and `"scopeRole": {"lit":"receiver"}` select ingress observations. The interval runs from `fromTime` (included) to `untilTime` (not included) in Unix milliseconds. Two adjacent complete reports can certify the full interval, also for a population of zero. A gap in the complete reports gives `partial`. An unavailable source or a named scope with no report gives `unknown`. The [source contract](../../paper/ch10-sources-and-adapters.md) defines which of the overlapping reports has precedence.
+To narrow the query, set parameters on the space binding of the coverage graph. For example, `"scopeSource": {"lit":"requests"}` and `"scopeRole": {"lit":"receiver"}` select ingress observations. The interval runs from `fromTime` (included) to `untilTime` (not included) in Unix milliseconds.
+
+### Reports that overlap
+
+A source reports how complete its receipts are for a time interval. Several reports can apply to one scope. These rules give the availability of the scope:
+
+- A report that the source is not available gives `unknown`. A named scope without a report also gives `unknown`.
+- If no report gives `unknown`, a filtered report gives `filtered`.
+- If there is no filtered report, a sampled report gives `sampled`.
+- Only complete reports remain then. Together they must cover the full interval, and the result is `complete`. Two adjacent reports can do this, also for a population of zero.
+- A gap between the complete reports gives `partial`.
+- A report with an empty or reversed interval has no effect.
+
+A report about availability does not change the receipts.
+
+### Rules without evidence
+
+The projection also reads the rules in the other direction. Each finding for a declaration has one of these states:
+
+- `unverified`: the rule declares a step, and no receipt supports it.
+- `conflict`: the rule and a receipt name different receivers for the same step and scope.
+- `mapped`: a receipt supports the rule.
+- `excluded`: the owner excluded the item with a reason.
+- `invalid`: a necessary field of the rule is empty. An exclusion also needs an owner and a reason.
+
+A receiver and a downstream participant can both be correct, because they have different roles.
 
 <a id="replay-the-kiln-health-policy"></a>
 
@@ -79,35 +104,26 @@ In a second terminal, replay the same readings against two entry policies.
 python3 scripts/kiln-guide.py compare
 ```
 
-| High windows required | First hot window UTC | Recovery window UTC | First stale window UTC |
+| High windows required | First `Hot` window UTC | Recovery window UTC | First `No reading` window UTC |
 | --- | --- | --- | --- |
-| 2 | 10:01 | 10:06 | 10:09 |
-| 4 | 10:03 | 10:06 | 10:09 |
+| 2 | 10:01 | 10:06 | 10:08 |
+| 4 | 10:03 | 10:06 | 10:08 |
 
-Each timestamp is the start of the one-minute window that set the new state. Three low windows restore `Ready`. In a rating patch, `changedIn` identifies the evidence window. `cause.configurationVersion` identifies the policy revision. [Recorded input](health/capture/kiln.ndjson) · [Rating](health/workshop.rating.gkql.json) · [Consumer impact](health/workshop.impact.gkql.json) · [Batch completion](health/workshop.progress.gkql.json)
+Each timestamp is the start of the one-minute window that set the new state. Three low windows restore `Ready`. In a rating patch, `changedIn` identifies the evidence window. `cause.configurationVersion` identifies the policy revision. [Recorded input](../examples/kiln/capture/kiln.ndjson) · [Rating](../examples/kiln/workshop.rating.gkql.json) · [Consumer impact](../examples/kiln/workshop.impact.gkql.json) · [Batch completion](../examples/kiln/workshop.progress.gkql.json)
 
-## Where this fits in the paper
+<a id="design-and-verification-plan"></a>
 
-The span key comes from canonical identity (Ch. 1). Joins, grouping and signed changes show why a late parent resolves a handoff. They also show why its retraction removes that support (Chs. 4–6). Chapter 9 connects source evidence, declarations of the owner and a retained graph revision in one worked example. The source contract decides what an empty result means (Ch. 10). Canvas reads and edits those definitions through the existing viewer and draft interfaces (Ch. 12). [Worked example](../../paper/ch09-evolution-evidence-provenance.md#worked-example--reviewing-a-receiver) · [Source contracts](../../paper/ch10-sources-and-adapters.md) · [Viewer](../../paper/ch12-outputs-documents-and-canvas.md)
+## Check the examples
 
-Health belongs at the measurement-to-graph crossing (Ch. 7). A later reading in the same state does not change the crossing window. An admissible correction can move that window. The final state label stays the same. A graph that shows the window then revises its evidence. [Measurements and thresholds](../../paper/ch07-telemetry-plane.md)
-
-## Design and verification plan
-
-The deep-module principle of Ousterhout decides what the owner edits here. One row names a role and a target. The standard projection owns the joins, the counting and the conflict detection. In the terms of Normand, receipts and rules are data. Projection evaluation is a calculation. To receive input or to publish a draft is an action. The Karpathy-inspired coding guidelines gave information for the harness. Each step below has a counterexample that would show a wrong result. [Ousterhout](https://web.stanford.edu/~ouster/cgi-bin/book.php) · [Normand](https://www.manning.com/books/grokking-simplicity) · [Karpathy-inspired coding guidelines](https://github.com/multica-ai/andrej-karpathy-skills/blob/main/CLAUDE.md)
-
-1. Give the owner one durable identity for an operation pattern and separate identities for its executions. Join only on correlation that the source gives. Replay shuffled arrivals, retries, duplicates, withdrawals, aggregates and late parents. Compare directed edges, source references and the closed-window digest. [Flow tests](../tests/Sattle.Tests/FlowDiscoveryTests.cs)
-2. Count the scoped population before you apply project rules. Compute findings in both directions. Record the reporting limits of the source. Verify the five-item reconciliation, two sources, conflicting roles and a historical query after correction. [Coverage tests](../tests/Sattle.Tests/CoverageTests.cs)
-3. Let the viewer read the findings and edit one small GKQL rule table. Keep evidence ingestion, draft replay and publication at their existing boundaries. Drive the form with an unrelated source. Then use a real engine to preview, to publish and to read the old revision. Compare the new graph with an independent CLI replay. [Form tests](../../canvas/tests/coverage-review.test.tsx) · [Live test](../../canvas/tests/engine/coverage-review.test.ts)
-4. Keep project health decisions in definitions. Send the same recorded windows to two policies. Check exactly which transition moves. Verify expiry, dependency impact and terminal evidence by identity. [Health tests](../tests/Sattle.Tests/RatingPolicyTests.cs)
-
-Run the acceptance harness from the repository root.
+Run these tests from the root of the repository. They cover the [flows](../tests/Sattle.Tests/FlowDiscoveryTests.cs), the [coverage](../tests/Sattle.Tests/CoverageTests.cs), the [kiln policy](../tests/Sattle.Tests/RatingPolicyTests.cs), the [form](../../canvas/tests/coverage-review.test.tsx) and a [published correction](../../canvas/tests/engine/coverage-review.test.ts).
 
 ```sh
 dotnet test engine/tests/Sattle.Tests --filter 'FullyQualifiedName~FlowDiscoveryTests|FullyQualifiedName~CoverageTests|FullyQualifiedName~RatingPolicyTests'
 npm --prefix canvas test -- --project pure coverage-review.test.tsx engine-source.test.ts
 npm --prefix canvas test -- --project engine tests/engine/coverage-review.test.ts
 ```
+
+## Keep your changes
 
 To keep published edits after you stop the example server, prepare a directory of your own. Serve its definitions. Run the commands from the repository root.
 

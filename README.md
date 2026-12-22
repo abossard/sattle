@@ -68,8 +68,10 @@ Use Node.js 24 or a later version, and the .NET 11 SDK. You do not need an Azure
 | [Canvas](canvas/README.md) | The workspace for graphs, history, evidence and rules. |
 | [Games](engine/examples/rattle/README.md) | The town archive with 17 cases. You write real rules. |
 | [Engine](engine/README.md) | The engine, the GKQL language and the command line. |
+| [Lab](lab/README.md) | The programs that record data from Azure and Kubernetes. |
+| [Research](research/README.md) | The experiments, their questions and their results. The [research graph](knowledge-graph/README.md) is a graph of our own sources. |
 | [Evidence](EVIDENCE.md) | Each check with its command, its result and its limit. |
 
-The [glossary](GLOSSARY.md) defines the terms. The [plan](PLAN.md) and the [status](STATUS.md) give the present work. Older parts are in the [archive](archive/README.md).
+The [glossary](GLOSSARY.md) defines the terms. The [plan](PLAN.md) and the [status](STATUS.md) give the present work. The [archive](archive/README.md) has a link to each older part.
 
 The licence is [MIT](LICENSE).

@@ -22,7 +22,7 @@ public class SmallestLogTests
     /// <summary>The defect, the world it shows in, its smallest log, and a text the reference's result must contain (so a log that no longer reaches the case fails).</summary>
     public static TheoryData<string, string, Input[], string?> Cases => new()
     {
-        // ---- the first code review (paper/research/07-code-review-findings.md, section 1) ----
+        // ---- the first code review, section 1 ----
         { "a state inside the band of the fold is carried over its windows (#151 D2): only `exitAfter` windows at or below `below` leave the state", "threshold over a short look-back",
             [
                 Row("a", 1, "k0", "g0", 1, 0),

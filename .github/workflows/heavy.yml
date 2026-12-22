@@ -1,7 +1,7 @@
 name: Heavy tests
 run-name: heavy ${{ inputs.settings }} ${{ inputs.ref }}
 
-# The runs the Mac no longer does (D37 on #122): Slow or all, at one pushed branch or commit.
+# Run the slow tests or all tests on one pushed branch or commit.
 on:
   workflow_dispatch:
     inputs:

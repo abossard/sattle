@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import patchFx from "../../brainstorm/contracts/examples/graph-patch.json";
-import ontologyFx from "../../brainstorm/contracts/examples/ontology.json";
-import ontologyBusinessFx from "../../brainstorm/contracts/examples/ontology-business.json";
-import projectionFx from "../../brainstorm/contracts/examples/graph-projection.json";
-import spaceFx from "../../brainstorm/contracts/examples/graph-space.json";
+import patchFx from "./fixtures/contract/graph-patch.json";
+import ontologyFx from "./fixtures/contract/ontology.json";
+import ontologyBusinessFx from "./fixtures/contract/ontology-business.json";
+import projectionFx from "./fixtures/contract/graph-projection.json";
+import spaceFx from "./fixtures/contract/graph-space.json";
 import { checkDescriptor, checkGraphSpace, checkOntology, checkPatch, checkProjection } from "../src/core/validate";
 
 const fixtures: Record<string, unknown> = { "graph-patch.json": patchFx, "ontology.json": ontologyFx, "ontology-business.json": ontologyBusinessFx, "graph-projection.json": projectionFx, "graph-space.json": spaceFx };

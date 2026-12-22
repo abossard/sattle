@@ -6,7 +6,6 @@ on:
       - 'site/**'
       - 'paper/README.md'
       - 'canvas/**'
-      - 'docs/learn/**'
       - 'lab/gql/**'
       - 'lab/collector/*.py'
       - 'scripts/package-learn.py'
@@ -27,13 +26,11 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: canvas/package-lock.json
-      - name: Fetch the commit used by the recorded walkthrough
-        run: git fetch --no-tags --depth=1 origin fcf7725ff6f0292614b7e5928e9a5d3b4a1a9c2e
       - name: Install the GQL replay dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/sattle-gql"
           "$RUNNER_TEMP/sattle-gql/bin/python" -m pip install -r lab/gql/requirements.txt
-          npm --prefix docs/learn/gql ci --ignore-scripts
+          npm --prefix lab/gql/replay ci --ignore-scripts
       - name: Check the rules of the site
         run: node --test site/tests/rules.test.mjs
       - name: Build the site and the paper
@@ -45,16 +42,10 @@ jobs:
           npm --prefix canvas ci --ignore-scripts
           npm --prefix canvas run build
           cp -R canvas/dist out/site/canvas
-      - name: Check the two recorded walkthroughs
-        run: |
-          python3 -B docs/learn/tests/test_walkthroughs.py
-          node --test docs/learn/tests/graph-journey.test.cjs
-      - name: Package the learning guides
-        env:
-          SOURCE_BASE: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/
-        run: '"$RUNNER_TEMP/sattle-gql/bin/python" -B scripts/package-learn.py out/site "$SOURCE_BASE"'
+      - name: Package the GQL replay
+        run: '"$RUNNER_TEMP/sattle-gql/bin/python" -B scripts/package-learn.py out/site'
       - name: Check GQL in the packaged replay
-        run: node --test docs/learn/tests/gql-replay.test.mjs
+        run: node --test lab/gql/replay/replay.test.mjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: out/site

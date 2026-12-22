@@ -147,7 +147,7 @@ test('weighted samples, grouped calls and incomplete queries cannot yield indivi
 });
 
 test('OTLP keeps nanoseconds, separate spans and sampling flags', () => {
-  const doc = JSON.parse(readFileSync(join(root, 'brainstorm/contracts/examples/otel.json')));
+  const doc = JSON.parse(readFileSync(join(root, 'lab/discovery/azure/otel.example.json')));
   const [single] = values([send('otlp-traces', doc)]);
   assert.deepEqual([single.kind, single.value, single.unit, single.status], ['Request', 10000000, 'nanoseconds', 'Failed']);
   const resource = (name, span) => ({ resource: { attributes: [{ key: 'service.name', value: { stringValue: name } }] },

@@ -1,4 +1,4 @@
-// Conversions between wire shapes (brainstorm/contracts/schemas) and the flat model.
+// Conversions between wire shapes (schemas/) and the flat model.
 import type { Edit, Entity, Patch, Props, Rel, Snapshot, Version } from "./model";
 import type {
   EntityState, GraphDescriptorWire, GraphEditWire, GraphExtentWire, GraphPatchWire, GraphVersionWire,

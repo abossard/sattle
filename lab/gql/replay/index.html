@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>When did CPU turn critical? · Sattle</title>
+  <link rel="stylesheet" href="replay.css">
+  <script type="module" src="page.mjs"></script>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <a href="../../../">Sattle</a>
+      <p class="eyebrow">GQL experiment · Synthetic Azure data</p>
+      <h1>When did CPU turn critical?</h1>
+      <p>The sample shows 97% processor use at 10:02 UTC. The reading arrives one minute later.
+        Select each time to see when the health state changes.</p>
+      <p>This experiment runs a GQL query in Grafeo. The <a href="https://github.com/abossard/sattle/blob/main/README.md#run-the-playground">local playground</a> runs GKQL rules in the Sattle engine.</p>
+    </header>
+
+    <fieldset id="timeline" disabled>
+      <legend>Replay time (UTC)</legend>
+      <div id="stops" class="stops"></div>
+    </fieldset>
+    <p id="replay-status" role="status">Loading Grafeo and the synthetic capture…</p>
+    <noscript><p>Enable JavaScript to run the projection in your browser.</p></noscript>
+
+    <div class="graphs" hidden>
+      <section class="graph master" aria-labelledby="master-title">
+        <p class="eyebrow">01 · What arrived</p>
+        <h2 id="master-title">Master graph</h2>
+        <div class="node"><small>MasterEntity · AKS cluster</small><strong id="master-resource"></strong></div>
+        <ul id="observations" class="branches" aria-label="Visible observations"></ul>
+        <p id="no-readings">No CPU readings have arrived.</p>
+      </section>
+      <section class="graph health" aria-labelledby="health-title">
+        <p class="eyebrow">02 · What GQL concluded</p>
+        <h2 id="health-title">Health graph</h2>
+        <div class="node"><small>HealthEntity · AKS cluster</small><strong id="health-resource"></strong></div>
+        <p class="edge">↑ <code>ASSESSES</code></p>
+        <div class="node assessment">
+          <small>HealthAssessment</small>
+          <strong id="state"></strong>
+          <p id="reason"></p>
+        </div>
+        <ul id="evidence" class="branches" aria-label="Source observations that support the assessment"></ul>
+      </section>
+    </div>
+
+    <section class="explain" aria-labelledby="how">
+      <h2 id="how">Read the projection</h2>
+      <ol>
+        <li>The Azure ontology records which readings measure the cluster. It does not assign a health state.</li>
+        <li>GQL picks the newest reading that was both sampled and received by the chosen time.</li>
+        <li>The query compares the reading with the example thresholds. If the reading is too old, the state becomes unknown.</li>
+      </ol>
+      <p id="policy"></p>
+      <details>
+        <summary>Show the GQL that ran in your browser</summary>
+        <pre tabindex="0"><code id="projection"></code></pre>
+      </details>
+      <p>Your browser runs the query on the synthetic data. It needs no Azure connection.
+        The thresholds apply only to this experiment.</p>
+      <p><a href="https://github.com/abossard/sattle/tree/main/lab/gql">Lab source and queries</a>
+        · <a href="grafeo-license.txt">Grafeo license and notice</a></p>
+    </section>
+  </main>
+</body>
+</html>

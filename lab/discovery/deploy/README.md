@@ -1,13 +1,13 @@
 # One observer installation
 
-[3] These definitions prepare the [discovery test](../README.md).
+These definitions prepare the [discovery test](../README.md).
 They give no approval to use a live service.
 Before a live test, get approval for the scope, permissions, cost, time, isolation, data, faults and removal.
 Keep all private values and results outside Git.
 
 ## Offline check
 
-[2] Use Node 26, the .NET 11 SDK, Bicep 0.47.16, Helm 4.3.3, yq 4.54.3 and Chrome.
+Use Node 26, the .NET 11 SDK, Bicep 0.47.16, Helm 4.3.3, yq 4.54.3 and Chrome.
 Use a clean checkout and the previously downloaded packages.
 From the Sattle root, run these commands.
 
@@ -21,25 +21,25 @@ export SATTLE_TEST_CLI="$PWD/engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dl
 node --test lab/discovery/deploy/*.test.mjs
 ```
 
-[2] The [configuration tests](deploy.test.mjs) compile both Bicep files with `--no-restore`.
-They render the target permissions and ten observer configurations locally.
-They reject missing image digests, a different namespace and a network range in an endpoint field.
-[1] One collector received synthetic Log Analytics, blob and Event Hubs responses.
-The release engine received one diagnostic record, one flow and two metrics in one graph space.
-Each of the two hub partitions supplied one metric.
-The test used simulated identities and network requests. It did not use a live token.
-The [browser test](live.test.mjs) uses the [converter](../convert.mjs) and the [forwarder](../../capture/eh-forward.mjs) separately.
-The forwarder uses `--discovery --stdin` only. The observer image uses the converter.
-The test supplies synthetic records, uses a local file for delivery and examines the edge and its sources in Chrome.
-It checks that a withdrawal removes the edge and that both HTTP interfaces reject writes.
-[1] A separate assisted run shows the Application Insights client and server records.
-The client failed after 125.75 ms. The server reported success after 40.5 ms.
-The operation disappears when two different server records match the same client.
-See `.work/inspection.png` and `.work/application-insights.png` in this directory.
+The [configuration tests](deploy.test.mjs) use simulated identities and network requests. They do not use a live token.
+
+- They compile both Bicep files with `--no-restore`.
+- They render the target permissions and ten observer configurations locally.
+- They reject missing image digests, a different namespace and a network range in an endpoint field.
+- One collector gets synthetic Log Analytics, blob and Event Hubs responses. The engine must show one diagnostic record, one flow and two metrics in one graph space. Each of the two hub partitions supplies one metric.
+- A restart with the same run and key must keep the subject IDs. A different run or key must give different IDs.
+- After the restart, the converter must report the gap `collectorRestart`. The number of lost records is unknown. The old transport edge must not stay in the graph.
+
+The [browser test](live.test.mjs) supplies synthetic records and uses a local file for delivery. It examines the edge and its sources in Chrome.
+
+- It uses the [converter](../convert.mjs) and the [forwarder](../../capture/eh-forward.mjs) separately. The forwarder has only the options `--discovery --stdin`. The observer image uses the converter.
+- A withdrawal must remove the edge. Both HTTP interfaces must reject writes.
+- A separate assisted run shows the client and server records of Application Insights. If two different server records match one client, the operation must disappear.
+- The test writes `inspection.png` and `application-insights.png` to the folder `.work` in this directory. Do not add this folder to Git.
 
 ## Configuration and isolation
 
-[3] Use a new run ID of 8 to 16 lower case letters or digits.
+Use a new run ID of 8 to 16 lower case letters or digits.
 Use `sattle-` followed by this ID as the release name and as the name of a new, empty observer namespace.
 Use separate clusters for the target and the observer. Keep the evaluator on a separate system.
 The [values](chart/values.yaml) have no workload names, image digests or credentials.
@@ -104,7 +104,7 @@ The network policy permits TCP port 443 at each address. Verify the list and tok
 
 ## Local image build
 
-[3] Use one Git revision for all three [image targets](Dockerfile).
+Use one Git revision for all three [image targets](Dockerfile).
 The build uses the Linux/amd64 manifests for the [.NET SDK 11.0.101](https://github.com/dotnet/dotnet-docker/blob/main/README.sdk.md),
 [ASP.NET Core 11.0.1](https://github.com/dotnet/dotnet-docker/blob/main/README.aspnet.md)
 and [Node 26.15.0 Bookworm](https://github.com/nodejs/docker-node/blob/main/26/bookworm/Dockerfile).
@@ -113,7 +113,7 @@ The build checks the SHA-256 digests of [kubectl 1.36.8](https://dl.k8s.io/relea
 and [Hubble 1.20.5](https://github.com/cilium/hubble/releases/download/v1.20.5/hubble-linux-amd64.tar.gz.sha256sum).
 The package installation uses the public npm registry with the versions and integrity values from each lock file.
 
-[3] Use a local Docker builder for Linux/amd64 with [`ADD --checksum`](https://docs.docker.com/reference/dockerfile/#add---checksum).
+Use a local Docker builder for Linux/amd64 with [`ADD --checksum`](https://docs.docker.com/reference/dockerfile/#add---checksum).
 The build needs access to the public images, release files, npm and NuGet.
 The commands use files from Git and keep the images on the local computer.
 
@@ -124,8 +124,7 @@ for target in engine canvas collector
 do
   image="sattle-local/$target:$revision"
   git archive --format=tar "$revision" engine/global.json engine/Directory.Build.props engine/src \
-    brainstorm/contracts/schemas canvas/src canvas/scripts/local-evidence.mjs \
-    canvas/package.json canvas/package-lock.json canvas/index.html canvas/vite.config.ts \
+    canvas/src canvas/package.json canvas/package-lock.json canvas/index.html canvas/vite.config.ts \
     canvas/tsconfig.json canvas/connections.json lab/capture/lib lab/capture/package.json \
     lab/capture/package-lock.json lab/fixtures/scrub/opaque.mjs lab/discovery |
     docker buildx build --platform linux/amd64 --load --target "$target" \
@@ -134,12 +133,12 @@ do
 done
 ```
 
-[3] Record each local image ID. The chart needs the registry manifest digests.
+Record each local image ID. The chart needs the registry manifest digests.
 Check the actual image and tool versions before a live test. Do not publish images as part of the local check.
 
 ## Optional diagnostics and removal
 
-[3] Use the [sink](sink.bicep) only for a new observer resource group.
+Use the [sink](sink.bicep) only for a new observer resource group.
 It needs a private subnet, a private DNS zone and the same authorized observer cluster as the Monitor reader.
 Supply `observerClusterGroup` and `observerClusterName`. The template reads the issuer from that cluster.
 The namespace has one partition in the metrics hub, 24 hours of retention and no local authentication.
@@ -147,13 +146,13 @@ Only the collector service account can use the specified identity.
 Its role is Event Hubs Data Receiver on the metrics hub.
 The identity has no permission to change diagnostics.
 
-[3] Use a separate setup identity for the [additional diagnostic setting](diagnostics.bicep).
+Use a separate setup identity for the [additional diagnostic setting](diagnostics.bicep).
 Limit its diagnostic setting read, write and delete permissions to the approved AKS resource.
 Limit permission for `Microsoft.EventHub/namespaces/authorizationRules/listKeys/action` to the new namespace rule.
 The template references that rule by ID. Do not give its keys to a container.
 Do not change an existing setting. Keep a private copy of the complete original inventory.
 
-[3] Use [restoration.mjs](restoration.mjs) with local JSON files.
+Use [restoration.mjs](restoration.mjs) with local JSON files.
 The original file contains `targetId`, `run`, `ruleId` and `settings`.
 Use the sink output for `ruleId`. Each inventory is an array of objects with `id` and `properties`.
 Use a new independent inventory before removal and again after removal.
@@ -164,11 +163,11 @@ node lab/discovery/deploy/restoration.mjs "$original" "$beforeRemoval"
 node lab/discovery/deploy/restoration.mjs "$original" "$afterRemoval"
 ```
 
-[3] Require `absent` before setup. Require `present` and the same setting ID before removal.
+Require `absent` before setup. Require `present` and the same setting ID before removal.
 Stop if other settings changed. Remove only the approved setting. Require `restored` after removal.
 The program checks files only. It cannot certify the source inventory or prevent a concurrent change.
 
-[3] After collection stops, preserve the approved evidence. Remove the target role binding and role for this run.
+After collection stops, preserve the approved evidence. Remove the target role binding and role for this run.
 Remove the observer release and the private Secrets for this run, including the alias key.
 The chart keeps both storage claims.
 After the approved retention interval, verify removal of the claims and their storage.
@@ -177,21 +176,18 @@ Check the actual inventory and final charges against the original state. Do not 
 
 ## Unverified conditions
 
-[2] The local build check used the input files in the Dockerfile, the macOS arm64 host and the local package caches.
-The engine publish step, the definition check, the Vite production build and the collector imports passed.
-A separate check installed the locked packages for Linux x64 through a package mirror.
-It included Rolldown, Lightning CSS and TypeScript. The Docker daemon was unavailable.
-This check did not run the Linux binaries or the images.
+The local tests do not build or run container images. They do not contact Kubernetes or Azure.
 
-[3] The local tests do not build or run container images. They do not contact Kubernetes or Azure.
-Verify API access, image admission, credential renewal, actual isolation, network policy enforcement, available metric categories,
-private delivery, storage behavior, failure recovery, cost and removal in the approved environment.
-The single collector writes in delivery order. A partial last line prevents a restart until the file is checked.
-A new observer run needs new storage and a new key.
+- **Images.** A local build made all three Linux images from [one revision](https://github.com/abossard/sattle/commit/c1c9c6247d1ca671b9fb9b64da8970fd1673cc5c) with packages from a local cache. The images ran as user 10001. The Dockerfile changed after that build. A build with a network connection remains unverified. No image was published.
+- **Restart.** The restart test does not show that an observer gets back the events that it did not see. It does not show access control in a live cluster.
+- **Storage.** The single collector writes in delivery order. A partial last line prevents a restart until a person checks the file.
 
-[1] In the local restart test, two processes used the same run and key.
-Four subject IDs stayed the same. Each process had its own epoch.
-The second process reported `collectorRestart` with unknown loss count.
-After the new inventory, the old transport edge was absent.
-A different run gave different IDs. The default one-time conversion still uses a new key for each process.
-The test does not establish recovery of unobserved events or access control in a live cluster.
+Verify these items in the approved environment:
+
+- API access, image admission and credential renewal
+- actual isolation and enforcement of the network policy
+- available metric categories and private delivery
+- storage behavior and failure recovery
+- cost and removal
+
+A new observer run needs new storage and a new key. The one-time conversion without `--observer` uses a new key for each process.

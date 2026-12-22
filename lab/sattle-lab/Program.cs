@@ -12,7 +12,7 @@ public static class LabProgram
           serve --live --eh-namespace NS | --eh-resource-group GROUP [--hub sattle-ingest] [--group $Default] [--from latest|earliest]
           bench q14 [--rows N] [--pods N] [--services N] [--per-window N] [--trace-alloc]
           bench estate [--pods N] [--services N] [--resources N] [--windows N] [--census]
-          bench gen-estate --nodes N [--minutes 10] [--pairs-per-node 0.24] --out DIR
+          bench gen-estate --nodes N [--minutes 10] [--pairs-per-node 0.24] --out DIR      keyed records for engine/definitions
         """;
 
     public static int Main(string[] args)

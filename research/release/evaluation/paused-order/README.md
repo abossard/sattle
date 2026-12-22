@@ -42,7 +42,7 @@ The three numbers in a cell are the messages that wait, the messages without a r
 | Consumer runs | No request | 0, 0, 1 | Yes | 0, 0, 1 | Yes |
 | Same input again | 201 | 0, 0, 2 | Yes, both orders | 0, 0, 2 | Yes, both orders |
 
-[Level 1] The numbers for the paused consumer come from the run of 14 December. The numbers for the running consumer are a prediction.
+The numbers for the paused consumer come from the run of 14 December. The numbers for the running consumer are a prediction. The [evidence index](../../../../EVIDENCE.md#phase-5-decision) gives the level of each result.
 
 ## How the graph answers
 
@@ -55,7 +55,7 @@ The [rules](definitions/pausedOrder.shop.gkql.json) connect an order to the queu
 
 ## Limits
 
-- [Level 2] The new script did not run with real containers yet. Its [tests](test_paused_order.py) use a [program](fake_docker.py) that gives the answers of Docker.
+- The new script did not run with real containers yet. Its [tests](test_paused_order.py) use a [program](fake_docker.py) that gives the answers of Docker.
 - The run of 14 December used an older script, the same four images and a different client. It had one trial.
 - A document has no order number. If the consumer loses one order and stores the other order twice, the graph gives an incorrect Yes.
 - The consumer can store the first order before it sends the receipt. Then the answer is Unknown, although the numbers permit only Yes.

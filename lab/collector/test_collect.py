@@ -525,10 +525,9 @@ class MeanTests(unittest.TestCase):
 
 
 class OnePlaceTests(unittest.TestCase):
-    """#176 A4: the collector, the checkpoint compare and the case check read and write instants with one helper."""
-    def test_the_checkpoint_compare_and_the_case_check_use_the_collectors_time_helpers(self):
-        for path, names in [(HERE.parent / "health-model" / "checkpoint.py", ("instant", "iso")),
-                            (HERE.parent / "health-policy" / "cases.py", ("iso",))]:
+    """#176 A4: the collector and the checkpoint compare read and write instants with one helper."""
+    def test_the_checkpoint_compare_uses_the_collectors_time_helpers(self):
+        for path, names in [(HERE.parent / "health-model" / "checkpoint.py", ("instant", "iso"))]:
             spec = importlib.util.spec_from_file_location(path.stem, path)
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)

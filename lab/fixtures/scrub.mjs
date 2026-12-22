@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Deterministic scrubber and verifier for capture fixtures.
-//   scrub.mjs build  <captureDir> <fixturesDir>   sample every source, scrub, write; also space-arguments.json
+//   scrub.mjs build  <captureDir> <fixturesDir>   sample every source, scrub, write
 //   scrub.mjs tutorial <captureDir> <fixturesDir> scrub the full ARG inventory and its matched Azure Monitor observations
 //   scrub.mjs verify <captureDir> <fixturesDir>   fail if any identifying value of the capture survives in the fixtures
 //   scrub.mjs recording <recordingDir> <outDir>    scrub a collector recording (lab/collector), names from SCRUB_NAMES
 //   scrub.mjs aliases                             stdin: the salt, then one JSON [kind, name] per line; stdout: one
-//                                                 JSON alias per line (the aliases of lab/health-mirror/export-model.py)
+//                                                 JSON alias per line (the aliases of lab/health-model/export-model.py)
 // Optional extra values to scrub (for example the signed-in user) come in SCRUB_LITERALS, one per line; the capture
 // itself already names its tenant, subscription, resources and people.
 // Aliases are HMACs under a local secret salt (captures/.scrub-salt, gitignored): the same input always maps to
@@ -19,7 +19,6 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { aliases, makeScrubber } from './scrub/core.mjs';
 import { harvestCapture } from './scrub/harvest.mjs';
-import { spaceArguments } from './scrub/space-arguments.mjs';
 import { tutorialInventoryPayload } from './scrub/tutorial-inventory.mjs';
 import { tutorialKubernetes } from './scrub/tutorial-kubernetes.mjs';
 import { checkFixtures, denyList } from './scrub/verify.mjs';
@@ -93,9 +92,6 @@ async function build(captureDir, fixturesDir) {
     writeFileSync(out, records.map((r) => JSON.stringify(r)).join('\n') + '\n');
     console.log(`${records.length}\t${rel}`);
   }
-  // the binding of the engine's space to this data, from the scrubbed records only
-  mkdirSync(fixturesDir, { recursive: true });
-  writeFileSync(join(fixturesDir, 'space-arguments.json'), JSON.stringify(spaceArguments(scrubbed), null, 2) + '\n');
 }
 
 const AKS_TYPE = 'microsoft.containerservice/managedclusters';

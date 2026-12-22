@@ -1,11 +1,11 @@
 // Validation of wire records against the real contract schemas. Used at the GraphSource seam and on export.
 import Ajv2020 from "ajv/dist/2020.js";
 import type { ValidateFunction } from "ajv/dist/2020.js";
-import patchSchema from "../../../brainstorm/contracts/schemas/GraphPatch.schema.json";
-import descriptorSchema from "../../../brainstorm/contracts/schemas/GraphDescriptor.schema.json";
-import ontologySchema from "../../../brainstorm/contracts/schemas/OntologyDefinition.schema.json";
-import projectionSchema from "../../../brainstorm/contracts/schemas/ProjectionDefinition.schema.json";
-import spaceSchema from "../../../brainstorm/contracts/schemas/GraphSpaceDefinition.schema.json";
+import patchSchema from "./schemas/GraphPatch.schema.json";
+import descriptorSchema from "./schemas/GraphDescriptor.schema.json";
+import ontologySchema from "./schemas/OntologyDefinition.schema.json";
+import projectionSchema from "./schemas/ProjectionDefinition.schema.json";
+import spaceSchema from "./schemas/GraphSpaceDefinition.schema.json";
 import type {
   EntityState, GraphDescriptorWire, GraphPatchWire, GraphSpaceDefinition, OntologyDefinition, ProjectionDefinition, RelationshipState,
 } from "./wire-types";

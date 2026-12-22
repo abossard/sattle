@@ -2,7 +2,7 @@
 """Compare the rebuilt health model with Azure at one reference checkpoint.
 
   prepare RAW REFERENCE OUT APP_ROLE LOCAL_SALT
-                              collector output, a reference file (lab/health-mirror/export-model.py --scrub LOCAL_SALT),
+                              collector output, a reference file (lab/health-model/export-model.py --scrub LOCAL_SALT),
                               the app role name and the same salt -> OUT/capture/rows.ndjson, OUT/checkpoint.json,
                               OUT/cuts.txt
   cases                       checkpoints/<case>/ for every hand-made case below: records whose signal values follow
@@ -32,7 +32,7 @@ import sys
 TOLERANCE = 1e-6
 ENTRY_DELAY = {"MetricRow": timedelta(minutes=1)}
 SOURCE_IDS = {"resourceId", "_ItemId", "EventDataId"}  # the source's own record ids: the program reads none of them
-_spec = importlib.util.spec_from_file_location("export_model", Path(__file__).parents[1] / "health-mirror" / "export-model.py")
+_spec = importlib.util.spec_from_file_location("export_model", Path(__file__).with_name("export-model.py"))
 _export_model = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_export_model)
 alias = _export_model.alias

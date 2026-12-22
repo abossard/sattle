@@ -23,13 +23,7 @@ WORKDIR /app/canvas
 COPY canvas/package.json canvas/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY canvas/index.html canvas/tsconfig.json canvas/vite.config.ts canvas/connections.json ./
-COPY brainstorm/contracts/schemas/GraphPatch.schema.json /app/brainstorm/contracts/schemas/
-COPY brainstorm/contracts/schemas/GraphDescriptor.schema.json /app/brainstorm/contracts/schemas/
-COPY brainstorm/contracts/schemas/OntologyDefinition.schema.json /app/brainstorm/contracts/schemas/
-COPY brainstorm/contracts/schemas/ProjectionDefinition.schema.json /app/brainstorm/contracts/schemas/
-COPY brainstorm/contracts/schemas/GraphSpaceDefinition.schema.json /app/brainstorm/contracts/schemas/
 COPY canvas/src src
-COPY canvas/scripts/local-evidence.mjs scripts/
 RUN VITE_CANVAS_EXAMPLES=off ./node_modules/.bin/vite build
 COPY lab/discovery/deploy/preview.mjs /app/lab/discovery/deploy/preview.mjs
 RUN node --input-type=module -e 'import "../lab/discovery/deploy/preview.mjs"'

@@ -15,98 +15,9 @@ const source: Step = ["Azure export", "input"];
 const metrics: Step = ["Azure metrics", "input"];
 const kubernetes: Step = ["Kubernetes", "input"];
 const flows: Step = ["Observed calls", "input"];
+const capture = { label: "The public example has no Pods, calls or private links. Use your own capture", code: "./scripts/tutorial.sh prepare CAPTURE-DIRECTORY" };
 
 const chapters: readonly Lesson[] = [
-  {
-    id: "core-import", space: "healthMirror", module: "mirror", title: "Open the CORE deployment", goal: "Find the Azure resources behind Run a Task.", action: "Select Run a Task, then follow its links in Inspector.",
-    check: "Follow a component’s signal binding to its latest reading.",
-    view: "data", graph: "master", projection: "ingest",
-    flow: [[["Azure model", "input"], ["Azure Monitor", "input"]], [["C# adapters", "rule"]], [master]],
-    files: ["mirror.ingest.gkql.json"],
-    commands: [{ label: "Open the local replay", code: "./scripts/health-mirror.sh prepare\n./scripts/health-mirror.sh serve" }, { label: "Capture another model", code: './scripts/health-mirror.sh capture "$MODEL_ID"' }],
-    prompt: "In master, trace Run a Task to its web component. Which ID came from Azure? Which links did the ingest rule emit?",
-  },
-  {
-    id: "core-dependencies", space: "healthMirror", module: "mirror", title: "Trace a task through CORE", goal: "See what Run a Task depends on.", action: "Select Run a Task, then choose Inspect storage dependency to read the link.",
-    check: "Read the impact on the link. A shared Azure resource can serve distinct roles in the model.",
-    view: "data", graph: "structure", projection: "structure",
-    flow: [[["CORE", "master"]], [["Run a Task", "projection"]], [["Session and Task storage", "identity"], ["Assistant execution", "identity"]]],
-    files: ["mirror.structure.gkql.json"],
-    prompt: "Starting at Run a Task, show the declared dependencies in structure. Find the web app’s Tasks and Apply roles in master. Explain why their model entity IDs must stay distinct.",
-  },
-  {
-    id: "core-signals", space: "healthMirror", module: "mirror", title: "Read a configured health signal", goal: "Trace a signal’s health back to the reading Azure supplied.", action: "Pick a signal binding. Read the source, value and UTC window. A Log Analytics binding also shows its Kusto query.",
-    check: "The binding identifies the entity. Its definition supplies the threshold. Its observation supplies the measurement.",
-    view: "data", graph: "signals", projection: "signals",
-    flow: [[["Blob metric", "input"]], [["Bound definition", "identity"], ["Threshold", "rule"]], [["Evaluated signal", "projection"]]],
-    files: ["mirror.signals.gkql.json"],
-    prompt: "Use the selected storage signal. Show me the configured resource, the metric namespace, the observed value and the threshold that evaluated it. Check how the rule handles a missing reading.",
-  },
-  {
-    id: "core-health", space: "healthMirror", module: "mirror", title: "Roll signals up to CORE", goal: "Explain how a storage reading affects Run a Task.", action: "Select Session and Task storage. Follow its parent and inspect the link’s impact.",
-    check: "Compare Sattle with the Azure checkpoint. The verifier lists each differing state or value.",
-    view: "data", graph: "health", projection: "health",
-    flow: [[["Signals", "projection"], ["Structure", "projection"]], [["Child state + impact", "rule"]], [["Run a Task", "projection"]], [["CORE", "projection"]]],
-    files: ["mirror.health.gkql.json"],
-    commands: [{ label: "Compare every checkpoint", code: "./scripts/health-mirror.sh verify all" }, { label: "Compare the settled checkpoints", code: "./scripts/health-mirror.sh verify steady" }],
-    prompt: "Trace one storage reading to Run a Task and CORE. Read the link impact and ignoreUnknown setting. Check how link impact and ignoreUnknown affect the parent when a child is Unknown. Verify the rule in a draft.",
-  },
-  {
-    id: "core-network", space: "healthMirror", module: "mirror", title: "Follow observed traffic", goal: "Find a call recorded by Application Insights.", action: "Inspect calls to Blob Storage. Follow the host to the storage role in CORE.",
-    check: "CalledEndpoint counts requests recorded by Application Insights. EndpointOf matches the hostname to the Azure resource.",
-    view: "data", graph: "network", projection: "network",
-    flow: [[["Network diagnostics", "input"]], [master], [["Observed connections", "projection"]]],
-    files: ["mirror.network.gkql.json"],
-    commands: [{ label: "Listen on Event Hubs", code: './scripts/health-mirror.sh listen "$EH_NAMESPACE" "$EH_HUB"' }, { label: "Publish from another terminal", code: './scripts/health-mirror.sh publish "$EH_NAMESPACE" "$EH_HUB"' }],
-    prompt: "Show the source of an observed connection. What does that source tell us about the endpoints? Compare it with the model's declared dependency before drawing a conclusion.",
-  },
-  {
-    id: "core-discovery", space: "healthMirror", module: "mirror", title: "Discover every Container App", goal: "Find which apps run in the same Azure environment.", action: "Select an app. Follow its environment link and inspect its ARM resource ID.",
-    check: "On the next inventory refresh, a new app appears under the environment Azure declares.",
-    view: "data", graph: "containerApps", projection: "containerApps",
-    flow: [[["Azure inventory", "input"]], [["Full ARM ID", "identity"], ["Environment ID", "identity"]], [["Container Apps", "projection"]]],
-    files: ["mirror.containerApps.gkql.json"],
-    commands: [{ label: "Refresh this resource group", code: './scripts/health-mirror.sh inventory "$RESOURCE_GROUP_ID"' },
-      { label: "Keep the running graph current", code: './scripts/health-mirror.sh watch "$RESOURCE_GROUP_ID" "$EH_NAMESPACE" "$EH_HUB"' },
-      { label: "Verify deployed apps and flow links", code: './scripts/health-mirror.sh verify-rules' }],
-    prompt: "Find the ARM IDs of the app and its environment. How does GKQL join them? Check whether both deployed apps have a declared environment.",
-  },
-  {
-    id: "core-portable-flows", space: "healthMirror", module: "mirror", title: "Model user flows in the ontology", goal: "Find the deployed apps that match each step’s declared requirements.", action: "Pick a flow. Select a step or its app to inspect it in the graph.",
-    check: "The ontology names the journey. GKQL links steps to matching apps. A class match alone leaves the caller and receiver unproven.",
-    view: "data", graph: "workloadFlows", projection: "workloadFlows",
-    flow: [[["User flow", "identity"]], [["Declared step", "identity"]], [["Required app class", "rule"], ["Classified apps", "projection"]], [["Matching deployed apps", "projection"]]],
-    files: ["mirror.workloadFlows.gkql.json"],
-    commands: [{ label: "Apply the project ontology to local data", code: "./scripts/health-mirror.sh curate-flows --offline\n./scripts/health-mirror.sh prepare-project" }, { label: "Compare flows with the Azure model held out", code: "./scripts/health-mirror.sh compare-discovery" }],
-    prompt: "Trace Run a Task from flows.json to each deployed app. Which links express project intent? Which facts came from Azure? Does the captured telemetry show that the whole task finished?",
-  },
-  {
-    id: "core-app-telemetry", space: "healthMirror", module: "mirror", title: "Read Azure metrics and Kusto results", goal: "Find what Azure measured while an app was serving requests.", action: "Select a metric to see its UTC window. Open a step’s operation to see what Kusto counted.",
-    check: "The Event Hub receipt identifies the app and metric window. Kusto counted matching operations across the window. An individual request needs its own trace.",
-    view: "data", graph: "appTelemetry", projection: "appTelemetry",
-    flow: [[["Azure Monitor metric", "input"], ["Kusto result", "input"]], [["Deployed app", "identity"], ["Measured operation", "identity"]], [["Step evidence", "projection"]]],
-    files: ["mirror.appTelemetry.gkql.json"],
-    commands: [{ label: "Trace a metric to its Event Hub receipt", code: "./scripts/health-mirror.sh verify-diagnostics" }, { label: "Listen on the captured metric hub", code: "./scripts/health-mirror.sh listen-diagnostics" }, { label: "Refresh Kusto results", code: "./scripts/health-mirror.sh curate-flows --hours 72\n./scripts/health-mirror.sh prepare-project" }],
-    prompt: "Read one metric and one operation from this app. Compare their UTC windows, units and identities. Which part of the flow does each reading cover?",
-  },
-  {
-    id: "core-project-health", space: "healthMirror", module: "mirror", source: "demo-project", title: "Set a health rule in Sattle", goal: "See how an app’s memory reading affects its steps and flows.", action: "Inspect a memory reading, then open the projection editor and change memoryWarningPercent in a draft.",
-    check: "The projection rolls measured and missing evidence into operational health. Each flow also records whether completion was observed.",
-    view: "data", graph: "projectHealth", projection: "projectHealth",
-    flow: [[["Diagnostic metric", "input"], ["Observed request", "input"]], [["App and step", "projection"]], [["Flow", "projection"]], [["Resource group", "projection"]]],
-    files: ["mirror.projectHealth.gkql.json"],
-    commands: [{ label: "Build from deployment evidence alone", code: "./scripts/health-mirror.sh prepare-project" }],
-    prompt: "Trace a memory metric through a step and flow. Predict what changes when you lower the warning threshold below its measured value. Which flow outcomes are still unobserved?",
-  },
-  {
-    id: "core-ontology-gaps", space: "healthMirror", module: "mirror", title: "Find apps the ontology missed", goal: "See which app names need a rule or match conflicting classes.", action: "Inspect the two app names and the rules that classified them.",
-    check: "Only Unmapped and Ambiguous apps appear in the gaps graph.",
-    view: "data", graph: "ontologyGaps", projection: "ontologyGaps",
-    flow: [[["Container App names", "input"], ["Naming rules", "identity"]], [["Matched classes", "projection"]], [["Unmapped", "rule"], ["Ambiguous", "rule"]]],
-    files: ["mirror.ontologyGaps.gkql.json"],
-    commands: [{ label: "Preview rule gaps on the two deployed apps", code: "./scripts/health-mirror.sh verify-rules --draft" }],
-    prompt: "Which rule classifies each app? Compare a name ending in -web with one ending in -webhook. Show why a naming match alone cannot prove that the app serves a user flow.",
-  },
   {
     id: "trace-submission", space: "flowReview", source: "flow-review", module: "sattle.flow", title: "Follow one submission", goal: "Find which calls belong to one request before writing any ontology rules.",
     action: "Select a handoff from the local sample. Inspect the parent and child for submit-42.",
@@ -159,6 +70,7 @@ const chapters: readonly Lesson[] = [
     id: "explore", title: "Explore the master graph", goal: "Follow a relationship between two captured objects.", action: "Click Private link and read both endpoints in Inspector.",
     check: "Each endpoint is a node. The edge type tells you what connects them.",
     view: "data", graph: "master", flow: [[source, kubernetes, flows], [master], [["Resource nodes", "master"], ["Network links", "identity"]]],
+    commands: [capture],
     prompt: "Help me trace a private endpoint to its service and network interface. Ask for the scrubbed relationship types and endpoints, then follow the recorded IP and DNS links.",
   },
   {
@@ -168,6 +80,7 @@ const chapters: readonly Lesson[] = [
     files: ["tutorial.workloads.gkql.json"],
     build: { name: "firstWorkloads", inputs: ["master"], source: "tutorial.workloads.gkql.json" },
     example: { type: "ServiceCalls", label: "Trace a real service call", explanation: "EndpointSlices link the calling and receiving pods to their Services. Inspector shows that evidence under Derived from." },
+    commands: [capture],
     prompt: "Read tutorial.workloads.gkql.json. Trace a captured pod call through pod owners to DeploymentCalls and through EndpointSlice membership to ServiceCalls. Ask me to find that evidence in Inspector.",
   },
   {
@@ -177,6 +90,7 @@ const chapters: readonly Lesson[] = [
     files: ["tutorial.placement.gkql.json"],
     build: { name: "firstPlacement", inputs: ["workloads", "master"], source: "tutorial.placement.gkql.json" },
     example: { type: "RunsOnVmss", label: "Trace a real scale-set link", explanation: "The node shared by the scheduling and hosting records joins the two inputs." },
+    commands: [capture],
     prompt: "Read tutorial.placement.gkql.json. Start at a RunsOnVmss edge. Trace it through ScheduledOn to a Kubernetes node and then to the Azure scale set. Ask me to verify the links in Inspector.",
   },
   {
@@ -187,6 +101,7 @@ const chapters: readonly Lesson[] = [
     files: ["tutorial.colocation.gkql.json"],
     build: { name: "firstColocation", inputs: ["placement"], source: "tutorial.colocation.gkql.json" },
     example: { type: "SharesVmssWith", label: "Trace shared placement", explanation: "Two RunsOnVmss edges to the same scale set produce one directed SharesVmssWith edge." },
+    commands: [capture],
     prompt: "Read tutorial.colocation.gkql.json. Follow a SharesVmssWith edge back to both placement edges and their Azure scale set. Ask me which projections update if a Deployment moves.",
   },
   {
@@ -234,6 +149,5 @@ const chapters: readonly Lesson[] = [
 
 export const LESSONS = chapters.map(lesson => ({
   ...lesson, module: lesson.module ?? "tutorial",
-  source: lesson.source ?? (["workloadFlows", "appTelemetry", "containerApps", "ontologyGaps"].includes(lesson.graph) && lesson.space
-    ? "demo-project" : lesson.space ? "health-mirror" : "engine"),
+  source: lesson.source ?? "engine",
 }));

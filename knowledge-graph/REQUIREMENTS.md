@@ -1,57 +1,48 @@
-# Research knowledge graph
+# Requirements for the research graph
 
-[Level 4] The user accepted the research brief on 14 December 2026.
-The user confirmed all six functions and asked for the complete example.
+The [research graph](README.md) obeys six requirements and answers ten questions. The owner of the project confirmed the requirements on 14 December 2026.
+We set the limit for the support of a claim and the limit for the check of the results.
 
-## Needs
+## Purpose
 
-- Keep the original ideas of independent investigators.
+- Keep the original ideas of independent investigators. An investigator is an AI model.
 - Examine good results, failures and different explanations for the same observations.
-- Compare the investigations and decide which evidence to collect next.
-- Check if Sattle can update a second kind of graph.
+- Compare the work of the investigators, and select the evidence to collect next.
+- Find out if Sattle can update a second type of graph.
 
-## Requirements confirmed by the user
+## Requirements
 
-| FR | Statement | Design range | From | Basis |
-| --- | --- | --- | --- | --- |
-| FR1 | Keep each contribution | Zero lost or changed originals, including duplicates and disagreements. | Original ideas | Need stated, range stated |
-| FR2 | Determine the support for each claim | Zero definite answers without sufficient evidence. Keep conflicting evidence visible. | Different explanations | Need stated, range inferred |
-| FR3 | Regroup the contributions | Cover all ten questions below. Account for every contribution in each applicable group. | Research summaries | Need stated, range stated |
-| FR4 | Compare investigator results | Include every investigator. Give no credit for repetition or agreement alone. | Competition | Need stated, range stated |
-| FR5 | Explain a change in a conclusion | Trace one complete investigation from the question to the evidence, rule, change and withdrawal. | Inspection | Need stated, range stated |
-| FR6 | Verify the results independently | Zero unexplained differences for each result, change and source at each common cut. | Generality | Need stated, range inferred |
+| Requirement | Limit |
+| --- | --- |
+| Keep each contribution. | No original is lost or changed. This includes duplicates and answers that disagree. |
+| Find the support for each claim. | No definite answer without sufficient evidence. Conflicting evidence stays visible. |
+| Put the contributions into groups again after a change. | The groups answer all ten questions below. Each contribution is in each applicable group. |
+| Compare the results of the investigators. | The comparison includes each investigator. A repeated answer or an agreement alone gets no credit. |
+| Explain a change in a conclusion. | You can follow one full investigation: the question, the evidence, the rule, the change and the withdrawal. |
+| Check the results with a separate calculation. | No difference without an explanation for each result, change and source at the same cut. |
 
 ## Questions for the summaries
 
-1. Which failure mechanisms occur in different workloads?
-2. Which successful mechanisms prevent or limit those failures?
-3. Which problems are difficult to detect, distinguish or diagnose?
+1. Which failures occur in different workloads?
+2. What prevents or limits these failures?
+3. Which problems are difficult to find, to separate or to explain?
 4. Which symptoms have a common cause?
 5. Which different causes can give the same observations?
 6. Which conclusions can the evidence support?
 7. Which questions remain open, and why?
-8. Which observation could resolve the most questions?
-9. Where do investigators disagree?
-10. Which experiments must come first, and which limits belong to Azure, the observations, GKQL or Sattle?
+8. Which observation could answer the most questions?
+9. Where do the investigators disagree?
+10. Which experiments must come first? Which limits belong to Azure, the observations, GKQL or Sattle?
 
 ## Constraints
 
-[Level 4] Use a dedicated Sattle instance, GKQL projections and Canvas.
-Use independent agents with different available models and overlapping tasks.
-Keep the original material and version each judgment. Treat agent output as a hypothesis.
+- Use a separate instance of Sattle, GKQL projections and Canvas.
+- Use different AI models that work independently. Some of their topics must be the same.
+- Keep the original material. Give each decision a version. An answer of an AI model is a hypothesis.
+- Calculate each expected result with a separate program.
+- Check duplicates, sequences, conflicts, late evidence, corrections, withdrawals and recovery.
+- Let a new reviewer examine the results. Record the result of a new operator separately.
+- Keep the field study in Azure separate.
+- There is no target for the response time or for the number of ideas.
 
-Use a separate calculation for each expected result.
-Check duplicates, ordering, conflicts, late evidence, corrections, withdrawal and recovery.
-Ask a fresh reviewer to challenge the results. Record a new operator's result separately.
-
-[Level 3] A successful example shows support for the tested graph and changes only.
-One counterexample can disprove a general claim. Keep the Azure field study separate.
-
-## Parked solutions
-
-[Level 4] The user specified Sattle, GKQL and Canvas. The brief leaves the storage format and grouping rules open.
-
-## Open questions
-
-[Level 3] Which claims survive independent checks? Which evidence is missing?
-The experiment must answer these questions. The brief sets no target for response time or the number of ideas.
+A successful example shows support for the tested graph and the tested changes only. One counterexample can disprove a general claim.

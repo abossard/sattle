@@ -1,21 +1,31 @@
 # What changes at each logical cut?
 
-**Follow-up.** [Offline fixes and current checks](follow-up.md) supersede the original converter, tutorial and scoring observations below. Use b48a6af to reproduce the historical result.
+12 December 2026 · [Pairs](pairs.md) · [Calculation](evidence/cuts.py)
 
-1.4 · 2026-12-12 · [Input distinctions](pairs.md) · [Independent specification](evidence/cuts.py)
+This page gives the correct answers for a small history with duplicates, corrections, withdrawals and losses. It asks two questions about the interval W:
 
-**Contract for a finite experiment.** Does at least one witnessed initiating attempt from A map to B in W? Separately, did the client of trial k receive a 2xx response in W? The trial is specified independently of A → B. A transport witness cannot answer the client question. These are research expectations, with one extra withheld client instrument introduced as a positive control.
+* Does at least one attempt from A go to B?
+* Does the client of the specified trial get a response with a 2xx status?
+
+A transport record can answer only the first question. An additional record from the client answers the second question.
+The [calculation](evidence/cuts.py) uses the full history. It does not use the Sattle engine.
 
 ## Clock and support
 
-* W = [0,10) seconds. In this fixture event times are exact. Receipt time is the logical clock on entry, which can stay still while the cut number increases. Use a monotone logical frontier. In a deployment retain source time, observation/ingestion time, arrival, processing and actual publication clocks separately. A timestamp with error ε denotes [t−ε,t+ε]. Require every admissible time to fall in W and the unique binding interval, or carry possible membership. A possible but uncertain witness can block a negative. For two clocks with bounded errors subtract endpoints conservatively, adding both uncertainties to each side of the duration. Without a bound, abstain on ordering or lag that requires one. Reject clock regression as an invalid schedule, record a wall clock step as loss of calibration, and re-establish bounds before joining across it.
-* At cut i take all delivered records through i, grouped by scoped key. Use greatest authoritative version **per key**. Same-version duplicates add no support. Same-version disagreement blocks the affected predicate until superseded. A higher tombstone removes the fact but stays in the version history. These versions are stipulated source revisions, never arrival timestamps or cross-resource Kubernetes comparisons.
-* f and g certify distinct initiating attempts from known A to endpoint x at the stated second. j maps x to one controller generation throughout W. z certifies or disputes an exhaustive census of the relevant attempts through W, including all producers, pre-export capture, transport, admission and corrections known to that checkpoint. z is a **strong synthetic premise**, revocable on contrary evidence. A contradiction to a certified empty census must revoke or dispute it in the same cut. Do not infer z from a timer. k reports the matched external client status at second 9. A later revision replaces its earlier value. No receipt gives no status.
-* Accept backdated corrections and recompute current answers for W until display expiry at 30 s. Preserve all cuts and later amendments in history. Expiry only removes the current view. A missing history requires an explicit gap and recovery from an authoritative replay before claiming repaired results. The 10, 30 and mutant 2 s constants are investigator choices for this test. They carry no production recommendation.
+* **Interval.** W starts at 0 seconds and ends before 10 seconds. The event times in this example are exact. The clock can stay the same while the cut number increases.
+* **Time error.** If a time t has the error ε, the possible times are t−ε to t+ε. Give a definite answer only if all possible times agree. Without a limit for the error, do not compare times from two clocks.
+* **Versions.** For each key, use the highest version from the source. A copy of the same version adds no support. Different values for the same version are a conflict. A higher deletion version removes the fact but stays in the history.
+* **Records f and g.** Each gives one attempt from A to the address x at the specified time.
+* **Record j.** It connects the address x to one controller during W.
+* **Record z.** It confirms or rejects that all attempts in W are known. This is a strong assumption, and later evidence can withdraw it. A timer cannot supply it.
+* **Record k.** It gives the status that the client received at second 9.
+* **Late changes.** Accept a late correction and calculate the answer for W again until 30 seconds. Keep the previous answers in the history. At 30 seconds, the current view expires.
+
+The times 10 and 30 are choices for this test. They are not recommendations.
 
 ## Hand calculation
 
-Each row is a cut, with all additions in that row atomic. The j column is the complete binding support carried forward. Read Y and N as supported true and false, ? as abstention. A gap is retained even when a positive witness suffices. A change in support alone revises the explanation. Before z, coverage is unknown.
+Each row is one cut. All the additions in a row occur together. The column j gives the current support for the connection. Y is a supported yes, N is a supported no and ? is no answer.
 
 | Cut | Clock | Change | j | z | A → B in W | Client 2xx |
 | ---: | ---: | --- | --- | --- | --- | --- |
@@ -38,12 +48,25 @@ Each row is a cut, with all additions in that row atomic. The j column is the co
 | 16 | 22 | k3 withdraws status | j2 | z4 | Y f3 | ? |
 | 17 | 30 | display expiry | j2 | z4 | expired | expired |
 
-At 5 the negative also needs tombstone f2. At 12 it needs f2 and g2 excluding the endpoint of W. At 16 the abstention depends on k3. An explanation of absence must retain the census and superseded keys needed to replay the exclusion. A result delta removes the exact old claim and inserts the new one with the corresponding supports. When two witnesses support the same edge, deleting one changes the support set and preserves the edge.
+Cut 5 also needs the deletion f2. Cut 12 needs f2 and g2, because g2 moves the attempt out of W. Cut 16 gives no answer because of k3.
+To explain an absence, keep the coverage record and the replaced versions. If two records support one link, the withdrawal of one record changes the support and keeps the link.
 
 ## Challenges and comparison
 
-`python3 -B research/phase-1/evidence/cuts.py` matched all 18 handwritten answer pairs for forward, reversed and doubled **receipt sets at each cut**. It checks decisive witness IDs in the output and uses j and z from the inputs. It also checks two simultaneous supports, removal of one, an intermediate clock tick and all 24 orders of f1, j1, f2 and z1 at 12. With f1 vs j1 first at the same clock the first prefix differs (missing binding vs no event), then converges at the joint cut. A duplicate must not increment the count at 3. A last-arrival rule can resurrect g1 at 11. The executable late-drop control first differs at 7 (gap vs yes). Recover by reopening W from g1 and the binding. Waiting alone supplies neither. A forwarded-means-success shortcut first overclaims at 2. It cannot repair the missing client receipt without another source.
+From the repository root, run this command.
 
-The fixture deliberately requires an identity binding even for a negative census, and treats a conflict anywhere in the attempt inputs as blocking the entire edge. These are conservative abstentions. With an independently scoped empty census or an unchallenged sufficient witness, a more precise rule can sometimes answer despite other missing or conflicting evidence. This is a batch oracle over explicit histories. It does not run Sattle's incremental graph. [DBSP](https://arxiv.org/abs/2203.16684) places incremental maintenance relative to a specified query. Equality must be tested after applying changes at equivalent cuts, including support and policy state, before testing the query against the world. [Watermarks in Stream Processing](https://www.vldb.org/pvldb/vol14/p3135-begoli.pdf) distinguishes timing guarantees from heuristics. [Core §6](../../paper/core/ch06-time.md#61-two-times-and-a-clock) distinguishes lateness from the choice to discard a row.
+```sh
+python3 -B research/phase-1/evidence/cuts.py
+```
 
-At d6d5b40, [RecordAdapter](../../engine/src/Sattle.Runtime/RecordAdapter.cs#L57) orders by capturedAt, ignores older data and rejects distinct values at equal time. [Replay](../../engine/src/Sattle.Runtime/Replay.cs#L295) can advance reported progress before consumption, even for an envelope subsequently rejected. [Engine](../../engine/src/Sattle.Runtime/Engine.cs#L455) can discard late withdrawals on constrained ports, maps a loss to a window and ignores non-increasing advances. None of these guarantees the synthetic census. [Output](../../engine/src/Sattle.Runtime/Output.cs#L337) records presence at a clock tick. Re-ran the two [Phase 0 observation probes](../phase-0/science.md#three-executable-challenges) on an isolated engine archive of d6d5b40 with the same patch, Release SDK 11.0.101. Both passed by reproducing the limitations. Including a 60 s advance before 120 gave one Signal vs zero, despite equal final master and frontier. The separate conflict removed required s. Extra advances are inert in this finite oracle at common cuts because onset is explicit. Do not assume this for programs that infer onset from the first advance, or infer failure to replay the very same log.
+* The calculation matched all 18 pairs of answers. The records of each cut arrived forward, in reverse and two times.
+* All 24 sequences of f1, j1, f2 and z1 gave the same answer at clock 12.
+* A rule that drops late records first fails at cut 7.
+* A rule that uses the last arrival can bring back g1 at cut 11.
+* A rule that uses a forwarded packet as a success first fails at cut 2.
+
+The calculation gives no answer in some cases for which a more exact rule can give one. For example, it needs a connection j for each negative answer.
+
+An incremental calculation must give the same answer as this full calculation at each equal cut. [DBSP](https://arxiv.org/abs/2203.16684) gives the general theory for incremental calculation. [Watermarks in Stream Processing](https://www.vldb.org/pvldb/vol14/p3135-begoli.pdf) distinguishes guaranteed times from estimates. [The core paper](../../paper/core/ch06-time.md#61-two-times-and-a-clock) separates a late record from the decision to drop it.
+
+At d6d5b40, two tests of the engine showed limits: a clock step could supply a missing start time, and a conflict could remove a required property. Both are corrected. The [Phase 2 report](../phase-2/runtime.md#present-state) names the present tests.

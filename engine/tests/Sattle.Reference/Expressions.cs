@@ -5,7 +5,7 @@ using Sattle.Language;
 
 namespace Sattle.Reference;
 
-/// <summary>Expressions of the closed function set (Def. 5.3), one row at a time. An absent operand makes the result absent, except in `IsPresent`, `Coalesce` and the branch of an `If` that is not taken. Integers are unbounded, decimals are .NET decimals (README, deviations).</summary>
+/// <summary>Expressions of the closed function set (Def. 5.3), one row at a time. An absent operand makes the result absent, except in `IsPresent`, `Coalesce` and the branch of an `If` that is not taken. Integers are unbounded, decimals are .NET decimals (README, limits).</summary>
 public static class Expressions
 {
     public static Value Eval(TExpr e, Func<string, Value> field, Identities? ids = null) => e switch

@@ -49,13 +49,6 @@ describe("developer guide", () => {
     expect(JSON.parse(await navigator.clipboard.readText()).graph).toBe(graph);
   });
 
-  it("opens the local CORE case and keeps its chapters on the mirror engine", async () => {
-    const guide = within(await openWithoutEngine("core-import"));
-    expect(guide.getByLabelText("Open the local replay").textContent).toContain("health-mirror.sh serve");
-    expect(guide.getByRole("link", { name: "Next" }).getAttribute("href")).toContain("source=health-mirror");
-    expect(guide.getByRole("link", { name: "Open projection editor" }).getAttribute("href")).toContain("view=editor");
-  });
-
   it("shows the repository's record adapter code and a copyable AI prompt", async () => {
     const user = userEvent.setup();
     const guide = within(await openWithoutEngine("adapter"));

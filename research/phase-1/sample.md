@@ -1,6 +1,8 @@
 # Full AKS Store as an independent test case
 
-**12 December 2026 · Phase 1.5 · Evaluator evidence only.** Static inspection, public registry metadata and a local decoder experiment. No application deployment, Azure resource calls or claims about measured service behavior.
+12 December 2026 · [Research index](../README.md)
+
+**This evidence is only for the evaluator.** It comes from an inspection of the source code, the public data of the image registry and a local test of the decoder. We did not deploy the application, and we did not call an Azure resource. This page makes no claim about the measured behavior of the service.
 
 ## Two pins for one candidate
 

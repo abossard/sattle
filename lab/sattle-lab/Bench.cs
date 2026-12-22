@@ -7,7 +7,7 @@ using Sattle.Runtime;
 
 namespace Sattle.Lab;
 
-/// <summary>The benchmarks on a synthetic estate of pods, services and Azure resources (open question Q14, research 02 section 2.3 and 5.1), and the generator of a synthetic capture shaped like the test estate. Stopwatch and GC counters, no benchmarking library: the method is in engine/PERF.md.</summary>
+/// <summary>The benchmarks on a synthetic estate of pods, services and Azure resources, and the generator of a synthetic capture shaped like the test estate. Stopwatch and GC counters, no benchmarking library.</summary>
 static partial class LabBench
 {
     const long Min = 60_000_000_000;
@@ -106,7 +106,7 @@ static partial class LabBench
         var pause = GC.GetTotalPauseDuration();
         w.WriteLine($"gc: allocated {GC.GetTotalAllocatedBytes() / 1e9:F1} GB in total ({GC.GetTotalAllocatedBytes() / (double)Math.Max(1, rows):F0} bytes per ingested flow row incl. structure), pause {pause.TotalSeconds:F1} s of {wall.Elapsed.TotalSeconds:F0} s wall ({100 * pause.TotalSeconds / wall.Elapsed.TotalSeconds:F1} %), collections gen0 {GC.CollectionCount(0):N0} gen1 {GC.CollectionCount(1):N0} gen2 {GC.CollectionCount(2):N0}; process user {proc.UserProcessorTime.TotalSeconds:F0} s, total cpu {proc.TotalProcessorTime.TotalSeconds:F0} s");
     }
-    /// <summary>The "large estate" of research 02 section 2.3: 150,000 pods, 30,000 services, 300,000 Azure resources, about 240,000 active pod pairs per 60 s window.</summary>
+    /// <summary>The "large estate": 150,000 pods, 30,000 services, 300,000 Azure resources, about 240,000 active pod pairs per 60 s window.</summary>
     public static int Estate(Program.Options o)
     {
         var pods = int.TryParse(o.Get("pods"), out var p) ? p : 150_000;

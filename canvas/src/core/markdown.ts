@@ -1,4 +1,4 @@
-// The Markdown of a document graph (engine/PROTOCOL.md, Version 3.4) as blocks. The engine writes a fixed subset: headings, paragraphs,
+// The Markdown of a document graph (engine/PROTOCOL.md) as blocks. The engine writes a fixed subset: headings, paragraphs,
 // bulleted lists and tables, with every punctuation character of graph data escaped, so there is no inline syntax to read, only the
 // backslash escapes to undo.
 export type DocBlock =

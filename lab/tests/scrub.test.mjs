@@ -353,41 +353,6 @@ test('verify never prints a real value', () => {
   for (const v of [REAL.rg, REAL.sub, REAL.user, 'fakecluster']) assert.ok(!said.includes(v.toLowerCase()), 'a real value was printed');
 });
 
-// ---------- the arguments of the engine's space, written next to the fixtures ----------
-// One JSON object, argument name to the value as it appears in the scrubbed files (the alias, never the real value).
-const spaceArgs = (b) => JSON.parse(readFileSync(join(b.out, 'space-arguments.json'), 'utf8'));
-for (const [arg, expected] of [
-  ['workloadNamespace', () => 'shopns'], // the namespace of the Service in the Kubernetes list
-  ['clusterLabel', () => built.records['hubble/flows.ndjson'][0].payload.flow.source.cluster_name], // what the engine detects for the directory
-  ['aksName', () => built.records['arg/resources.ndjson'][0].payload.name],
-  ['nodeResourceGroup', () => built.records['arg/resources.ndjson'][0].payload.properties.nodeResourceGroup],
-  ['hubResourceGroup', () => built.records['azure-metrics/eventhubs.ndjson'][0].meta.resourceId.split('/')[4]],
-])
-  test(`space-arguments.json: ${arg} is the value the fixtures carry`, () => {
-    const v = spaceArgs(built)[arg];
-    assert.equal(typeof v, 'string');
-    assert.equal(v.toLowerCase(), expected().toLowerCase());
-  });
-test('space-arguments.json holds the five arguments, text values only, and no real value', () => {
-  const a = spaceArgs(built);
-  assert.deepEqual(Object.keys(a).sort(), ['aksName', 'clusterLabel', 'hubResourceGroup', 'nodeResourceGroup', 'workloadNamespace']);
-  const text = JSON.stringify(a).toLowerCase();
-  for (const real of [REAL.cluster, REAL.ciliumCluster, REAL.rg, REAL.hubRg, REAL.nodeRg, 'fakecluster', 'zq-']) assert.ok(!text.includes(real.toLowerCase()), 'a real value is in space-arguments.json');
-});
-for (const [missing, absent] of [
-  ['hubble/flows.ndjson', ['clusterLabel']],
-  ['azure-metrics/eventhubs.ndjson', ['hubResourceGroup']],
-  ['kubernetes/list.ndjson', ['workloadNamespace']],
-])
-  test(`space-arguments.json leaves out what the capture does not show: no ${missing}`, () => {
-    const capture = Object.fromEntries(Object.entries(CAPTURE).filter(([f]) => f !== missing));
-    const b = buildOnce('args', { capture });
-    assert.equal(b.r.status, 0, b.r.stderr);
-    const a = spaceArgs(b);
-    for (const k of absent) assert.ok(!(k in a), `${k} was invented`);
-    assert.ok('aksName' in a);
-  });
-
 // ---------- #176: one scrub module makes every alias ----------
 const LAB = join(FIXTURES_DIR, '..');
 const aliasesOf = (salt, inputs) => {

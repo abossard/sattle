@@ -1,4 +1,4 @@
-// TypeScript mirrors of the wire shapes in brainstorm/contracts/schemas/*.json.
+// TypeScript mirrors of the wire shapes in schemas/*.json.
 // Definitions (projection, ontology, descriptor) are used in wire shape everywhere.
 // Hot data (entities, relationships, patches) is converted to the flat model in model.ts.
 

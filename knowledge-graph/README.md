@@ -1,17 +1,26 @@
 # A research graph in Sattle
 
-- [Level 1] Sattle kept 27 original contributions, grouped nine proposals and recalculated a report through eight changes.
-- [Level 2] Three investigators answered the same six questions. Each had three correct definite answers and three justified unknowns. They tied.
-- [Level 3] Check the final store by a unique token first. Five open questions need this type of check. Each case needs its own observation.
+This example makes graphs from our own research notes. Three AI models wrote the answers and the proposals in these notes.
 
-[Level 1] The [generality audit](GENERALITY.md) also tested a museum, a trading network and an infrastructure graph.
-The same rules worked for those three subjects after renaming.
-Two independent citations with the same endpoints and type made one link with two sources.
-Give each contribution its own entity if it needs its own identity.
+- The three AI models answered as investigators. Their names here are Cedar, Maple and Pine. The [list of investigators](investigators.ndjson) gives each model.
+- Sattle kept all 27 contributions, grouped nine proposals and calculated a report again in eight steps.
+- Each investigator answered the same six questions. Each gave three correct definite answers and three justified Unknown answers. The three investigators have the same rank.
+- Five open questions need the same check first: read the final store by a unique token. Each case needs its own observation.
+- No new operator did the [exercise](#independent-operator-exercise).
+
+The [evidence index](../EVIDENCE.md#research-graph) gives the level of the evidence and its limits. A [different check](GENERALITY.md) uses the same rules for a museum, a trading network and an infrastructure graph.
+
+## Words in this example
+
+- **Investigator:** an AI model that answered the questions.
+- **Contribution:** one line that an investigator wrote. It is an answer or a proposal.
+- **Proposal:** a possible failure of a system, with its symptom, its cause and a check.
+- **Classification:** a decision that puts a proposal in a group and connects it to a question.
+- **Reading:** a value for or against a claim.
 
 ## Run the example
 
-[Level 1] Use the repository root in each terminal. The example uses local files and makes no Azure changes.
+Use the root of the repository in each terminal. The example uses local files and does not change Azure.
 The checks used .NET 11, Python 3, Node.js and Chrome.
 
 In the first terminal, prepare the study and start the engine.
@@ -24,7 +33,7 @@ dotnet engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll serve "$study/captur
   --defs "$study/definitions" --space research --chunk 1 --lateness 0s --no-flush --port 5280 --read-only
 ```
 
-In the second terminal, install the Canvas dependencies on the first run. Then start Canvas.
+In the second terminal, install the packages of Canvas one time. Then start Canvas.
 
 ```sh
 npm ci --prefix canvas --no-audit --no-fund --prefer-offline
@@ -37,23 +46,20 @@ To stop, press `Ctrl+C` in each terminal.
 
 ## Follow a change
 
-[Level 1] The document shows the last result that the engine published.
-Select a graph to inspect the evidence. A click on a table cell does not select its source.
+The document shows the last result of the engine. Select a graph to see the evidence. A click on a table cell does not select its source.
 
 1. Select `support`, **Elements**, then **Threshold**. Use **Start** to go to the first time.
 2. Go forward one point. Follow **Recorded · Threshold**, then **Recorded**.
-3. Inspect `total`, `samples`, `source`, the rule `readingRecord` and the later withdrawal time.
-4. Return to `support` and select **Threshold**. Go forward one point.
+3. Find `total`, `samples`, `source`, the rule `readingRecord` and the time of the later withdrawal.
+4. Go back to `support` and select **Threshold**. Go forward one point.
 5. At the third time, select cut 93. Follow **Control · Threshold**, then **Control**.
-6. Go forward one point for the correction. Go forward again for the removal.
-7. Select **Recorded**. At the next time, compare cut 100 with cut 101. Select **Latest** to see the restoration.
+6. Go forward one point for the correction. Go forward again for the withdrawal.
+7. Select **Recorded**. At the next time, compare cut 100 with cut 101. Select **Latest** to see the record again.
 
-[Level 2] A cut identifies one point in the input history. One time can have more than one cut.
-A receipt can arrive before Sattle publishes the change.
-At cut 94 the inspector shows Unknown and the previous properties.
+A cut identifies one point in the history of the inputs. One time can have more than one cut.
+A record can arrive before Sattle publishes the change. At cut 94 the Inspector shows Unknown and the previous properties.
 
-Cut 93 shows the published conflict.
-Use the cuts below for this replay. Another batch order can change these numbers.
+The cuts below apply to this replay. A different sequence of batches can change these numbers.
 
 | Step | Cut | Change | For | Against | Result |
 | --- | --- | --- | --- | --- | --- |
@@ -66,98 +72,121 @@ Use the cuts below for this replay. Another batch order can change these numbers
 | 7 | 103 | A classification changes | 0 | 0 | Unknown |
 | 8 | 106 | The source restores the recording | 1 | 0 | Yes |
 
-[Level 2] The [original sample](../lab/collector/recordings/app-metrics.ndjson#L1) has a total of 2,401,268 for two observations.
-The mean is 1,200,634. The [test rule](definitions/research.facts.gkql.json#L27-L43) uses a minimum of 1,200,000.
-The artificial control changes from 1,199,999 to 1,200,000.
-
-The replay simulates the clock, changes and withdrawals. The original measurement time stays on the record.
-A withdrawal at 10:06 is a later event when you inspect the result at 10:02.
+- The [original sample](../lab/collector/recordings/app-metrics.ndjson#L1) has a total of 2,401,268 for two observations. The mean is 1,200,634.
+- The [test rule](definitions/research.facts.gkql.json#L27-L43) uses a minimum of 1,200,000.
+- The control reading is not a real measurement. Its mean changes from 1,199,999 to 1,200,000.
+- The replay simulates the clock, the changes and the withdrawals. The record keeps the time of the real measurement.
+- A withdrawal at 10:06 is a later event when you look at the result at 10:02.
 
 ## Read the projections
 
-[Level 2] The [archive](definitions/research.archive.gkql.json) holds the originals, questions, readings, independent reviews and classifications.
-The [facts](definitions/research.facts.gkql.json) keep each assignment and observation separate.
-The [totals](definitions/research.totals.gkql.json) support the two rankings.
-The [brief](definitions/research.brief.gkql.json) reads the graphs to make the document.
+Each graph has one projection in [definitions](definitions).
 
-[Level 3] These answers use the [classification decisions](classifications.ndjson) at the last step.
-The counts apply to this sample. A second copy of a proposal cannot prove a cause.
+| Graph | Reads | Contents |
+| --- | --- | --- |
+| [archive](definitions/research.archive.gkql.json) | The records | The contributions, questions, readings, reviews and classifications |
+| [facts](definitions/research.facts.gkql.json) | archive | One node for each observation and each assignment to a group |
+| [support](definitions/research.support.gkql.json) | facts | The number of readings for and against each claim, and the result |
+| [topics](definitions/research.topics.gkql.json) | archive, facts | The groups by pattern, cause, symptom, protection, difficulty and workload |
+| [totals](definitions/research.totals.gkql.json) | facts, support | The counts for the two rankings |
+| [comparison](definitions/research.comparison.gkql.json) | archive, totals | The rank of each investigator |
+| [priorities](definitions/research.priorities.gkql.json) | totals | The rank of each type of check |
+| [brief](definitions/research.brief.gkql.json) | All graphs except totals | The report |
+
+These answers use the [classifications](classifications.ndjson) at the last step.
+The counts apply to this sample only. A second copy of a proposal does not prove a cause.
 
 | Question | Result | Graph to select |
 | --- | --- | --- |
-| Which failures cross workloads? | Acceptance can precede storage in order processing and replication. Progress can hide a missing write after a request or an event. | [topics](definitions/research.topics.gkql.json) |
-| What can work? | Separate message identifiers can keep different orders distinct. A write before a checkpoint can keep the output available. | topics |
-| What is difficult to determine? | A failed response can hide a commit. A successful read can hide the route. A checkpoint can hide a missing write. | topics |
-| Which symptoms share a cause? | No proposed cause has two distinct symptoms in this sample. Three proposals connect a successful send to message identifier reuse. | topics |
-| Which causes can give the same signal? | A connection loss before commit and a gateway policy failure before forwarding can each give a failed request. | topics |
-| What do the readings support? | The last step gives two Yes, one No and ten Unknown results. | [support](definitions/research.support.gkql.json) |
-| What remains open? | The response, repeated documents and forwarded packet do not prove their claims. The seven operational questions lack observations. | support |
-| Which check covers the most questions? | A read by token can distinguish the two order cases, the seat reservation, the gateway write and the event output. | [priorities](definitions/research.priorities.gkql.json) |
-| Where do the investigators disagree? | Each common question has three investigators and one answer value. The test with a dissenter gave two values. | [comparison](definitions/research.comparison.gkql.json) |
-| Which experiment comes first? | Test a read by token in each applicable case. Keep limits of Azure, observation, GKQL and Sattle separate in the [limit records](limits.ndjson). | brief |
+| Which failures occur in different workloads? | A system can accept a message before it stores the data. This occurs in order processing and in replication. A progress value can hide a missing write after a request or an event. | topics |
+| What can work? | Different message identifiers can keep two orders apart. A write before a checkpoint can keep the output available. | topics |
+| What is difficult to find? | A failed response can hide a commit. A successful read can hide the route. A checkpoint can hide a missing write. | topics |
+| Which symptoms have a common cause? | No proposed cause has two different symptoms in this sample. Three proposals connect a successful send to a second use of a message identifier. | topics |
+| Which causes can give the same signal? | Each of two causes can give a failed request. One is a lost connection before the commit. The other is a failed gateway policy before the forwarding. | topics |
+| What do the readings support? | The last step gives two Yes, one No and ten Unknown results. | support |
+| What remains open? | The response, the repeated documents and the forwarded packet do not prove their claims. The seven operational questions have no observations. | support |
+| Which check applies to the most questions? | A read of the final store by token. It applies to the two order cases, the seat reservation, the gateway write and the event output. | priorities |
+| Where do the investigators disagree? | They agree on each of the six questions. A test with one different answer gave two values. | comparison |
+| Which experiment comes first? | Read the final store by token in each of the five cases. The [limit records](limits.ndjson) separate the limits of Azure, the observation, GKQL and Sattle. | brief |
 
-[Level 1] In `topics`, select **Elements**, then **Send succeeded**. Expand **Includes**.
-Three proposals ask two distinct questions.
-In `priorities`, select **Read the final store by token**. Follow the source in `totals` to the five questions.
-In `comparison`, select an investigator for the counts or a question for its original answers.
+To see the sources in Canvas:
+
+- In `topics`, select **Elements**, then **Send succeeded**. Expand **Includes**. Three proposals ask two different questions.
+- In `priorities`, select **Read the final store by token**. Follow the source in `totals` to the five questions.
+- In `comparison`, select an investigator for the counts, or a question for its original answers.
+
+## Decisions in this design
+
+- **Keep the original text.** We tested four lines with the same key and different spelling, spaces or order of fields. The archive kept all four lines. Sorted fields without the text kept one.
+- **Keep each reading as a separate record.** We added a reading for a claim and a reading against it. Then we withdrew both. Separate records gave the four correct states. A design that kept only the last decision gave two.
+- **Keep the classification separate from the proposal.** Without one classification, the archive kept all 27 contributions and all nine proposals. The six answers and their scores did not change. The number of classified proposals of that investigator changed from three to two.
+- **A classification is not evidence.** An answer of an investigator is also not evidence. A question without a current reading stays open.
+- **The answer key does not change.** Later evidence can change a finding. It cannot change the question that each investigator received.
+- **Count a question one time.** The score uses one answer for each investigator and question. The priorities count the different open questions for each type of check.
+- **Put the facts in nodes before you count them.** An earlier rule first made one set from different types of rows. Its counts were correct, but the results had no links to their sources.
+
+The [classifications](classifications.ndjson) connect the nine proposals to seven [operational questions](investigations.ndjson). These decisions can change.
+The earlier [design](https://github.com/abossard/sattle/blob/e202100/knowledge-graph/DESIGN.md) and its [review](https://github.com/abossard/sattle/blob/e202100/knowledge-graph/REVIEW.md) give the details.
 
 ## Check the evidence
 
-[Level 3] The [protocol](PROTOCOL.md) gives the six fixed questions.
-The [queue check](../research/release/evaluation/queue/README.md#local-order-delivery-on-14-december-2026) supplies a complete empty count.
-The recovery case uses the unique token match given in the question. The local count alone cannot identify that token.
-The comparison uses the fixed answer key even when a reading is absent in the replay.
+- The [protocol](PROTOCOL.md) gives the six common questions.
+- The [queue check](../research/release/evaluation/queue/README.md#local-order-delivery-on-14-december-2026) supplies a complete count of zero documents.
+- The recovery case uses the unique token of the question. The local count alone cannot identify that token.
+- The comparison uses the answer key also when a step of the replay has no reading.
+- The [submissions](submissions) keep the original words. A separate [review](assessment.ndjson) refers to the exact bytes of one line.
+- If an investigator gives two different answers, the archive keeps both. The answers count as a disagreement and get no credit.
 
-[Level 3] The [investigators](investigators.ndjson) used separate contexts on one computer.
-The instructions limited their inputs. The investigators shared the file system.
-The study used the assignment table. Maple shared its two other topics with Cedar or Pine.
-There is no measure of general model quality or the prevalence of any failure.
+These public sources support the mechanisms in the proposals. They give no measurements for the nine proposals.
 
 - [Microsoft Service Bus](https://learn.microsoft.com/en-us/azure/service-bus-messaging/duplicate-detection) includes scheduled messages in duplicate detection. A successful send can leave an order absent.
-- [Connection resiliency](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency#transaction-commit-failure-and-the-idempotency-issue) shows why a lost connection can leave the commit uncertain.
-- [Gateway traces](https://learn.microsoft.com/en-us/azure/api-management/api-management-howto-api-inspector) distinguish the request, backend and response stages. Check the write with a separate read.
+- [Connection resiliency](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency#transaction-commit-failure-and-the-idempotency-issue) shows why the commit is uncertain after the loss of a connection.
+- [Gateway traces](https://learn.microsoft.com/en-us/azure/api-management/api-management-howto-api-inspector) show the request, the backend and the response as different stages. Use a separate read to check the write.
 - [Storage endpoints](https://learn.microsoft.com/en-us/azure/storage/common/storage-private-endpoints#dns-changes-for-private-endpoints) show how one name can lead to different addresses.
-- [Storage replication](https://learn.microsoft.com/en-us/azure/storage/common/last-sync-time-get) leaves later writes uncertain at the secondary.
-- [Event processing](https://learn.microsoft.com/en-us/azure/azure-functions/functions-reliable-event-processing) can advance a checkpoint after a completed invocation with an exception.
+- [Storage replication](https://learn.microsoft.com/en-us/azure/storage/common/last-sync-time-get) leaves later writes uncertain at the secondary copy.
+- [Event processing](https://learn.microsoft.com/en-us/azure/azure-functions/functions-reliable-event-processing) can move a checkpoint forward after an invocation that ends with an exception.
 
-[Level 3] The sources support the mechanisms. They give no measurements for these nine proposals.
-The cases keep the [original words](submissions) and a [separate review](assessment.ndjson).
-A review refers to the exact bytes of one original line.
-A disputed answer remains in the archive and counts toward disagreement. It gets no credit.
+## Limits
+
+- Each AI model had its own context on one computer. Only the instructions limited its inputs. The three models used the same file system.
+- Maple shared its two other topics with Cedar or Pine.
+- The study does not measure the general quality of a model. It does not show how frequently a failure occurs.
+- The checks apply to this input format and to the eight steps.
+- If an input file is damaged or missing, the preparation can stop.
+- The checks do not include each possible change to the language or a live system in Azure.
 
 ## Verify the results
 
-[Level 2] After the build, run the following commands from the repository root.
+After the build, run these commands from the root of the repository.
 The [main check](check.py) starts its own local servers and stops them.
-The [separate calculation](expected.py) and [document comparison](brief.py) read the original records without GKQL.
+The [separate calculation](expected.py) and the [document comparison](brief.py) read the original records without GKQL.
 
 ```sh
 python3 -B knowledge-graph/generality/check.py
 python3 -B knowledge-graph/check.py
 ```
 
-[Level 1] Keep the two terminals from **Run the example** open for the [Chrome check](canvas.mjs).
-Run these commands in another terminal. The pictures stay under `.work/knowledge-graph/browser`.
+For the [Chrome check](canvas.mjs), keep the two terminals of [Run the example](#run-the-example) open.
+Run these commands in a third terminal. The pictures stay in `.work/knowledge-graph/browser`.
 
 ```sh
 npm install --prefix .work/knowledge-graph/browser --no-save --no-package-lock --ignore-scripts --no-audit --no-fund --prefer-offline playwright@1.65.2
 NODE_PATH="$PWD/.work/knowledge-graph/browser/node_modules" node knowledge-graph/canvas.mjs
 ```
 
-[Level 2] The checks compare each original, membership, conclusion, count, rank, source and report row.
-They apply the patches and compare snapshots at the same steps.
-The final digest must agree after restart, reversal of the first group, a second delivery and a split into two groups.
-The check also rejects a false previous value. Refer to the [evidence](../EVIDENCE.md#research-graph) and [design review](REVIEW.md).
+- The main check compares each original, group, conclusion, count, rank, source and row of the report.
+- It applies the patches and compares the snapshots at the same steps.
+- The final digest must be the same after a restart, the opposite sequence, a second delivery and a split into two groups.
+- The check must also find a patch with an incorrect previous value.
+- A review included 19 control tests with faults in copies of the study. All 19 passed after a correction. The program for these tests is not in Git.
 
 ## Independent operator exercise
 
-[Level 3] Give a new operator only the running Canvas and these tasks.
+An automated check does not replace a person. Give a new operator only the open Canvas and these tasks.
 
-- Find the check that covers the most open questions. Identify the five cases.
-- Find two causes of one symptom. Identify the observation that could distinguish the outcomes.
-- Find the original processor reading, the rule, the conflict and the later withdrawal time.
-- Identify the evidence that came from a test condition.
+1. Find the check that applies to the most open questions. Identify the five cases.
+2. Find two causes of one symptom. Identify the observation that can show the difference.
+3. Find the original processor reading, the rule, the conflict and the time of the later withdrawal.
+4. Identify the evidence that comes from a control reading.
 
-Record the first error, any assistance and the answers.
-The [requirements](REQUIREMENTS.md) separate this result from the automated check.
-The automated review supplies no result for a new human operator.
+Record the first error, each time that you helped and the answers. Keep this result separate from the automated check.

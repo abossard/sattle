@@ -1,13 +1,13 @@
 # Isolated Azure pilot
 
-[3] This is an offline configuration for the [registered test](../../../research/phase-1/protocol.md).
+This is an offline configuration for the [registered test](../../../research/phase-1/protocol.md).
 It creates no sample manifest. It gives no approval to deploy.
 Keep all private inputs, inventory records and output outside Git.
 Get approval for the exact scope, costs, time, access, isolation, data, faults and removal before any live operation.
 
 ## Local checks
 
-[2] With Bicep 0.47.16 and Node 26, run these commands from the repository root.
+With Bicep 0.47.16 and Node 26, run these commands from the repository root.
 
 ```sh
 cd lab/discovery/pilot
@@ -15,12 +15,12 @@ bicep build --no-restore --stdout main.bicep > /dev/null
 node --test pilot.test.mjs
 ```
 
-[2] The [tests](pilot.test.mjs) inspect the compiled group scopes, roles, identity bindings, network rules and capacity inputs.
+The [tests](pilot.test.mjs) inspect the compiled group scopes, roles, identity bindings, network rules and capacity inputs.
 The network check compares five source classes and nine ports before and after the access grant.
 It also checks UDP. Only the evaluator and health probe cases pass the external TCP check.
 These tests examine rules and synthetic records. They do not send packets to Azure.
 
-[3] Use the [private file check](check.mjs) to produce a disabled parameter file.
+Use the [private file check](check.mjs) to produce a disabled parameter file.
 The [main template](main.bicep) defaults to `step=off` and `activate=false`.
 A missing time limit gives a warning. It cannot establish cost or allocation.
 
@@ -30,7 +30,7 @@ node check.mjs "$private/input.json" > "$private/parameters.json"
 
 ## Private input
 
-[3] Give the file a `step`, `request`, `evidence`, `index`, `site`, `baseline` and `current`.
+Give the file a `step`, `request`, `evidence`, `index`, `site`, `baseline` and `current`.
 
 * Use the [capacity and cost inputs](../monitor/infra/README.md#offline-capacity-and-cost-check).
   The zero-based `index` selects the approved option. Include every simultaneous instance in `sizes`.
@@ -54,7 +54,7 @@ node check.mjs "$private/input.json" > "$private/parameters.json"
 
 ## Resource boundaries
 
-[3] Use a new run ID as specified by the [monitor planner](../monitor/infra/README.md#private-inputs).
+Use a new run ID as specified by the [monitor planner](../monitor/infra/README.md#private-inputs).
 Let `P` be `sattle-` followed by the run ID. Each step requires an independent check of the preceding state.
 Use incremental mode only. The [create-only condition](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/resource-declaration#onlyifnotexists)
 can skip an existing resource. Do not treat a skipped resource as proof of ownership.
@@ -67,12 +67,12 @@ can skip an existing resource. Do not treat a skipped resource as proof of owner
 | `access` | Require both workload test pools and independent access evidence. Add [private peering and two restricted rules](access.bicep) for the target and evaluator only. |
 | `restored` | Compare the current inventory with the baseline. No parameter file or removal action is necessary for this comparison. |
 
-[3] Each cluster control identity gets [Network Contributor](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/networking#network-contributor)
+Each cluster control identity gets [Network Contributor](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/networking#network-contributor)
 only on its own new network. The cluster API is private and the nodes have no public addresses.
 Each cluster network has a [NAT gateway for outgoing connections](https://learn.microsoft.com/en-us/azure/aks/egress-outboundtype).
 It uses a public address. This configuration does not restrict all outgoing traffic.
 
-[3] The new observer cluster enables the [OIDC issuer and workload identity](https://learn.microsoft.com/en-us/azure/aks/workload-identity-overview)
+The new observer cluster enables the [OIDC issuer and workload identity](https://learn.microsoft.com/en-us/azure/aks/workload-identity-overview)
 at creation. The [pilot module](monitor.bicep) supplies `P-observer` as both the name and group of the cluster.
 The [Monitor template](../monitor/infra/README.md#collector-identity) creates one credential with the subject `system:serviceaccount:P:collector`.
 The pilot rejects a different cluster and has no input for an issuer URL.
@@ -86,13 +86,13 @@ If separate Event Hubs metrics are approved, select both identities explicitly i
 
 ## Sample access
 
-[3] Keep the [full manifest](../../../research/phase-1/sample.md#two-pins-for-one-candidate) unchanged.
+Keep the [full manifest](../../../research/phase-1/sample.md#two-pins-for-one-candidate) unchanged.
 It requests two LoadBalancer services. Public frontends can still exist.
 The node subnet rules allow internal cluster traffic and deny other inbound traffic before the access step.
 The deny rule precedes the [default network rules](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview).
 Verify this boundary before using the sample. Stop if the authorized environment cannot contain it unchanged.
 
-[3] Repeat the [capacity, cost and permission check](../monitor/infra/README.md#offline-capacity-and-cost-check) for `access`.
+Repeat the [capacity, cost and permission check](../monitor/infra/README.md#offline-capacity-and-cost-check) for `access`.
 Use the original pre-monitor inventory in `data.inventory` and current evidence in `data.isolation`.
 Here `data` is the selected account, region and zone entry in `evidence`.
 For `monitor` and `access`, supply matching allocation receipts for all requested instances.
@@ -100,7 +100,7 @@ After setup of any setting or flow log, supply a new independent inventory in `d
 Changed grants, an unverified allocation or an excess charge prevent the access plan.
 Missing time limits give warnings only. The output remains disabled.
 
-[3] Give `current.ingress` the `run`, `target`, `evaluator`, `publicDenied` and two `services`.
+Give `current.ingress` the `run`, `target`, `evaluator`, `publicDenied` and two `services`.
 Each proposed service needs `uid`, `protocol=Tcp`, `nodePort`, `probePort`, `receipt` and `probeReceipt`.
 Compare these fields with the independently obtained `data.ingressReceipts`.
 
@@ -114,23 +114,23 @@ Compare these fields with the independently obtained `data.ingressReceipts`.
   A probe can use its own service port. A shared probe or a port outside this range needs a separate review.
   Do not change the sample to meet the check.
 
-[3] Only the evaluator node subnet gets TCP access to the target node subnet on those node ports.
+Only the evaluator node subnet gets TCP access to the target node subnet on those node ports.
 Only `AzureLoadBalancer` gets the probe ports. Use the private node addresses.
 There is no observer peering, gateway transit or forwarded traffic grant.
 
-[3] Recheck actual public and private access after every change.
+Recheck actual public and private access after every change.
 Verify denial from an unrelated source and the observer. Verify allowed access from the evaluator and only the necessary probes.
 Check the actual source address after network translation. No template check proves these results.
 
 ## Restoration and unverified work
 
-[3] Stop the test clients. Remove the new access rules and peering.
+Stop the test clients. Remove the new access rules and peering.
 Check the [monitor removal evidence](../monitor/infra/README.md#restoration-evidence) and [observer removal evidence](../deploy/README.md#optional-diagnostics-and-removal).
 After the approved retention interval, verify removal of the new identities, grants, clusters, managed node groups, storage,
 addresses, networks, watcher and run groups. Use independent inventories and final charges.
 Do not remove a resource on the basis of its name alone.
 
-[3] No live allocation, cost, token exchange, permission propagation, image admission, DNS resolution, network isolation,
+No live allocation, cost, token exchange, permission propagation, image admission, DNS resolution, network isolation,
 sample operation, fault, independent measurement or removal has been verified.
 The operator still needs authorized private administration access, verified images, the unchanged sample installation,
 the independent client and measurement setup and the specified approvals.

@@ -1,4 +1,4 @@
-// Value roles (engine/PROTOCOL.md, version 3.2): an entry of `properties` in the ontology may carry
+// Value roles (engine/PROTOCOL.md): an entry of `properties` in the ontology may carry
 // `"presentation": [ { "value": <value as in snapshots>, "role": "ok" } ]`. The hint is removed before the ontology is validated
 // against the contract schema, which forbids extra fields.
 import { valueText } from "../core/model";

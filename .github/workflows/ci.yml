@@ -1,6 +1,6 @@
 name: CI
 
-# Build and the default tests on every pull request and on main (D37 on #122). Heavy runs: heavy.yml.
+# Build and run the default tests on each pull request and on main. For the long tests, use heavy.yml.
 on:
   push:
     branches: [main]

@@ -28,6 +28,15 @@ Use the .NET 11 SDK and Python 3. Do these steps from the repository root.
 
 The last line must be `47 signals, 29 entities, 27 edges, 0 mismatches`. To check the second recorded time, use `cp4` in place of `cp1`.
 
+## How Azure reads the records
+
+One day of observation gave these rules. The scripts of that observation are not available.
+
+- For a window of 5 minutes, a metric signal uses the average of five one-minute buckets. The last bucket ends at the start of the minute of the calculation.
+- A log signal uses only the rows that Azure had received at the time of the calculation.
+- If no row matches, Azure gives 0 for a count. It gives Unknown for a ratio or a percentile.
+- The 47 signals use 12 metric series and 16 query texts. Thus some signals do the same calculation.
+
 ## Limits
 
 - The rules, the items and the links are an input. The check does not show that Sattle can find them.

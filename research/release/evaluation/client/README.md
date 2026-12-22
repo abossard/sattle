@@ -1,12 +1,12 @@
 # Offline client check
 
-[Level 3] Use the two [source revisions](../../../phase-1/sample.md#two-pins-for-one-candidate) and [protocol version 2](../../../phase-1/protocol.md#population-and-timing).
+Use the two [source revisions](../../../phase-1/sample.md#two-pins-for-one-candidate) and [protocol version 2](../../../phase-1/protocol.md#population-and-timing).
 Keep the input and results separate from discovery. The client starts only local listeners on `127.0.0.1`.
 It uses synthetic HTTP responses. It does not deploy a workload.
 
 ## Reproduction
 
-[Level 2] The check used Python 3.15.3, Node 26.15.0, npm 11.21.3 and Google Chrome 158.0.8127.109.
+The check used Python 3.15.3, Node 26.15.0, npm 11.21.3 and Google Chrome 158.0.8127.109.
 Use a local Git clone of AKS Store Demo with both revisions. Set `upstream` to its path.
 Set `cache` to an npm cache with the packages from the release lock file.
 Set `output` to a new private directory outside Git. Run this command from the Sattle root.
@@ -16,21 +16,21 @@ python3 -B research/release/evaluation/client/check.py "$upstream" "$cache" "$ou
 python3 -B research/release/evaluation/client/test_check.py "$output"
 ```
 
-[Level 3] The [check](check.py) verifies the source tree, manifest digest and ten catalog entries.
+The [check](check.py) verifies the source tree, manifest digest and ten catalog entries.
 It checks the digest of the [recorded image list](../../../phase-1/sample-images.json) and compares each name with the manifest.
 It exports the release source from Git. It uses `npm ci` offline with package scripts disabled and runs the pinned Vite build.
 The [client](client.mjs) opens separate browser contexts with empty storage and a 1,280 × 720 viewport.
 It prepares each cart through the browser before the minute starts.
 The cart has two units of product 1 at 9.99 each.
 
-[Level 3] The client selects seven slots in one minute of [the schedule](../ledger.py) with seed 20261212.
+The client selects seven slots in one minute of [the schedule](../ledger.py) with seed 20261212.
 Each slot has a separate start time. There are no retries.
 The browser retains the customer ID that the application selects.
 Each direct request uses a new random customer ID.
 The verifier requires a different nonempty string for each direct request and each checkout.
 Keep the customer IDs, raw HTTP bodies and times in the private directory.
 
-[Level 3] The client gives a warning each 180 s while it waits for the browser. It keeps the original start and result times.
+The client gives a warning each 180 s while it waits for the browser. It keeps the original start and result times.
 A start that the client cannot verify within 100 ms of its slot has an unknown score.
 The ledger scores the 2 s and 10 s objectives separately.
 A missed deadline can change the score. It does not stop the check.
@@ -41,17 +41,17 @@ The [replay test](test_check.py) changes copies of the private observations. It 
 
 ## Evidence and limits
 
-[Level 1] On 13 December 2026, two Chrome runs gave all seven expected results.
+On 13 December 2026, two Chrome runs gave all seven expected results.
 The maximum differences between the scheduled and actual starts were 2.55 ms and 4.05 ms.
 In each run, the two cart preparations made 30 requests before the test minute.
 Both builds gave the same digest for `dist` in `versions.json`.
 
-[Level 1] On 14 December 2026, two Chrome runs gave three unknown scores.
+On 14 December 2026, two Chrome runs gave three unknown scores.
 Playwright recorded the end of the response 0.33 to 9.50 ms after the browser recorded the first frame with all products.
 The [client](client.mjs) now uses the browser clock for the catalog request, response and frame.
 Two more runs gave all seven expected results each. The largest start errors were 8.30 ms and 10.75 ms.
 
-[Level 2] The [replay test](test_check.py) passed all 20 cases on each run.
+The [replay test](test_check.py) passed all 20 cases on each run.
 It refused 13 invalid inputs, including a hidden card, a repeated customer identifier and a changed catalog.
 Four inconsistent clock records and a 150 ms launch error gave warnings and unknown results.
 An 11 s delay gave two failed objectives and a restricted duration of 10 s.
@@ -66,14 +66,14 @@ An 11 s delay gave two failed objectives and a restricted duration of 10 s.
 | Direct POST / with HTTP 503 | The check rejected the result. |
 | Incorrect final product ID | The names and prices could still match. The check rejected the payload. |
 
-[Level 3] Read `versions.json`, `cases.json`, `window.json`, `measurements.json` and `client.json` in sequence.
+Read `versions.json`, `cases.json`, `window.json`, `measurements.json` and `client.json` in sequence.
 The catalog screenshot is `catalog.png`. The browser records navigation and the trusted checkout click.
 Two consecutive animation callbacks bound the observed frame with the complete list.
 This interval estimates rendering time. It cannot establish the instant when a physical display changed.
 The client records the alert event and matched response separately.
 It uses the later time for checkout. Direct timing starts before Fetch and ends on receipt of the response headers.
 
-[Level 3] The local check assumes a clock uncertainty of 2 ms in each direction. A field test requires independent calibration.
+The local check assumes a clock uncertainty of 2 ms in each direction. A field test requires independent calibration.
 The observations do not verify the container image, nginx, a ClusterIP, an actual receiver, queue settlement or insertion.
 A 201 cannot supply those labels. The [ledger](../ledger.py) keeps them unknown.
 The seven controls cannot establish field quality, sustained throughput or transfer to an unfamiliar workload.

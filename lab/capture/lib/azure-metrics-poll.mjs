@@ -1,6 +1,6 @@
 // Azure platform metrics for the live forwarder, read from the Azure Monitor REST API with the user's Entra token.
-// One poll is a handful of parallel HTTP requests (the az CLI took about 4 s per request, 2 minutes per poll, which
-// pushed every minute past the engine's late horizon). Envelopes have the shape of sources/azure-metrics.sh.
+// One poll is a handful of parallel HTTP requests (the az CLI took about 4 s per request, 2 minutes per poll).
+// Envelopes have the shape of sources/azure-metrics.sh.
 // The metric definitions are read once per resource. What happens to an answer that is not 200:
 //   400        the metrics of the group cannot be asked together: the group is split into single metrics once and
 //              remembered; a metric that gets 400 alone is left out from then on

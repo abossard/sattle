@@ -1,33 +1,22 @@
-"""Add the learning guides to the built site. The films stay as they are."""
+"""Add the GQL replay to the built site at docs/learn/gql."""
 
 import argparse
-import html
-from html.parser import HTMLParser
 import json
 from pathlib import Path
-import re
 import shutil
-import subprocess
 import sys
-from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = Path("docs/learn")
-
-
-class PlaybackAssets(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.paths = set()
-
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        for key in ("src", "poster", "href"):
-            if key == "href" and not (tag == "link" and attrs.get("rel") == "stylesheet"):
-                continue
-            if attrs.get(key):
-                self.paths.add(GUIDE / urlsplit(attrs[key]).path)
+REDIRECT = """<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Sattle</title>
+<meta http-equiv="refresh" content="0; url=../../">
+<p>The guides are now on the <a href="../../">Sattle site</a>.</p>
+</html>
+"""
 
 
 def transport(element):
@@ -43,7 +32,7 @@ def package_gql(site):
     finally:
         sys.path.pop(0)
 
-    source = ROOT / GUIDE / "gql"
+    source = lab_dir / "replay"
     target = site / GUIDE / "gql"
     target.mkdir(parents=True, exist_ok=True)
     for name in ("index.html", "replay.css", "replay.mjs", "page.mjs", "grafeo-license.txt"):
@@ -75,58 +64,11 @@ def package_gql(site):
         "edges": [{**row, "edge": transport(row["edge"])} for row in edges],
     }
     (target / "replay.json").write_text(json.dumps(seed, separators=(",", ":")) + "\n", encoding="utf-8")
-
-
-def package_walkthroughs(site, source_base):
-    tracked = {
-        Path(path) for path in subprocess.check_output(
-            ["git", "ls-files", "-z", "--", str(GUIDE)], cwd=ROOT
-        ).decode().split("\0") if path
-    }
-    assets = PlaybackAssets()
-    target = site / GUIDE
-    target.mkdir(parents=True, exist_ok=True)
-
-    # Keep the published film URLs available to people who saved them.
-    assets.paths.update(GUIDE / name for name in
-                        ("foundry/shop.mp4", "foundry/poster.jpg", "sattle.mp4", "film/poster.jpg"))
-    for folder in (GUIDE, GUIDE / "foundry"):
-        assets.paths.update(folder / name for name in ("film-version.txt", "captions.vtt", "captions-local.js"))
-    for page in ("index.html", "pg-shop.html"):
-        source = (ROOT / GUIDE / page).read_text()
-        assets.feed(source)
-        source = source.replace('<html lang="en">', f'<html lang="en" data-source-base="{html.escape(source_base, quote=True)}">', 1)
-
-        # GitHub renders the cited Markdown and its original heading anchors.
-        def markdown_href(match):
-            relative = match[1]
-            path = (ROOT / GUIDE / relative).resolve().relative_to(ROOT)
-            if not (ROOT / path).is_file():
-                raise ValueError(f"Missing citation: {relative}")
-            return f'href="{source_base}{path.as_posix()}{match[2] or ""}"'
-
-        source = re.sub(r'href="([^":#?]+\.md)(#[^"]*)?"', markdown_href, source)
-        (target / page).write_text(source)
-
-    for path in sorted(assets.paths):
-        if path not in tracked or (ROOT / path).is_symlink():
-            raise ValueError(f"Expected a tracked playback asset: {path}")
-        output = site / path
-        output.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / path, output)
-
-    return len(assets.paths)
-
-
-def package(site, source_base):
-    count = package_walkthroughs(site, source_base)
-    package_gql(site)
-    print(f"Packaged the guides, the GQL replay and {count} playback assets in {site / GUIDE}")
+    (site / GUIDE / "index.html").write_text(REDIRECT, encoding="utf-8")
+    print(f"Packaged the GQL replay in {site / GUIDE / 'gql'}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("site", type=Path, help="the folder of the built site")
-    parser.add_argument("source_base", help="the GitHub blob URL for the deployed commit")
-    args = parser.parse_args()
-    package(args.site, args.source_base.rstrip("/") + "/")
+    package_gql(parser.parse_args().site)

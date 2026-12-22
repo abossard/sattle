@@ -2,17 +2,12 @@
 // Unattended live feed: Hubble flows, Kubernetes watch events, metrics polls, the Resource Graph inventory and its changes,
 // and the events of the hubs Azure writes to (sattle-activity, sattle-aks) into one single-partition hub
 // as envelopes. With --mirror-hubble the flows are also written to the hubble hub. Stream semantics: see CAPTURE-FORMAT.md.
-// usage: eh-forward.mjs --namespace <ns> --kubeconfig <file> [--hub sattle-ingest] [--seconds N] [--no-hubble] [--no-metrics] [--mirror-hubble] [--authoring FILE] [--cluster NAME]
-//   --authoring FILE  one authoring record per line (signal rules, policies, curations), sent as `authoring` envelopes at every start.
-//                     The file is the authored source of the stream: a record re-sent revises the engine's record of the same
-//                     kind and id. Within the engine's window of the last 20,000 delivery keys an unchanged record is dropped as
-//                     delivered; after it, the file's record is applied again and replaces an edit of that record made since
-//                     (in the canvas, for example). Leave --authoring out on a restart that must keep such edits.
+// usage: eh-forward.mjs --namespace <ns> --kubeconfig <file> [--hub sattle-ingest] [--seconds N] [--no-hubble] [--no-metrics] [--mirror-hubble] [--cluster NAME] [--discovery --subscription ID]
+//   --discovery       send keyed records (../discovery/convert.mjs). The engine reads only this output directly.
 //   --cluster NAME    the cluster's name on Kubernetes and Prometheus records; default Cilium's cluster-name
 //   env HUBBLE_FILTER  observe filter flags, default "--namespace sattle-demo --namespace demo"
 //   env PROM_POLL_SECONDS (60), AZURE_POLL_SECONDS (60, also the Resource Graph changes), QUEUE_MAX_MB per hub (64)
 import { execFile } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { createDiscovery } from '../discovery/convert.mjs';
 import { parseArgs, promisify } from 'node:util';
@@ -30,12 +25,12 @@ const { values: a } = parseArgs({
   options: {
     namespace: { type: 'string' }, hub: { type: 'string', default: 'sattle-ingest' }, kubeconfig: { type: 'string' }, seconds: { type: 'string' },
     'no-hubble': { type: 'boolean' }, 'no-metrics': { type: 'boolean' }, 'mirror-hubble': { type: 'boolean' }, 'debug-start-rv': { type: 'string' },
-    authoring: { type: 'string' }, cluster: { type: 'string' },
+    cluster: { type: 'string' },
     discovery: { type: 'boolean' }, stdin: { type: 'boolean' }, subscription: { type: 'string' },
   },
 });
-if (a.discovery && (a.authoring || a['mirror-hubble'] || a['debug-start-rv'] || process.env.HUBBLE_FILTER))
-  throw new Error('Discovery requires the complete scope without authoring, filters or mirrors.');
+if (a.discovery && (a['mirror-hubble'] || a['debug-start-rv'] || process.env.HUBBLE_FILTER))
+  throw new Error('Discovery requires the complete scope without filters or mirrors.');
 const convert = a.discovery ? createDiscovery() : null;
 const filter = convert ? '' : process.env.HUBBLE_FILTER ?? '--namespace sattle-demo --namespace demo';
 if (a.stdin) {
@@ -104,9 +99,6 @@ const forwardLine = (source) => (line) => { // a line from a child: JSON native 
 };
 
 marker({ event: 'start', pid: process.pid, hub: a.hub, cluster: cluster || null, hubbleFilter: filter });
-
-// ---- authoring records: the rules of the model travel in the stream, so an engine that reads from this start has them
-if (a.authoring) for (const line of readFileSync(a.authoring, 'utf8').split('\n')) if (line.trim()) emit('authoring', JSON.parse(line));
 
 // ---- lifecycle
 let stopping = false;
@@ -213,9 +205,7 @@ const diagnostics = (convert ? ['sattle-activity'] : ['sattle-activity', 'sattle
 
 if (!a['no-metrics']) {
   const prom = Number(process.env.PROM_POLL_SECONDS ?? 60);
-  // Azure metrics: a minute is accepted while its window is within the late horizon (3 windows of 60 s past the
-  // watermark, which trails capture time by 60 s), so latency plus poll interval must stay under about 240 s.
-  // Measured latency is under 30 s (CAPTURE-FORMAT.md): poll every 60 s over the last 300 s; newSamples drops repeats.
+  // Azure metrics: measured latency is under 30 s (CAPTURE-FORMAT.md): poll every 60 s over the last 300 s; newSamples drops repeats.
   const azure = Number(process.env.AZURE_POLL_SECONDS ?? 60);
   if (!convert) loops.push(poller('prometheus', 'prometheus.sh', ['-', String(prom * 2)], prom));
   loops.push(azureMetricsLoop(azure, Math.max(300, azure * 2)));
