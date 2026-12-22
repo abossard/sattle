@@ -11,6 +11,12 @@ lab/.env
 **/__pycache__/
 **/obj/
 .DS_Store
+# Personal settings and tools of the people who work here.
+.claude/*
+!.claude/launch.json
+.agents/
+.github/skills/
+skills-lock.json
 engine/out/
 # Work folders and live runs: their recordings and stores hold real subscription ids, pod names and IPs.
 /tmp/

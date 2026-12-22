@@ -2,12 +2,6 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "sattle-engine",
-      "runtimeExecutable": "dotnet",
-      "runtimeArgs": ["engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll", "serve", "lab/fixtures", "--port", "5080"],
-      "port": 5080
-    },
-    {
       "name": "sattle-engine-capture",
       "runtimeExecutable": "dotnet",
       "runtimeArgs": ["engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll", "serve", "latest", "--port", "5080"],

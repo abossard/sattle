@@ -1,0 +1,20 @@
+source accounts expected 110092 records 110092 rows 110092
+source activity expected 111193 records 111193 rows 111193
+source audit expected 0 records 0 rows 0
+source caps expected 4 records 4 rows 4
+source diagActivity expected 0 records 0 rows 0
+source endpoints expected 275230 records 275230 rows 275230
+source events expected 4959 records 4959 rows 4959
+source flowLogs expected 0 records 0 rows 0
+source flows expected 46478685 records 46478685 rows 46478685
+source hostRefs expected 165138 records 165138 rows 165138
+source instances expected 275230 records 275230 rows 275230
+source metrics expected 3706700 records 3706700 rows 3706700
+source nodes expected 9175 records 9175 rows 9175
+source realizes expected 3 records 3 rows 3
+source resourceMetrics expected 22238685 records 22238685 rows 22238685
+source resources expected 559638 records 559638 rows 559638
+source selections expected 110092 records 110092 rows 110092
+source services expected 165138 records 165138 rows 165138
+source units expected 110092 records 110092 rows 110092
+records 74320054 rows 74320054 skipped 0 rejected 0 unbound 0 late 0

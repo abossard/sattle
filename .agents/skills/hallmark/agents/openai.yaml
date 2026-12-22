@@ -1,7 +1,0 @@
-interface:
-  display_name: "Hallmark"
-  short_description: "Design websites, landing pages, and components."
-  default_prompt: "Use $hallmark to design a landing page for <product>."
-
-policy:
-  allow_implicit_invocation: true

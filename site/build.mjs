@@ -1,5 +1,8 @@
 // Builds the public site: node site/build.mjs [folder]. The paper has one source, paper/README.md.
 import katex from "katex";
+import { picture } from "./draw.js";
+import { recompute } from "./engine.js";
+import { rows, things, tonight } from "./home.js";
 import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 const root = resolve(import.meta.dirname, ".."), site = import.meta.dirname, home = "https://abossard.github.io/sattle/", repo = "https://github.com/abossard/sattle/blob/main/";
@@ -60,6 +63,10 @@ if (process.argv[1] === import.meta.filename) {
   }
   // Both pages use the same shapes for arrows, plugs and hatching.
   const defs = /<svg class="defs"[\s\S]*?<\/svg>/.exec(readFileSync(resolve(site, "index.html"), "utf8"))[0];
+  // The README shows this drawing of the home. It needs no image file in Git.
+  const list = [...rows.filter(r => r.id !== "r8"), tonight[1].row], states = new Map(Object.entries(recompute(things, list, []).value));
+  const drawing = picture({ rows: [...rows, tonight[1].row], gone: new Set(["r8"]), states, chosen: "tv", live: false });
+  writeFileSync(resolve(out, "home.svg"), drawing.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" ').replace(">", () => `>${defs.replace(/<\/?svg[^>]*>/g, "")}<style><![CDATA[${readFileSync(resolve(site, "style.css"), "utf8")}]]></style>`));
   const page = readFileSync(resolve(site, "paper/index.html"), "utf8").replace("<!-- defs -->", () => defs);
   writeFileSync(resolve(out, "paper/index.html"), page.replace(/<!-- (subtitle|abstract|story|body) -->/g, (_, part) => parts[part]));
   console.log("site:", out);

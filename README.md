@@ -8,7 +8,7 @@ When a record changes, Sattle calculates only the items that the change can reac
 
 [Read the white paper](https://abossard.github.io/sattle/paper/) or [open the site](https://abossard.github.io/sattle/). Both operate in your browser. You do not install software.
 
-![A drawn home with a TV, a lamp, a power strip, a phone and a freezer. Each cable has a number for its note.](docs/screenshots/site-home.png)
+![A drawn home with a TV, a lamp, a power strip, a phone and a freezer. Each cable has a number for its note.](https://abossard.github.io/sattle/home.svg)
 
 ## Learn the six ideas
 
