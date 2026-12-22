@@ -51,6 +51,8 @@ test("the third join term is necessary", () => {
 
 test("a reason reaches the source", () => {
   assert.equal(E.why(things, rows, [], "tv").value, "Yes");
+  const pads = [{ id: "a", from: "strip", to: "pad" }, { id: "b", from: "pad", to: "strip" }, { id: "c", from: "tv", to: "strip" }];
+  assert.deepEqual(E.why(things, pads, [], "tv").circle, ["strip", "pad", "strip"]); assert.equal(E.why(things, pads.slice(1), [], "tv").circle, undefined);
 });
 
 test("what goes dark", () => assert.deepEqual([0, 1, 2, 3, 4].map(i => P.waveAnswer(i).size), [0, 1, 5, 5, 5]));

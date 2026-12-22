@@ -53,7 +53,12 @@ if (process.argv[1] === import.meta.filename) {
   mkdirSync(resolve(lib, "fonts"), { recursive: true });
   cpSync(resolve(fonts, "katex.min.css"), resolve(lib, "katex.min.css"));
   for (const f of readdirSync(resolve(fonts, "fonts"))) if (f.endsWith(".woff2")) cpSync(resolve(fonts, "fonts", f), resolve(lib, "fonts", f));
-  // Both pages use the same shapes for arrows, water and hatching.
+  // The site has its own fonts, so no visitor waits for a different server.
+  for (const [name, file] of Object.entries({ newsreader: "@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2", caveat: "@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2", "plex-mono-400": "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2", "plex-mono-600": "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2" })) {
+    cpSync(resolve(site, "node_modules", file), resolve(out, "fonts", `${name}.woff2`));
+    cpSync(resolve(site, "node_modules", file, "../../LICENSE"), resolve(out, "fonts", `${name}.license.txt`));
+  }
+  // Both pages use the same shapes for arrows, plugs and hatching.
   const defs = /<svg class="defs"[\s\S]*?<\/svg>/.exec(readFileSync(resolve(site, "index.html"), "utf8"))[0];
   const page = readFileSync(resolve(site, "paper/index.html"), "utf8").replace("<!-- defs -->", () => defs);
   writeFileSync(resolve(out, "paper/index.html"), page.replace(/<!-- (subtitle|abstract|story|body) -->/g, (_, part) => parts[part]));

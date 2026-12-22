@@ -9,6 +9,7 @@ export function reason(v) {
   if (w.value === "Yes") steps.push(`<li>${name(w.end)} is the source.</li>`);
   if (w.value === "Unknown") steps.push(`<li>${k.cat[0]}. So nobody can see if there is a different connection.</li>`);
   if (w.value === "No") steps.push(`<li>The rule examined: ${list(w.seen.map(name))}. No path reaches the source.</li>`);
+  if (w.circle) steps.push(`<li>${w.circle.slice(1).map((t, i) => `${name(w.circle[i])} ${k.verb} ${name(t)}`).join(", and ")}. This is a circle. A circle is not a source.</li>`);
   const c = v.critical.map(id => id.slice(1));
   const depend = w.value === "No" ? "" : c.length ? `This result needs ${c.length > 1 ? "each of the notes " : "note "}${list(c)}.` : w.path.length ? "No single note can change this result. A second path supports it." : "";
   return `<h2 class="h3">${name(v.chosen)}: <span class="${w.value}">${k.say[w.value]}</span></h2><ol class="why">${steps.join("")}</ol><p class="quiet">${depend}</p>`;

@@ -13,9 +13,9 @@ page.setDefaultTimeout(8000);
 page.on("pageerror", e => problems.push(e.message)); page.on("console", m => m.type() === "error" && !m.text().includes("404") && problems.push(m.text()));
 const text = q => page.locator(q).innerText(), shot = n => out && page.screenshot({ path: `${out}/${n}.png`, fullPage: true }), ok = s => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s ok ${s}`);
 const has = async (q, t) => assert.match(await text(q), t instanceof RegExp ? t : new RegExp(t), q);
-await page.goto(address, { waitUntil: "domcontentloaded" }); await page.waitForSelector("#games button", { state: "attached", timeout: 30000 });
+await page.goto(address, { waitUntil: "domcontentloaded", timeout: 30000 }); await page.waitForSelector("#games button", { state: "attached", timeout: 30000 });
 
-await shot("start"); await page.locator("#hero [data-tag=tv] .halo").click(); await has("#hero .answer", /TV: No power[\s\S]*TV and Power strip. No path reaches the source/);
+await shot("start"); await page.locator("#hero [data-tag=tv] .halo").click(); await has("#hero .answer", /TV: No power[\s\S]*TV and Power strip. No path reaches the source[\s\S]*Power strip gets power from Power strip. This is a circle/);
 await page.locator("#hero [data-rec=r8]").click(); await page.locator("#hero [data-tag=tv] .halo").click(); await has("#hero .answer", /TV: Has power[\s\S]*note 8/); await has("#hero .said", /Note 8 is valid again.*calculated 5 of 1,102 things again/); await has("#hero .cost", /25 rows[\s\S]*3,\d{3} rows/);
 await page.locator("#hero [data-rec=r8]").click(); ok("repair the TV");
 await page.click('nav a[href="#explore"]'); await page.locator("#bench [data-tag=tv] .halo").click(); await has("#bench .answer", /TV: No power[\s\S]*No path reaches the source/);

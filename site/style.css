@@ -1,3 +1,7 @@
+@font-face{font-family:Newsreader;src:url(fonts/newsreader.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:Caveat;src:url(fonts/caveat.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/plex-mono-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/plex-mono-600.woff2) format("woff2");font-weight:600;font-display:swap}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#121316);--ink:light-dark(#202124,#e6e7e9);--ink2:light-dark(#46484d,#c3c5ca);--ink3:light-dark(#5f6268,#a4a7ad);--rule:light-dark(#c9cbd0,#3a3d42);--panel:light-dark(#f6f7f8,#1b1d20);
 --live:light-dark(#1d5fa6,#8fb0d4);--tint:light-dark(#dae5f1,#1c2c40);--onlive:light-dark(#fff,#0e0f11);--yes:light-dark(#2c7347,#86cfa3);--no:light-dark(#b3261e,#ff9a90);--warn:light-dark(#8a5a00,#e8b968);
 --room:light-dark(#fbf3e4,#1b2028);--floor:light-dark(#d9b88f,#3f3327);--paper:light-dark(#fffdf7,#2b313b);--grey:light-dark(#c3c6cb,#555c67);--night:light-dark(#26324d,#0c1220);--hill:light-dark(#5e7f5a,#263a30);--zone:light-dark(#fbf3e4,#1b2028);--sky:light-dark(#fbf3e4,#1b2028);--deep:light-dark(#8fc7e8,#1d3f55);--grid:light-dark(#e3ebf6,#1c222b);--marker:light-dark(#ffe872,#5b5320);--key:light-dark(#d92f36,#ff8d86);--hand:"Caveat","Bradley Hand","Segoe Print",cursive;--sans:"Newsreader","Iowan Old Style",Georgia,serif;--sketch:10px 4px 12px 5px/5px 12px 4px 10px;--mono:"IBM Plex Mono","Cascadia Mono",ui-monospace,Menlo,monospace}

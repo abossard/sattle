@@ -91,7 +91,15 @@ export function why(things, rows, darkSensors, tag) {
     }
     for (const r of rows) if (r.from === here && !from.has(r.to)) from.set(r.to, here);
   }
-  return { value: want, end: null, path: [], seen: [...from.keys()] };
+  return { value: want, end: null, path: [], seen: [...from.keys()], circle: want === "No" ? circle(rows, [...from.keys()]) : undefined };
+}
+// The first shortest circle through one of the tags: [tag, ..., tag].
+function circle(rows, tags) {
+  for (const tag of tags) {
+    const from = new Map();
+    for (const queue = [tag]; queue.length && !from.has(tag);) { const here = queue.shift(); for (const r of rows) if (r.from === here && !from.has(r.to)) { from.set(r.to, here); queue.push(r.to); } }
+    if (from.has(tag)) { const round = [tag]; do round.unshift(from.get(round[0])); while (round[0] !== tag); return round; }
+  }
 }
 
 // Rows whose withdrawal alone changes the result.
@@ -99,17 +107,6 @@ export const critical = (things, rows, dark, tag) => {
   const now = recompute(things, rows, dark).value[tag];
   return rows.filter(r => recompute(things, rows.filter(x => x !== r), dark).value[tag] !== now).map(r => r.id);
 };
-
-// The smallest sets of links that change a result from Yes. Exhaustive, smallest size first.
-export function smallestCuts(things, rows, tag, max = 4) {
-  const links = [...new Set(rows.map(r => link(r.from, r.to)))];
-  const pick = (n, start = 0) => n ? links.slice(start).flatMap((l, i) => pick(n - 1, start + i + 1).map(rest => [l, ...rest])) : [[]];
-  for (let n = 1; n <= max; n++) {
-    const found = pick(n).filter(cut => recompute(things, rows.filter(r => !cut.includes(link(r.from, r.to)))).value[tag] !== "Yes");
-    if (found.length) return found;
-  }
-  return [];
-}
 
 // A join of two tables on a key, on changes only. Tables are lists of { w, k, v }.
 // With term = false the calculation leaves out the rows that change on both sides in one batch.
