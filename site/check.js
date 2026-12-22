@@ -1,7 +1,7 @@
 // The live check. Random histories, the page engine, a separate full calculation, and an optional planted fault.
 import { openWorld, recompute, random, randomJoinHistory, joinAgrees, possible, shrink } from "./engine.js";
-import { things, rows } from "./pond.js";
-const sensors = ["bank", "deck", "lens"], num = n => n.toLocaleString("en-US");
+import { things, rows } from "./home.js";
+const num = n => n.toLocaleString("en-US");
 
 // fault: "path" forgets to look above a change. It is wrong on purpose.
 export function graphHistory(seed, fault, steps = 12) {
@@ -11,9 +11,9 @@ export function graphHistory(seed, fault, steps = 12) {
   for (let i = 0; i < steps; i++) {
     const batch = [], text = [];
     for (let n = 0, m = 1 + Math.floor(rnd() * 2); n < m; n++) {
-      if (rnd() < .2) { const sensor = sensors[Math.floor(rnd() * 3)], on = dark.has(sensor); on ? dark.delete(sensor) : dark.add(sensor); batch.push({ sensor, on }); text.push(`${sensor} camera ${on ? "on" : "off"}`); }
-      else if (have.size && rnd() < .55) { const row = [...have.values()][Math.floor(rnd() * have.size)]; have.delete(row.id); batch.push({ w: -1, row }); text.push(`withdraw ${row.from} eats ${row.to}`); }
-      else { const pick = () => things[Math.floor(rnd() * things.length)].tag, row = { id: `n${i}.${n}`, from: pick(), to: pick() }; have.set(row.id, row); batch.push({ w: 1, row }); text.push(`add ${row.from} eats ${row.to}`); }
+      if (rnd() < .2) { const sensor = "cat", on = dark.has(sensor); on ? dark.delete(sensor) : dark.add(sensor); batch.push({ sensor, on }); text.push(on ? "lift the cat" : "the cat lies on the plug"); }
+      else if (have.size && rnd() < .55) { const row = [...have.values()][Math.floor(rnd() * have.size)]; have.delete(row.id); batch.push({ w: -1, row }); text.push(`withdraw “${row.from} from ${row.to}”`); }
+      else { const pick = () => things[Math.floor(rnd() * things.length)].tag, row = { id: `n${i}.${n}`, from: pick(), to: pick() }; have.set(row.id, row); batch.push({ w: 1, row }); text.push(`add “${row.from} from ${row.to}”`); }
     }
     const { states } = world.apply(batch), direct = new Set(batch.flatMap(c => c.sensor ? things.filter(t => t.sensor === c.sensor).map(t => t.tag) : [c.row.from]));
     for (const s of states) if (!fault || direct.has(s.tag)) shown.set(s.tag, s.is);
@@ -25,7 +25,7 @@ export function graphHistory(seed, fault, steps = 12) {
 }
 
 export function mountCheck(el) {
-  el.innerHTML = `<div class="tools"><button class="main" data-run>Run 2,000 random histories</button><label><input type="checkbox" id="faultPath"> Fault 1: do not calculate the items above a change</label><label><input type="checkbox" id="faultJoin"> Fault 2: forget the pairs that are new on both sides</label></div>
+  el.innerHTML = `<div class="tools"><button class="main" data-run>Run 2,000 random histories</button><label><input type="checkbox" id="faultPath"> Fault 1: do not calculate the things that depend on a change</label><label><input type="checkbox" id="faultJoin"> Fault 2: forget the pairs that are new on both sides</label></div>
     <div class="meter"><i></i></div><div class="checks" aria-live="polite"><p class="quiet">This check examines the small engine on this page. It uses the same 2,000 random histories on each computer.</p></div>`;
   const $ = q => el.querySelector(q);
   let running = 0;
@@ -45,10 +45,10 @@ export function mountCheck(el) {
     }
     const rowText = (r, side) => `${r.w > 0 ? "add" : "withdraw"} ${side} (${r.k}, ${r.v})`;
     const small = firstJoin && shrink(firstJoin, s => possible(s) && joinAgrees(s, term));
-    $(".checks").innerHTML = `<div class="result ${out.graphBad ? "bad" : "good"}"><b>${out.graphBad ? num(out.graphBad) + " of 2,000 histories give an incorrect result" : "No difference"}</b><p>The pond rule: the page compared the incremental calculation with a recalculation after each of ${num(out.batches)} groups of changes.</p>
-      ${first ? `<p>The shortest history with an incorrect result: ${first.log.join(", then ")}. The engine with the fault gives ${skinWord(first.got)} for the ${first.bad}. The correct result is ${skinWord(first.want)}.</p>` : ""}</div>
+    $(".checks").innerHTML = `<div class="result ${out.graphBad ? "bad" : "good"}"><b>${out.graphBad ? num(out.graphBad) + " of 2,000 histories give an incorrect result" : "No difference"}</b><p>The rule of the home: the page compared the incremental calculation with a recalculation after each of ${num(out.batches)} groups of changes.</p>
+      ${first ? `<p>The shortest history with an incorrect result: ${first.log.join(", then ")}. The engine with the fault gives “${skinWord(first.got)}” for the ${first.bad}. The correct result is “${skinWord(first.want)}”.</p>` : ""}</div>
       <div class="result ${out.joinBad ? "bad" : "good"}"><b>${out.joinBad ? num(out.joinBad) + " of 2,000 histories give an incorrect result" : "No difference"}</b><p>The join: ${num(out.joins)} groups of changes, with changes on both sides.</p>
       ${small ? `<p>The page removed each change that is not necessary for the fault. These changes stay: ${small.map(s => [...s.da.map(r => rowText(r, "left")), ...s.db.map(r => rowText(r, "right"))].join(" and ")).join(", then ")}. Both rows are new in the same group of changes.</p>` : ""}</div>`;
   };
 }
-const skinWord = v => ({ Yes: "Fed", No: "Hungry", Unknown: "Unknown" })[v];
+const skinWord = v => ({ Yes: "Has power", No: "No power", Unknown: "Unknown" })[v];

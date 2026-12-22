@@ -2,21 +2,21 @@
 
 Graphs that keep their evidence
 
-Sattle reads records and calculates graphs. When a record changes, Sattle calculates only the items that the change can reach. Each result keeps a connection to the records that support it. We explain the method with one small pond, six short formulas and figures that calculate. We show that the incremental calculation agrees with a recalculation, and when it does not decrease the work. We also show a limit that applies to every engine. If two worlds give the same records, no rule can separate them. On recorded data, Sattle gave the same states as Azure Monitor for 47 signals. We do not know yet how well it explains an unfamiliar system.
+Sattle reads records and calculates graphs. When a record changes, Sattle calculates only the items that the change can reach. Each result keeps a connection to the records that support it. We explain the method with a telephone call about a dark TV, six short formulas and figures that calculate. We show that the incremental calculation agrees with a recalculation, and when it does not decrease the work. We also show a limit that applies to every engine. If two worlds give the same records, no rule can separate them. On recorded data, Sattle gave the same states as Azure Monitor for 47 signals. We do not know yet how well it explains an unfamiliar system.
 
 ## The idea, drawn
 
-1. Each record shows that one animal eats another. The numbers identify the records.
-2. A rule follows the arrows. An animal is Fed if a path of arrows reaches the algae.
-3. We withdraw record 10. The midge loses its food.
-4. The engine calculates six animals again. Only three of them get a new result.
-5. The lens camera goes off. Now a missing record is not evidence, so three results are Unknown.
+1. Your family calls. The TV is dark, and you are 500 km away. You only have their notes. Each number is one note about one cable.
+2. Sattle makes a graph from the notes. A thing has power if a path of cables reaches the power station.
+3. Mia pulls the plug of the power strip. The engine calculates five things again. Four go dark. The phone has a second path.
+4. She puts the plug into the strip itself. Now each plug is in, but no path reaches the power station.
+5. The cat lies down on the plug. Nobody can see where it goes. Sattle does not guess. It shows Unknown.
 
 ## Two records can describe one item
 
-Two boats arrive. Each passenger list has a hare with the tag J. Is it one hare or two? The tag is only a word on a list. Equal names do not prove that two items are the same.
+The label in the fuse box says "Baby room". The plan of the electrician says "Fuse 2". The baby is 31 now. Do the two names describe one fuse? The words do not show it. A coffee stain hides the rest of the plan.
 
-In Sattle, a merge needs its own evidence. A vet confirms that both records describe one hare. The graph then shows one hare with two records. If the vet withdraws this statement, the hare splits into two items. The merge does not change a record, so the split loses nothing.
+In Sattle, a merge needs its own evidence. You ask Mia to switch "Baby room" off. She shouts: the freezer is quiet. This test is a new record, and it merges the two names. If the test was wrong, you withdraw the record, and the two names split again. The merge does not change the other records, so the split loses nothing.
 
 $$
 r \sim s \iff k_r = k_s \;\lor\; (k_r, k_s) \in S^{*}
@@ -26,7 +26,7 @@ $$
 - $k_r = k_s$ means that both records have the same key.
 - $S^{*}$ contains the confirmed pairs of keys, and each chain of such pairs.
 
-<!-- figure: identity | Select the statement of the vet. The rope is also a record. Without it, the graph has three hares. -->
+<!-- figure: identity | Select the test of Mia. The rope is a record too. Without it, the path of the freezer ends at the plan. -->
 
 <details>
 <summary>The exact statement</summary>
@@ -35,13 +35,13 @@ Let S be the set of confirmed pairs of keys. The items are the classes of the sm
 
 </details>
 
-[Play: One hare or two?](https://abossard.github.io/sattle/#play-hares)
+[Play: Is it off now?](https://abossard.github.io/sattle/#play-fuse)
 
 ## A result stays while one support stays
 
-Records 2 and 3 both show that the heron eats minnows. If you withdraw one of them, the link stays. If you withdraw both, the link goes. The heron is still Fed, because it also eats perch, and perch eat minnows.
+Notes 9 and 10 both show that socket 1 is on fuse 1. One is the label, and one is the plan. If the label falls off, the connection stays in the graph. If you also lose the plan, the connection goes.
 
-Thus a withdrawal removes one support. It does not remove the result. The result goes when its last support goes. A circle is not a support. If two fish eat only each other, both are Hungry.
+A result can also have two paths. The phone of Dad has a cable, and it lies on a charging pad. You must break both paths to turn it off. A circle is not a support. If you plug a power strip into itself, each plug is in, but the strip has no power. Do not try this at home. Try it here.
 
 $$
 \ell \in G \iff w(\ell) = \sum_{r \in \ell} w(r) > 0
@@ -51,7 +51,7 @@ $$
 - $w(\ell)$ is the weight of the link.
 - $\sum_{r \in \ell} w(r)$ adds the weights of all records of the link. An arrival has the weight +1. A withdrawal has the weight −1.
 
-<!-- figure: support | Select a record to withdraw it. The heron is Fed until its last path to the algae goes. -->
+<!-- figure: support | Select a number to cross out a note. The phone has power until its last path goes. -->
 
 <details>
 <summary>The exact statement</summary>
@@ -60,21 +60,23 @@ A record can arrive only if it is absent. A withdrawal can remove it only if it 
 
 </details>
 
-[Play: Starve the heron](https://abossard.github.io/sattle/#play-cut)
+[Play: Turn off Dad's phone](https://abossard.github.io/sattle/#play-phone)
 
 ## The engine calculates only what a change can reach
 
-A change can reach only the items that depend on it. In the pond, each arrow goes from an animal to its food. Follow the arrows backward from the changed link. You then have all the items that the engine must calculate again. All other items keep their results.
+How many things must the engine check if the label falls off? None. If Dad pulls the cable of his phone? One. If Mia pulls the plug of the power strip? Five.
+
+A change can reach only the things that depend on it. Each cable goes from a thing to the thing that gives it power. Follow the cables backward from the changed cable. You then have all the things that the engine must calculate again. All other things keep their results.
 
 $$
 v(x) = \max\Bigl( s(x),\; \max_{x \to y} v(y) \Bigr)
 $$
 
 - $v(x)$ is the value of the item x. The values have the order No < Unknown < Yes.
-- $s(x)$ is the start value. A source has Yes. An item without a camera has Unknown. All other items have No.
+- $s(x)$ is the start value. A source has Yes. An item with a hidden connection has Unknown. All other items have No.
 - $\max_{x \to y} v(y)$ is the greatest value of the items that x has a link to.
 
-<!-- figure: change | Select an animal to see its equation with values. Select a record to change the pond. Dashed rings show the set T. -->
+<!-- figure: change | Select a thing to see its equation with values. Select a number to cross out a note. Dashed rings show the set T. -->
 
 <details>
 <summary>The exact statement</summary>
@@ -83,26 +85,28 @@ With a circle, the equations can have more than one solution. The result is the 
 
 </details>
 
-<!-- figure: cost | The page counts the rows that its small engine reads. The engine also keeps a list of all links, and this list is not in the count. -->
+How much work does this save? The city can have 1,000 homes. One plug still reaches five things, and the engine reads 15 rows. A recalculation reads 36,998 rows. But if a digger cuts the main cable, the change reaches every home. The incremental calculation then reads more rows than a recalculation.
 
-How much work does this save? For separate ponds, the number of ponds has no effect on the work for one change. But if one spring supplies all ponds, a change at the spring reaches every item. The incremental calculation then reads more rows than a recalculation.
+<!-- figure: cost | The page counts the rows that its small engine reads. The engine also keeps a list of all connections, and this list is not in the count. The homes are copies of one home. -->
 
-[Play: Who gets a visit?](https://abossard.github.io/sattle/#play-wave)
+[Play: What goes dark?](https://abossard.github.io/sattle/#play-dark)
 
 ## The incremental calculation must be exact
 
-A fast result has no value if it is almost correct. A clerk joins two lists: passengers with their boats, and boats with their ports. Each evening, the clerk compares the new passengers with the old boats. Then the clerk compares the old passengers with the new boats. No step compares a new passenger with a new boat.
+A fast result has no value if it is almost correct. Uncle Bob keeps a list: which device gets power from which socket? He joins two lists. One shows which device is in which strip. The other shows which strip is in which socket.
+
+Each evening, Bob compares the new devices with the old strips. Then he compares the old devices with the new strips. On Christmas Eve, a new red strip arrives, and the Christmas lights go into it. Both are new. No step compares them, so the lights are on, but they are not on the list of Bob.
 
 $$
 \Delta(A \bowtie B) = \Delta A \bowtie B \;+\; A \bowtie \Delta B \;+\; \Delta A \bowtie \Delta B
 $$
 
 - $\Delta(A \bowtie B)$ is the change of the result.
-- $\Delta A \bowtie B$ joins the new passengers with the old boats.
-- $A \bowtie \Delta B$ joins the old passengers with the new boats.
-- $\Delta A \bowtie \Delta B$ joins the new passengers with the new boats. The clerk forgets this term.
+- $\Delta A \bowtie B$ joins the new devices with the old strips.
+- $A \bowtie \Delta B$ joins the old devices with the new strips.
+- $\Delta A \bowtie \Delta B$ joins the new devices with the new strips. Bob forgets this term.
 
-<!-- figure: exactness | Move the sliders. The area of each part is a number of pairs. The clerk forgets the corner. -->
+<!-- figure: exactness | Move the sliders. The area of each part is a number of pairs. Bob forgets the corner. -->
 
 The [check on this site](https://abossard.github.io/sattle/#check) makes 2,000 random histories. If you put this fault into the check, most histories give an incorrect result. The check then removes each change that is not necessary to show the fault.
 
@@ -113,13 +117,13 @@ A and B are finite collections of rows with integer weights. ΔA is the new coll
 
 </details>
 
-[Play: The lazy clerk](https://abossard.github.io/sattle/#play-clerk)
+[Play: Uncle Bob's list](https://abossard.github.io/sattle/#play-bob)
 
 ## Each record has two times
 
-At 06:00, a station board showed Hold. Today the archive shows Clear for the same minute. Both are correct. At 06:12, a correction arrived for 05:58. The event time is 05:58, and the arrival time is 06:12.
+At 16:00 you look at your notes. The freezer is on, so you buy ice cream. At 19:00, at dinner, Grandma says: "At three I pulled a plug for the vacuum cleaner." Now the notes show that the freezer was off at 16:00. Nobody lied. The event time is 15:00, and the arrival time is 19:00.
 
-A system that keeps only one time loses one of these answers. It loses the correction, or it loses the information that the dispatcher had at 06:00. If the system keeps both times, it can answer both questions.
+A system that keeps only one time loses one of these answers. It loses the correction, or it loses the information that you had at 16:00. If the system keeps both times, it can answer both questions. It also proves that the ice cream was not your fault.
 
 $$
 a(t, n) = \operatorname{last}\,\{\, r \;:\; e_r \le t,\; k_r \le n \,\}
@@ -129,7 +133,7 @@ $$
 - $e_r \le t$ selects the records with an event time that is not after t.
 - $k_r \le n$ selects the records that arrived not later than n.
 
-<!-- figure: time | Move the two clocks. The blue field contains the records that can answer the question. -->
+<!-- figure: time | Move the two clocks. The blue field contains the notes that can answer the question. -->
 
 <details>
 <summary>The exact statement</summary>
@@ -138,13 +142,15 @@ A record with the event time e and the arrival time k can change only the answer
 
 </details>
 
-[Play: The 06:00 board](https://abossard.github.io/sattle/#play-board)
+[Play: Who melted the ice cream?](https://abossard.github.io/sattle/#play-freezer)
 
 ## Some questions have no answer in the records
 
-A shop accepts an order and answers "created". The queue shows no waiting message. Is the order in the database? We tested this on 14 December 2026 with a public sample shop on one computer. We examined one order at two times. While the reader of the queue was paused, the database contained no order. After the reader resumed, it contained one order. The first two readings were the same at both times.
+Is the light in the fridge off when the door is closed? You open the door, and the light is on. You open it very quickly, and the light is on. This test can never decide.
 
-If two worlds give the same records, a rule gives the same answer in both. If the correct answers are different, the rule is wrong in one world, or it gives Unknown in both. A better rule cannot change this. A better question can: which instrument shows a difference between the two worlds?
+If two worlds give the same records, a rule gives the same answer in both. If the correct answers are different, the rule is wrong in one world, or it gives Unknown in both. A better rule cannot change this. A better question can: which instrument shows a difference between the two worlds? Leave a phone inside that makes a video.
+
+Computers have the same problem. A shop accepts an order and answers "created". The queue shows no waiting message. Is the order in the database? We tested this on 14 December 2026 with a public sample shop on one computer. We examined one order at two times. While the reader of the queue was paused, the database contained no order. After the reader resumed, it contained one order. The first two readings were the same at both times.
 
 $$
 O(a) = O(b) \;\Rightarrow\; q(a) = q(b)
@@ -153,7 +159,7 @@ $$
 - $O(a) = O(b)$ means that the worlds a and b give the same records.
 - $q(a) = q(b)$ means that the correct answer is the same in both worlds.
 
-<!-- figure: limits | Select the readings that the rule can use. The last row is the correct answer. A rule does not see it. -->
+<!-- figure: limits | The recorded order. Select the readings that the rule can use. The last row is the correct answer. A rule does not see it. -->
 
 <details>
 <summary>The exact statement</summary>
@@ -162,7 +168,7 @@ Here, a rule is any function from records to an answer. Examine each pair of pos
 
 </details>
 
-[Play: Two worlds](https://abossard.github.io/sattle/#play-worlds)
+[Play: The fridge light](https://abossard.github.io/sattle/#play-worlds)
 
 ## What we checked and measured
 

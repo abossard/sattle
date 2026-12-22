@@ -328,7 +328,7 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Checkpoint | A point in a procedure where you keep data to start again. Identify the work that can continue. |
 | Replay | A calculation that uses a recorded sequence of inputs again. |
 | Recovery | The procedure to get the correct state again after an interruption. |
-| Site | The public pages of Sattle. They contain the pond, the paper, the games and the check. |
+| Site | The public pages of Sattle. They contain the paper, the workspace, the games and the check. |
 | Canvas | The part of Sattle that shows graphs and lets a user examine rules and results. |
 | Page | One part of a result that a client can get in one request. |
 | Cursor | A value that tells a server where to start the next page. |

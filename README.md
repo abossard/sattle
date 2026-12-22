@@ -1,12 +1,14 @@
 # Sattle
 
-**Sattle reads records and calculates graphs that show the reason for each result.**
+**Your family calls. The TV is dark, and you are 500 km away. Which plug is it?**
+
+Sattle reads records and calculates graphs that show the reason for each result. It can answer this question from the notes of your family. It uses the same method for a cloud system.
 
 When a record changes, Sattle calculates only the items that the change can reach. Each result keeps a connection to the records that support it. If a source reports a gap that can change a result, a rule can give Unknown.
 
 [Read the white paper](https://abossard.github.io/sattle/paper/) or [open the site](https://abossard.github.io/sattle/). Both operate in your browser. You do not install software.
 
-![A pond with eight animals. Each arrow goes from an animal to its food. Numbers identify the records.](docs/screenshots/site-pond.png)
+![A drawn home with a TV, a lamp, a power strip, a phone and a freezer. Each cable has a number for its note.](docs/screenshots/site-home.png)
 
 ## Learn the six ideas
 
@@ -64,7 +66,7 @@ Use Node.js 24 or a later version, and the .NET 11 SDK. You do not need an Azure
 | [Site](site/index.html) | The games, the workspace and the check in the browser. To build it, run `npm --prefix site ci` and then `node site/build.mjs`. |
 | [Paper](paper/README.md) | The six ideas, the measurements and the limits. The [core paper](paper/core/README.md) has the proofs. |
 | [Canvas](canvas/README.md) | The workspace for graphs, history, evidence and rules. |
-| [Games](engine/examples/rattle/README.md) | A living pond, and the town archive with 17 cases. |
+| [Games](engine/examples/rattle/README.md) | The town archive with 17 cases. You write real rules. |
 | [Engine](engine/README.md) | The engine, the GKQL language and the command line. |
 | [Evidence](EVIDENCE.md) | Each check with its command, its result and its limit. |
 

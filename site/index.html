@@ -1,21 +1,21 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Sattle</title>
-<meta name="claude:search" content="Sattle is a research project about graphs that show the reason for each result. The site has a live pond graph, a short white paper with moving figures, a workspace, eight small puzzle games, a correctness check that runs in the browser, and a plan. It looks like an engineering drawing of a pond.">
+<meta name="claude:search" content="Sattle is a research project about graphs that show the reason for each result. A drawn home with cables, a power strip and a cat shows how it works: pull one plug and see what goes dark. The site has a white paper with live formulas, a workspace, seven small puzzle games, a correctness check that runs in the browser, and a plan.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=IBM+Plex+Mono:wght@400;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css"></head><body>
-<svg class="defs" width="0" height="0" aria-hidden="true"><defs><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.4"/></filter><linearGradient id="deep" x2="0" y2="1"><stop stop-color="var(--water)"/><stop offset="1" stop-color="var(--deep)"/></linearGradient><pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="var(--bg)" fill-opacity=".45"/><path d="M0 0 V12" stroke="var(--ink)" stroke-width="2" stroke-opacity=".5"/></pattern><pattern id="chipHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--bg)"/><path d="M0 0 V7" stroke="var(--ink)" stroke-width="1.6" stroke-opacity=".35"/></pattern><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="var(--ink)"/></marker><marker id="tipHot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="var(--live)"/></marker></defs></svg>
+<svg class="defs" width="0" height="0" aria-hidden="true"><defs><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.4"/></filter><pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="var(--bg)" fill-opacity=".45"/><path d="M0 0 V12" stroke="var(--ink)" stroke-width="2" stroke-opacity=".5"/></pattern><pattern id="chipHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--bg)"/><path d="M0 0 V7" stroke="var(--ink)" stroke-width="1.6" stroke-opacity=".35"/></pattern><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="var(--ink)"/></marker><marker id="plug" viewBox="0 0 24 16" refX="20" refY="8" markerWidth="8" markerHeight="5.4" orient="auto"><path d="M0 8 Q2 1 7 1 H15 V15 H7 Q2 15 0 8Z M15 4.5 H23 M15 11.5 H23" fill="var(--ink)" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/></marker><marker id="tipHot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="var(--live)"/></marker><marker id="plugHot" viewBox="0 0 24 16" refX="20" refY="8" markerWidth="8" markerHeight="5.4" orient="auto"><path d="M0 8 Q2 1 7 1 H15 V15 H7 Q2 15 0 8Z M15 4.5 H23 M15 11.5 H23" fill="var(--live)" stroke="var(--live)" stroke-width="2" stroke-linecap="round"/></marker></defs></svg>
 <header class="top"><a class="mark" href="#start"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 2H22V22H2Z M2 12H5 M19 12H22 M12 2V5 M12 19V22 M8 15L12 9L16 15" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Sattle</a>
 <nav aria-label="Main"><a href="#start">Start</a><a href="paper/">Paper</a><a href="#explore">Explore</a><a href="#play">Play</a><a href="#check">Check</a><a href="#plan">Plan</a></nav></header>
 <main>
 
 <section id="start">
-  <div class="hero"><div class="lead"><h1>Graphs that show why</h1>
-    <p>Sattle reads records and calculates graphs. When a record changes, it calculates only the items that the change can reach. Each result keeps the evidence that supports it. If a source reports a gap that can change a result, the result is Unknown.</p>
-    <p class="try"><b>Try it.</b> Each circle is a record: one animal eats another. Select the kite to see why it is Fed. Then withdraw record 10.</p>
-    <p class="note">The pond is an invented example. Its rule also operates in the Sattle engine.</p></div>
+  <div class="hero"><div class="lead"><h1>The TV is dark. You are 500 km away.</h1>
+    <p>Your family calls. You cannot look. You only have what Mia, Dad and Grandma tell you. Sattle makes a graph from these notes. It shows why each thing has power, and which note supports the result.</p>
+    <p class="try"><b>Try it.</b> Each number is a note about one cable. Select the TV to see why it is dark. Then select number 8 to put the plug of the power strip into the wall.</p>
+    <p class="note">When a note changes, Sattle calculates only the things that depend on it. A cloud system is the same graph with other names.</p></div>
     <div id="hero"></div></div>
   <div class="band"><h2><span>Six ideas and four ways to learn each one</span></h2><p class="intro">Read about an idea, play with it, use it in the workspace, and then check it.</p>
     <div class="spine" id="spine"></div></div>
@@ -26,9 +26,9 @@
     <a href="https://github.com/abossard/sattle/blob/main/paper/core/README.md"><b>Core paper</b><span>The definitions and the proofs.</span></a></div></div>
 </section>
 
-<section id="explore" hidden><div class="band"><h1>Explore</h1><p class="intro">Withdraw a record, set a camera to off or change the rule. The page shows the new result, the reason and the work. You can change the names from the pond to cloud services. The graph, the records and the rule stay the same.</p><div id="bench"></div></div></section>
+<section id="explore" hidden><div class="band"><h1>Explore</h1><p class="intro">Cross out a note, add a note or put the cat on the plug. The page shows the new result, the reason and the work. Select “In the cloud” to change the names. The graph, the notes and the rule stay the same.</p><div id="bench"></div></div></section>
 
-<section id="play" hidden><div class="band"><h1>Play</h1><p class="intro">Each game takes a few minutes. You do not write code. Six games teach the six ideas of the paper. Two more games are extra.</p><div id="games"></div></div></section>
+<section id="play" hidden><div class="band"><h1>Play</h1><p class="intro">Each game takes a few minutes. You do not write code. Six games teach the six ideas of the paper. One more game is extra.</p><div id="games"></div></div></section>
 
 <section id="check" hidden><div class="band"><h1>Check</h1><p class="intro">Do not trust this page. Start the check in your browser. Then put a fault into the small engine and see if the check finds it. The list below gives the results for the Sattle engine.</p><div id="live"></div></div><div class="band" id="today"></div></section>
 

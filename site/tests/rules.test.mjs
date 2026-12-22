@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as E from "../engine.js";
 import * as P from "../puzzles.js";
-import { things, rows } from "../pond.js";
+import { things, rows } from "../home.js";
 import { openWorkspace } from "../world.js";
 import { graphHistory } from "../check.js";
 import { measure } from "../cost.js";
@@ -17,7 +17,7 @@ test("incremental result equals the oracle after every batch", () => {
     const rnd = E.random(seed), world = E.openWorld(things), have = new Map(), dark = new Set();
     for (let step = 0; step < 14; step++) {
       const batch = Array.from({ length: 1 + Math.floor(rnd() * 3) }, (_, n) => {
-        if (rnd() < .15) { const sensor = ["bank", "deck", "lens"][Math.floor(rnd() * 3)], on = dark.has(sensor); on ? dark.delete(sensor) : dark.add(sensor); return { sensor, on }; }
+        if (rnd() < .15) { const sensor = "cat", on = dark.has(sensor); on ? dark.delete(sensor) : dark.add(sensor); return { sensor, on }; }
         if (have.size && rnd() < .4) { const id = [...have.keys()][Math.floor(rnd() * have.size)], row = have.get(id); have.delete(id); return { w: -1, row }; }
         const pick = () => things[Math.floor(rnd() * things.length)].tag;
         const row = { id: `x${step}.${n}`, from: pick(), to: pick() };       // loops are allowed
@@ -50,62 +50,57 @@ test("the third join term is necessary", () => {
 });
 
 test("a reason reaches the source", () => {
-  assert.equal(E.why(things, rows, [], "heron").value, "Yes");
+  assert.equal(E.why(things, rows, [], "tv").value, "Yes");
 });
 
-test("waves", () => { const want = [["heron", "perch"], [], ["frog", "heron", "kite", "midge", "minnow", "perch"], ["frog", "heron", "kite"], ["heron", "perch"]]; want.forEach((w, i) => assert.deepEqual([...P.waveAnswer(i)].sort(), w)); });
-test("cuts have a proved minimum", () => { for (const c of P.cuts) { const f = P.fewest(c); assert.ok(f.n >= 1); assert.notEqual(P.cutResult(c, new Set())[c.tag], c.want); } });
-test("exactly one instrument splits each pair, and none splits the last", () => { assert.deepEqual(P.worlds.map(w => w.tools.filter(P.splits).length), [1, 1, 1, 1, 1, 0]); });
-test("board", () => {
-  assert.equal(P.board(10, 10).signal, "Hold"); assert.equal(P.board(10, 21).signal, "Hold"); assert.equal(P.board(10, 22).signal, "Clear"); assert.equal(P.board(10, 30).id, 3);
-  assert.deepEqual([...Array(31).keys()].filter(a => P.board(a, 30)?.signal === "Hold"), [5, 6, 7]);
+test("what goes dark", () => assert.deepEqual([0, 1, 2, 3, 4].map(i => P.waveAnswer(i).size), [0, 1, 5, 5, 5]));
+test("each goal has a proved minimum and a known number of solutions", () => {
+  assert.deepEqual(P.cuts.map(c => { const f = P.fewest(c); assert.notEqual(P.cutResult(c, new Set())[c.tag], c.want); return [f.n, f.found.length]; }), [[1, 3], [2, 9], [1, 2], [1, 3], [2, 2]]);
 });
+test("exactly one instrument splits each pair, and none splits the last", () => { assert.deepEqual(P.worlds.map(w => w.tools.filter(P.splits).length), [1, 1, 1, 1, 0]); });
+test("the ice cream", () => { assert.equal(P.board(8, 8).power, true); assert.equal(P.board(8, 13).power, true); assert.equal(P.board(8, 14).power, false); assert.equal(P.board(10, 16).power, true); });
 test("the board uses only the evidence that had arrived, for all pairs of times", () => {
-  for (let about = 0; about < 16; about++) for (let learned = 0; learned < 31; learned++) {
+  for (let about = 0; about < 13; about++) for (let learned = 0; learned < 19; learned++) {
     let want;
     for (const s of P.signals) if (s.about <= about && s.learned <= learned && (!want || s.about > want.about || s.about === want.about && s.learned > want.learned)) want = s;
     assert.equal(P.board(about, learned)?.id, want?.id, `${about} ${learned}`);
   }
 });
-test("hares match the archive case", () => assert.deepEqual([0, 1, 2, 3].map(P.hareCount), [{ animals: 3, tags: 2 }, { animals: 2, tags: 2 }, { animals: 3, tags: 2 }, { animals: 4, tags: 2 }]));
-test("clerk", () => {
-  const one = P.clerkDay({}, ["hare1", "reed1"]); assert.ok(!same(one.clerk, one.truth));
-  const a = P.clerkDay({}, ["hare1"]), b = P.clerkDay(a, ["reed1"]); assert.ok(same(b.clerk, b.truth));
-  const c = P.clerkDay(b, ["hare1", "reed1"]); assert.equal(c.clerk.get("Hare|Reed"), -1); assert.equal(c.truth.size, 0);
+test("two shouts leave one solution in each house", () => {
+  for (const h of P.houses.keys()) { assert.equal(P.possible(h, []).length, 24); assert.equal(P.possible(h, [[0, 1]]).length, 4); assert.equal(P.possible(h, [[0, 1], [0, 2]]).length, 1); }
 });
-test("the work of a recalculation is a real count, for many copies also", () => {
-  const w = openWorkspace({ size: 1000 }); for (const id of ["r10", "r9"]) w.toggle(id);
-  const m = E.manyPonds({ things, rows }, 1000), gone = ["r10#0", "r9#0"];
-  assert.equal(w.view().full, E.recompute(m.things, m.rows.filter(r => !gone.includes(r.id))).work);
+test("8 of 27 ways put each plug in and leave everything dark", () => { assert.equal(P.ways.length, 27); assert.equal(P.ways.filter(w => P.lit(w).lamp !== "Yes").length, 10); assert.equal(P.ways.filter(P.allDark).length, 8); });
+test("Uncle Bob forgets the pairs that are new on both sides", () => {
+  const one = P.bobDay({}, ["lights", "red"]); assert.ok(!same(one.bob, one.truth));
+  const a = P.bobDay({}, ["lights"]), b = P.bobDay(a, ["red"]); assert.ok(same(b.bob, b.truth));
+  const c = P.bobDay(b, ["lights", "red"]); assert.equal(c.bob.get("Christmas lights|socket 2"), -1); assert.equal(c.truth.size, 0);
+});
+test("the work of a recalculation is a real count, for a complete city also", () => {
+  const w = openWorkspace({ size: 1000 }); w.toggle("r4");
+  const m = E.city({ things, rows }, 1000), gone = ["r8#0", "r4#0"];
+  assert.equal(w.view().full, E.recompute(m.things, [...m.rows.filter(r => !gone.includes(r.id)), { id: "r14#0", from: "strip#0", to: "strip#0" }]).work);
 });
 test("undo walks back through the history", () => {
-  const w = openWorkspace(); w.toggle("r10"); w.sensor("lens", "Lens"); w.add("kite", "minnow", "x"); w.undo(); w.undo(); w.undo();
-  const v = w.view(); assert.equal(v.states.get("kite"), "Yes"); assert.equal(v.gone.has("r10"), false); assert.equal(v.dark.size, 0); assert.equal(v.canUndo, false); assert.equal(v.agrees, true);
+  const w = openWorkspace(); assert.equal(w.view().states.get("tv"), "No"); w.toggle("r8"); assert.equal(w.view().states.get("tv"), "Yes"); w.sensor("cat", "Cat"); w.add("pad", "strip", "x"); w.undo(); w.undo(); w.undo();
+  const v = w.view(); assert.equal(v.states.get("tv"), "No"); assert.equal(v.gone.has("r8"), true); assert.equal(v.dark.size, 0); assert.equal(v.canUndo, false); assert.equal(v.agrees, true);
 });
 // Plays each game to the end through its pure functions, first with a wrong move.
 const g = id => games.find(x => x.id === id);
 const play = (id, moves) => { const x = g(id); let s = x.first; for (const m of moves) { x.show(s); s = x.next(s, m); } x.show(s); return x.solved(s); };
-test("who must look again", () => { assert.ok(!play("wave", [{ tag: "algae" }, { a: "check" }])); assert.ok(play("wave", P.waves.flatMap((_, i) => [...[...P.waveAnswer(i)].map(tag => ({ tag })), { a: "check" }, ...(i < 4 ? [{ a: "next" }] : [])]))); });
-test("starve the heron", () => { assert.ok(!play("cut", [{ rec: "r1" }])); assert.ok(play("cut", P.cuts.flatMap(c => [...P.fewest(c).found[0].map(t => ["bank", "deck", "lens"].includes(t) ? { sensor: t } : { rec: t }), { a: "next" }]))); });
+test("play: what goes dark", () => { assert.ok(!play("dark", [{ tag: "lamp" }, { a: "check" }])); assert.ok(play("dark", P.waves.flatMap((_, i) => [...[...P.waveAnswer(i)].map(tag => ({ tag })), { a: "check" }, ...(i < 4 ? [{ a: "next" }] : [])]))); });
+test("play: turn off the phone", () => { assert.ok(!play("phone", [{ rec: "r1" }])); assert.ok(play("phone", P.cuts.flatMap(c => [...P.fewest(c).found[0].map(t => t === "cat" ? { sensor: t } : { rec: t }), { a: "next" }]))); });
 test("two worlds", () => { assert.ok(!play("worlds", [{ a: "none" }])); assert.ok(play("worlds", P.worlds.flatMap(w => { const i = w.tools.findIndex(P.splits); return [i < 0 ? { a: "none" } : { tool: String(i) }, { a: "next" }]; }))); });
-test("the 06:00 board", () => { const set = (a, l) => [{ id: "about", value: a }, { id: "learned", value: l }]; assert.ok(play("board", [...set(10, 10), { a: "next" }, ...set(10, 22), { a: "next" }, ...set(6, 30)])); });
-test("hares", () => { let at = { animals: 1, tags: 1 }; assert.ok(play("hares", P.hares.flatMap((_, i) => { const c = P.hareCount(i), m = ["animals", "tags"].flatMap(k => Array.from({ length: Math.abs(c[k] - at[k]) }, () => ({ step: `${k}:${Math.sign(c[k] - at[k])}` }))); at = c; return [...m, { a: "check" }, ...(i < 3 ? [{ a: "next" }] : [])]; }))); });
-test("the lazy clerk", () => { assert.ok(play("clerk", [{ card: "hare1" }, { card: "reed1" }, { a: "day" }, { a: "again" }, { card: "hare1" }, { a: "day" }, { card: "reed1" }, { a: "day" }, { card: "hare1" }, { card: "reed1" }, { a: "day" }])); });
+test("play: the ice cream", () => { const set = (a, l) => [{ id: "about", value: a }, { id: "learned", value: l }]; assert.ok(play("freezer", [...set(8, 8), { a: "next" }, ...set(8, 14), { a: "next" }, ...set(9, 16)])); });
+test("play: is it off now", () => {
+  const round = h => [{ fuse: 0 }, { fuse: 1 }, { a: "shout" }, { fuse: 0 }, { fuse: 2 }, { a: "shout" }, ...P.houses[h].map((r, f) => ({ room: `${f}:${r}` })), { a: "check" }];
+  assert.ok(play("fuse", [...round(0), { a: "next" }, ...round(1), { a: "next" }, ...round(2)])); assert.ok(!play("fuse", [{ room: "0:0" }, { a: "check" }]));
+});
+test("play: the list of Bob", () => { assert.ok(play("bob", [{ card: "lights" }, { card: "red" }, { a: "day" }, { a: "again" }, { card: "lights" }, { a: "day" }, { card: "red" }, { a: "day" }, { card: "lights" }, { card: "red" }, { a: "day" }])); });
+test("play: all plugs in", () => { assert.ok(!play("circle", [{ put: "lamp:wall" }, { put: "A:A" }, { put: "B:B" }])); assert.ok(play("circle", [{ put: "lamp:A" }, { put: "A:B" }, { put: "B:A" }])); });
 test("the live check passes, and it finds the planted fault", () => {
   let bad = 0, planted = 0;
   for (let s = 1; s <= 2000; s++) { bad += !!graphHistory(s, false).bad; planted += !!graphHistory(s, true).bad; }
   assert.equal(bad, 0); assert.ok(planted > 1000);
 });
-test("cost", () => { assert.deepEqual(measure(1000), { one: 16, all: 27998 }); assert.deepEqual(measure(1000, true), { one: 28002, all: 19002 }); });
+test("cost", () => { assert.deepEqual(measure(1000), { one: 15, items: 5, all: 36998 }); assert.deepEqual(measure(1000, "main"), { one: 35002, items: 11001, all: 24002 }); });
 
-test("shuffle the mail", () => {
-  assert.deepEqual(P.orders.map(o => P.holder(o, "slip").who), Array(6).fill("Mira"));
-  assert.deepEqual(new Set(P.orders.map(o => P.holder(o, "book").who)), new Set(["Jo", "Mira", ""]));
-  const send = o => o.map(slip => ({ slip }));
-  assert.ok(!play("mail", [...send(P.orders[0]), { a: "never" }]));
-  assert.ok(play("mail", [...send(P.orders[0]), { a: "clear" }, ...send(P.orders[1]), { a: "never" }, { key: "book" }, ...send(["s2", "s1", "s3"])]));
-});
-test("break the rule", () => {
-  for (const [symbol, n] of [["O18", 2], ["18O", 2], ["1O8", 1], ["OO", 3], ["N", 0]]) assert.equal(P.exposed(["O", "H", symbol]).filter(Boolean).length, n, symbol);
-  assert.ok(play("rule", [{ symbol: "O18" }, { symbol: "OO" }]));
-});

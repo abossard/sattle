@@ -5,7 +5,7 @@ const repo = "https://github.com/abossard/sattle/blob/main/";
 
 export const facts = [
   { is: "holds", text: "The engine and a separate evaluator give the same graphs for 72 small systems.", value: "866 tests passed", l: 1, limit: "Both programs use the same parser and the same rule checker. Not all of the tests compare the two programs.", src: "engine/tests/Sattle.Differential/DifferentialTests.cs" },
-  { is: "holds", text: "This site and the Sattle engine give the same results for the pond rule.", value: "61 of 61 recorded times", l: 1, limit: "One random history.", src: "site/tests/engine-agreement.mjs" },
+  { is: "holds", text: "This site and the Sattle engine give the same results for the rule of the example.", value: "61 of 61 recorded times", l: 1, limit: "One random history.", src: "site/tests/engine-agreement.mjs" },
   { is: "holds", text: "Sattle and SQLite give the same graphs for six rules.", value: "5,742 of 5,742 results", l: 1, limit: "Three random histories with 41 steps each. SQLite uses no code of Sattle.", src: "engine/tests/outside/sqlite.mjs" },
   { is: "holds", text: "The engine recovers after a sudden stop.", value: "4 of 4 restarts", l: 1, limit: "Four random positions in the journal.", src: "engine/tests/Sattle.Tests/ProcessKillTests.cs" },
   { is: "holds", text: "A replay made a graph with 1.9 million nodes.", value: "74,320,054 records", l: 2, limit: "Synthetic input. The first run did not meet two of four limits. The second run met all four. The first full window took 22.6 seconds.", src: "EVIDENCE.md" },
@@ -27,13 +27,13 @@ export const aims = [
   { name: "A correct engine that is easy to use", today: ["The engine agrees with a separate evaluator", "One change needs less than 1 ms in a graph of 64,000 packages", "A program can use six calls. There is no published package"], goal: "One program and one small interface.", next: "Publish a package with a version.", proof: "The work for one change stays the same when the graph grows, in all example spaces." },
   { name: "Rules that a person can draw", today: ["Canvas has a visual editor and a step debugger", "A new rule needs many definitions before its first result"], goal: "One file and a result that changes during the edit.", next: "Give a default value to each definition.", proof: "A person who does not write programs changes a rule without help." },
   { name: "A workspace that starts with a question", today: ["Canvas shows the records behind a link, the history and the effect of a rule change", "The saved example starts with one question. It operates in the browser without an engine"], goal: "The first screen asks one question and shows how to find the answer.", next: "Test the first screen with new users.", proof: "A new user finds one reason in one minute." },
-  { name: "Games that make you think", today: ["Eight short games in the browser", "A story with 17 cases that needs the engine"], goal: "Short games, then the pond, then the archive.", next: "Watch five new players.", proof: "A player solves a new problem one week later." },
+  { name: "Games that make you think", today: ["Seven short games in the browser", "A story with 17 cases that needs the engine"], goal: "Short games, then the archive.", next: "Watch five new players.", proof: "A player solves a new problem one week later." },
 ];
 
 export const steps = [
   { name: "Save the work", what: "The archive game and its checks are in Git.", check: "A clean copy of the repository passes the game check.", state: "done" },
   { name: "One site", what: "One public site has the paper, the games and the checks. The older pages are removed.", check: "No public page disagrees with the engine.", state: "done" },
-  { name: "Games without installation", what: "Eight short games operate in the browser.", check: "Five new players finish two games without help.", state: "next" },
+  { name: "Games without installation", what: "Seven short games operate in the browser.", check: "Five new players finish two games without help.", state: "next" },
   { name: "The short paper and one real experiment", what: "The paper has one source and live formulas. The order experiment is a kit. It did not run with real containers yet.", check: "A stranger repeats the experiment.", state: "next" },
   { name: "The correct engine", what: "The engine does not copy its state for each step. SQLite gives the same graphs for six rules.", check: "The work for one change stays the same when the graph grows.", state: "done" },
   { name: "The engine in one program", what: "One program, one interface with six calls, and plain CSV files as input.", check: "A new user has a first graph after five minutes.", state: "next" },
@@ -42,9 +42,9 @@ export const steps = [
 ];
 const decisions = [
   { q: "What does a visitor see first?", a: "The idea. Azure is the difficult test of the idea.", how: "Assumed. We examine it again after the first readers." },
-  { q: "How do the workspace and the games operate without installation?", a: "The pond uses a small engine in the page. Canvas uses a saved example.", how: "Decided with options. We also examine the Sattle engine as WebAssembly." },
+  { q: "How do the workspace and the games operate without installation?", a: "The example uses a small engine in the page. Canvas uses a saved example.", how: "Decided with options. We also examine the Sattle engine as WebAssembly." },
   { q: "What happens to the older parts?", a: "We remove them from the tree. Git keeps each one.", how: "Decided by the owner of the project. The archive page has a link to each part." },
-  { q: "Which example teaches, and which one proves?", a: "The pond teaches. The recorded order proves.", how: "Assumed. We examine it again after the first players." },
+  { q: "Which example teaches, and which one proves?", a: "A home that you know only by telephone teaches. The recorded order proves.", how: "Decided with options. Agents proposed about 40 worlds, and judges scored 14. We test it with people next." },
 ];
 
 export function speedChart() {

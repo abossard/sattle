@@ -4,12 +4,12 @@ import { mountGames, games } from "./games.js";
 import { mountCheck } from "./check.js";
 import { mountPlan } from "./plan.js";
 const spine = [
-  ["Identity", "Two records can describe one item", "hares", "The merge is in the town archive, case 8", "The counts agree with the Sattle engine"],
-  ["Support", "A result stays while one support stays", "cut", "Withdraw record 2, then record 3", "The page tries each smaller solution"],
-  ["Change", "The engine calculates only what a change can reach", "wave", "Set the size to 1,000 copies", "2,000 random histories and a recalculation"],
-  ["Exactness", "The incremental calculation must be exact", "clerk", "Read the result of the recalculation", "Put a fault into the engine"],
-  ["Time", "Each record has two times", "board", "Withdraw a record, then move the history back", "All 496 pairs of times"],
-  ["Limits", "Some questions have no answer in the records", "worlds", "Set a camera to off", "Six pairs of worlds"],
+  ["Identity", "Two records can describe one item", "fuse", "The merge is in the town archive, case 8", "Two shouts leave one solution"],
+  ["Support", "A result stays while one support stays", "phone", "Cross out note 9, then note 10", "The page tries each smaller solution"],
+  ["Change", "The engine calculates only what a change can reach", "dark", "Set the city to 1,000 homes", "2,000 random histories and a recalculation"],
+  ["Exactness", "The incremental calculation must be exact", "bob", "Read the result of the recalculation", "Put a fault into the engine"],
+  ["Time", "Each record has two times", "freezer", "Cross out a note, then move the history back", "All 247 pairs of times"],
+  ["Limits", "Some questions have no answer in the records", "worlds", "Put the cat on the plug", "Five pairs of worlds"],
 ];
 const title = id => games.find(g => g.id === id).title;
 const $ = id => document.getElementById(id), store = "sattle";

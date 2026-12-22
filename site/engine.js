@@ -169,14 +169,12 @@ export function shrink(steps, fails) {
   return steps;
 }
 
-// n separate ponds. With shared = true, all ponds take their water from one spring: a change there reaches all of them.
-export function manyPonds(pond, n, shared = false) {
-  const things = [], rows = [];
+// n homes in one city. Each home has its own cables, and one main cable connects the city to the power station.
+export function city(home, n) {
+  const root = home.things.find(t => t.base).tag, things = [{ tag: root, sensor: "none", base: true }, { tag: "main", sensor: "none" }], rows = [{ id: "main", from: "main", to: root }];
   for (let i = 0; i < n; i++) {
-    for (const t of pond.things) things.push({ ...t, tag: t.tag + "#" + i, sensor: t.sensor + "#" + i, base: t.base && !shared });
-    for (const r of pond.rows) rows.push({ id: r.id + "#" + i, from: r.from + "#" + i, to: r.to + "#" + i });
-    if (shared) for (const t of pond.things) if (t.base) rows.push({ id: "s" + t.tag + "#" + i, from: t.tag + "#" + i, to: "spring" });
+    for (const t of home.things) if (!t.base) things.push({ ...t, tag: t.tag + "#" + i, sensor: t.sensor + "#" + i });
+    for (const r of home.rows) rows.push({ id: r.id + "#" + i, from: r.from + "#" + i, to: r.to === root ? "main" : r.to + "#" + i });
   }
-  if (shared) { things.push({ tag: "spring", sensor: "spring" }, { tag: "rain", sensor: "spring", base: true }); rows.push({ id: "rain", from: "spring", to: "rain" }); }
   return { things, rows };
 }

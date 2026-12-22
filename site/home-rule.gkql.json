@@ -3,7 +3,7 @@
   "ontology": "rattle",
   "inputs": [
     {
-      "name": "pond",
+      "name": "home",
       "ontology": "rattle"
     }
   ],
@@ -12,7 +12,7 @@
     {
       "id": "watch",
       "verb": "graph-match",
-      "graph": "pond",
+      "graph": "home",
       "pattern": {
         "nodes": [
           {
@@ -85,9 +85,9 @@
       }
     },
     {
-      "id": "diet",
+      "id": "cables",
       "verb": "graph-match",
-      "graph": "pond",
+      "graph": "home",
       "pattern": {
         "nodes": [
           {
@@ -102,7 +102,7 @@
         "edges": [
           {
             "var": "e",
-            "label": "Eats",
+            "label": "GetsPowerFrom",
             "from": "a",
             "to": "b"
           }
@@ -113,10 +113,10 @@
       "id": "links",
       "verb": "project",
       "columns": {
-        "hunter": {
+        "thing": {
           "ref": "a.tag"
         },
-        "food": {
+        "giver": {
           "ref": "b.tag"
         }
       }
@@ -133,8 +133,8 @@
           "Yes"
         ],
         "edges": {
-          "from": "hunter",
-          "to": "food"
+          "from": "thing",
+          "to": "giver"
         }
       }
     },
@@ -173,7 +173,7 @@
       "to": "own"
     },
     {
-      "from": "diet",
+      "from": "cables",
       "to": "links"
     },
     {
