@@ -606,11 +606,13 @@ public sealed class Replay : IRowSink
         }
     }
 
-    public ReplayStats Run(string captureDir)
+    public ReplayStats Run(string captureDir) => Run(CaptureReader.Read(captureDir, Malformed));
+
+    public ReplayStats Run(IEnumerable<Envelope> envelopes)
     {
         var sw = Stopwatch.StartNew();
         (engine as SpaceHost)?.CaptureBoundary(true);
-        foreach (var e in CaptureReader.Read(captureDir, Malformed)) if (!Process(e)) break;
+        foreach (var e in envelopes) if (!Process(e)) break;
         Complete();
         Stats.FirstCaptureNs = first; Stats.LastCaptureNs = last;
         Stats.Elapsed = sw.Elapsed;

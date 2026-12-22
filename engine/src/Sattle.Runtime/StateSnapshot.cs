@@ -51,7 +51,7 @@ public static class StateSnapshot
 
     const byte TStatic = 19;
     const byte TNull = 0, TTrue = 1, TFalse = 2, TInt = 3, TLong = 4, TDec = 5, TDouble = 6, TString = 7, TRef = 8, TEnum = 9, TStruct = 10, TByte = 11, TShort = 12, TUInt = 13, TULong = 14, TChar = 15, TFloat = 16, TSByte = 17, TUShort = 18, TNInt = 20, TNUInt = 21;
-    const byte KClass = 1, KArray = 2, KList = 3, KDict = 4, KSet = 5, KQueue = 6, KStack = 7, KGraph = 8, KInterner = 9, KRecords = 10;
+    const byte KClass = 1, KArray = 2, KList = 3, KDict = 4, KSet = 5, KQueue = 6, KStack = 7, KGraph = 8, KInterner = 9, KRecords = 10, KShared = 11;
 
     // ---- singletons: `Props.Empty`, `Value.True` and the like are shared instances that other code compares by identity or counts on being unique ----
 
@@ -111,7 +111,8 @@ public static class StateSnapshot
         readonly List<string> typeNames = []; readonly Dictionary<Type, int> typeIdx = [];
         readonly List<string> names = []; readonly Dictionary<string, int> nameIdx = [];
         readonly MemoryStream body = new(); readonly BinaryWriter w;
-        public Writer() { w = new BinaryWriter(body, Encoding.UTF8, leaveOpen: true); }
+        readonly object? shared;
+        public Writer(object? shared) { this.shared = shared; w = new BinaryWriter(body, Encoding.UTF8, leaveOpen: true); }
 
         int Id(object o)
         {
@@ -177,6 +178,7 @@ public static class StateSnapshot
 
         void Record(object o)
         {
+            if (ReferenceEquals(o, shared)) { w.Write(KShared); V(TypeOf(o.GetType())); return; }
             switch (o)
             {
                 case RecordAdapter.History records:
@@ -241,7 +243,8 @@ public static class StateSnapshot
         }
     }
 
-    public static byte[] Save(object root) => new Writer().Run(root);
+    /// <summary>`shared`: an object that the reader of the snapshot already has at the same place. It is named and not written, and `Load` leaves it as it is.</summary>
+    public static byte[] Save(object root, object? shared = null) => new Writer(shared).Run(root);
 
     static bool SameVal(object? a, object? b)
     {
@@ -332,6 +335,7 @@ public static class StateSnapshot
             {
                 case KRecords: rec.Type = typeof(RecordAdapter.History); rec.Raw = r.ReadBytes(r.ReadInt32()); break;
                 case KInterner: { var n = r.Read7BitEncodedInt(); rec.Strings = new string?[n]; for (var i = 0; i < n; i++) rec.Strings[i] = r.ReadBoolean() ? r.ReadString() : null; rec.Type = typeof(Interner); break; }
+                case KShared: rec.Type = types[r.Read7BitEncodedInt()]; break;
                 case KGraph: { rec.Type = typeof(Graph); var n = r.Read7BitEncodedInt(); rec.Items = new object?[n]; for (var i = 0; i < n; i++) rec.Items[i] = Val(); break; }
                 case KArray:
                     {
@@ -420,6 +424,7 @@ public static class StateSnapshot
             KArray => Array.CreateInstance(rec.Type.GetElementType()!, rec.Items.Length),
             KGraph => new Graph(),
             KInterner => new Interner(),
+            KShared => throw new InvalidDataException("the reader has no shared " + rec.Type),
             KDict or KSet when rec.Comparer != 0 => Activator.CreateInstance(rec.Type, MakeComparer(rec.Type, rec.Comparer))!,
             _ => Activator.CreateInstance(rec.Type)!,
         };
@@ -458,6 +463,7 @@ public static class StateSnapshot
                         break;
                     }
                 case KInterner: ((Interner)o).ReplaceAll(rec.Strings!); break;
+                case KShared: break;
                 case KGraph: break;      // after every other record is filled: the elements it holds are objects of this snapshot
                 case KArray:
                     {

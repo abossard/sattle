@@ -7,7 +7,7 @@
     {"name": "master", "ontology": "acme.ops"}
   ],
   "parameters": [
-    {"name": "minReady", "kind": "Integer", "default": 0}
+    {"name": "minReady", "kind": "Integer", "default": 1}
   ],
   "verbs": [
     {"id": "units_1", "verb": "graph-match", "graph": "master", "pattern": {"nodes": [{"var": "d", "label": "Unit"}], "edges": []}},
@@ -21,7 +21,7 @@
     {"id": "status_4", "verb": "project", "columns": {"site": {"ref": "d.site"}, "namespace": {"ref": "d.namespace"}, "name": {"ref": "d.name"}, "n": {"lit": 1}}},
     {"id": "status_5", "verb": "union"},
     {"id": "status_6", "verb": "summarize", "by": {"site": {"ref": "site"}, "name": {"ref": "name"}, "namespace": {"ref": "namespace"}}, "aggregates": {"readyInstances": {"fn": "sum", "args": [{"ref": "n"}]}}},
-    {"id": "status_7", "verb": "project", "columns": {"site": {"ref": "site"}, "namespace": {"ref": "namespace"}, "name": {"ref": "name"}, "readyInstances": {"ref": "readyInstances"}, "state": {"fn": "iff", "args": [{"fn": ">", "args": [{"ref": "readyInstances"}, {"param": "minReady"}]}, {"lit": "Ready"}, {"lit": "NotReady"}]}}},
+    {"id": "status_7", "verb": "project", "columns": {"site": {"ref": "site"}, "namespace": {"ref": "namespace"}, "name": {"ref": "name"}, "readyInstances": {"ref": "readyInstances"}, "state": {"fn": "iff", "args": [{"fn": ">=", "args": [{"ref": "readyInstances"}, {"param": "minReady"}]}, {"lit": "Ready"}, {"lit": "NotReady"}]}}},
     {"id": "talks_1", "verb": "graph-match", "graph": "master", "pattern": {"nodes": [{"var": "a", "label": "Instance"}, {"var": "b", "label": "Instance"}, {"var": "da", "label": "Unit"}, {"var": "db", "label": "Unit"}], "edges": [{"var": "k", "label": "Calls", "from": "a", "to": "b"}, {"var": "x", "label": "ControlledBy", "from": "a", "to": "da"}, {"var": "y", "label": "ControlledBy", "from": "b", "to": "db"}]}},
     {"id": "talks_2", "verb": "where", "condition": {"fn": "!=", "args": [{"ref": "da"}, {"ref": "db"}]}},
     {"id": "talks_3", "verb": "project", "columns": {"sc": {"ref": "da.site"}, "sn": {"ref": "da.namespace"}, "sm": {"ref": "da.name"}, "tc": {"ref": "db.site"}, "tn": {"ref": "db.namespace"}, "tm": {"ref": "db.name"}}},

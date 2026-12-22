@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using Sattle.Core;
+using Sattle.Language;
 using Sattle.Reference;
 using Sattle.Runtime;
 
@@ -11,6 +12,99 @@ public class WeightAndFragmentTests
 {
     static RowInput Row(string source, string k, string g, long weight) =>
         new(source, Logs.Row(("k", Value.Text(k)), ("g", Value.Text(g)), ("n", Value.Integer(0)), ("t", Value.Instant(Logs.Origin))), weight);
+
+    /// <summary>The rows of two or three sources joined as they come and counted. A weight that fits in 32 bits fails only together with others.</summary>
+    static World JoinedSources(int count)
+    {
+        var sources = new[] { "a", "b", "c" }[..count];
+        JsonArray Each(Func<string, string> json) => new([.. sources.Select(s => JsonNode.Parse(json(s)))]);
+        var verbs = Each(s => $$"""{"id":"{{s}}","verb":"rows","source":"{{s}}"}""");
+        var wires = new JsonArray();
+        for (var i = 1; i < count; i++)
+        {
+            verbs.Add(JsonNode.Parse($$"""{"id":"j{{i}}","verb":"join","kind":"inner","on":[{"left":"ag","right":"{{sources[i]}}g"}]}"""));
+            wires.Add(JsonNode.Parse($$"""{"from":"{{(i == 1 ? "a" : "j" + (i - 1))}}","to":"j{{i}}","port":"left"}"""));
+            wires.Add(JsonNode.Parse($$"""{"from":"{{sources[i]}}","to":"j{{i}}","port":"right"}"""));
+        }
+        verbs.Add(JsonNode.Parse("""{"id":"count","verb":"summarize","by":{"g":{"ref":"ag"}},"aggregates":{"c":{"fn":"count"}}}"""));
+        verbs.Add(JsonNode.Parse("""{"id":"out","verb":"nodes","rule":"out","target":{"nodes":[{"var":"n","label":"Out","id":{"identity":"out","args":[{"ref":"g"}]},"props":{"g":{"ref":"g"},"c":{"ref":"c"}}}]}}"""));
+        wires.Add(JsonNode.Parse($$"""{"from":"j{{count - 1}}","to":"count"}"""));
+        wires.Add(JsonNode.Parse("""{"from":"count","to":"out"}"""));
+        return new World($"join of {count} sources", "Join", [
+            new("w.module.gkql.json", new JsonObject
+            {
+                ["module"] = "w", ["version"] = "1.0.0", ["imports"] = new JsonArray(),
+                ["entities"] = JsonNode.Parse("""[{"name":"Out","properties":[{"name":"g","type":"Text"},{"name":"c","type":"Integer"}]}]"""),
+                ["identities"] = JsonNode.Parse("""[{"name":"out","type":"Out","components":[{"name":"g","type":"Text"}]}]"""),
+                ["rows"] = Each(s => $$"""{"name":"R{{s}}","fields":[{"name":"{{s}}k","type":"Text"},{"name":"{{s}}g","type":"Text"}]}"""),
+                ["space"] = new JsonObject
+                {
+                    ["name"] = "s", ["sources"] = Each(s => $$"""{"name":"{{s}}","adapter":"record","rows":"R{{s}}"}"""),
+                    ["graphs"] = JsonNode.Parse($$$"""[{"name":"master","projection":"ingest","master":true,"inputs":{{{{string.Join(",", sources.Select(s => $"\"{s}\":\"{s}\""))}}}}}]"""),
+                },
+            }.ToJsonString()),
+            new("w.ingest.gkql.json", new JsonObject
+            {
+                ["graph"] = "ingest", ["ontology"] = "w", ["parameters"] = new JsonArray(),
+                ["inputs"] = Each(s => $$"""{"name":"{{s}}","rows":"w.R{{s}}"}"""), ["verbs"] = verbs, ["wires"] = wires,
+            }.ToJsonString()),
+        ], [.. sources.Select(s => new SourceSpec(s, (r, _) => Logs.Row((s + "k", Logs.Text(r, "k", 4)), (s + "g", Logs.Text(r, "g", 2)))))]);
+    }
+
+    /// <summary>Each space of the comparison suite with a weight that no sum holds, and the joins of sources with weights that only their product makes too large.</summary>
+    static readonly (World World, long Weight)[] Overflowing = [.. Worlds.All.Select(w => (w, long.MaxValue)), (JoinedSources(2), int.MaxValue), (JoinedSources(3), 1L << 22)];
+    public static TheoryData<string> OverflowingNames => [.. Overflowing.Select(x => x.World.Name)];
+
+    /// <summary>Per world, so per operator: before each input, a batch of a normal row and of rows whose weights no sum holds, or a row at the last instant. A step that fails leaves the whole state, the stored history and the subscribers as they were, its texts go with the next step, and the engine goes on like one that never got the step.</summary>
+    [Theory, MemberData(nameof(OverflowingNames))]
+    public void A_failed_step_leaves_no_partial_change(string world)
+    {
+        var (w, weight) = Overflowing.Single(x => x.World.Name == world);
+        var space = w.Catalog.Spaces.Keys.Single();
+        var failures = 0;
+        for (var seed = 0; seed < 6; seed++)
+        {
+            using var store = new InMemoryGraphStore();
+            using var engine = new Engine(w.Catalog, space, new EngineOptions { WindowRetentionNs = w.RetentionNs, StoreFactory = _ => store });
+            using var control = new Engine(w.Catalog, space, new EngineOptions { WindowRetentionNs = w.RetentionNs });
+            var commits = 0; var seq = 0L; var refused = new HashSet<string>();
+            engine.Committed += _ => commits++;
+            void Try(ImmutableArray<Input> step)
+            {
+                var (state, heads, seen) = (StateSnapshot.Save(engine.StateRootOf(), engine.Interner), engine.Graphs.Sum(g => store.Follow(g.Key, 0).Count()), commits);
+                try { EngineRun.Apply(engine, step, ++seq); }
+                catch (OverflowException)
+                {
+                    failures++;
+                    Assert.Null(StateSnapshot.FirstDifference(state, StateSnapshot.Save(engine.StateRootOf(), engine.Interner)));
+                    Assert.Equal((heads, seen), (engine.Graphs.Sum(g => store.Follow(g.Key, 0).Count()), commits));
+                    refused.UnionWith(step.OfType<RowInput>().Select(r => r.Fields.GetValueOrDefault("k")).OfType<TextValue>().Select(t => t.S).Where(t => t.StartsWith("refused", StringComparison.Ordinal)));
+                    return;
+                }
+                Assert.DoesNotContain(refused, text => engine.Interner.TryFind(text, out _));
+                EngineRun.Apply(control, step, seq);
+            }
+            var rows = new Dictionary<string, RowInput>();
+            foreach (var input in w.Log(seed, 14))
+            {
+                if (input is RowInput row)
+                {
+                    var full = row with { Weight = weight };
+                    var normal = rows.GetValueOrDefault(row.Source, row) with { Weight = 1 };
+                    if (seed % 3 == 0)
+                    {
+                        if (row.Fields.ContainsKey("k")) full = full with { Fields = row.Fields.SetItem("k", Value.Text($"refused {seq}")) };
+                        Try([normal, full, full]);
+                    }
+                    else if (rows.TryAdd(row.Source, row)) Try([seed % 3 == 1 ? full : row.Fields.ContainsKey("t") ? normal with { Fields = row.Fields.SetItem("t", Value.Instant(long.MaxValue)) } : normal]);
+                    rows[row.Source] = row;
+                }
+                Try([input]);
+            }
+            Assert.Equal(control.StateDigest(), engine.StateDigest());
+        }
+        Assert.NotEqual(0, failures);
+    }
 
     [Theory]
     [InlineData("self-join", 46341)]
@@ -399,14 +493,9 @@ public class WeightAndFragmentTests
         Assert.Empty(derived.State.Entities);
     }
 
-    [Theory]
-    [InlineData(1, false, false)] [InlineData(1, false, true)]
-    [InlineData(4, false, false)] [InlineData(4, false, true)]
-    [InlineData(8, true, false)] [InlineData(8, true, true)]
-    public void Unit_rows_that_overflow_a_derived_join_leave_both_histories_unchanged(int joins, bool linear, bool advance)
-    {
-        var right = linear ? 205 : 100;
-        var catalog = EngineRun.Load(Worlds.Files("match-nodes").Select(file =>
+    /// <summary>The world "match nodes" with a view that joins its rows with themselves `joins` times: each join squares the count of a group, or with `linear` multiplies it once more. With `advance`, a closed window gives the view its rows.</summary>
+    static IReadOnlyList<SourceFile> JoinedView(int joins, bool linear = false, bool advance = false) =>
+        [.. Worlds.Files("match-nodes").Select(file =>
         {
             if (advance && file.Path == "w.base.ingest.gkql.json")
             {
@@ -450,7 +539,16 @@ public class WeightAndFragmentTests
             wires.Add(new JsonObject { ["from"] = "j" + last, ["to"] = "count" });
             wires.Add(new JsonObject { ["from"] = "count", ["to"] = "emit_1" });
             return file with { Text = doc.ToJsonString() };
-        }));
+        })];
+
+    [Theory]
+    [InlineData(1, false, false)] [InlineData(1, false, true)]
+    [InlineData(4, false, false)] [InlineData(4, false, true)]
+    [InlineData(8, true, false)] [InlineData(8, true, true)]
+    public void Unit_rows_that_overflow_a_derived_join_leave_both_histories_unchanged(int joins, bool linear, bool advance)
+    {
+        var right = linear ? 205 : 100;
+        var catalog = EngineRun.Load(JoinedView(joins, linear, advance));
         using var store = new InMemoryGraphStore();
         using var engine = new Engine(catalog, catalog.Spaces.Keys.Single(), new EngineOptions { StoreFactory = _ => store });
         var view = engine.Graph("view");
@@ -501,5 +599,128 @@ public class WeightAndFragmentTests
             var y = view.State.Entities.Single(e => e.Props.Text("d:w.view/prop:g") == "y");
             Assert.Equal(Value.Integer(weight > 0 ? (linear ? 2 : 256) : 1), y.Props.Get("d:w.view/prop:n"));
         }
+    }
+
+    /// <summary>The files for a host, which gives each source its own row type.</summary>
+    static IReadOnlyList<SourceFile> Hosted(IEnumerable<SourceFile> files) => [.. files.Select(file =>
+    {
+        var doc = JsonNode.Parse(file.Text)!;
+        if (file.Path == "w.base.module.gkql.json") { var row = doc["rows"]![0]!.DeepClone(); row["name"] = "S"; doc["rows"]!.AsArray().Add(row); }
+        if (file.Path == "w.base.ingest.gkql.json") doc["inputs"]![1]!["rows"] = "w.base.S";
+        if (file.Path == "w.space.module.gkql.json") doc["space"]!["sources"]![1]!["rows"] = "base.S";
+        return file with { Text = doc.ToJsonString() };
+    })];
+
+    static string Record(string type, string key, JsonObject values, long seq) => new JsonObject
+    {
+        ["v"] = 1, ["source"] = "records:" + type, ["capturedAt"] = Norm.Instant(Logs.Origin + Logs.Second), ["seq"] = seq,
+        ["payload"] = new JsonObject { ["key"] = key, ["values"] = values },
+    }.ToJsonString();
+
+    /// <summary>33,000 edges to one node: the pairs of the view exceed a batch after the master graph took the edges. No plan can know this before the step, so the engine stops. The store has no part of the step, and a restart leaves the step out, also when the process ended before the journal had the refusal.</summary>
+    [Theory]
+    [InlineData(false, false)] [InlineData(false, true)]
+    [InlineData(true, false)] [InlineData(true, true)]
+    public void A_step_that_fails_after_a_change_stops_the_space_until_its_restart(bool envelopes, bool killed)
+    {
+        const int items = 33000;
+        var files = Hosted(Worlds.Files("match-nodes").Select(file => file.Path != "w.view.v.gkql.json" ? file : file with { Text = """
+            {"graph":"v","ontology":"w.view","inputs":[{"name":"master","ontology":"w.base"}],"parameters":[],
+             "verbs":[{"id":"left","verb":"graph-match","graph":"master","pattern":{"nodes":[{"var":"a","label":"Item"},{"var":"hub","label":"Item"}],"edges":[{"var":"x","label":"Edge","from":"a","to":"hub"}]}},
+                      {"id":"right","verb":"graph-match","graph":"master","pattern":{"nodes":[{"var":"b","label":"Item"},{"var":"same","label":"Item"}],"edges":[{"var":"y","label":"Edge","from":"b","to":"same"}]}},
+                      {"id":"pairs","verb":"join","kind":"inner","on":[{"left":"hub","right":"same"}]},
+                      {"id":"count","verb":"summarize","by":{"k":{"ref":"hub.k"},"g":{"ref":"hub.g"}},"aggregates":{"n":{"fn":"count"}}},
+                      {"id":"emit","verb":"nodes","target":{"nodes":[{"var":"n","label":"Copy","id":{"identity":"copy","args":[{"ref":"k"}]},"props":{"g":{"ref":"g"},"k":{"ref":"k"},"n":{"ref":"n"}}}]}}],
+             "wires":[{"from":"left","to":"pairs","port":"left"},{"from":"right","to":"pairs","port":"right"},{"from":"pairs","to":"count"},{"from":"count","to":"emit"}]}
+            """ }));
+        var options = new HostOptions { Projections = EngineRun.Projections };
+        void Edges(SpaceHost host, IEnumerable<int> from, long seq)
+        {
+            if (envelopes)
+            {
+                foreach (var i in from) host.LiveEnvelope("edges", Record("EdgeRow", $"{i}", new JsonObject { ["src"] = "k" + i, ["dst"] = "k0" }, seq * items + i), $"{i}");
+                host.LiveFlush();
+                return;
+            }
+            using var rows = new RowWriter(host.RowLayout("edges"), host.Interner);
+            foreach (var i in from) { rows.Begin(); rows.Text("src", "k" + i); rows.Text("dst", "k0"); }
+            host.Ingest("edges", rows.Build()!, seq);
+        }
+        var store = new InMemoryGraphStore();
+        string digest;
+        using (var host = SpaceHost.OpenDurable(store, files, options))
+        {
+            if (envelopes) host.StartLive(new ReplayOptions { ChunkRows = 2 * items });
+            using (var rows = new RowWriter(host.RowLayout("a"), host.Interner))
+            {
+                for (var i = 0; i < items; i++) { rows.Begin(); rows.Text("k", "k" + i); rows.Text("g", "x"); rows.Int(rows.Col("n"), 0); rows.Instant("t", Logs.Origin); }
+                host.Ingest("a", rows.Build()!, 1);
+            }
+            Edges(host, [1, 2], 2);
+            Assert.False(host.Engine.Validates);
+            digest = host.Engine.StateDigest();
+            var heads = host.Engine.Graphs.Select(g => store.Head(g.Key)).ToList();
+            Assert.Throws<OverflowException>(() => Edges(host, Enumerable.Range(3, items - 3), 3));
+            Assert.Equal(heads, host.Engine.Graphs.Select(g => store.Head(g.Key)));
+            Assert.Contains("An earlier step failed", Assert.Throws<InvalidOperationException>(() => host.Advance(Logs.Origin, 4)).Message);
+            Assert.Equal("SpaceStopped", Assert.Throws<HostError>(() => host.Commit("w.view.v.gkql.json", files.Single(f => f.Path == "w.view.v.gkql.json").Text, host.CatalogRevision)).Code);
+            host.Seal();
+            Assert.Null(store.SealLatest());
+        }
+        if (killed)
+        {
+            var before = new InMemoryGraphStore();
+            foreach (var entry in store.JournalRead().SkipLast(1)) before.JournalAppend(entry);
+            store = before;
+        }
+        using var restarted = SpaceHost.OpenDurable(store, null, options);
+        Assert.Equal(digest, restarted.Engine.StateDigest());
+        Edges(restarted, [items + 1], 5);
+        restarted.Advance(Logs.Origin + Logs.Minute, 6);
+        Assert.Equal('R', Assert.Single(store.JournalRead().Select(Entry.KindOf), k => k == 'R'));
+    }
+
+    /// <summary>The seventh join holds 2^64 rows after the third record. The space refuses that record, a restart gives the state from before it, and both go on. A new definition does not get the refused record, although it could take it.</summary>
+    [Theory]
+    [InlineData(false, false)] [InlineData(false, true)]
+    [InlineData(true, false)] [InlineData(true, true)]
+    public void A_refused_input_does_not_stop_a_restart(bool envelopes, bool seal)
+    {
+        var files = Hosted(JoinedView(7));
+        using var store = new InMemoryGraphStore();
+        var options = new HostOptions { Projections = EngineRun.Projections };
+        void Send(SpaceHost host, string k, string g, long seq)
+        {
+            if (envelopes)
+            {
+                host.LiveEnvelope("a", Record("R", k, new JsonObject { ["k"] = k, ["g"] = g, ["n"] = 0, ["t"] = Norm.Instant(Logs.Origin) }, seq), $"{seq}");
+                host.LiveFlush();
+                return;
+            }
+            using var writer = new RowWriter(host.RowLayout("a"), host.Interner);
+            writer.Begin(); writer.Text("k", k); writer.Text("g", g); writer.Int(writer.Col("n"), 0); writer.Instant("t", Logs.Origin);
+            host.Ingest("a", writer.Build()!, seq);
+        }
+        string digest;
+        using (var host = SpaceHost.OpenDurable(store, files, options))
+        {
+            if (envelopes) host.StartLive(new ReplayOptions());
+            Send(host, "bx", "x", 1);
+            Send(host, "ax1", "x", 2);
+            var (before, journal, inputs) = (host.Engine.StateDigest(), store.JournalCount, host.InputRows);
+            Assert.Throws<OverflowException>(() => Send(host, "ax2", "x", 3));
+            Assert.Equal((before, inputs), (host.Engine.StateDigest(), host.InputRows));
+            if (!envelopes) Assert.Equal(journal, store.JournalCount);
+            Send(host, "ay", "y", 4);
+            digest = host.Engine.StateDigest();
+            if (seal) host.Seal();
+        }
+        using var restarted = SpaceHost.OpenDurable(store, null, options);
+        Assert.Equal((seal, digest), (restarted.Restart!.FromSeal, restarted.Engine.StateDigest()));
+        Assert.Throws<OverflowException>(() => Send(restarted, "ax3", "x", 5));
+        Send(restarted, "by", "y", 6);
+        Assert.Equal(2, restarted.Engine.Graph("view").State.EntityCount);
+        restarted.Commit("w.view.v.gkql.json", JoinedView(1).Single(f => f.Path == "w.view.v.gkql.json").Text, restarted.CatalogRevision);
+        Assert.All(restarted.Engine.Graph("view").State.Entities, e => Assert.Equal(Value.Integer(1), e.Props.Get("d:w.view/prop:n")));
     }
 }

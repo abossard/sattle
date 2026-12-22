@@ -45,12 +45,21 @@ public static class EngineRun
         long seq = 0;
         foreach (var batch in Batches(log, chunking))
         {
-            if (batch[0].Input is AdvanceInput a) engine.Advance(a.Frontier, ++seq);
-            else if (batch[0].Input is ProgressInput p) engine.Progress(p.Source, p.Until, ++seq);
-            else if (batch[0].Input is CoverageInput c) engine.Coverage(c.Source, c.From, c.Until);
-            else if (batch[0].Input is LossInput l) engine.RecordLoss(l.Time, 1, source: l.Source);
-            else Ingest(engine, [.. (chunking.Reverse ? batch.Reverse() : batch).Select(x => (RowInput)x.Input)], ++seq);
+            Apply(engine, [.. (chunking.Reverse ? batch.Reverse() : batch).Select(x => x.Input)], ++seq);
             yield return (batch[^1].Index + 1, FactsOf(engine));
+        }
+    }
+
+    /// <summary>One step of the engine: a batch of rows of one source, or one other input.</summary>
+    public static void Apply(Engine engine, ImmutableArray<Input> step, long seq)
+    {
+        switch (step[0])
+        {
+            case AdvanceInput a: engine.Advance(a.Frontier, seq); break;
+            case ProgressInput p: engine.Progress(p.Source, p.Until, seq); break;
+            case CoverageInput c: engine.Coverage(c.Source, c.From, c.Until); break;
+            case LossInput l: engine.RecordLoss(l.Time, 1, source: l.Source); break;
+            default: Ingest(engine, [.. step.Cast<RowInput>()], seq); break;
         }
     }
 

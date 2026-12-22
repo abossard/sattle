@@ -44,7 +44,7 @@ public class SealTests
         using var d = new RestartTests.Durable("memory");
         string catalog, state;
         const string Readiness = "acme.readiness.readiness.gkql.json";
-        var edited = files.First(f => f.Path.EndsWith(Readiness, StringComparison.Ordinal)).Text.Replace("\"minReady\", \"kind\": \"Integer\", \"default\": 0", "\"minReady\", \"kind\": \"Integer\", \"default\": 1");
+        var edited = files.First(f => f.Path.EndsWith(Readiness, StringComparison.Ordinal)).Text.Replace("\"minReady\", \"kind\": \"Integer\", \"default\": 1", "\"minReady\", \"kind\": \"Integer\", \"default\": 2");
         using (var h = SpaceHost.OpenDurable(d.Open(), files, options))
         {
             Feed(h);
@@ -138,7 +138,7 @@ public class SealTests
         Assert.Equal(master, preview["graphs"]![0]!["digest"]!.GetValue<string>());                // the draft changes nothing: the preview rebuilds the master as it is
         Assert.Empty(Published());                                                       // a preview leaves the live space and its feed alone
         const string Readiness = "acme.readiness.readiness.gkql.json";
-        var edited = Files.First(f => f.Path.EndsWith(Readiness, StringComparison.Ordinal)).Text.Replace("\"minReady\", \"kind\": \"Integer\", \"default\": 0", "\"minReady\", \"kind\": \"Integer\", \"default\": 1");
+        var edited = Files.First(f => f.Path.EndsWith(Readiness, StringComparison.Ordinal)).Text.Replace("\"minReady\", \"kind\": \"Integer\", \"default\": 1", "\"minReady\", \"kind\": \"Integer\", \"default\": 2");
         r.Commit(Readiness, edited, r.CatalogRevision);                                 // a parameter of a view: the master must not change
         Assert.Equal(master, Master());
         var published = Published();
@@ -232,7 +232,7 @@ public class SealTests
         using (var h = SpaceHost.OpenDurable(d.Open(), Files, Options(25)))
         {
             Feed(h);
-            h.Commit(RestartTests.SpaceModule, RestartTests.BoundTo(h, 1), h.CatalogRevision);
+            h.Commit(RestartTests.SpaceModule, RestartTests.BoundTo(h, 2), h.CatalogRevision);
             MoreInput(h);
             h.Seal();
             digest = h.StateDigest(); space = Space(h); rev = h.CatalogRevision;
@@ -242,10 +242,10 @@ public class SealTests
         Assert.Equal(digest, r.StateDigest());
         Assert.Equal(rev, r.CatalogRevision);
         Assert.Equal(space, Space(r));
-        Assert.Contains("\"minReady\": {\"lit\": 1}", r.Definition(RestartTests.SpaceModule));
-        // whether the seal was used or the journal replayed, a further definition commit works (it needs the retained inputs, which are read back from the journal)
-        r.Commit(RestartTests.SpaceModule, RestartTests.BoundTo(r, 2), r.CatalogRevision);
         Assert.Contains("\"minReady\": {\"lit\": 2}", r.Definition(RestartTests.SpaceModule));
+        // whether the seal was used or the journal replayed, a further definition commit works (it needs the retained inputs, which are read back from the journal)
+        r.Commit(RestartTests.SpaceModule, RestartTests.BoundTo(r, 3), r.CatalogRevision);
+        Assert.Contains("\"minReady\": {\"lit\": 3}", r.Definition(RestartTests.SpaceModule));
     }
 
     [Fact]

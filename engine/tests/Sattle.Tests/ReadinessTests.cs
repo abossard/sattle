@@ -49,12 +49,12 @@ public class ReadinessTests
     }
 
     [Theory]
-    [InlineData(0, "NotReady,Ready,NotReady,Ready", "NotReady,Ready,NotReady,Ready", "Ready,NotReady,Ready")]   // no ready instance seen yet, then ready, then zero ready instances, then recovered; the edge exists once the flows are seen and follows the worse end
-    [InlineData(1, "NotReady,Ready,NotReady", "NotReady", "NotReady")]                                 // a higher bound: web is NotReady once one instance is left, db never exceeds one ready instance
+    [InlineData(1, "NotReady,Ready,NotReady,Ready", "NotReady,Ready,NotReady,Ready", "Ready,NotReady,Ready")]   // no ready instance seen yet, then ready, then zero ready instances, then recovered; the edge exists once the flows are seen and follows the worse end
+    [InlineData(2, "NotReady,Ready,NotReady", "NotReady", "NotReady")]                                 // two ready instances are enough and one is not: web is NotReady when one instance is left, db never has two ready instances
     public void A_units_state_follows_its_ready_instances_by_patches_in_both_directions(int minReady, string web, string db, string edge)
     {
         var t = Replay(minReady);
-        Scenarios.AssertPinned(minReady == 0 ? "deploy-health" : "deploy-health minReady=" + minReady, t.Engine.StateDigest());          // 0 is the parameter's default: the state of the scenario itself
+        Scenarios.AssertPinned(minReady == 1 ? "deploy-health" : "deploy-health minReady=" + minReady, t.Engine.StateDigest());          // 1 is the parameter's default: the state of the scenario itself
         Assert.Equal(web, string.Join(",", Clean(t.Nodes["web"])));
         Assert.Equal(db, string.Join(",", Clean(t.Nodes["db"])));
         Assert.Equal(edge, string.Join(",", Clean(t.Edges["web>db"])));

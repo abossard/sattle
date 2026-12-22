@@ -79,6 +79,13 @@ public abstract record EngineInput
 
     public long RowCount => this switch { Rows r => r.Batch.Rows, Group g => g.Members.Sum(r => (long)r.Batch.Rows), _ => 0 };
 
+    /// <summary>The batches of an input that no engine takes no longer keep the interner from freeing.</summary>
+    internal void Release(Interner interner)
+    {
+        if (this is Rows r) interner.Release(r.Batch);
+        else if (this is Group g) foreach (var member in g.Members) interner.Release(member.Batch);
+    }
+
     public void ApplyTo(IEngineInput engine)
     {
         switch (this)
@@ -92,39 +99,50 @@ public abstract record EngineInput
         }
     }
 
-    /// <summary>The engine inputs that journal entries stand for, in order. Rows, advances, progress and losses are inputs themselves. The envelopes of a live input are run again through `adapters` (a fresh set) with the options the live input was started with, and cut into batches where the recorded flushes cut them: what the live run did, done again. `layoutOf` and `interner` are those the rows are built with.</summary>
+    /// <summary>The engine input that an entry is, null for an entry of another kind.</summary>
+    internal static EngineInput? Of(Entry entry) => entry switch
+    {
+        Entry.Group g => g.Input,
+        Entry.Rows r => new Rows(r.Source, r.Batch, r.Seq),
+        Entry.Advance a => new Advance(a.Lambda, a.Seq),
+        Entry.Progress g => new Progress(g.Source, g.Until, g.Seq),
+        Entry.Coverage v => new Coverage(v.Source, v.From, v.Until),
+        Entry.Loss l => new Loss(l.Time, l.Count, l.Reason, l.Source, l.Until),
+        Entry.Receipt r => new Receipt(r.Body),
+        _ => null,
+    };
+
+    /// <summary>The engine inputs that journal entries stand for, in order. An `InputRefused` comes before the entry that it is about. Rows, advances, progress and losses are inputs themselves. The envelopes of a live input are run again through `adapters` (a fresh set) with the options the live input was started with, and cut into batches where the recorded flushes cut them: what the live run did, done again. `layoutOf` and `interner` are those the rows are built with.</summary>
     public static IEnumerable<EngineInput> Derive(IEnumerable<Entry> entries, TypedSpace space, IReadOnlyList<ISourceAdapter> adapters, Func<string, Layout> layoutOf, Interner interner, bool wantsProgress)
     {
         var collected = new Collector(layoutOf, interner, wantsProgress); Replay? live = null; List<EngineInput> taken = []; var next = 0;
+        void Read(Entry entry)
+        {
+            switch (entry)
+            {
+                case Entry.AdapterState state: adapters.OfType<RecordAdapter>().Single().Restore(state.Records); break;
+                case Entry.LiveStart start: live = new Replay(collected, space, adapters, start.Options); break;
+                case Entry.Envelope e: { using var env = CaptureReader.Journaled(e.Body, "live:" + e.Source); live!.Process(env, pace: false); break; }
+                case Entry.Skipped { Invalid: true }: live!.InvalidEnvelope(); break;
+                case Entry.Flush: live!.FlushPending(); break;
+                case Entry.Finish: live?.Complete(); break;
+                default: if (Of(entry) is { } input) collected.Add(input); break;
+            }
+        }
         try
         {
             foreach (var entry in entries)
             {
-                switch (entry)
-                {
-                    case Entry.Group g: yield return g.Input; break;
-                    case Entry.Rows r: yield return new Rows(r.Source, r.Batch, r.Seq); break;
-                    case Entry.Advance a: yield return new Advance(a.Lambda, a.Seq); break;
-                    case Entry.Progress g: yield return new Progress(g.Source, g.Until, g.Seq); break;
-                    case Entry.Coverage v: yield return new Coverage(v.Source, v.From, v.Until); break;
-                    case Entry.Loss l: yield return new Loss(l.Time, l.Count, l.Reason, l.Source, l.Until); break;
-                    case Entry.Receipt r: yield return new Receipt(r.Body); break;
-                    case Entry.AdapterState state: adapters.OfType<RecordAdapter>().Single().Restore(state.Records); break;
-                    case Entry.LiveStart start: live = new Replay(collected, space, adapters, start.Options); break;
-                    case Entry.Envelope e: { using var env = CaptureReader.Journaled(e.Body, "live:" + e.Source); live!.Process(env, pace: false); break; }
-                    case Entry.Skipped { Invalid: true }: live!.InvalidEnvelope(); break;
-                    case Entry.Flush: live!.FlushPending(); break;
-                    case Entry.Finish: live?.Complete(); break;
-                }
+                if (entry is Entry.InputRefused refusal) { collected.Refuse(refusal); continue; }
+                try { Read(entry); }
+                catch (OverflowException) { }       // the live run refused this input
                 for (taken = collected.Take(), next = 0; next < taken.Count; next++) yield return taken[next];
             }
         }
         finally
         {
             // what was derived and is not applied: the input in hand when the reader stopped (a row limit, a failure), the ones not given yet, and the rows the live run had not flushed either. Their batches no longer keep the interner from freeing.
-            foreach (var input in taken.Skip(next).Concat(collected.Take()))
-                if (input is Rows r) interner.Release(r.Batch);
-                else if (input is Group g) foreach (var member in g.Members) interner.Release(member.Batch);
+            foreach (var input in taken.Skip(next).Concat(collected.Take())) input.Release(interner);
             live?.DropPending();
             foreach (var adapter in adapters.OfType<RecordAdapter>()) adapter.Dispose();
         }
@@ -133,18 +151,20 @@ public abstract record EngineInput
     /// <summary>An engine input that keeps what it is given.</summary>
     sealed class Collector(Func<string, Layout> layoutOf, Interner interner, bool wantsProgress) : IEngineInput
     {
-        List<EngineInput> got = [];
-        public List<EngineInput> Take() { var taken = got; got = []; return taken; }
+        List<EngineInput> got = []; readonly EntryInputs inputs = new();
+        public List<EngineInput> Take() { var taken = got; got = []; inputs.EndEntry(); return taken; }
+        public void Refuse(Entry.InputRefused entry) => inputs.Refuse(entry);
+        public void Add(EngineInput input) { inputs.Give(input, interner); got.Add(input); }
         public Interner Interner => interner;
         public Layout RowLayout(string source) => layoutOf(source);
         public bool WantsProgress => wantsProgress;
-        public void IngestGroup(Group group) => got.Add(group);
-        public void Ingest(string source, Batch rows, long seq) => got.Add(new Rows(source, rows, seq));
-        public void Advance(long lambdaNs, long seq) => got.Add(new Advance(lambdaNs, seq));
-        public void Progress(string source, long untilNs, long seq) => got.Add(new Progress(source, untilNs, seq));
-        public void Receipt(string body) => got.Add(new Receipt(body));
-        public void Coverage(string source, long fromNs, long untilNs) => got.Add(new Coverage(source, fromNs, untilNs));
-        public void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null, long? untilNs = null) => got.Add(new Loss(timeNs, count, reason, source, untilNs));
+        public void IngestGroup(Group group) => Add(group);
+        public void Ingest(string source, Batch rows, long seq) => Add(new Rows(source, rows, seq));
+        public void Advance(long lambdaNs, long seq) => Add(new Advance(lambdaNs, seq));
+        public void Progress(string source, long untilNs, long seq) => Add(new Progress(source, untilNs, seq));
+        public void Receipt(string body) => Add(new Receipt(body));
+        public void Coverage(string source, long fromNs, long untilNs) => Add(new Coverage(source, fromNs, untilNs));
+        public void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null, long? untilNs = null) => Add(new Loss(timeNs, count, reason, source, untilNs));
     }
 }
 
@@ -195,6 +215,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     sealed class RetainedInputMappingException(string message) : Exception(message);
     readonly List<Subscription> subs = [];
     long inputRows, fed, cutNumber;
+    readonly EntryInputs inputs = new();
     readonly List<(long Cut, long Inputs, long Catalog, string Text)> evidence = [];
     readonly IDurableStore? durable; IJournalStore? journal => durable; Phase phase = Phase.Running; int generation, activeGeneration; long journalPos, lastSealPosition; readonly List<DurableView> views = [];
     readonly DurableKeyMappings? durableKeys;
@@ -283,11 +304,12 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     /// <summary>Writes an entry to the journal, unless the journal is being read back.</summary>
     void Append(Entry entry) { if (journal is not null && phase != Phase.Replaying) { journal.JournalAppend(entry.Text(interner)); journalPos++; } }
 
-    /// <summary>The one way an input enters: the entry is written to the journal, then applied. `journaled` runs between the two. A restart applies the entries it reads without writing them.</summary>
+    /// <summary>The one way an input enters: the entry is written to the journal, then applied. `journaled` runs between the two. An engine input that fails is refused before it is written. A restart applies the entries it reads without writing them.</summary>
     void Accept(Entry entry, Action? journaled = null)
     {
         lock (Gate)
         {
+            if (EngineInput.Of(entry) is { } input) Engine.Validate(input);
             Append(entry);
             journaled?.Invoke();
             Apply(entry);
@@ -301,16 +323,16 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     /// <summary>What an entry does to the space. A definition commit is not applied here: its checks come before its entry is written (`CommitTexts`).</summary>
     void Apply(Entry entry)
     {
+        try { Do(entry); }
+        finally { inputs.EndEntry(); }
+    }
+
+    void Do(Entry entry)
+    {
+        if (EngineInput.Of(entry) is { } input) { Feed(input); return; }
         switch (entry)
         {
-            case Entry.Group g: Feed(g.Input); break;
-            case Entry.Rows r: Feed(new EngineInput.Rows(r.Source, r.Batch, r.Seq)); break;
-            case Entry.Advance a: Feed(new EngineInput.Advance(a.Lambda, a.Seq)); break;
-            case Entry.Progress g: Feed(new EngineInput.Progress(g.Source, g.Until, g.Seq)); break;
-            case Entry.Coverage v: Feed(new EngineInput.Coverage(v.Source, v.From, v.Until)); break;
-            case Entry.Loss l: Feed(new EngineInput.Loss(l.Time, l.Count, l.Reason, l.Source, l.Until)); break;
             case Entry.Finish: live?.Complete(); phase = Next(phase, entry); mutations++; Publish(new JsonObject { ["type"] = "end" }, null); break;
-            case Entry.Receipt r: Feed(new EngineInput.Receipt(r.Body)); break;
             case Entry.Capture c: incompleteCapture = c.Open; break;
             case Entry.AdapterState state: Adapters.OfType<RecordAdapter>().Single().Restore(state.Records); break;
             case Entry.LiveStart start: live = new Replay(new Derived(this), Space, Adapters, start.Options, Gate); liveOptions = Entry.OptionsText(start.Options); break;
@@ -321,14 +343,28 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                 break;
             case Entry.Flush: live!.FlushPending(); break;
             case Entry.SequenceStep: Seq++; break;
-            case Entry.CommitRefused: break;
+            case Entry.CommitRefused or Entry.InputRefused: break;
             default: throw new InvalidOperationException("the entry " + entry.GetType().Name + " cannot be applied here");
         }
     }
 
-    /// <summary>An engine input reaches the engine: counted, kept for a later re-activation while the inputs fit, and applied. The rows an envelope gives come here directly; they are no journal entries, the envelope is.</summary>
+    /// <summary>An engine input reaches the engine. When the engine refuses it, the journal says so after the entry that gave it. A restart that finds a new refusal writes it too, when the entry is the last one.</summary>
     void Feed(EngineInput input)
     {
+        try { inputs.Give(input, interner); Take(input); }
+        catch (OverflowException)
+        {
+            var refusal = new Entry.InputRefused(inputs.Given);
+            if (phase != Phase.Replaying) Append(refusal);
+            else if (Engine.Stopped && journalPos == journal!.JournalCount) journal.JournalAppend(refusal.Text(interner));
+            throw;
+        }
+    }
+
+    /// <summary>An engine input is counted, kept for a later re-activation while the inputs fit, and applied. The rows an envelope gives come here directly; they are no journal entries, the envelope is.</summary>
+    void Take(EngineInput input)
+    {
+        Engine.Validate(input);
         ReleaseLineage();
         mutations++; fed++;
         inputRows += input.RowCount;
@@ -354,12 +390,15 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
         return EngineInput.Derive(JournalInputs(), Space, AdapterRegistry.Create(Space, Catalog), RowLayout, interner, WantsProgress);
     }
 
-    /// <summary>The journal's entries up to now, with the source of each row and progress entry named as the space names it now. A commit the next entry refuses activated nothing.</summary>
+    /// <summary>The journal's entries up to now, with the source of each row and progress entry named as the space names it now. A commit the next entry refuses activated nothing. The refusal of an input comes before its entry here.</summary>
     IEnumerable<Entry> JournalInputs()
     {
-        var activation = 0;
-        foreach (var text in journal!.JournalRead(0).Take((int)Math.Min(journalPos, int.MaxValue)).Skip(1))
+        var activation = 0; string? held = null;
+        foreach (var read in journal!.JournalRead(0).Take((int)Math.Min(journalPos, int.MaxValue)).Skip(1).Append(null))
         {
+            if (read is not null && Entry.KindOf(read) == 'R') { yield return Entry.Parse(read, RowLayout, interner); continue; }
+            var text = held; held = read;
+            if (text is null) continue;
             var at = activation;
             var entry = Entry.Parse(text, source => RowLayout(SourceNow(at, source, "row")), interner);
             switch (entry)
@@ -462,6 +501,14 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     /// <summary>Opens a space on a durable store. A store without a journal starts a new one (the initial definitions are its first entry); a store with a journal is replayed, and the definitions come from the journal, not from disk. Replaying recomputes every commit and compares it with the stored one.</summary>
     public static SpaceHost OpenDurable(IDurableStore store, IReadOnlyList<SourceFile>? files, HostOptions options)
     {
+        var host = Open(store, files, options);
+        if (!host.Engine.Stopped) return host;
+        host.Dispose();
+        return Open(store, files, options);       // the journal now names the input that stopped the engine
+    }
+
+    static SpaceHost Open(IDurableStore store, IReadOnlyList<SourceFile>? files, HostOptions options)
+    {
         IJournalStore j = store;
         if (j.JournalCount == 0)
         {
@@ -509,11 +556,15 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     public long SealMilliseconds { get; private set; }
 
     /// <summary>Feeds the space a capture through the adapters of the host (a served replay), under the lock that request handlers intern under.</summary>
-    public ReplayStats RunCapture(string dir, ReplayOptions options)
+    public ReplayStats RunCapture(string dir, ReplayOptions options) => NewCapture(options).Run(dir);
+    /// <summary>The same for files of plain rows.</summary>
+    public ReplayStats RunRows(IEnumerable<RowFile> files, ReplayOptions options) => NewCapture(options).Run(RowFile.Read(files, Catalog, Space));
+
+    Replay NewCapture(ReplayOptions options)
     {
         var replay = new Replay(this, Space, Adapters, options, Gate);
         lock (Gate) capture = replay;
-        return replay.Run(dir);
+        return replay;
     }
 
     internal void CaptureBoundary(bool open)
@@ -627,8 +678,8 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
 
     static string BuildId => typeof(SpaceHost).Assembly.ManifestModule.ModuleVersionId.ToString();
 
-    /// <summary>The format of a seal's content. 2: windows of `mean` and `last` carry their pair, and sinks keep the support of windows written under more than one own id (Law 7.5 item 3). 3: the sink table. 4: tables with one index on the whole key. 5: the text table has free slots. 6: a Series keeps the windows of the elements with a row only, in a sorted list. 7: a join keeps a key part that is a column once, with 4-byte codes. 8: a group stores integers and codes as themselves, and text and decimal keys as 4-byte codes. 9: a served revision keeps its commit time. 10: a Series keeps no windows (it reads them from the store), and the store keeps a series as its starts and values, without input ids. 11: a sink keeps the kinds of its elements and the touched ones as bitmaps. 12: lineage rows keep handles in 4 bytes, -1 for absent, with no absent bits. 13: a sink keeps the endpoints of a relationship only where its graph does not hold it. 14: a sink keeps an element whose one row is a create its graph holds as its sink and weight. 15: the joins of a graph keep an input they share as one table, with one table of decimal codes. 16: a traverse stores a column of codes in 4 bytes, -1 when absent. 17: a column grows in segments of 4,096 entries. 18: a column of 8 bytes and the weight of a row take 4 bytes per entry until a value needs 8. 19: the rows of an `arg_max` or `arg_min` are reached through their key, and a table with no key columns has no index. 20: a key row keeps no emitted flag and no count accumulator. 21: a row for an element of `ones` that leaves its graph unchanged goes to its weight, and the sink keeps the graph the last flush wrote to check it. 22: a series keeps a window start in 4 bytes and a value in 8 until one needs more. 23: a Series keeps the oldest window start it wrote. 24: a join on the start rows of a traverse below it runs before the walk, as `<join>.starts`. 25: a threshold keeps the windows of a key in a sorted list. 26: it retains the window that established the emitted state. 27: silence and resumption evidence derive from the ordered supported windows. 28: the adapter and row type of each source name, per activation, and seals distinguish the last consumed activation generation from the active engine's. 29: durable graph-key mappings are restored before the engine is built. A seal of another format is refused with both versions named, and the journal is replayed.</summary>
-    public const int SealFormat = 32;
+    /// <summary>The format of a seal's content. 2: windows of `mean` and `last` carry their pair, and sinks keep the support of windows written under more than one own id (Law 7.5 item 3). 3: the sink table. 4: tables with one index on the whole key. 5: the text table has free slots. 6: a Series keeps the windows of the elements with a row only, in a sorted list. 7: a join keeps a key part that is a column once, with 4-byte codes. 8: a group stores integers and codes as themselves, and text and decimal keys as 4-byte codes. 9: a served revision keeps its commit time. 10: a Series keeps no windows (it reads them from the store), and the store keeps a series as its starts and values, without input ids. 11: a sink keeps the kinds of its elements and the touched ones as bitmaps. 12: lineage rows keep handles in 4 bytes, -1 for absent, with no absent bits. 13: a sink keeps the endpoints of a relationship only where its graph does not hold it. 14: a sink keeps an element whose one row is a create its graph holds as its sink and weight. 15: the joins of a graph keep an input they share as one table, with one table of decimal codes. 16: a traverse stores a column of codes in 4 bytes, -1 when absent. 17: a column grows in segments of 4,096 entries. 18: a column of 8 bytes and the weight of a row take 4 bytes per entry until a value needs 8. 19: the rows of an `arg_max` or `arg_min` are reached through their key, and a table with no key columns has no index. 20: a key row keeps no emitted flag and no count accumulator. 21: a row for an element of `ones` that leaves its graph unchanged goes to its weight, and the sink keeps the graph the last flush wrote to check it. 22: a series keeps a window start in 4 bytes and a value in 8 until one needs more. 23: a Series keeps the oldest window start it wrote. 24: a join on the start rows of a traverse below it runs before the walk, as `<join>.starts`. 25: a threshold keeps the windows of a key in a sorted list. 26: it retains the window that established the emitted state. 27: silence and resumption evidence derive from the ordered supported windows. 28: the adapter and row type of each source name, per activation, and seals distinguish the last consumed activation generation from the active engine's. 29: durable graph-key mappings are restored before the engine is built. 33: the state counts the copies that the weights of its rows add. A seal of another format is refused with both versions named, and the journal is replayed.</summary>
+    public const int SealFormat = 33;
 
     static string PrefixDigest(IJournalStore store, long position)
     {
@@ -666,7 +717,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     {
         lock (Gate)
         {
-            if (journal is null || phase == Phase.Replaying) return;
+            if (journal is null || phase == Phase.Replaying || Engine.Stopped) return;
             if (Adapters.OfType<RecordAdapter>().Any(a => !a.CanSeal))
             {
                 skippedSealPosition = journalPos;
@@ -787,7 +838,12 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                         }
                     }
                 }
-                else Apply(entry);
+                else
+                {
+                    for (var next = i + 1; next < all.Count && Entry.KindOf(all[next]) == 'R'; next++) inputs.Refuse((Entry.InputRefused)Entry.Parse(all[next], RowLayout, interner));
+                    try { Apply(entry); }
+                    catch (OverflowException) { }       // the live run refused an input of this entry too
+                }
                 then = Next(then, entry);
                 if (verifyDigest is not null && journalPos == verifyAt)
                 {
@@ -799,6 +855,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
             }
         }
         finally { phase = then; }
+        if (Engine.Stopped) return (0, 0, false);
         var view = new DurableView(durable!, activeGeneration, () => false, durableKeys!);
         foreach (var g in Engine.Graphs)
             if (view.Head(new GraphKey(options.Tenant, g.Name)).Head is var stored && stored != g.Head)
@@ -1553,6 +1610,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                 if (m == Ids.KernelModule) throw new HostError("KernelFrozen", "the kernel is compiled into the engine", 422);
                 ParseModuleName(m, t);
             }
+            if (Engine.Stopped) throw new HostError("SpaceStopped", "An earlier step failed after a part of the state changed. Start the space again.", 409);
             if (expectedRevision != catalogHistory.Count) throw new HostError("StaleRevision", $"catalog head is {catalogHistory.Count}", 409, new JsonObject { ["actual"] = Rev(catalogHistory.Count) });
             var cand = Candidate(texts, out var res, out var fixedTexts);
             if (res.HasErrors) throw new HostError("Invalid", "the definitions do not check", 422, new JsonObject { ["diagnostics"] = new JsonArray([.. res.Diagnostics.Select(DiagJson)]) });

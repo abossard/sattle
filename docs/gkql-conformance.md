@@ -98,9 +98,9 @@ After a change, `fixpoint` evaluates only the changed keys and the nodes that re
 
 | Construct | Function of `time(e)` and `arr(e)`, or clock selection |
 |---|---|
-| rows input with `time` and `lateness` | a row is late if `arr(e) > time(e) + lateness` (Def. 6.1). Today a late row or a late withdrawal is left out and counted under `lateRows`. With #186 a late row is read like any other and revises what it reaches (Prop. 6.7 (2)); the arrival time is a column of the row (addition 1), and a program that leaves late rows out filters on it |
+| rows input with `time` and `lateness` | a row is late if `arr(e) > time(e) + lateness` (Def. 6.1). The engine reads a late row and a late withdrawal like any other row and counts them under `lateRows`. A late row revises what it reaches (Prop. 6.7 (2)) in the windows that the engine still keeps. The arrival time is not a column of the row yet (addition 1, #186), so a program cannot leave late rows out |
 | `window` | of `time(e)` only |
-| windowed `summarize` | T, `s` = window end, `u = ∞`; a window is kept until its end plus the largest lateness of its upstream rows inputs (Cor. 6.5); a program where one of them declares none, or none is upstream, is refused, and so is a lateness beyond the window retention (#169 D1). Today a row for a window past that is left out and counted under `lateRows`. With #186 none is: a late row replaces its window's total (Cor. 6.6 (1)), and the window states past the cutoff go to the drain and come back for a late row, one state per key and window, so no checkpoint. A row's window is that of its `time(e)`, also when it arrives after the window's end: a `nodes` write puts its event property at the row's `windowStart`, never at a window of the clock |
+| windowed `summarize` | T, `s` = window end, `u = ∞`; a window is kept until its end plus the largest lateness of its upstream rows inputs (Cor. 6.5); a program where one of them declares none, or none is upstream, is refused, and so is a lateness beyond the window retention (#169 D1). A late row replaces its window's total (Cor. 6.6 (1)) while the engine keeps the window: 48 hours after its end by default (`WindowRetentionNs`). A row for a window past that changes no total, and the window is marked `historyUnavailable`. The engine has no cutoff and no drain. With #186 the window states past the cutoff go to the drain and come back for a late row, one state per key and window, so no checkpoint. A row's window is that of its `time(e)`, also when it arrives after the window's end: a `nodes` write puts its event property at the row's `windowStart`, never at a window of the clock |
 | `retain` | T, `s = −∞`, `u = time(e) + age` |
 | `series` | T, `u` = window start + `lookback`; `since` is the clock at the end of which the element first had rows, sampled at the end of each clock (D3 on #159). It is a tick taken from the clock, and only the no-data record of `freshness` reads it. So a `series` without `freshness` meets R1; with it, two runs that end in the same state can differ, as Prop. 8.8 shows: its two runs move the clock at every step, so every state is the last of its clock (G12). With #186 the `lookback` no longer takes windows away from a `fold` that reads the `series`: the fold reads every window, and its memory is bounded by its cutoff (Thm 6.10); the selection by `lookback` stays for other readers |
 | `series` with `fill` | the progress of a source is a recorded input, records (source, until), not a time: the greatest `until` per source (K), joined with the sources that feed the window (J), window end at or before `until` less the hop lag (L), and window end at or before the clock (T) |
@@ -115,7 +115,15 @@ After #122 D36 and #182 D3, Ch. 6 does these three things:
 - It takes the start of a policy from its row (Def. 6.6).
 - It limits the memory of a fold with a cutoff and a drain (Def. 6.7, Thm 6.10).
 
-This replaces the seed at the look-back (#122 D32, #172 D1) and the drop of a key (#180). Until #186, the engine does what the rows above call "today".
+This replaces the seed at the look-back (#122 D32, #172 D1) and the drop of a key (#180).
+
+The engine does only the first of the three. It reads a late row like any other. It does not have these parts:
+
+- The start of a policy comes from the clock and not from its row.
+- There is no cutoff and no drain. A window leaves the memory 48 hours after its end by default. A row for such a window does not change the result.
+- There is no arrival time column.
+
+So a `fold` does not meet R1 for every program, and Thm 6.10 does not apply to the engine. Until #186, the engine does what the rows above call "today".
 
 The language gets three additions and nothing else.
 

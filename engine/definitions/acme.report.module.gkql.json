@@ -3,6 +3,6 @@
   "version": "1.0.0",
   "imports": [
     {"module": "sattle.doc", "alias": "doc", "version": "1.0.0", "digest": "sha256:85fb5984075d8a28ce4c6b976f3f9f9d8040b58926af1ce16aa9829877acbe36"},
-    {"module": "acme.readiness", "alias": "dh", "version": "1.0.0", "digest": "sha256:2a46b3a2566206f49c13aebf637da4ab15855e20284620c99089df1f697e957d"}
+    {"module": "acme.readiness", "alias": "dh", "version": "1.0.0", "digest": "sha256:2a3b0ea6fc094de59ba89b3ce942830fdd1a355b4b6d97f19547aac7ffac7991"}
   ]
 }

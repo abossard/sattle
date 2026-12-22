@@ -164,7 +164,7 @@ public class InternerTests
     {
         const string Readiness = "acme.readiness.readiness.gkql.json";
         var files = EstateTests.Files(demo: true);
-        var edited = files.Single(f => f.Path.EndsWith(Readiness, StringComparison.Ordinal)).Text.Replace("\"minReady\", \"kind\": \"Integer\", \"default\": 0", "\"minReady\", \"kind\": \"Integer\", \"default\": 1000");          // no workload has that many ready instances: every state turns NotReady
+        var edited = files.Single(f => f.Path.EndsWith(Readiness, StringComparison.Ordinal)).Text.Replace("\"minReady\", \"kind\": \"Integer\", \"default\": 1", "\"minReady\", \"kind\": \"Integer\", \"default\": 1000");          // no workload has that many ready instances: every state turns NotReady
         SpaceHost Run(IReadOnlyList<SourceFile> definitions)
         {
             var h = new SpaceHost(definitions, new HostOptions { Projections = Repo.Projections });

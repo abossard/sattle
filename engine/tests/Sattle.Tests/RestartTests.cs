@@ -136,7 +136,7 @@ public class RestartTests
         {
             Feed(h);
             var before = h.StateDigest();
-            h.Commit(SpaceModule, BoundTo(h, 1), h.CatalogRevision);
+            h.Commit(SpaceModule, BoundTo(h, 2), h.CatalogRevision);
             digest = h.StateDigest(); rev = h.CatalogRevision; seq = h.Seq;
             Assert.NotEqual(before, digest);                          // the commit changed the state: a restart that lost it would show
             h.CreateDraft(null);                                      // a draft consumes a sequence number and is not stored
@@ -148,7 +148,7 @@ public class RestartTests
             Assert.Equal(digest, r.StateDigest());
             Assert.Equal(rev, r.CatalogRevision);
             Assert.Equal(seq, r.Seq);
-            Assert.Contains("\"minReady\": {\"lit\": 1}", r.Definition(SpaceModule));
+            Assert.Contains("\"minReady\": {\"lit\": 2}", r.Definition(SpaceModule));
             r.Advance(100 * 365 * 24 * 60 * Min, 1_000_000);          // the restored space accepts more input and journals it
             digest = r.StateDigest(); seq = r.Seq;
         }
@@ -259,7 +259,7 @@ public class RestartTests
         {
             Feed(h);
             h.Progress(h.Space.Sources[0].Name, 2 * Min, 1);                  // the space has no filled series, so its replay reports no progress: a source's progress written directly
-            h.Commit(SpaceModule, BoundTo(h, 1), h.CatalogRevision);
+            h.Commit(SpaceModule, BoundTo(h, 2), h.CatalogRevision);
             h.StartLive(new ReplayOptions { ChunkRows = 40, AdvanceEveryNs = Min, LatenessNs = Min, FlushAtEnd = false });
             var first = System.Text.Json.Nodes.JsonNode.Parse(File.ReadLines(Directory.EnumerateFiles(Fixture, "*.ndjson", SearchOption.AllDirectories).Order(StringComparer.Ordinal).First()).First())!;
             first["payload"]!["key"] = "live";                                 // a record the replay did not have: a row pending until the flush

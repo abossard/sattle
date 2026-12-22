@@ -24,7 +24,8 @@ public sealed record EngineOptions
     internal IReadOnlySet<string>? TraceWrites { get; init; }
 }
 
-public sealed record PlanInfo(string Projection, string Digest, IReadOnlyList<string> Strategies, IReadOnlyList<IReadOnlyList<string>> FusedChains, string MemoryBound);
+/// <summary>`Repeats`: the joins that multiply rows that are already repeated, or the rows of a source for the second time, so the weights can leave 64 bits (`Engine.Validates`).</summary>
+public sealed record PlanInfo(string Projection, string Digest, IReadOnlyList<string> Strategies, IReadOnlyList<IReadOnlyList<string>> FusedChains, string MemoryBound, IReadOnlyList<string> Repeats);
 
 /// <summary>A projection compiled for the hot path (research 03 section 11.1): interned ids, column layouts per port, vectorized expressions, one physical operator per typed operator.</summary>
 public sealed class CompiledProjection
@@ -32,7 +33,6 @@ public sealed class CompiledProjection
     public required TypedProjection Typed { get; init; }
     public required IReadOnlyList<PhysOp> Ops { get; init; }
     public required PlanInfo Info { get; init; }
-    internal bool RequiresPreflight { get; init; }
     public Layout PortLayout(string port) => Layout.Of(Typed.Port(port).Rows!);
 }
 
@@ -156,7 +156,8 @@ public static class PlanCompiler
         var sources = new Dictionary<string, Sources>();
         var products = new HashSet<string>(StringComparer.Ordinal);
         var collapsed = new HashSet<string>(StringComparer.Ordinal);
-        var requiresPreflight = false;
+        var weighted = new HashSet<string>(StringComparer.Ordinal);       // the steps whose rows have the weights of a source
+        var repeats = new List<string>();
         var references = tp.Ops.OfType<TMatch>().ToDictionary(m => m.Name, m => m.References(held[m.GraphPort], catalog.OntologyOf(tp.Port(m.GraphPort).ExpectsModule!).IsSubtype));
         // the input whose graph holds what a pattern variable binds: the pattern's own, and for a reference the first other input whose graph holds its type
         string? GraphOf(TMatch m, string v) => !references[m.Name].Contains(v) ? m.GraphPort
@@ -172,6 +173,8 @@ public static class PlanCompiler
             if (t is TUnion or TMatch { Nodes.Count: 1, Edges.Count: 0 } || t is TMap && (t.Out.Cols.All(c => c.T.Ty.Tag is not (Tag.Ent or Tag.Rel)) ||
                 sources[t.Name].Cols.Any(c => !c.IsRel && c.Col >= t.Out.Cols.Count))) repeated = true;
             if (repeated && t is not (TGroup or TDistinct)) collapsed.Add(t.Name);
+            var sourceRows = t.Inputs.Values.Any(s => s.IsPort ? tp.Port(s.Name).Rows is not null : weighted.Contains(s.Name));
+            if (sourceRows && t is not (TGroup or TDistinct)) weighted.Add(t.Name);
             if (t is TJoin join)
             {
                 bool Unique(string side, IEnumerable<TExpr> keys)
@@ -205,7 +208,7 @@ public static class PlanCompiler
                     return false;
                 }
                 var multiplies = !Unique("left", join.Keys.Select(k => k.Left)) && !Unique("right", join.Keys.Select(k => k.Right));
-                if (upstream == 2 || repeated && multiplies) requiresPreflight = true;
+                if (upstream == 2 || multiplies && (repeated || upstream == 1 && sourceRows)) repeats.Add(t.Name);
                 if (upstream > 0 || multiplies)
                     products.Add(t.Name);
             }
@@ -307,7 +310,7 @@ public static class PlanCompiler
         }
         var digest = Digests.Of("[\"" + EngineVersion + "\",\"" + catalog.Modules.GetValueOrDefault(tp.Module)?.Digest + "\",\"" + tp.Id + "\"]");
         var bound = "Series and Rollup keep the look-back for each key. A Series that feeds only folds keeps inputs until window expiry. Group keeps open and retained windows. Fold keeps policy rows and retained windows for each key.";
-        return new CompiledProjection { Typed = tp, Ops = ops, RequiresPreflight = requiresPreflight, Info = new PlanInfo(tp.Name, digest, strategies, chains, bound) };
+        return new CompiledProjection { Typed = tp, Ops = ops, Info = new PlanInfo(tp.Name, digest, strategies, chains, bound, repeats) };
     }
 }
 
@@ -358,7 +361,24 @@ public sealed class Engine : IDisposable, IEngineInput
     internal long ConfigurationRevision { get; set; }
     readonly EngineOptions options;
     readonly IGraphStore store;
-    (Catalog Catalog, string Space)? preflight;
+    readonly Catalog catalog; readonly string spaceId;
+    /// <summary>A count of rows can need more than 64 bits, so `validation` gets each step first: a plan has a join that multiplies repeated rows (`PlanInfo.Repeats`), or the weights of the rows so far stand for too many rows (`copies`). Without either, a count is at most the product of two inputs, and that product fits for the rows that an engine can hold.</summary>
+    public bool Validates => repeats || copies >= MostCopies;
+    /// <summary>A plan has a join that multiplies repeated rows.</summary>
+    bool repeats;
+    /// <summary>How many rows the weights of every row so far add to these rows: the sum of |weight| - 1, and the count of each loss. It stops at `MostCopies`.</summary>
+    long copies;
+    const long MostCopies = 1L << 31;
+    /// <summary>A second engine with the state of this one and its text table. It stays between steps, so a validated step costs two times its own work and no copy of the state. A step that fails there leaves this engine as it was; the second engine is then dropped, and the next step makes it again from the state. Null until a step needs it.</summary>
+    Engine? validation;
+    /// <summary>The step that `validation` has and this engine does not have yet.</summary>
+    EngineInput? ahead;
+    /// <summary>This engine is the `validation` of another one.</summary>
+    bool validating;
+    /// <summary>Why a step failed in this engine itself. A part of the state can have changed, so every later step is refused.</summary>
+    string? failure;
+    /// <summary>A step failed in this engine itself, and it takes no more steps.</summary>
+    public bool Stopped => failure is not null;
     readonly Dictionary<string, GraphRuntime> byName = [];
     readonly List<GraphRuntime> graphs = [];
     readonly Dictionary<string, (string GraphId, List<string> Ports)> sourcePorts = new(StringComparer.Ordinal);
@@ -427,6 +447,7 @@ public sealed class Engine : IDisposable, IEngineInput
     public Engine(Catalog catalog, string spaceId, EngineOptions? options = null, Interner? interner = null)
     {
         Interner = interner ?? new Interner();
+        this.catalog = catalog; this.spaceId = spaceId;
         ConfigurationRevision = catalog.Log.Head; this.options = options ?? new EngineOptions();
         preparation = new(this.options.PreparationWorkers);
         var space = catalog.Spaces.TryGetValue(spaceId, out var s) ? s : throw new ArgumentException($"space {spaceId} is not activated");
@@ -479,11 +500,11 @@ public sealed class Engine : IDisposable, IEngineInput
             foreach (var (port, from) in next.Bindings) gr.PortSources[port] = from;
             graphs.Add(gr); byName[next.Name] = gr;
             gr.Head = store.Head(key).Head;
-            if (!gr.Ingests && gr.Plan.RequiresPreflight) preflight = (catalog, spaceId);
+            repeats |= gr.Plan.Info.Repeats.Count > 0;
             if (gr.Ingests)
                 foreach (var (port, from) in next.Bindings)
                 {
-                    if (tp.Port(port).Kind != "rows") { preflight = (catalog, spaceId); continue; }
+                    if (tp.Port(port).Kind != "rows") continue;
                     if (!sourcePorts.TryGetValue(from, out var binding)) sourcePorts[from] = binding = (next.Name, []);
                     binding.Ports.Add(port);
                 }
@@ -536,58 +557,86 @@ public sealed class Engine : IDisposable, IEngineInput
     /// <summary>Ingests one batch of source rows (an ordered input). Deterministic: the same ordered inputs give the same graphs.</summary>
     public void Ingest(string source, Batch rows, long seq)
     {
-        if (preflight is not null)
-        {
-            IngestGroup(new EngineInput.Group([new EngineInput.Rows(source, rows, seq)], null));
-            return;
-        }
+        Take(new EngineInput.Rows(source, rows, seq));
         var ep = new Epoch { Id = ++epochId };
         var graph = BindRows(ep.Rows, source, rows, lambda);
         Run(ep, seq, source, graph);
     }
 
-    Engine? ValidationCopy()
+    /// <summary>What a step adds to `copies`.</summary>
+    static long CopiesOf(EngineInput step)
     {
-        if (preflight is not { } plan) return null;
-        var snapshot = StateSnapshot.Open(StateSnapshot.Save(StateRootOf()));
-        var texts = new Interner();
-        texts.ReplaceAll(snapshot.Texts);
-        var trial = new Engine(plan.Catalog, plan.Space, options with
+        static Int128 Of(EngineInput step) => step switch
         {
-            StoreFactory = _ => new HeadOnlyGraphStore(),
-            WindowStoreFactory = () => new InMemoryWindowStore()
-        }, texts) { preflight = null };
+            EngineInput.Rows { Batch: { W: not null } rows } => Extra(rows),
+            EngineInput.Group g => g.Members.Aggregate((Int128)0, (sum, member) => sum + Of(member)),
+            EngineInput.Loss l => Int128.Abs(l.Count),
+            _ => 0,
+        };
+        static Int128 Extra(Batch rows)
+        {
+            Int128 sum = 0;
+            for (var k = 0; k < rows.Rows; k++) if (rows.Weight(rows.RowAt(k)) is not (0 or 1 or -1) and var weight) sum += Int128.Abs(weight) - 1;
+            return sum;
+        }
+        return (long)Int128.Min(Of(step), MostCopies);
+    }
+
+    /// <summary>Tries a step before it is taken: when it can fail, the validation copy gets it. A failure there is thrown to the caller. The rows of the step are then released, and the texts that only this step used are freed with the next step. A caller that writes a step to a journal validates it first; the step itself does not validate it again.</summary>
+    public void Validate(EngineInput step)
+    {
+        if (failure is not null) throw new InvalidOperationException($"An earlier step failed after a part of the state changed: {failure} Start the space again. A space without a journal then needs its input again.");
+        if (validating || step == ahead) return;
+        if (ahead is not null) DropValidation();
+        if (validation is null && !repeats && copies + CopiesOf(step) < MostCopies) return;
+        Interner.Try();
+        var accepted = false;
         try
         {
-            var root = trial.StateRootOf();
-            StateSnapshot.Load(snapshot, root);
-            trial.AdoptState(root);
-            return trial;
+            step.ApplyTo(validation ??= ValidationCopy());
+            ahead = step is EngineInput.Loss || validation.epochId != epochId ? step : null;       // null: a step that this engine ignores too
+            accepted = true;
+        }
+        finally
+        {
+            Interner.EndTry(accepted);
+            if (!accepted)
+            {
+                step.Release(Interner);
+                DropValidation();
+            }
+        }
+    }
+
+    /// <summary>A step that this engine does now.</summary>
+    void Take(EngineInput step)
+    {
+        Validate(step);
+        copies = Math.Min(MostCopies, copies + CopiesOf(step));
+    }
+
+    void DropValidation() { validation?.Dispose(); validation = null; ahead = null; }
+
+    Engine ValidationCopy()
+    {
+        var copy = new Engine(catalog, spaceId, options with { StoreFactory = _ => new HeadOnlyGraphStore(), WindowStoreFactory = () => new InMemoryWindowStore() }, Interner) { validating = true };
+        try
+        {
+            var root = copy.StateRootOf();
+            StateSnapshot.Load(StateSnapshot.Save(StateRootOf(), shared: Interner), root);
+            copy.AdoptState(root);
+            return copy;
         }
         catch
         {
-            trial.Dispose();
+            copy.Dispose();
             throw;
         }
     }
 
     public void IngestGroup(EngineInput.Group group)
     {
-        try
-        {
-            using var trial = ValidationCopy();
-            trial?.ApplyGroup(group);
-        }
-        catch
-        {
-            foreach (var row in group.Members) Interner.Release(row.Batch);
-            throw;
-        }
-        ApplyGroup(group);
-    }
-
-    void ApplyGroup(EngineInput.Group group)
-    {
+        Take(group);
         var ep = new Epoch { Id = ++epochId };
         if (group.Clock is { } clock && clock > lambda)
         {
@@ -648,8 +697,7 @@ public sealed class Engine : IDisposable, IEngineInput
     public void Progress(string source, long untilNs, long seq)
     {
         if (!WantsProgress) return;
-        using var trial = ValidationCopy();
-        trial?.Progress(source, untilNs, seq);
+        Validate(new EngineInput.Progress(source, untilNs, seq));
         Run(new Epoch { Id = ++epochId, Progress = true, Coverage = (source, long.MinValue, untilNs) }, seq, "progress");
     }
 
@@ -657,17 +705,16 @@ public sealed class Engine : IDisposable, IEngineInput
     {
         if (untilNs <= fromNs) throw new ArgumentException("The coverage interval must have a positive duration.");
         if (!WantsProgress) return;
-        using var trial = ValidationCopy();
-        trial?.Coverage(source, fromNs, untilNs);
+        Validate(new EngineInput.Coverage(source, fromNs, untilNs));
         Run(new Epoch { Id = ++epochId, Progress = true, Coverage = (source, fromNs, untilNs) }, 0, "coverage");
     }
 
     public void RecordLoss(long timeNs, long count, string reason = "sourceLoss", string? source = null, long? untilNs = null)
     {
         if (untilNs <= timeNs) throw new ArgumentException("The loss interval must have a positive duration.");
-        using var trial = WantsProgress ? ValidationCopy() : null;
-        trial?.RecordLoss(timeNs, count, reason, source, untilNs);
+        Take(new EngineInput.Loss(timeNs, count, reason, source, untilNs));
         MarkPartial(source, timeNs, reason, count, untilNs);
+        ahead = null;
         if (WantsProgress) Run(new Epoch { Id = ++epochId, Progress = true, Loss = (source, reason == "unlocatedInput" ? long.MinValue : timeNs, untilNs - 1 ?? timeNs) }, 0, "loss");
     }
 
@@ -691,8 +738,7 @@ public sealed class Engine : IDisposable, IEngineInput
     public void Advance(long lambdaNs, long seq)
     {
         if (lambdaNs <= lambda) return;
-        using var trial = ValidationCopy();
-        trial?.Advance(lambdaNs, seq);
+        Validate(new EngineInput.Advance(lambdaNs, seq));
         var ep = new Epoch { Id = ++epochId, HasAdvance = true, Lambda = lambdaNs };
         Run(ep, seq, "advance");
     }
@@ -707,8 +753,14 @@ public sealed class Engine : IDisposable, IEngineInput
         var mergesBefore = Identities.Merges;
         var previous = lambda;
         if (master.HasAdvance) lambda = master.Lambda;
-        try { RunEpoch(master, seq, cause, rowsFor, grouped); Interner.Collect(); }       // the texts that no stateful step took in this step are freed
-        catch (OverflowException) { lambda = previous; throw; }
+        try { RunEpoch(master, seq, cause, rowsFor, grouped); store.EndStep(); Interner.Collect(); ahead = null; }       // the texts that no stateful step took in this step are freed
+        catch (Exception e)
+        {
+            if (e is OverflowException) lambda = previous;
+            failure = e.Message.TrimEnd('.') + ".";
+            DropValidation();
+            throw;
+        }
         finally
         {
             var merged = Identities.Merges - mergesBefore;
@@ -874,24 +926,25 @@ public sealed class Engine : IDisposable, IEngineInput
     public sealed class StateRoot
     {
         public Interner Interner = null!; public RuntimeFaults Faults = null!; public IdentityCatalog Identities = null!; public IWindowStore Windows = null!;
-        public long EpochId, Lambda, InputRows; public List<GraphStateRoot> Graphs = [];
+        public long EpochId, Lambda, InputRows, Copies; public List<GraphStateRoot> Graphs = [];
     }
 
     /// <summary>The objects that hold this engine's state, for a snapshot. Live objects, not a copy.</summary>
     public StateRoot StateRootOf() => new()
     {
-        Interner = Interner, Faults = Faults, Identities = Identities, Windows = Windows, EpochId = epochId, Lambda = lambda, InputRows = InputRows,
+        Interner = Interner, Faults = Faults, Identities = Identities, Windows = Windows, EpochId = epochId, Lambda = lambda, InputRows = InputRows, Copies = copies,
         Graphs = [.. graphs.Select(g => new GraphStateRoot { Name = g.Name, Head = g.Head, WindowPosition = g.WindowPosition, Skipped = g.Skipped, State = g.State, Out = g.Out, Cx = g.Cx, Ops = [.. g.Plan.Ops] })],
     };
 
     /// <summary>After a snapshot was loaded into `StateRootOf()` of this (freshly built) engine: the scalars the root carried go back to the engine.</summary>
     public void AdoptState(StateRoot root)
     {
-        epochId = root.EpochId; lambda = root.Lambda; InputRows = root.InputRows;
+        epochId = root.EpochId; lambda = root.Lambda; InputRows = root.InputRows; copies = root.Copies;
+        DropValidation();
         foreach (var gs in root.Graphs)
         {
             var g = byName[gs.Name]; g.Head = gs.Head; g.WindowPosition = gs.WindowPosition; g.Skipped = gs.Skipped;
         }
     }
-    public void Dispose() => store.Dispose();
+    public void Dispose() { DropValidation(); store.Dispose(); }
 }

@@ -27,6 +27,49 @@ dotnet build -c Release src/Sattle.Cli
 - Warnings are errors. Test times are in the turn 6 section of [PERF.md](PERF.md). One checked catalog is loaded per run and shared by the hosts of the tests, staged lens evaluation activates only the graphs it needs. The determinism and batch-invariance tests on the newest `lab/captures/*` belong to the full run.
 - Dependencies: `Microsoft.Data.Sqlite` 10.0.14 (Microsoft, MIT, `dotnet/dotnet` repository; native SQLite through SQLitePCLRaw), `Azure.Messaging.EventHubs` 5.12.2 and `Azure.Identity` 1.21.0 (Microsoft, MIT, `Azure/azure-sdk-for-net`; the live input, CLI project only), and for tests `xunit` 2.9.3, `xunit.runner.visualstudio` 3.1.5, `Microsoft.NET.Test.Sdk` 18.11.0. The web server is the ASP.NET Core shared framework, no package. (`dotnet list src/Sattle.Cli package` and `dotnet list tests/Sattle.Tests package` print the versions.)
 
+## The engine in your own program
+
+The class [GraphSpace](src/Sattle.Runtime/GraphSpace.cs) is the interface for a program that uses the engine as a library. Your program needs a reference to `Sattle.Runtime` and `Sattle.Gkql`.
+
+```csharp
+using var space = GraphSpace.Load(Catalog.ReadDirectory("definitions"), new GkqlSource());
+using var calls = space.Subscribe("view", changes => Console.WriteLine($"{changes.Count} changes"));
+space.Apply("packages", new RowChange(new Dictionary<string, object?> { ["name"] = "web" }));
+space.Advance(DateTimeOffset.UtcNow);
+foreach (var element in space.Read("view")) Console.WriteLine(space.Explain("view", element.Id));
+```
+
+| Call | Function |
+| --- | --- |
+| `Load` | Reads and checks the definitions of one graph space. |
+| `Apply` | Adds rows (weight 1) and withdraws rows (weight -1) of one source in one step. |
+| `Advance` | Moves the time of the space. Windows close and old rows leave only then. |
+| `Read` | Gives the nodes and edges of a graph. |
+| `Subscribe` | Calls your function after each step that changes a graph. |
+| `Explain` | Gives the rules and the elements that an element comes from. |
+
+- A step changes every graph that depends on it before the call returns.
+- `GraphSpace` keeps the state in memory only. `SpaceHost` adds a journal, a restart, drafts and the answers of the protocol.
+- `Read` does not give the values of event properties. These values are in windows.
+- The [tests of the class](tests/Sattle.Tests/GraphSpaceTests.cs) use no other class of the runtime.
+- The other public classes can change in each version. No package is published.
+
+### A step that fails
+
+A step can fail when a count of rows does not fit in 64 bits. The step then changes no graph, no window and no lineage. The engine does the next step as if the failed step did not occur. For this, the engine keeps a second copy of the state and does each step on that copy first. It keeps the copy only for a space in which such a count is possible:
+
+- A graph joins rows that are already repeated. A join of the rows of three sources is an example. `sattle check --plan` gives a warning for each such graph.
+- The weights of the input are large. A row with the weight 5 or -5 counts as 4 more rows. The copy starts when the sum of these rows for all input is 2^31 or more. Rows with the weight 1 or -1 add nothing to this sum.
+
+After a failed step, the next step makes the copy again. The time for that step increases with the state.
+
+**The journal.** The journal of a stored space does not get the input of a failed step. A live envelope is an exception, because the journal gets it before the engine gets its rows. The journal then also gets an entry that identifies the refused rows. A restart and a new definition do not use these rows. The record adapter still has the refused record as the latest one. If a later record changes that key two times, the row can be absent from the graph.
+
+**A step that stops the engine.** The copy does not prevent each possible failure. A join of two large changes can need more than 2^30 rows in one step. A disk can be full. Such a step can fail after a part of the state in memory changed. The engine then refuses each later step and each new definition until you start the space again:
+
+- A space in memory needs its input again.
+- A stored space starts from its journal. If the step had too many rows, the store has no part of it, and the restart does not use its input. After a full disk, the restart does the step again.
+
 ## The three commands
 ```bash
 sattle check [--defs DIR] [--update-pins] [--plan]
@@ -94,7 +137,8 @@ sattle serve --live --follow NDJSON [--from latest|earliest] [--seconds N] [--li
 
 ## gkql
 gkql is the one definition language. It uses JSON documents. The reader (`src/Sattle.Gkql`) lowers them to definition graphs. [Definitions](definitions/)
-- **File kinds.** `MODULE.module.gkql.json` is a module document: `module`, `version`, `imports` (module, alias, version, pinned `digest`), `entities`, `relationships`, `identities` (identity domains: the key components that name an element), `equivalences`, `rows` (the row types of a source), `constraints`, and in a space module `space` (its sources and graphs). `MODULE.PROJECTION.gkql.json` is a projection document, one program: `graph`, `ontology` (the output module), `description`, `history`, `inputs` (a graph with its ontology, or a source with its row type and, both or neither, its `time` column and `lateness`: a row whose clock at arrival is beyond its time plus the lateness is left out and counted, and a window downstream stays revisable for the largest lateness upstream), `parameters`, `verbs`, `wires`, `rules`.
+- **File kinds.** `MODULE.module.gkql.json` is a module document: `module`, `version`, `imports` (module, alias, version, pinned `digest`), `entities`, `relationships`, `identities` (identity domains: the key components that name an element), `equivalences`, `rows` (the row types of a source), `constraints`, and in a space module `space` (its sources and graphs). `MODULE.PROJECTION.gkql.json` is a projection document, one program: `graph`, `ontology` (the output module), `description`, `history`, `inputs` (a graph with its ontology, or a source with its row type and, both or neither, its `time` column and `lateness`), `parameters`, `verbs`, `wires`, `rules`.
+- **Late rows.** A row is late if the clock at its arrival is after its time plus its `lateness`. The engine applies a late row like any other row and counts it in `lateRows`. A late row corrects the result of its window. The engine keeps a window for 48 hours of logical time after the end of the window. A row for an older window does not change the result, and the engine marks that window with `historyUnavailable`. The engine has no cutoff and no drain ([Definition 6.7](../paper/core/ch06-time.md)). It cannot get an older window back.
 - **Wires.** A wire carries rows from a verb's output to a port of another verb (`in`, or `left` and `right` of a join). The verbs and wires of a program have no loop; recursion is a `fixpoint` (or a bounded `traverse`).
 - **Placeholders** (expressions over the rows): `ref` (a column, or `d.name`: a property of the element in column `d`), `lit` (a constant), `param` (a parameter), `fn` with `args` (a function), `identity` with `args` (the element an identity domain names with these key components).
 - **Functions** of `fn`: `==`, `!=`, `<`, `<=`, `>`, `>=`, `and`, `or`, `not`, `iff`, `coalesce`, `startswith`, `endswith`, `contains`, `concat`, `lower`, `trim`, `+`, `-`, `*`, `/`, `negate`, `todecimal`, `isnotnull`, `rate`, `shift` (moves an instant by a duration such as `"90s"`), `id` (the id of an element).
@@ -128,6 +172,22 @@ gkql is the one definition language. It uses JSON documents. The reader (`src/Sa
 A space can bind a row type to the `record` adapter. Send a capture envelope with `source` set to `records:<row type>`, a stable `payload.key` and the fields of the row in `payload.values`. At a later `capturedAt`, new values replace the previous row for that source and key. To withdraw the row, set `payload.deleted` to `true`. The row type can declare a Text field named `$recordKey` to read `payload.key` directly.
 
 For coverage, give each distinct receipt its own key. Two receipts can refer to one task and role, also when they cite the same source reference. The graph keeps both receipts. It counts the task one time for that role. [Coverage input contract](standard/coverage/sattle.coverage.module.gkql.json)
+
+### Rows without an envelope
+
+`replay` and `serve` also read files of plain rows. A CSV file has the field names in its first line. A JSON lines file (`.jsonl` or `.ndjson`) has one object on each line.
+
+```bash
+sattle replay --defs DIR --rows packages:name=packages.csv --rows depends:src,dst=depends.jsonl
+```
+
+- `--rows SOURCE:KEY=FILE` names the source of the space, the key field and the file. Put a comma between two key fields.
+- A later line with the same key corrects the row.
+- To withdraw a row, give its key and set `deleted` to `true`. If the row type has a field with the name `deleted`, you cannot withdraw a row in this way.
+- An empty CSV cell is an empty text in a required Text field. In all other fields, it is no value.
+- The engine reads the files in the sequence of the options. The clock follows the latest event time in the rows. Rows without an event time do not move it.
+- If a line does not fit its row type, the command stops. The message gives the file, the line and the reason. The command checks all files before the first step, so the store has no rows from them.
+- `serve` does not read the files into a store that already has input. Give a new store for new files.
 
 ## Canvas files and the seam
 `replay --out DIR` and `serve --out DIR` still write static files in the layout of the canvas `StaticSource` (`manifest.json`, `space.json`, and for each graph the ontology, snapshot, patches and windows). The records validate against `brainstorm/contracts/schemas` with the ajv setup of the canvas. The validation script of the canvas repository is the command.
@@ -172,8 +232,10 @@ Graph matches run serially by default (`SATTLE_PREPARATION_WORKERS=1`). With a h
 | | `Columnar.cs`, `Exprs.cs` | Interned ids, columnar signed batches, vectorized expressions |
 | | `Operators.cs`, `Match.cs`, `Output.cs` | Physical operators and their incremental strategy, delta pattern matching, support-counted element layers, window puts |
 | | `Identity.cs` | Canonicalizers, key to identity bindings, id minting, relationship ids |
-| | `Engine.cs` | Plan compilation, activation, deterministic ordered evaluation, per-graph atomic commit |
+| | `Engine.cs` | Plan compilation, activation, deterministic ordered evaluation, per-graph atomic commit, the second copy of the state that gets a step first when the step can fail |
 | | `Stores.cs` | The six-operation storage port, in-memory and SQLite implementations, the three-operation window port and its ring |
+| | `GraphSpace.cs` | The interface for a program that uses the engine as a library: values, names, steps, subscriptions |
+| | `RowFile.cs` | CSV and JSON lines: reads plain rows and gives each row a capture envelope |
 | | `Adapters.cs`, `RecordAdapter.cs`, `Replay.cs` | Capture envelope, the record adapter and row contracts, replay driver with logical time and pacing |
 | | `Export.cs` | Canvas wire shapes |
 | `Sattle.Cli` | `Program.cs`, `Server.cs`, `Live.cs`, `Bench.cs`, `Extensions.cs` | The commands, the HTTP and WebSocket skin over the host, the live input, the benchmarks on captures, what a host outside the engine adds (store kinds, a live source) |
@@ -232,7 +294,7 @@ Graph matches run serially by default (`SATTLE_PREPARATION_WORKERS=1`). With a h
 - Batch invariance: the state digest does not depend on the chunk size (`dotnet test --filter FullyQualifiedName~BatchInvarianceTests` on the fixtures; the full run adds every capture present at chunk sizes 1, 50 and 100000).
   - The windows that differed at chunk size 50 had two causes. Each cause has a unit test (`BatchInvarianceTests`: two spellings of one resource id in one batch and in two batches in both orders, and a row beyond the lateness of its input).
   - (1) The Activity Log writes one resource under two spellings of its id (`resourcegroups` and `resourceGroups`). The Group keyed by the raw text made two aggregates for one element and window, and the window store keeps the last one written. So the value depended on emission order. The definitions now group by `lowerInvariant(resourceId)`. The input violated this premise of the batch-invariance theorem: each element and window is written by exactly one group row.
-  - (2) A row for a window whose state was already dropped (beyond its lateness) created a new window that replaced the value emitted earlier. It is now dropped and counted (`late rows dropped`). The lateness is the lateness of the program (PROTOCOL 3.68).
+  - (2) A row for a window whose state was already dropped (beyond its lateness) created a new window that replaced the value emitted earlier. Such a row does not change the value now, and the engine marks the window with `historyUnavailable`. The lateness is the lateness of the program (PROTOCOL 3.68).
 - Stores: in-memory, SQLite and Cosmos DB for NoSQL behind the six-operation port. One conformance suite is parametrized over all three. An in-memory window ring is behind the window port.
 - Cosmos store (`lab/sattle-lab/CosmosGraphStore.cs`): `sattle-lab replay CAPTURE --store cosmos=ENDPOINT[,db=NAME][,drop]`.
   - Containers: `log`, `state`, `identity`, `leases`. Hierarchical partition keys are led by tenant and graph.
@@ -304,7 +366,7 @@ Graph matches run serially by default (`SATTLE_PREPARATION_WORKERS=1`). With a h
 
 ## Example 5: readiness, presentation roles
 - `acme.readiness` is the ontology module (`Workload` with `replicas`, `readyInstances` and `state`, `Talks` between workloads with `state`). `acme.readiness.readiness.gkql.json` is the projection, bound in `acme.space` as the graph `readiness`.
-- For each Unit it counts the ready instances of the master graph. Every Unit contributes a zero row, and every ready instance it controls contributes a one, so a Unit with no ready instance still has a state. It sets `state` to `Ready` when the count is greater than the parameter `minReady` (default 0; a space binds another value with `{"lit": n}`), and to `NotReady` in other cases.
+- For each Unit it counts the ready instances of the master graph. Every Unit contributes a zero row, and every ready instance it controls contributes a one, so a Unit with no ready instance still has a state. It sets `state` to `Ready` when the count is equal to or greater than the parameter `minReady` (default 1; a space binds another value with `{"lit": n}`), and to `NotReady` in other cases.
 - `Talks` joins two Units whose instances call each other. Its `state` is `NotReady` when either end is `NotReady`, by two joins.
 - Presentation roles are ontology data. The `roles` of a property (`Ready` is `ok`, `NotReady` is `danger`) store `ValueRole` nodes under the property type. `GET /graphs/{g}/ontology` serves them as `presentation` ([PROTOCOL.md](PROTOCOL.md), "Version 3.2").
 - `ReadinessTests` (parametrized over `minReady`) test this on the synthetic fixture `tests/Sattle.Tests/fixtures/deploy-health`. The state of a Unit follows its ready instances by patches in both directions. The edge follows its ends.

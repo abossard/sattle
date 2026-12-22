@@ -66,6 +66,8 @@ public closed record Entry
     public sealed record Commit(long Expected, IReadOnlyDictionary<string, string?> Texts, IReadOnlyList<DurableGraphKeyMapping>? Keys = null) : Entry;
     /// <summary>The definition commit before this entry was refused when it was activated.</summary>
     public sealed record CommitRefused : Entry;
+    /// <summary>The engine refused an input of the entry before this one: the `Input`-th that the entry gave, counted from 1. A restart and a new definition leave it out.</summary>
+    public sealed record InputRefused(int Input) : Entry;
 
     /// <summary>The options of a live input as stored (in a `LiveStart` and in a seal).</summary>
     public static string OptionsText(ReplayOptions o) => new JsonObject { ["c"] = o.ChunkRows, ["a"] = o.AdvanceEveryNs, ["l"] = o.LatenessNs, ["f"] = o.FlushAtEnd }.ToJsonString();
@@ -101,6 +103,7 @@ public closed record Entry
         SequenceStep => "{\"k\":\"s\"}",
         Commit c => WithKeys(new JsonObject { ["k"] = "c", ["e"] = c.Expected, ["t"] = new JsonObject(c.Texts.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value))) }, c.Keys).ToJsonString(),
         CommitRefused => "{\"k\":\"x\"}",
+        InputRefused r => $"{{\"k\":\"R\",\"i\":{r.Input.ToString(CultureInfo.InvariantCulture)}}}",
     };
 
     /// <summary>The kind letter of a stored entry, without reading the rest of it.</summary>
@@ -143,6 +146,7 @@ public closed record Entry
             's' => new SequenceStep(),
             'c' => new Commit(N("e"), r.GetProperty("t").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString()), DurableGraphKeyMapping.Parse(JsonNode.Parse(text)!["keys"])),
             'x' => new CommitRefused(),
+            'R' => new InputRefused((int)N("i")),
             _ => throw new InvalidDataException("unknown journal entry " + text[..Math.Min(40, text.Length)]),
         };
     }
@@ -296,7 +300,22 @@ sealed class DurableKeyMappings(string tenant)
     }
 }
 
-/// <summary>The view of a durable store that one engine generation sees. A graph name's `@` characters are doubled before a generation suffix is added, so a name cannot stand for another generation's store key. Existing legacy keys are reused while the escaped key has no history. Persisted mappings decide every read, including after a seal restore. While the journal is replayed (`recovering`), the engine starts from head 0 and each commit it makes is compared with the stored commit at that revision: equal means the commit already happened (nothing is written), different means the log and the recomputation diverge (refused). Past the stored head a commit is written as usual.</summary>
+/// <summary>The inputs that one journal entry gives, counted. When the entry is read back, an input that the engine refused then is refused again, before it reaches an engine.</summary>
+sealed class EntryInputs
+{
+    readonly HashSet<int> refused = [];
+    public int Given { get; private set; }
+    public void Refuse(Entry.InputRefused entry) => refused.Add(entry.Input);
+    public void Give(EngineInput input, Interner interner)
+    {
+        if (!refused.Contains(++Given)) return;
+        input.Release(interner);
+        throw new OverflowException("The journal says that the engine refused this input.");
+    }
+    public void EndEntry() { Given = 0; refused.Clear(); }
+}
+
+/// <summary>The view of a durable store that one engine generation sees. A graph name's `@` characters are doubled before a generation suffix is added, so a name cannot stand for another generation's store key. Existing legacy keys are reused while the escaped key has no history. Persisted mappings decide every read, including after a seal restore. While the journal is replayed (`recovering`), the engine starts from head 0 and each commit it makes is compared with the stored commit at that revision: equal means the commit already happened (nothing is written), different means the log and the recomputation diverge (refused). Past the stored head a commit is written as usual. The commits of one step are written together at its end, so a step that fails in a later graph writes nothing.</summary>
 public sealed class DurableView : IGraphStore
 {
     sealed record StoredLog(long Base, List<CommittedPatch> Patches);
@@ -305,6 +324,7 @@ public sealed class DurableView : IGraphStore
     readonly Func<bool> recovering;
     DurableKeyMappings? keys;
     readonly Dictionary<string, StoredLog> stored = new(StringComparer.Ordinal);
+    readonly List<CommitBatch> step = [];
     public long Verified { get; private set; }
 
     public DurableView(IGraphHistory inner, int generation, Func<bool> recovering)
@@ -342,7 +362,15 @@ public sealed class DurableView : IGraphStore
                 return new CommitResult.Committed(b.ExpectedHead + b.Patches.Count);
             }
         }
-        return inner.Commit(b with { Graph = key });
+        step.Add(b with { Graph = key, Bindings = [.. b.Bindings] });
+        return new CommitResult.Committed(b.ExpectedHead + b.Patches.Count);
+    }
+
+    public void EndStep()
+    {
+        foreach (var b in step)
+            if (inner.Commit(b) is not CommitResult.Committed and var refusal) throw new InvalidOperationException($"graph {b.Graph.GraphId}: store did not commit: {refusal}");
+        step.Clear();
     }
 
     public void Dispose() { }   // the host owns the durable store

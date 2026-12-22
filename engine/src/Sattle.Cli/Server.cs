@@ -99,7 +99,7 @@ public static class Server
                 else if (host.Restart is not null) { if (!host.Done) { host.Finish(); Console.WriteLine("the journal ends before the end of its input: the capture is not resumed, the space is closed"); } }
                 else
                 {
-                    var stats = host.RunCapture(capture, Program.ReplayOptionsOf(o));
+                    var stats = o.Rows.Count > 0 ? host.RunRows(o.Rows, Program.ReplayOptionsOf(o)) : host.RunCapture(capture, Program.ReplayOptionsOf(o));
                     host.Finish();
                     Console.WriteLine($"replay finished: {stats.Records.Values.Sum():N0} records, state digest {host.StateDigest()}");
                 }

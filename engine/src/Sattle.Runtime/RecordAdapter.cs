@@ -278,6 +278,12 @@ public sealed class RecordAdapter : ISourceAdapter, IRedelivery, IDisposable
         return true;
     }
 
+    /// <summary>The fields of a row type that a port reads as its event time.</summary>
+    internal IEnumerable<string> EventFields(string type) => eventColumns[type].Select(c => rows[type].Fields[c.Index].Name);
+
+    /// <summary>Why the values of an envelope do not fit its row type, or null.</summary>
+    internal string? Refusal(Envelope envelope) => TryValues(envelope, "", rows[envelope.Source[Prefix.Length..]], out _, out var error) ? null : error;
+
     internal IEnumerable<long> AffectedTimes(Envelope envelope)
     {
         var type = envelope.Source[Prefix.Length..];

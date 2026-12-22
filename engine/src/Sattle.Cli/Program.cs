@@ -20,6 +20,7 @@ public static class Program
         sattle check  [--defs DIR] [--update-pins] [--plan]
         sattle replay CAPTURE [--defs DIR] [--overlay FILE] [--space NAME] [--speed N] [--advance-every 60s] [--lateness 60s] [--chunk N]
                               [--store memory|sqlite=PATH] [--until RFC3339] [--out DIR]
+        sattle replay --defs DIR --rows SOURCE:KEY=FILE [--rows SOURCE:KEY,KEY=FILE] [replay options]       (CSV or JSON lines; serve takes the same options)
         sattle serve  CAPTURE [replay options] [--port 5080] [--read-only] [--write-definitions] [--store sqlite=PATH] [--seal-every ENTRIES] [--no-seal] [--verify-journal] [--retain-patches N] [--retain-events N]
         sattle serve  --store sqlite=PATH [--port 5080]       (restart from the journal of the store, no capture needed)
         sattle serve  --live --follow NDJSON [--from latest|earliest] [--seconds 300] [--live-out DIR]
@@ -65,6 +66,8 @@ public static class Program
         public List<string> Positional { get; } = [];
         public Dictionary<string, string> Named { get; } = new(StringComparer.Ordinal);
         public HashSet<string> Flags { get; } = new(StringComparer.Ordinal);
+        /// <summary>The files of `--rows`, in the order of the options.</summary>
+        public List<RowFile> Rows { get; } = [];
         static readonly HashSet<string> FlagNames = ["update-pins", "read-only", "plan", "no-flush", "trace-alloc", "live", "write-definitions", "no-seal", "verify-journal", "no-tree", "census", "export", "timing-only"];
         public static Options Parse(string[] a)
         {
@@ -75,7 +78,7 @@ public static class Program
                 var k = a[i][2..];
                 if (FlagNames.Contains(k)) { o.Flags.Add(k); continue; }
                 if (i + 1 >= a.Length) throw new ArgumentException($"--{k} needs a value");
-                o.Named[k] = a[++i];
+                if (k == "rows") o.Rows.Add(RowFile.Parse(a[++i])); else o.Named[k] = a[++i];
             }
             return o;
         }
@@ -201,6 +204,8 @@ public static class Program
                     foreach (var c in g.Plan.Info.FusedChains) output.WriteLine("  fused: " + string.Join(" > ", c));
                     output.WriteLine("  memory: " + g.Plan.Info.MemoryBound);
                 }
+                foreach (var g in e.Graphs.Where(g => g.Plan.Info.Repeats.Count > 0))
+                    output.WriteLine($"warning: graph {g.Name} joins rows that can already be repeated ({string.Join(", ", g.Plan.Info.Repeats)}). A count of these rows can become too large for the engine. The engine keeps a second copy of the state of space {e.SpaceName} and does each step on that copy first. A step that fails then changes nothing. Each step needs two times the work, and the space needs more memory.");
             }
         return errors == 0 ? 0 : 1;
     }
@@ -222,10 +227,13 @@ public static class Program
     {
         var live = serve && o.Flags.Contains("live");
         if (live && o.Get("from") is { } from && from is not ("latest" or "earliest")) return Fail($"--from {from}: expected latest or earliest\n{Usage}");
-        var resumeOnly = serve && !live && o.Positional.Count == 0 && o.Get("store") is { } sspec && sspec != "memory";   // serve --store X with no capture: the journal in X is all there is
-        if (o.Positional.Count == 0 && !live && !resumeOnly) return Fail("a capture directory is needed\n" + Usage);
-        var capture = live || resumeOnly ? "" : FindCapture(o.Positional[0]);
-        if (!live && !resumeOnly && !Directory.Exists(capture)) return Fail($"capture directory {capture} does not exist");
+        var plain = o.Rows.Count > 0;
+        if (plain && (live || o.Positional.Count > 0)) return Fail("--rows takes the place of a capture. Remove the capture or --live.");
+        if (o.Rows.FirstOrDefault(r => !File.Exists(r.Path)) is { } missing) return Fail($"The file {missing.Path} does not exist.");
+        var resumeOnly = serve && !live && !plain && o.Positional.Count == 0 && o.Get("store") is { } sspec && sspec != "memory";   // serve --store X with no capture: the journal in X is all there is
+        if (o.Positional.Count == 0 && !live && !plain && !resumeOnly) return Fail("a capture directory is needed\n" + Usage);
+        var capture = live || plain || resumeOnly ? "" : FindCapture(o.Positional[0]);
+        if (!live && !plain && !resumeOnly && !Directory.Exists(capture)) return Fail($"capture directory {capture} does not exist");
         if (resumeOnly) return Serve(o, "", output, ext);
         var files = ReadDefinitions(o);
         if (serve && o.Flags.Contains("write-definitions") && NotAsOnDisk(files) is { Count: > 0 } bound)
@@ -235,6 +243,7 @@ public static class Program
         if (load.HasErrors) { Print(load.Diagnostics); return 1; }
         if (cat.Spaces.Count == 0) return Fail("The definitions contain no graph space. Select a project with --defs DIR.");
         var spaceId = o.Get("space") is { } sn ? cat.Spaces.Keys.FirstOrDefault(k => Ids.Name(k) == sn) ?? throw new ArgumentException($"no graph space '{sn}'") : cat.Spaces.Keys.First();
+        if (plain) foreach (var _ in RowFile.Read(o.Rows, cat, cat.Spaces[spaceId])) { }       // a wrong line stops the command here, before a store has a part of the rows
         if (serve) return Serve(o, capture, output, ext);
         var adapters = AdapterRegistry.Create(cat.Spaces[spaceId], cat);
         using var recordAdapter = adapters.OfType<RecordAdapter>().Single();
@@ -252,11 +261,11 @@ public static class Program
         export.Attach();
         var ropts = ReplayOptionsOf(o);
         var replay = new Replay(engine, cat.Spaces[spaceId], adapters, ropts);
-        output.WriteLine($"capture {Path.GetFileName(capture.TrimEnd('/'))}, space {Ids.Name(spaceId)}, store {store}, speed {(ropts.Speed > 0 ? ropts.Speed + "x" : "max")}");
+        output.WriteLine($"{(plain ? "rows " + string.Join(", ", o.Rows.Select(r => r.Path)) : "capture " + Path.GetFileName(capture.TrimEnd('/')))}, space {Ids.Name(spaceId)}, store {store}, speed {(ropts.Speed > 0 ? ropts.Speed + "x" : "max")}");
         try
         {
             ReplayStats stats;
-            try { stats = replay.Run(capture); }
+            try { stats = plain ? replay.Run(RowFile.Read(o.Rows, cat, cat.Spaces[spaceId])) : replay.Run(capture); }
             catch (ReplayRefusedException e)
             {
                 ReportCapture(replay.Stats, output);
@@ -327,6 +336,11 @@ public static class Program
         try { files = ReadDefinitions(o); } catch (ArgumentException) when (o.Get("store") is { } && o.Get("store") != "memory") { /* a store with a journal needs no definitions directory */ }
         var spec = o.Get("store");
         var durable = OpenStore(spec, ext);
+        if (o.Rows.Count > 0 && durable is { JournalCount: > 0 })
+        {
+            durable.Dispose();
+            return Fail($"The store {spec} already has the input of a space, so the engine does not read the files of --rows. To serve that space, remove --rows. To read the files, give a new store.");
+        }
         var hopts = HostOptionsFor(o, durable);
         var host = durable is null ? new SpaceHost(files!, hopts) : SpaceHost.OpenDurable(durable, files, hopts);
         host.DefinitionsDir = files is null ? null : FindDefinitions(o); host.WriteDefinitions = o.Flags.Contains("write-definitions");

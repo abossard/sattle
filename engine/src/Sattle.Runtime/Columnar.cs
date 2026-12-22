@@ -21,6 +21,7 @@ public sealed class Interner : ITextTable
     readonly List<int> minted = [];
     readonly PriorityQueue<int, int> free = new();
     readonly HashSet<object> holders = new(ReferenceEqualityComparer.Instance);
+    List<int>? tried;
     readonly string?[] cache = new string?[CacheSize]; readonly int[] cached = new int[CacheSize];
     readonly TextValue?[] values = new TextValue?[CacheSize];
     public Interner() => Array.Fill(cached, -1);
@@ -69,7 +70,7 @@ public sealed class Interner : ITextTable
         for (var i = 0; i < 12; i++) into[14 + i] = Base32Chars[(int)(w.Item3 >> (5 * (11 - i)) & 31)];
         for (var i = 0; i < 2; i++) into[26 + i] = Base32Chars[(int)(w.Item4 >> (5 * (1 - i)) & 31)];
     });
-    void Old(int code) { var m = meta[code]; if ((m & 1) != 0) meta[code] = m & ~1; }
+    void Old(int code) { var m = meta[code]; if ((m & 1) == 0) return; meta[code] = m & ~1; tried?.Add(code); }
 
     /// <summary>The stored bytes of a text, in `buffer` when it fits, and its form: an id packed, else one or two bytes per character. A text has one form, so equal texts have equal bytes.</summary>
     static ReadOnlySpan<byte> Encode(ReadOnlySpan<char> s, Span<byte> buffer, out int form, out byte[]? rented)
@@ -113,7 +114,8 @@ public sealed class Interner : ITextTable
     {
         var i = free.TryDequeue(out var f, out _) ? f : codes++;
         Store(i, s, young);
-        if (young) minted.Add(i);
+        if (young || tried is not null) minted.Add(i);
+        if (!young) tried?.Add(i);
         return i;
     }
 
@@ -177,6 +179,10 @@ public sealed class Interner : ITextTable
     /// <summary>Registers something that holds young codes outside the engine (a row writer with rows, a batch not yet ingested): nothing is freed until it is released.</summary>
     public void Hold(object holder) => holders.Add(holder);
     public void Release(object holder) => holders.Remove(holder);
+    /// <summary>A step starts on a copy of an engine that shares this table. Until `EndTry` nothing is freed, and the codes that become old are recorded.</summary>
+    internal void Try() { Hold(this); tried = []; }
+    /// <summary>The step on the copy ended. When it was not accepted, the codes that it made old are young again, so the next step frees the ones that no state holds.</summary>
+    internal void EndTry(bool accepted) { if (!accepted) foreach (var c in tried!) meta[c] |= 1; tried = null; Release(this); }
     /// <summary>Whether a holder is registered (nothing is freed while one is).</summary>
     public bool Holding => holders.Count > 0;
     /// <summary>The end of a step: frees the codes still young, unless a holder is registered.</summary>

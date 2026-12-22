@@ -61,6 +61,8 @@ public interface IGraphStore : IDisposable
 {
     HeadInfo Head(GraphKey g);
     CommitResult Commit(CommitBatch batch);
+    /// <summary>Every graph has the step that the last commits belong to. A store that keeps a step together writes it here, and throws when it cannot.</summary>
+    void EndStep() { }
 }
 
 /// <summary>A store that keeps what it committed: with `Head` and `Commit` the six operations of research 02 section 3.2 (Read, ScanAdjacency, Follow, Seal and OpenSnapshot).</summary>

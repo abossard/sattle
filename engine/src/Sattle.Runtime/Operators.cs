@@ -1081,7 +1081,7 @@ sealed class WindowedGroupOp : AggregatingOp
                     {
                         if (!windows.TryGetValue(ws, out cur))
                         {
-                            var end = checked(ws + width);
+                            var end = OpContext.Clamp((Int128)ws + width);
                             if (OpContext.PastRevision(end, frontier, retention))
                             {
                                 (ep.MissingHistory ??= []).Add(ws);

@@ -258,6 +258,33 @@ public class ServeReplayTests
         finally { Directory.Delete(defs, true); Directory.Delete(cap, true); }
     }
 
+    /// <summary>A wrong line in a plain file stops `serve` before the store has a row of the file. A store that has input does not take a file.</summary>
+    [Fact]
+    public void Serve_takes_a_plain_file_completely_or_not_at_all()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var (file, db) = (Path.Combine(dir.FullName, "jobs.csv"), Path.Combine(dir.FullName, "s.db"));
+            string[] args = ["--defs", Kiln, "--rows", $"jobs:id={file}", "--store", "sqlite=" + db, "--port", "0"];
+            var rows = "id,batch,stage,at\ne1,bowls,accepted,2026-01-01T10:00:00Z\ne2,bowls,cooled,";
+            File.WriteAllText(file, rows + "10:00");
+            Assert.Equal(2, Program.Main(["serve", .. args]));
+            File.WriteAllText(file, rows + "2026-01-01T11:00:00Z");
+            var options = Program.Options.Parse(args);
+            using (var store = new SqliteGraphStore(db))
+            {
+                Assert.Equal(0, store.JournalCount);
+                using var host = SpaceHost.OpenDurable(store, Program.ReadDefinitions(options), new HostOptions { Projections = Repo.Projections });
+                host.RunRows(options.Rows, new ReplayOptions());
+                host.Finish();
+                Assert.Equal(2, host.InputRows);
+            }
+            Assert.Equal(2, Program.Main(["serve", .. args]));
+        }
+        finally { dir.Delete(true); }
+    }
+
     /// <summary>A stored run restarts in its state, from a seal or from the journal alone; neither records a late horizon (#169).</summary>
     [Theory]
     [InlineData(50)] [InlineData(0)]

@@ -394,4 +394,58 @@ public class RecordEnvelopeTests
         var refused = Assert.Throws<InvalidOperationException>(() => new SpaceHost(files, KilnOptions));
         Assert.Contains("both read rows of type Reading", refused.Message);
     }
+
+    static readonly Dictionary<string, (string[] Changed, string[] Final)> PlainRequirements = new()
+    {
+        [".csv"] = (["consumer,probe,role,metric,deleted", "line,chamber,display only,kiln temperature,", "\"line, two\",chamber,\"shows \"\"heat\"\"\",kiln temperature,",
+            "line,chamber,controls firing,kiln temperature,false", "\"line, two\",chamber,,,true"], ["role,metric,consumer,probe", "controls firing,kiln temperature,line,chamber"]),
+        [".jsonl"] = (["""{"consumer":"line","probe":"chamber","role":"display only","metric":"kiln temperature"}""", """{"consumer":"line, two","probe":"chamber","role":"shows heat","metric":"kiln temperature"}""", "",
+            """{"consumer":"line","probe":"chamber","role":"controls firing","metric":"kiln temperature"}""", """{"consumer":"line, two","probe":"chamber","deleted":true}"""],
+            ["""{"consumer":"line","probe":"chamber","role":"controls firing","metric":"kiln temperature"}"""]),
+    };
+
+    [Theory]
+    [InlineData(".csv")] [InlineData(".jsonl")]
+    public void A_corrected_and_a_withdrawn_plain_row_leave_the_graphs_of_the_final_rows(string kind)
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            string Digest(string[] lines, string rows)
+            {
+                var file = Path.Combine(dir.FullName, "requirements" + kind);
+                File.WriteAllLines(file, lines);
+                var output = new StringWriter();
+                Assert.Equal(0, Sattle.Cli.Program.Run(["replay", "--defs", Kiln, "--rows", $"requirements:consumer,probe={file}"], output));
+                Assert.Contains($"rows by source:    requirements={rows}", output.ToString());
+                return output.ToString().Split("state digest ")[1];
+            }
+            var (changed, final) = PlainRequirements[kind];
+            Assert.Equal(Digest(final, "1"), Digest(changed, "5"));      // two new rows, a correction of two changes and a withdrawal
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData("jobs:name", "id,batch,stage,at", "The key field name is not a field of TaskEvent.")]
+    [InlineData("oven:id", "id", "The space has no source oven that reads records.")]
+    [InlineData("jobs:id", "id,batch,stage,at\ne1,bowls,accepted", "jobs.csv, line 2: expected 4 values, found 3.")]
+    [InlineData("jobs:id", "id,batch,stage,at\n,bowls,accepted,2026-01-01T10:00:00Z", "jobs.csv, line 2: The key field id is absent.")]
+    [InlineData("jobs:id", "id,batch,stage,at\ne1,bowls,accepted,2026-01-01T10:00:00Z\ne2,bowls,accepted,10:00", "jobs.csv, line 3: Expected Instant at TaskEvent.at.")]
+    [InlineData("jobs:id", "id,colour\ne1,red", "jobs.csv, line 2: TaskEvent has no field colour.")]
+    [InlineData("jobs:id", "id,batch,batch,stage,at\ne1,bowls,cups,accepted,2026-01-01T10:00:00Z", "jobs.csv, line 1: The field batch occurs more than one time.")]
+    [InlineData("jobs:id", "\nid,batch,stage,at\n\n  \ne1,\"bo\n\nwls\",accepted,2026-01-01T10:00:00Z\n\ne2,bowls,accepted,10:00", "jobs.csv, line 9: Expected Instant at TaskEvent.at.")]
+    [InlineData("jobs:id", "\n{\"id\":\"e1\",\"batch\":\"bowls\",\"batch\":\"cups\"}", "jobs.jsonl, line 2: not valid JSON")]
+    public void A_plain_file_that_does_not_fit_names_the_place_and_the_reason(string source, string text, string message)
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var file = Path.Combine(dir.FullName, text.Contains('{') ? "jobs.jsonl" : "jobs.csv");
+            File.WriteAllText(file, text);
+            var catalog = KilnCatalog.Value;
+            Assert.Contains(message, Assert.Throws<ArgumentException>(() => { foreach (var _ in RowFile.Read([RowFile.Parse($"{source}={file}")], catalog, catalog.Spaces.Values.Single())) { } }).Message);
+        }
+        finally { dir.Delete(true); }
+    }
 }

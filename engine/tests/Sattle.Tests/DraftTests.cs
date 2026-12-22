@@ -392,8 +392,8 @@ public class DraftTests
         var d = h.CreateDraft(null)["draft"]!.GetValue<string>();
         var (elsewhere, revision) = (h.ProjectionFile("acme.readiness.readiness"), h.CatalogRevision);
         const string MinReady = "\"minReady\", \"kind\": \"Integer\", \"default\": ";
-        Assert.Contains(MinReady + "0", h.Definition(elsewhere));
-        h.Commit(elsewhere, h.Definition(elsewhere).Replace(MinReady + "0", MinReady + "1"), revision);
+        Assert.Contains(MinReady + "1", h.Definition(elsewhere));
+        h.Commit(elsewhere, h.Definition(elsewhere).Replace(MinReady + "1", MinReady + "2"), revision);
         Assert.Equal(revision + 1, h.CatalogRevision);
         var check = h.SetDraftText(d, Deps(h), WithoutShop(h), 0);
         Assert.True(check["ok"]!.GetValue<bool>(), check["diagnostics"]!.ToJsonString());
