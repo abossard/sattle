@@ -36,8 +36,10 @@ jobs:
           npm --prefix docs/learn/gql ci --ignore-scripts
       - name: Check the rules of the site
         run: node --test site/tests/rules.test.mjs
-      - name: Build the site
-        run: node site/build.mjs
+      - name: Build the site and the paper
+        run: |
+          npm --prefix site ci --ignore-scripts
+          node site/build.mjs
       - name: Build Canvas with the saved example
         run: |
           npm --prefix canvas ci --ignore-scripts

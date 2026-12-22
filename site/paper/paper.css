@@ -1,0 +1,22 @@
+/* A page from a lab notebook: squared paper, handwritten titles and drawings that calculate. */
+body{font-size:19px}main{max-width:1080px;margin-inline:auto;padding-inline:max(20px,env(safe-area-inset-left,0px))}
+.landing{min-height:calc(100svh - 56px);display:grid;align-content:center;justify-items:center;text-align:center;gap:26px;padding-block:40px 90px}
+.landing h1{font-size:clamp(58px,11vw,138px);line-height:.9;margin:0;transform:rotate(-2deg);max-width:9ch}.landing em{font-style:normal;color:var(--key);position:relative;display:inline-block}
+.landing em svg{position:absolute;inset:-6% -16% -12%;width:132%;height:118%;overflow:visible}.landing ellipse{fill:none;stroke:var(--key);stroke-width:3.5;vector-effect:non-scaling-stroke;filter:url(#rough)}
+.sub{font:500 clamp(28px,3.8vw,42px)/1.1 var(--hand);color:var(--ink3);margin:18px 0 0}.by{margin:0}.resources{display:flex;gap:10px 56px;flex-wrap:wrap;justify-content:center;margin:0}.resources a{font:700 40px/1.1 var(--hand);color:var(--ink);text-decoration-color:var(--key);text-decoration-thickness:3px;text-underline-offset:7px;padding:6px}.resources a:hover{color:var(--key)}
+section{padding-block:56px 34px}section>h2{text-align:center;font-size:clamp(38px,5vw,56px)}section>p,section>details,section>ul{max-width:680px;margin-inline:auto}section>p{margin-block:0 1em}
+#abstract p{font-size:21px;line-height:1.55}
+figure{background:var(--bg);max-width:960px;margin:34px auto;padding:18px 18px 14px}figcaption{text-align:center;color:var(--ink3);font-size:16px;max-width:740px;margin:14px auto 0}
+.fig .draw{overflow-x:auto}.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:4px 28px;margin-top:14px;justify-items:start}.controls .slide{width:100%;margin:0}
+.fig .boats,.fig .plane{max-width:760px;margin:auto}
+.math{max-width:820px;margin:30px auto 34px;padding:22px 24px 18px;border-left:4px solid var(--key);background:var(--bg)}.formula{font-size:clamp(20px,2.7vw,29px);padding-block:4px 10px}.formula .katex-display{margin:0}
+.numbers{margin:4px 0 14px;font-size:18px;text-align:center;min-height:1.6em}.numbers b{color:var(--key);font-weight:600}
+.symbols{list-style:none;padding:0;margin:0;border-top:1px solid var(--rule)}.symbols li{display:grid;grid-template-columns:minmax(150px,max-content) 1fr;gap:6px 18px;align-items:center;padding:5px 0;border-bottom:1px solid var(--rule);font-size:17px}.symbols button{justify-self:start;padding:4px 12px;min-height:40px}
+[data-sym]{cursor:help}.katex [data-sym]{border-radius:5px;transition:background .15s;box-decoration-break:clone}.katex [data-sym].lit,.symbols .lit,.two .lit{background:var(--marker)}
+.square{max-width:560px;margin:auto}.part rect{fill:var(--bg);stroke:var(--ink);stroke-width:2}.part.strip rect{fill:var(--panel)}.part.corner rect{fill:var(--key)}.part text{fill:var(--ink)}.part.corner text{fill:var(--bg)}.part.lit rect{fill:var(--marker)}.part.corner.lit rect{fill:var(--key);stroke-width:6}.part rect{filter:url(#rough)}
+.two{font-size:17px}.two td{vertical-align:middle}.two button{text-align:left;width:100%;font-size:16px}.two .unused td:not(:first-child){color:var(--ink3);text-decoration:line-through}.two .truth td{border-top:2px solid var(--ink);font-weight:600}
+.story li{padding:0}.storyboard{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:0 40px;max-width:1080px}.storyboard .scene{position:sticky;top:max(70px,calc(50svh - 260px));align-self:start;border:1.5px solid var(--ink);border-radius:var(--sketch);overflow:hidden}.storyboard .picture{min-width:0}
+.story{list-style:none;padding:0;margin:0}.story li{min-height:62svh;display:grid;align-content:center;font:500 31px/1.15 var(--hand);color:var(--ink3);transition:color .2s}.story .now{color:var(--ink)}
+#related p{margin-bottom:.8em}.speed{max-width:760px;margin:auto}
+@media(max-width:820px){.storyboard{grid-template-columns:minmax(0,1fr)}.storyboard .scene{top:56px;z-index:2}.story li{min-height:46svh;font-size:27px;background:var(--bg);padding-inline:6px}section>h2{text-align:left}.symbols li{grid-template-columns:minmax(0,1fr)}.math{padding-inline:14px}.fig .picture{width:760px}.fig .plane,.fig .boats{min-width:520px}}
+@media print{.top,.controls,.resources,.go,footer{display:none}.story li{min-height:0}.storyboard .scene{position:static}body{background:#fff}section{break-inside:auto}figure,.math{break-inside:avoid}.landing{min-height:0}}

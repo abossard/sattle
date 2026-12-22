@@ -5,7 +5,7 @@ import * as P from "../puzzles.js";
 import { things, rows } from "../pond.js";
 import { openWorkspace } from "../world.js";
 import { graphHistory } from "../check.js";
-import { measure } from "../paper.js";
+import { measure } from "../cost.js";
 import { games } from "../games.js";
 const same = (a, b) => JSON.stringify([...a]) === JSON.stringify([...b]);
 

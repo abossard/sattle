@@ -4,7 +4,7 @@
 
 When a record changes, Sattle calculates only the items that the change can reach. Each result keeps a connection to the records that support it. If a source reports a gap that can change a result, a rule can give Unknown.
 
-[Open the site](https://abossard.github.io/sattle/). It operates in your browser. You do not install software.
+[Read the white paper](https://abossard.github.io/sattle/paper/) or [open the site](https://abossard.github.io/sattle/). Both operate in your browser. You do not install software.
 
 ![A pond with eight animals. Each arrow goes from an animal to its food. Numbers identify the records.](docs/screenshots/site-pond.png)
 
@@ -19,7 +19,7 @@ When a record changes, Sattle calculates only the items that the change can reac
 | Time | When did the event occur, and when did the record arrive? |
 | Limits | Which questions have no answer in the records? |
 
-The [paper](paper/README.md) explains each idea in one short section. The site has a game for each idea.
+The [paper](https://abossard.github.io/sattle/paper/) explains each idea with one formula and one figure that calculates. The site has a game for each idea.
 
 ## What holds and what is open
 
@@ -61,7 +61,7 @@ Use Node.js 24 or a later version, and the .NET 11 SDK. You do not need an Azure
 
 | Part | Contents |
 | --- | --- |
-| [Site](site/index.html) | The pond, the games and the check in the browser. Build it with `node site/build.mjs`. |
+| [Site](site/index.html) | The games, the workspace and the check in the browser. To build it, run `npm --prefix site ci` and then `node site/build.mjs`. |
 | [Paper](paper/README.md) | The six ideas, the measurements and the limits. The [core paper](paper/core/README.md) has the proofs. |
 | [Canvas](canvas/README.md) | The workspace for graphs, history, evidence and rules. |
 | [Games](engine/examples/rattle/README.md) | A living pond, and the town archive with 17 cases. |

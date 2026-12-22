@@ -1,7 +1,6 @@
 import { openWorkspace } from "./world.js";
 import { mountExplore } from "./explore.js";
 import { mountGames, games } from "./games.js";
-import { mountCost, mountFigures } from "./paper.js";
 import { mountCheck } from "./check.js";
 import { mountPlan } from "./plan.js";
 const spine = [
@@ -14,7 +13,7 @@ const spine = [
 ];
 const title = id => games.find(g => g.id === id).title;
 const $ = id => document.getElementById(id), store = "sattle";
-const views = ["start", "read", "explore", "play", "check", "plan"];
+const views = ["start", "explore", "play", "check", "plan"];
 const saved = () => { try { return JSON.parse(localStorage.getItem(store)) ?? {}; } catch { return {}; } };
 
 function boot(data) {
@@ -22,8 +21,8 @@ function boot(data) {
   const ws = openWorkspace(data.world, () => draws.forEach(d => d()));
   draws = [mountExplore($("hero"), ws, true), mountExplore($("bench"), ws, false)];
   const open = mountGames($("games"), play, s => { play = s; try { localStorage.setItem(store, JSON.stringify({ play: s })); } catch { /* the page works without storage */ } });
-  $("spine").innerHTML = `<div class="head"><span>Idea</span><span>Read</span><span>Play</span><span>Explore</span><span>Check</span></div>` + spine.map(([idea, text, game, move, check]) => `<div><b>${idea}</b><a href="#read-${idea.toLowerCase()}">${text}</a><a href="#play-${game}">${title(game)}</a><a href="#explore">${move}</a><span>${check}</span></div>`).join("");
-  mountCost($("fig-change")); mountFigures($); mountCheck($("live")); mountPlan($("today"), $("route"));
+  $("spine").innerHTML = `<div class="head"><span>Idea</span><span>Read</span><span>Play</span><span>Explore</span><span>Check</span></div>` + spine.map(([idea, text, game, move, check]) => `<div><b>${idea}</b><a href="paper/#${idea.toLowerCase()}">${text}</a><a href="#play-${game}">${title(game)}</a><a href="#explore">${move}</a><span>${check}</span></div>`).join("");
+  mountCheck($("live")); mountPlan($("today"), $("route"));
   const seen = {}; let back = false;
   self.navigation?.addEventListener("navigate", e => { seen[location.hash] = scrollY; back = e.navigationType === "traverse"; });
   const show = () => {
@@ -32,7 +31,7 @@ function boot(data) {
     document.querySelectorAll("nav a").forEach(a => a.getAttribute("href") === "#" + view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     if (view === "play" && games.some(g => g.id === part)) open.open(part);
     const at = view !== "play" && part && $(view + "-" + part);
-    for (const box of $(view).querySelectorAll(".scene,.stage:has(.picture),#fig-support")) if (!box.scrollLeft) box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
+    for (const box of $(view).querySelectorAll(".scene,.stage:has(.picture)")) if (!box.scrollLeft) box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
     back && location.hash in seen ? scrollTo(0, seen[location.hash]) : at ? at.scrollIntoView() : scrollTo(0, 0);
   };
   addEventListener("hashchange", show); show();

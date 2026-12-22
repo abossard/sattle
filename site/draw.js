@@ -66,9 +66,9 @@ export function picture({ skin, rows, gone = new Set(), states, dark = new Set()
   const nodes = Object.entries(place).map(([tag, [x, y]]) => {
     const v = states?.get(tag), wide = s.names[tag].length * 10.4 + (v ? s.say[v].length * 9 + 36 : 14);
     return `<g class="thing ${v ?? ""}${touched.has(tag) ? " touched" : ""}${chosen === tag ? " chosen" : ""}" transform="translate(${x} ${y})" ${live && live !== "records" ? `data-tag="${tag}" tabindex="0" role="button" aria-pressed="${chosen === tag || picked.has(tag)}" aria-label="${s.names[tag]}${v ? ": " + s.say[v] : ""}"` : ""}>
-      <ellipse class="halo" cy="${tag === "heron" ? 4 : 0}" rx="${tag === "kite" ? 86 : 64}" ry="${tag === "heron" ? 76 : 52}"/>${s.art[tag]}
+      <ellipse class="halo" cy="${tag === "heron" ? 4 : 0}" rx="${tag === "kite" ? 86 : 64}" ry="${tag === "heron" ? 76 : 52}"/><g class="rough">${s.art[tag]}</g>
       <g transform="translate(${label[tag].join(" ")})"><rect class="tagbox" x="${n(-wide / 2)}" y="-15" width="${n(wide)}" height="28"/><text class="name" x="${n(-wide / 2 + 7)}" y="5">${s.names[tag]}</text>${v ? `<rect class="chip" x="${n(wide / 2 - s.say[v].length * 9 - 20)}" y="-15" width="${n(s.say[v].length * 9 + 20)}" height="28"/><text class="say" x="${n(wide / 2 - s.say[v].length * 4.5 - 10)}" y="5">${s.say[v]}</text>` : ""}</g></g>`;
   }).join("");
   const off = [...dark].map(b => `<rect y="${bands[b][0]}" width="1000" height="${bands[b][1] - bands[b][0]}" fill="url(#hatch)"/>`).join("");
-  return `<svg viewBox="0 0 1000 620" class="picture"${live ? "" : ` role="img" aria-label="${s.name}: ${Object.keys(place).map(t => `${s.names[t]}${states ? " " + s.say[states.get(t)] : ""}`).join(", ")}"`}>${ground}${off}${links}${nodes}${circles.join("")}</svg>`;
+  return `<svg viewBox="0 0 1000 620" class="picture"${live ? "" : ` role="img" aria-label="${s.name}: ${Object.keys(place).map(t => `${s.names[t]}${states ? " " + s.say[states.get(t)] : ""}`).join(", ")}"`}><g class="rough">${ground}</g>${off}<g class="rough">${links}</g>${nodes}${circles.join("")}</svg>`;
 }

@@ -1,1 +1,11 @@
-{ "private": true, "type": "module" }
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/rules.test.mjs"
+  },
+  "dependencies": {
+    "katex": "0.19.1"
+  }
+}

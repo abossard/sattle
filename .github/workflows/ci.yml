@@ -53,4 +53,5 @@ jobs:
         with:
           node-version: 24
       - run: node --test site/tests/rules.test.mjs
+      - run: npm --prefix site ci --ignore-scripts
       - run: node site/build.mjs
