@@ -34,7 +34,7 @@ export const steps = [
   { name: "Save the work", what: "The archive game and its checks are in Git.", check: "A clean copy of the repository passes the game check.", state: "done" },
   { name: "One site", what: "One public site has the paper, the games and the checks. The older pages are removed.", check: "No public page disagrees with the engine.", state: "done" },
   { name: "Games without installation", what: "Eight short games operate in the browser.", check: "Five new players finish two games without help.", state: "next" },
-  { name: "The short paper and one real experiment", what: "The paper has one source. The order experiment becomes a kit that a stranger can use.", check: "A stranger repeats the experiment.", state: "next" },
+  { name: "The short paper and one real experiment", what: "The paper has one source and live formulas. The order experiment is a kit. It did not run with real containers yet.", check: "A stranger repeats the experiment.", state: "next" },
   { name: "The correct engine", what: "The engine does not copy its state for each step. SQLite gives the same graphs for six rules.", check: "The work for one change stays the same when the graph grows.", state: "done" },
   { name: "The engine in one program", what: "One program, one interface with six calls, and plain CSV files as input.", check: "A new user has a first graph after five minutes.", state: "next" },
   { name: "The workspace starts with a question", what: "Canvas opens at one moment of the example and asks what changed.", check: "A new user finds one reason in one minute.", state: "next" },

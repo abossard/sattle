@@ -1,0 +1,350 @@
+{
+  "graph": "shop",
+  "ontology": "pausedOrder",
+  "description": "Connect each order to the queue that accepted it and to the database. Answer if the order is in the database at the current moment.",
+  "history": 100,
+  "inputs": [
+    {"name": "moments", "rows": "pausedOrder.Moment"},
+    {"name": "submissions", "rows": "pausedOrder.Submission"},
+    {"name": "readings", "rows": "pausedOrder.Reading"}
+  ],
+  "parameters": [
+    {"name": "createdStatus", "kind": "Integer", "default": 201}
+  ],
+  "verbs": [
+    {"id": "moments", "verb": "rows", "source": "moments"},
+    {"id": "submissions", "verb": "rows", "source": "submissions"},
+    {"id": "readings", "verb": "rows", "source": "readings"},
+    {
+      "id": "readingColumns",
+      "verb": "project",
+      "columns": {
+        "readTrial": {"ref": "trial"},
+        "readMoment": {"ref": "moment"},
+        "reading": {"ref": "name"},
+        "value": {"ref": "value"}
+      }
+    },
+
+    {
+      "id": "responses",
+      "verb": "where",
+      "condition": {"fn": "==", "args": [{"ref": "reading"}, {"lit": "response"}]}
+    },
+    {
+      "id": "answeredSubmissions",
+      "verb": "join",
+      "kind": "inner",
+      "on": [{"left": "trial", "right": "readTrial"}, {"left": "moment", "right": "readMoment"}]
+    },
+    {
+      "id": "responseKnown",
+      "verb": "project",
+      "columns": {
+        "trial": {"ref": "trial"},
+        "order": {"ref": "order"},
+        "responses": {"lit": 1},
+        "created": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "value"}, {"param": "createdStatus"}]}, {"lit": 1}, {"lit": 0}]}
+      }
+    },
+    {
+      "id": "responseAwaited",
+      "verb": "project",
+      "columns": {"trial": {"ref": "trial"}, "order": {"ref": "order"}, "responses": {"lit": 0}, "created": {"lit": 0}}
+    },
+    {"id": "responseFacts", "verb": "union"},
+    {
+      "id": "orders",
+      "verb": "summarize",
+      "by": {"trial": {"ref": "trial"}, "order": {"ref": "order"}},
+      "aggregates": {
+        "responses": {"fn": "sum", "args": [{"ref": "responses"}]},
+        "created": {"fn": "sum", "args": [{"ref": "created"}]}
+      }
+    },
+
+    {
+      "id": "currentReadings",
+      "verb": "join",
+      "kind": "inner",
+      "on": [{"left": "trial", "right": "readTrial"}, {"left": "moment", "right": "readMoment"}]
+    },
+    {
+      "id": "waitingNow",
+      "verb": "where",
+      "condition": {"fn": "==", "args": [{"ref": "reading"}, {"lit": "waiting"}]}
+    },
+    {
+      "id": "withoutReceiptNow",
+      "verb": "where",
+      "condition": {"fn": "==", "args": [{"ref": "reading"}, {"lit": "withoutReceipt"}]}
+    },
+    {
+      "id": "documentsNow",
+      "verb": "where",
+      "condition": {"fn": "==", "args": [{"ref": "reading"}, {"lit": "documents"}]}
+    },
+
+    {
+      "id": "readingFacts",
+      "verb": "project",
+      "columns": {
+        "factTrial": {"ref": "trial"},
+        "submitted": {"lit": 0},
+        "readings": {
+          "fn": "iff",
+          "args": [
+            {
+              "fn": "or",
+              "args": [
+                {"fn": "==", "args": [{"ref": "reading"}, {"lit": "documents"}]},
+                {
+                  "fn": "or",
+                  "args": [
+                    {"fn": "==", "args": [{"ref": "reading"}, {"lit": "waiting"}]},
+                    {"fn": "==", "args": [{"ref": "reading"}, {"lit": "withoutReceipt"}]}
+                  ]
+                }
+              ]
+            },
+            {"lit": 1},
+            {"lit": 0}
+          ]
+        },
+        "queued": {
+          "fn": "iff",
+          "args": [
+            {
+              "fn": "or",
+              "args": [
+                {"fn": "==", "args": [{"ref": "reading"}, {"lit": "waiting"}]},
+                {"fn": "==", "args": [{"ref": "reading"}, {"lit": "withoutReceipt"}]}
+              ]
+            },
+            {"ref": "value"},
+            {"lit": 0}
+          ]
+        },
+        "documents": {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "reading"}, {"lit": "documents"}]}, {"ref": "value"}, {"lit": 0}]}
+      }
+    },
+    {
+      "id": "submissionFacts",
+      "verb": "project",
+      "columns": {"factTrial": {"ref": "trial"}, "submitted": {"lit": 1}, "readings": {"lit": 0}, "queued": {"lit": 0}, "documents": {"lit": 0}}
+    },
+    {"id": "facts", "verb": "union"},
+    {
+      "id": "trials",
+      "verb": "summarize",
+      "by": {"factTrial": {"ref": "factTrial"}},
+      "aggregates": {
+        "submitted": {"fn": "sum", "args": [{"ref": "submitted"}]},
+        "readings": {"fn": "sum", "args": [{"ref": "readings"}]},
+        "queued": {"fn": "sum", "args": [{"ref": "queued"}]},
+        "documents": {"fn": "sum", "args": [{"ref": "documents"}]}
+      }
+    },
+
+    {
+      "id": "ordersWithReadings",
+      "verb": "join",
+      "kind": "inner",
+      "on": [{"left": "trial", "right": "factTrial"}]
+    },
+    {
+      "id": "answers",
+      "verb": "extend",
+      "columns": {
+        "accepted": {
+          "fn": "iff",
+          "args": [
+            {"fn": "==", "args": [{"ref": "responses"}, {"lit": 0}]},
+            {"lit": "Unknown"},
+            {"fn": "iff", "args": [{"fn": "==", "args": [{"ref": "created"}, {"lit": 0}]}, {"lit": "No"}, {"lit": "Yes"}]}
+          ]
+        },
+        "inDatabase": {
+          "fn": "iff",
+          "args": [
+            {"fn": "or", "args": [{"fn": "==", "args": [{"ref": "responses"}, {"lit": 0}]}, {"fn": "<", "args": [{"ref": "readings"}, {"lit": 3}]}]},
+            {"lit": "Unknown"},
+            {
+              "fn": "iff",
+              "args": [
+                {"fn": "==", "args": [{"ref": "documents"}, {"lit": 0}]},
+                {"lit": "No"},
+                {
+                  "fn": "iff",
+                  "args": [
+                    {
+                      "fn": "and",
+                      "args": [
+                        {"fn": ">=", "args": [{"ref": "documents"}, {"ref": "submitted"}]},
+                        {"fn": "==", "args": [{"ref": "queued"}, {"lit": 0}]}
+                      ]
+                    },
+                    {"lit": "Yes"},
+                    {"lit": "Unknown"}
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "orderNodes",
+      "verb": "nodes",
+      "rule": "orderNodes",
+      "target": {
+        "nodes": [
+          {
+            "var": "order",
+            "label": "Order",
+            "id": {"identity": "order", "args": [{"ref": "trial"}, {"ref": "order"}]},
+            "props": {
+              "name": {"ref": "order"},
+              "trial": {"ref": "trial"},
+              "accepted": {"ref": "accepted"},
+              "inDatabase": {"ref": "inDatabase"}
+            }
+          }
+        ]
+      }
+    },
+
+    {
+      "id": "queues",
+      "verb": "nodes",
+      "rule": "queues",
+      "target": {
+        "nodes": [
+          {
+            "var": "queue",
+            "label": "Queue",
+            "id": {"identity": "queue", "args": [{"ref": "trial"}]},
+            "props": {"name": {"lit": "queue"}, "trial": {"ref": "trial"}, "moment": {"ref": "moment"}}
+          }
+        ]
+      }
+    },
+    {
+      "id": "queueWaiting",
+      "verb": "nodes",
+      "rule": "queueWaiting",
+      "target": {
+        "nodes": [
+          {"var": "queue", "label": "Queue", "id": {"identity": "queue", "args": [{"ref": "trial"}]}, "extend": true, "props": {"waiting": {"ref": "value"}}}
+        ]
+      }
+    },
+    {
+      "id": "queueWithoutReceipt",
+      "verb": "nodes",
+      "rule": "queueWithoutReceipt",
+      "target": {
+        "nodes": [
+          {"var": "queue", "label": "Queue", "id": {"identity": "queue", "args": [{"ref": "trial"}]}, "extend": true, "props": {"withoutReceipt": {"ref": "value"}}}
+        ]
+      }
+    },
+    {
+      "id": "databases",
+      "verb": "nodes",
+      "rule": "databases",
+      "target": {
+        "nodes": [
+          {
+            "var": "database",
+            "label": "Database",
+            "id": {"identity": "database", "args": [{"ref": "trial"}]},
+            "props": {"name": {"lit": "database"}, "trial": {"ref": "trial"}, "moment": {"ref": "moment"}}
+          }
+        ]
+      }
+    },
+    {
+      "id": "databaseDocuments",
+      "verb": "nodes",
+      "rule": "databaseDocuments",
+      "target": {
+        "nodes": [
+          {"var": "database", "label": "Database", "id": {"identity": "database", "args": [{"ref": "trial"}]}, "extend": true, "props": {"documents": {"ref": "value"}}}
+        ]
+      }
+    },
+
+    {
+      "id": "acceptedOrders",
+      "verb": "where",
+      "condition": {"fn": "==", "args": [{"ref": "accepted"}, {"lit": "Yes"}]}
+    },
+    {
+      "id": "acceptance",
+      "verb": "edges",
+      "rule": "acceptance",
+      "target": {
+        "nodes": [
+          {"var": "order", "label": "Order", "id": {"identity": "order", "args": [{"ref": "trial"}, {"ref": "order"}]}},
+          {"var": "queue", "label": "Queue", "id": {"identity": "queue", "args": [{"ref": "trial"}]}}
+        ],
+        "edges": [{"var": "accepted", "label": "AcceptedBy", "from": "order", "to": "queue"}]
+      }
+    },
+    {
+      "id": "storedOrders",
+      "verb": "where",
+      "condition": {"fn": "==", "args": [{"ref": "inDatabase"}, {"lit": "Yes"}]}
+    },
+    {
+      "id": "storage",
+      "verb": "edges",
+      "rule": "storage",
+      "target": {
+        "nodes": [
+          {"var": "order", "label": "Order", "id": {"identity": "order", "args": [{"ref": "trial"}, {"ref": "order"}]}},
+          {"var": "database", "label": "Database", "id": {"identity": "database", "args": [{"ref": "trial"}]}}
+        ],
+        "edges": [{"var": "stored", "label": "StoredIn", "from": "order", "to": "database"}]
+      }
+    }
+  ],
+  "wires": [
+    {"from": "readings", "to": "readingColumns"},
+    {"from": "readingColumns", "to": "responses"},
+    {"from": "submissions", "to": "answeredSubmissions", "port": "left"},
+    {"from": "responses", "to": "answeredSubmissions", "port": "right"},
+    {"from": "answeredSubmissions", "to": "responseKnown"},
+    {"from": "submissions", "to": "responseAwaited"},
+    {"from": "responseKnown", "to": "responseFacts"},
+    {"from": "responseAwaited", "to": "responseFacts"},
+    {"from": "responseFacts", "to": "orders"},
+
+    {"from": "moments", "to": "currentReadings", "port": "left"},
+    {"from": "readingColumns", "to": "currentReadings", "port": "right"},
+    {"from": "currentReadings", "to": "waitingNow"},
+    {"from": "currentReadings", "to": "withoutReceiptNow"},
+    {"from": "currentReadings", "to": "documentsNow"},
+    {"from": "currentReadings", "to": "readingFacts"},
+    {"from": "submissions", "to": "submissionFacts"},
+    {"from": "readingFacts", "to": "facts"},
+    {"from": "submissionFacts", "to": "facts"},
+    {"from": "facts", "to": "trials"},
+
+    {"from": "orders", "to": "ordersWithReadings", "port": "left"},
+    {"from": "trials", "to": "ordersWithReadings", "port": "right"},
+    {"from": "ordersWithReadings", "to": "answers"},
+    {"from": "answers", "to": "orderNodes"},
+    {"from": "moments", "to": "queues"},
+    {"from": "waitingNow", "to": "queueWaiting"},
+    {"from": "withoutReceiptNow", "to": "queueWithoutReceipt"},
+    {"from": "moments", "to": "databases"},
+    {"from": "documentsNow", "to": "databaseDocuments"},
+    {"from": "answers", "to": "acceptedOrders"},
+    {"from": "acceptedOrders", "to": "acceptance"},
+    {"from": "answers", "to": "storedOrders"},
+    {"from": "storedOrders", "to": "storage"}
+  ]
+}

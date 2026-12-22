@@ -94,6 +94,8 @@ The check does not establish the runtime behavior of the pinned images.
 
 ## Local order delivery on 14 December 2026
 
+To repeat this experiment, use the [order kit](../paused-order/README.md).
+
 [Level 1] The local run used the [pinned images](../../../phase-1/sample-images.json) for DocumentDB, RabbitMQ, the makeline service and the order service. It used the original commands and settings on an internal Docker network. It omitted the other services, Kubernetes limits and Azure. It used a synthetic order.
 
 | Observation | Order response | Ready messages | Unacknowledged messages | Documents |

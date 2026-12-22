@@ -1,0 +1,50 @@
+# Four services of the public sample Azure-Samples/aks-store-demo, commit 1d61b202, file aks-store-all-in-one.yaml.
+# The commands and settings are the ones in that file. The digests come from research/phase-1/sample-images.json.
+# The sample publishes these user names and passwords. Use them only for this experiment.
+# run.py starts the services one after the other. The network has no route to other systems, and no port is open.
+
+services:
+  documentdb:
+    image: ghcr.io/documentdb/documentdb/documentdb-local:pg17-0.112.0@sha256:7217b1dfcd2fd8b97e1a15153ff90e838b382bc4b33bf5d33d89b6f094b12f7a
+    platform: linux/amd64
+    command: ["--username", "username", "--password", "password"]
+    networks: [shop]
+
+  rabbitmq:
+    image: docker.io/library/rabbitmq:4.3.2-management-alpine@sha256:efd61e50b9d87c25f77f377df3dac3c4467bfb96473c9c1b02b5d94cd0dbedd6
+    platform: linux/amd64
+    environment:
+      RABBITMQ_DEFAULT_USER: username
+      RABBITMQ_DEFAULT_PASS: password
+    networks: [shop]
+
+  order-service:
+    image: ghcr.io/azure-samples/aks-store-demo/order-service:2.2.0@sha256:22d6fd5cff6aceafd21fa9f4b4385a430e3c38f54a120f63aae97daedf24525e
+    platform: linux/amd64
+    environment:
+      ORDER_QUEUE_PORT: "5672"
+      ORDER_QUEUE_HOSTNAME: rabbitmq
+      ORDER_QUEUE_NAME: orders
+      ORDER_QUEUE_USERNAME: username
+      ORDER_QUEUE_PASSWORD: password
+      FASTIFY_ADDRESS: 0.0.0.0
+    networks: [shop]
+
+  makeline-service:
+    image: ghcr.io/azure-samples/aks-store-demo/makeline-service:2.2.0@sha256:629d616e19cf9cf8a9ccd5d4a3c31e49e4353c2b53b347115ae1006cf2edf3e1
+    platform: linux/amd64
+    environment:
+      ORDER_QUEUE_URI: amqp://rabbitmq:5672
+      ORDER_QUEUE_USERNAME: username
+      ORDER_QUEUE_PASSWORD: password
+      ORDER_QUEUE_NAME: orders
+      ORDER_DB_URI: mongodb://documentdb:10260/?tls=true&tlsAllowInvalidCertificates=true
+      ORDER_DB_NAME: orderdb
+      ORDER_DB_COLLECTION_NAME: orders
+      ORDER_DB_USERNAME: username
+      ORDER_DB_PASSWORD: password
+    networks: [shop]
+
+networks:
+  shop:
+    internal: true

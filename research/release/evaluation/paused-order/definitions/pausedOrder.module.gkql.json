@@ -1,0 +1,74 @@
+{
+  "module": "pausedOrder",
+  "version": "1.0.0",
+  "imports": [],
+  "entities": [
+    {
+      "name": "Order",
+      "properties": [
+        {"name": "name", "type": "Text", "label": true},
+        {"name": "trial", "type": "Text"},
+        {"name": "accepted", "type": "Text"},
+        {"name": "inDatabase", "type": "Text", "treeRole": "rolledUp", "roles": {"Yes": "ok", "No": "warning", "Unknown": "unknown"}}
+      ]
+    },
+    {
+      "name": "Queue",
+      "properties": [
+        {"name": "name", "type": "Text", "label": true},
+        {"name": "trial", "type": "Text"},
+        {"name": "moment", "type": "Text"},
+        {"name": "waiting", "type": "Integer", "optional": true},
+        {"name": "withoutReceipt", "type": "Integer", "optional": true}
+      ]
+    },
+    {
+      "name": "Database",
+      "properties": [
+        {"name": "name", "type": "Text", "label": true},
+        {"name": "trial", "type": "Text"},
+        {"name": "moment", "type": "Text"},
+        {"name": "documents", "type": "Integer", "optional": true}
+      ]
+    }
+  ],
+  "relationships": [
+    {"name": "AcceptedBy", "from": "Order", "to": "Queue"},
+    {"name": "StoredIn", "from": "Order", "to": "Database"}
+  ],
+  "identities": [
+    {"name": "order", "type": "Order", "components": [{"name": "trial", "type": "Text"}, {"name": "order", "type": "Text"}]},
+    {"name": "queue", "type": "Queue", "components": [{"name": "trial", "type": "Text"}]},
+    {"name": "database", "type": "Database", "components": [{"name": "trial", "type": "Text"}]}
+  ],
+  "rows": [
+    {
+      "name": "Moment",
+      "fields": [{"name": "trial", "type": "Text"}, {"name": "moment", "type": "Text"}]
+    },
+    {
+      "name": "Submission",
+      "fields": [{"name": "trial", "type": "Text"}, {"name": "order", "type": "Text"}, {"name": "moment", "type": "Text"}]
+    },
+    {
+      "name": "Reading",
+      "fields": [
+        {"name": "trial", "type": "Text"},
+        {"name": "moment", "type": "Text"},
+        {"name": "name", "type": "Text"},
+        {"name": "value", "type": "Integer"}
+      ]
+    }
+  ],
+  "space": {
+    "name": "pausedOrder",
+    "sources": [
+      {"name": "moments", "adapter": "record", "rows": "Moment"},
+      {"name": "submissions", "adapter": "record", "rows": "Submission"},
+      {"name": "readings", "adapter": "record", "rows": "Reading"}
+    ],
+    "graphs": [
+      {"name": "shop", "projection": "shop", "master": true, "inputs": {"moments": "moments", "submissions": "submissions", "readings": "readings"}}
+    ]
+  }
+}
