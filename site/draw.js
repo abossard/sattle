@@ -39,14 +39,15 @@ export const skins = {
 export const bands = { bank: [0, 212], deck: [212, 392], lens: [392, 620] };
 
 const spot = (a, b) => { // a gentle curve that stops outside both drawings
+  if (a === b) { const [x, y] = place[a], k = label[a][0] > 0 ? -1 : 1, [p, q, r] = [[x + 50 * k, y - 34], [x + 190 * k, y], [x + 50 * k, y + 34]]; return { from: p, to: r, via: q, on: t => [0, 1].map(i => (1 - t) ** 2 * p[i] + 2 * t * (1 - t) * q[i] + t * t * r[i]) }; }
   const [x1, y1] = place[a], [x2, y2] = place[b], dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy), cut = 58 / d;
   const mx = (x1 + x2) / 2 - dy * .1, my = (y1 + y2) / 2 + dx * .1, on = t => [(1 - t) ** 2 * x1 + 2 * t * (1 - t) * mx + t * t * x2, (1 - t) ** 2 * y1 + 2 * t * (1 - t) * my + t * t * y2];
   return { from: on(cut), to: on(1 - cut), via: [mx, my], on };
 };
 const n = v => v.toFixed(1);
 
-// A still picture of one graph. view: { skin, rows, gone, states, dark, touched, chosen, path, live }
-export function picture({ skin, rows, gone = new Set(), states, dark = new Set(), touched = new Set(), chosen, path = new Set(), live = true }) {
+// A picture of one graph. live: true, "items", "records" or false gives the parts that a person can select.
+export function picture({ skin, rows, gone = new Set(), states, dark = new Set(), touched = new Set(), chosen, picked = new Set(), path = new Set(), live = true }) {
   const s = skins[skin], groups = Map.groupBy(rows, r => r.from + ">" + r.to), pond = skin === "pond";
   const ground = pond
     ? `<rect width="1000" height="620" fill="var(--sky)"/><circle cx="905" cy="70" r="34" fill="var(--sun)"/><path d="M0 170 C120 120 200 160 330 140 C470 118 560 168 700 140 C820 118 900 150 1000 128 V230 H0Z" fill="var(--hill)"/>
@@ -58,16 +59,16 @@ export function picture({ skin, rows, gone = new Set(), states, dark = new Set()
   const links = [...groups].map(([key, list]) => {
     const [a, b] = key.split(">"), p = spot(a, b), alive = list.some(r => !gone.has(r.id)), hot = path.has(key);
     const dots = list.map((r, i) => { const [x, y] = p.on(.5 + (i - (list.length - 1) / 2) * .13); const off = gone.has(r.id);
-      return `<g class="rec${off ? " off" : ""}" ${live ? `data-rec="${r.id}" tabindex="0" role="button" aria-pressed="${!off}" aria-label="Record ${r.id.slice(1)}: ${s.names[a]} ${s.verb} ${s.names[b]}. ${off ? "Withdrawn" : "Present"}"` : ""}><circle cx="${n(x)}" cy="${n(y)}" r="22" fill="transparent"/><circle class="dot" cx="${n(x)}" cy="${n(y)}" r="12"/><text x="${n(x)}" y="${n(y + 4.5)}">${r.id.slice(1)}</text></g>`; }).join("");
+      return `<g class="rec${off ? " off" : ""}" ${live && live !== "items" ? `data-rec="${r.id}" tabindex="0" role="button" aria-pressed="${!off}" aria-label="Record ${r.id.slice(1)}: ${s.names[a]} ${s.verb} ${s.names[b]}. ${off ? "Withdrawn" : "Present"}"` : ""}><circle cx="${n(x)}" cy="${n(y)}" r="22" fill="transparent"/><circle class="dot" cx="${n(x)}" cy="${n(y)}" r="12"/><text x="${n(x)}" y="${n(y + 4.5)}">${r.id.slice(1)}</text></g>`; }).join("");
     circles.push(dots);
     return `<path class="link${alive ? "" : " off"}${hot ? " hot" : ""}" d="M${p.from.map(n)} Q${p.via.map(n)} ${p.to.map(n)}" marker-end="url(#${hot ? "tipHot" : "tip"})"/>`;
   }).join("");
   const nodes = Object.entries(place).map(([tag, [x, y]]) => {
-    const v = states?.get(tag), wide = s.names[tag].length * 9.3 + (v ? s.say[v].length * 8 + 34 : 14);
-    return `<g class="thing ${v ?? ""}${touched.has(tag) ? " touched" : ""}${chosen === tag ? " chosen" : ""}" transform="translate(${x} ${y})" ${live ? `data-tag="${tag}" tabindex="0" role="button" aria-label="${s.names[tag]}${v ? ": " + s.say[v] : ""}"` : ""}>
+    const v = states?.get(tag), wide = s.names[tag].length * 10.4 + (v ? s.say[v].length * 9 + 36 : 14);
+    return `<g class="thing ${v ?? ""}${touched.has(tag) ? " touched" : ""}${chosen === tag ? " chosen" : ""}" transform="translate(${x} ${y})" ${live && live !== "records" ? `data-tag="${tag}" tabindex="0" role="button" aria-pressed="${chosen === tag || picked.has(tag)}" aria-label="${s.names[tag]}${v ? ": " + s.say[v] : ""}"` : ""}>
       <ellipse class="halo" cy="${tag === "heron" ? 4 : 0}" rx="${tag === "kite" ? 86 : 64}" ry="${tag === "heron" ? 76 : 52}"/>${s.art[tag]}
-      <g transform="translate(${label[tag].join(" ")})"><rect class="tagbox" x="${n(-wide / 2)}" y="-13" width="${n(wide)}" height="25"/><text class="name" x="${n(-wide / 2 + 7)}" y="5">${s.names[tag]}</text>${v ? `<rect class="chip" x="${n(wide / 2 - s.say[v].length * 8 - 20)}" y="-13" width="${n(s.say[v].length * 8 + 20)}" height="25"/><text class="say" x="${n(wide / 2 - s.say[v].length * 4 - 10)}" y="5">${s.say[v]}</text>` : ""}</g></g>`;
+      <g transform="translate(${label[tag].join(" ")})"><rect class="tagbox" x="${n(-wide / 2)}" y="-15" width="${n(wide)}" height="28"/><text class="name" x="${n(-wide / 2 + 7)}" y="5">${s.names[tag]}</text>${v ? `<rect class="chip" x="${n(wide / 2 - s.say[v].length * 9 - 20)}" y="-15" width="${n(s.say[v].length * 9 + 20)}" height="28"/><text class="say" x="${n(wide / 2 - s.say[v].length * 4.5 - 10)}" y="5">${s.say[v]}</text>` : ""}</g></g>`;
   }).join("");
   const off = [...dark].map(b => `<rect y="${bands[b][0]}" width="1000" height="${bands[b][1] - bands[b][0]}" fill="url(#hatch)"/>`).join("");
-  return `<svg viewBox="0 0 1000 620" class="picture">${ground}${off}${links}${nodes}${circles.join("")}</svg>`;
+  return `<svg viewBox="0 0 1000 620" class="picture"${live ? "" : ` role="img" aria-label="${s.name}: ${Object.keys(place).map(t => `${s.names[t]}${states ? " " + s.say[states.get(t)] : ""}`).join(", ")}"`}>${ground}${off}${links}${nodes}${circles.join("")}</svg>`;
 }

@@ -23,9 +23,9 @@ export const games = [
     show(s) {
       const w = P.waves[s.round], want = P.waveAnswer(s.round), c = w.changes[0], gone = new Set(c.w === -1 ? [c.row.id] : []), dark = new Set(c.sensor ? [c.sensor] : []), all = c.w === 1 ? [...rows, c.row] : rows;
       const missed = [...want].filter(t => !s.pick.includes(t)), extra = s.pick.filter(t => !want.has(t)), name = t => names[t].toLowerCase();
-      return { text: `<h4>${w.text}</h4>${s.done ? (s.ok ? good("Correct.") : bad([missed.length && `You missed the ${list(missed.map(name))}.`, extra.length && `You woke the ${list(extra.map(name))} for no reason.`].filter(Boolean).join(" "))) + `<p>${w.after}</p>${s.round + 1 === P.waves.length && s.won < P.waves.length ? `<p>${s.won} of 5 rounds are correct. Correct all 5 rounds to complete the game.</p>` : ""}` : `<p class="quiet">${s.pick.length ? "You selected the " + list(s.pick.map(name)) + "." : "You selected no animal. That can be correct."}</p>`}
+      return { text: `<h3>${w.text}</h3>${s.done ? (s.ok ? good("Correct.") : bad([missed.length && `You missed the ${list(missed.map(name))}.`, extra.length && `You woke the ${list(extra.map(name))} for no reason.`].filter(Boolean).join(" "))) + `<p>${w.after}</p>${s.round + 1 === P.waves.length && s.won < P.waves.length ? `<p>${s.won} of 5 rounds are correct. Correct all 5 rounds to complete the game.</p>` : ""}` : `<p class="quiet">${s.pick.length ? "You selected the " + list(s.pick.map(name)) + "." : "You selected no animal. That can be correct."}</p>`}
         <div class="row">${s.done ? button("next", s.round + 1 === P.waves.length ? "Start again" : "Next change", true) + button("again", "Try this one again") : button("check", "Check", true)}</div>`,
-        stage: picture({ skin: "pond", rows: all, gone, dark, touched: s.done ? want : new Set(s.pick), states: s.done ? answers(P.cutResult({ rows: all }, new Set([...gone, ...dark]))) : undefined }) };
+        stage: picture({ skin: "pond", rows: all, gone, dark, touched: s.done ? want : new Set(s.pick), picked: new Set(s.pick), live: "items", states: s.done ? answers(P.cutResult({ rows: all }, new Set([...gone, ...dark]))) : undefined }) };
     } },
   { id: "cut", title: "Starve the heron", idea: "Support", hook: "Withdraw records until the answer changes. Use as few actions as possible. The bird is safe. You only remove the evidence of its lunch.",
     first: { round: 0, off: [], won: [] }, rounds: P.cuts.length,
@@ -40,11 +40,11 @@ export const games = [
     solved(s) { return new Set([...s.won, ...(this.best(s) ? [s.round] : [])]).size === P.cuts.length; },
     show(s) {
       const l = P.cuts[s.round], off = new Set(s.off), result = P.cutResult(l, off), min = P.fewest(l), hit = result[l.tag] === l.want, n = s.off.length;
-      return { text: `<h4>${l.goal}</h4><p>Now the ${names[l.tag].toLowerCase()} is <b>${k.say[result[l.tag]]}</b>. Actions: <b>${n}</b>.</p>
+      return { text: `<h3>${l.goal}</h3><p>Now the ${names[l.tag].toLowerCase()} is <b>${k.say[result[l.tag]]}</b>. Actions: <b>${n}</b>.</p>
         ${hit ? (n === min.n ? good(`${n === 1 ? "One action" : n + " actions"}. A smaller number is not possible. This page tried each smaller set.${min.found.length > 1 ? ` There are ${min.found.length} solutions of this size.` : ""}`) + `<p>${l.after}</p>` : plain(`It works. ${min.n} ${min.n === 1 ? "action is" : "actions are"} sufficient.`)) : `<p class="quiet">${l.want === "Unknown" ? "Hungry means that no path reaches the algae and no camera on the path is off. Unknown needs one more condition." : "Each path to the algae must break."}</p>`}
         <div class="row">${Object.entries(k.sensors).map(([t, x]) => `<button data-sensor="${t}" aria-pressed="${!off.has(t)}">${x}: ${off.has(t) ? "off" : "on"}</button>`).join("")}</div>
         <div class="row">${button("next", s.round + 1 === P.cuts.length ? "First goal" : "Next goal", hit && n === min.n)}${button("clear", "Start again")}</div>`,
-        stage: picture({ skin: "pond", rows: l.rows, gone: off, dark: new Set(s.off.filter(x => k.sensors[x])), chosen: l.tag, states: answers(result) }) };
+        stage: picture({ skin: "pond", rows: l.rows, gone: off, dark: new Set(s.off.filter(x => k.sensors[x])), chosen: l.tag, live: "records", states: answers(result) }) };
     } },
   { id: "worlds", title: "Two worlds", idea: "Limits", hook: "Two worlds give the same record, but the truth is different. Buy one instrument that shows a difference.",
     first: { round: 0, tried: [], end: false, won: [] }, rounds: P.worlds.length,
@@ -57,7 +57,7 @@ export const games = [
     solved: s => s.won.length === P.worlds.length,
     show(s) {
       const w = P.worlds[s.round];
-      return { text: `<h4>${w.title}</h4><p>${w.ask}</p>${s.end ? good(s.tried.length < 2 ? "Correct, and at the lowest price." : "Correct.") + `<p>${w.lesson}</p>${w.real ? `<p class="quiet">${w.real}</p>` : ""}` : s.gave ? bad("This is not correct. One instrument here shows a difference.") : s.tried.length ? plain("The reading is the same in both worlds. You paid, and you know nothing new.") : `<p class="quiet">Each instrument costs one coin. Think before you buy.</p>`}
+      return { text: `<h3>${w.title}</h3><p>${w.ask}</p>${s.end ? good(s.tried.length < 2 ? "Correct, and at the lowest price." : "Correct.") + `<p>${w.lesson}</p>${w.real ? `<p class="quiet">${w.real}</p>` : ""}` : s.gave ? bad("This is not correct. One instrument here shows a difference.") : s.tried.length ? plain("The reading is the same in both worlds. You paid, and you know nothing new.") : `<p class="quiet">Each instrument costs one coin. Think before you buy.</p>`}
         <p>Coins spent: <b>${s.tried.length}</b></p><div class="row">${s.end ? button("next", s.round + 1 === P.worlds.length ? "First pair" : "Next pair", true) : button("none", "No instrument here shows a difference")}</div>`,
         stage: `<div class="twin"><div class="shared"><b>Both worlds give this record</b><p>${w.record}</p></div>
           <div class="w"><b>World A</b><p>${w.a}</p></div><div class="w"><b>World B</b><p>${w.b}</p></div>
@@ -75,11 +75,11 @@ export const games = [
     solved: s => s.task === P.boardTasks.length - 1 && P.boardTasks[s.task].ok(s.about, s.learned),
     show(s) {
       const r = P.board(s.about, s.learned), t = P.boardTasks[s.task], ok = t.ok(s.about, s.learned), last = s.task === P.boardTasks.length - 1, X = v => 70 + v * 27, Y = v => 380 - v * 11;
-      return { text: `<h4>Task ${s.task + 1} of ${P.boardTasks.length}</h4><p>${t.text}</p>
+      return { text: `<h3>Task ${s.task + 1} of ${P.boardTasks.length}</h3><p>${t.text}</p>
         <label class="slide">Time of the event <b>${clock(s.about)}</b><input id="about" type="range" min="0" max="15" value="${s.about}"></label>
         <label class="slide">What we knew at <b>${clock(s.learned)}</b><input id="learned" type="range" min="0" max="30" value="${s.learned}"></label>
         ${ok ? good("Correct.") + `<p>${t.after}</p>` : `<p class="quiet">The board shows ${r?.signal ?? "no record"}${r ? ` because of record ${r.id}` : ""}. ${t.hint}</p>`}<div class="row">${last ? button("again", "Start again") : `<button data-a="next" class="main"${ok ? "" : " disabled"}>Next task</button>`}</div>`,
-        stage: `<svg viewBox="0 0 640 430" class="plane" role="img" aria-label="Records by event time and arrival time"><rect x="70" y="50" width="405" height="330" class="floor"/><rect x="70" y="${Y(s.learned)}" width="${X(s.about) - 70}" height="${380 - Y(s.learned)}" class="known"/>
+        stage: `<svg viewBox="0 0 640 430" class="plane" role="img" aria-label="Records by event time and arrival time. The board shows ${r?.signal ?? "no record"}."><rect x="70" y="50" width="405" height="330" class="floor"/><rect x="70" y="${Y(s.learned)}" width="${X(s.about) - 70}" height="${380 - Y(s.learned)}" class="known"/>
           ${[0, 5, 10, 15].map(v => `<path d="M${X(v)} 380 v6" class="ax"/><text x="${X(v)}" y="402" class="mid">${clock(v)}</text>`).join("")}${[0, 10, 20, 30].map(v => `<path d="M70 ${Y(v)} h-6" class="ax"/><text x="60" y="${Y(v) + 5}" class="end">${clock(v)}</text>`).join("")}
           <text x="272" y="425" class="mid">Time of the event</text><text x="70" y="34">Time when the record arrived</text><path d="M${X(0)} ${Y(0)} L${X(15)} ${Y(15)}" class="diag"/>
           ${P.signals.map(q => `<g class="sig${r?.id === q.id ? " on" : q.about <= s.about && q.learned <= s.learned ? "" : " out"}"><circle cx="${X(q.about)}" cy="${Y(q.learned)}" r="15"/><text x="${X(q.about)}" y="${Y(q.learned) + 5}" class="mid">${q.id}</text><text x="${X(q.about)}" y="${Y(q.learned) + 31}" class="mid">${q.signal}</text></g>`).join("")}
@@ -101,7 +101,7 @@ export const games = [
       const hare = (x, y, tag) => `<g transform="translate(${x} ${y})"><path d="M-10 -20 C-20 -62 -4 -66 0 -24 M2 -24 C6 -66 24 -58 12 -20" class="fur"/><ellipse cy="2" rx="23" ry="21" class="fur"/><ellipse cx="0" cy="42" rx="31" ry="27" class="fur"/><circle cx="-8" cy="-2" r="3"/><circle cx="8" cy="-2" r="3"/><path d="M-4 8 L0 12 L4 8" class="nose"/><rect x="-14" y="30" width="28" height="24" class="tagc"/><text y="48" class="mid">${tag}</text></g>`;
       const boat = (x, name) => `<path d="M${x - 130} 190 H${x + 130} L${x + 96} 250 H${x - 96}Z" class="hull"/><text x="${x}" y="228" class="mid hullname">${name}</text>`;
       const step = (key, label) => `<div class="stepper"><span>${label}</span><button data-step="${key}:-1" aria-label="${label}: one less"${s.done ? " disabled" : ""}>−</button><b>${s[key]}</b><button data-step="${key}:1" aria-label="${label}: one more"${s.done ? " disabled" : ""}>+</button></div>`;
-      return { text: `<h4>${P.hares[s.round].time}</h4><p>${P.hares[s.round].text}</p>${step("animals", "Hares")}${step("tags", "Different tags")}
+      return { text: `<h3>${P.hares[s.round].time}</h3><p>${P.hares[s.round].text}</p>${step("animals", "Hares")}${step("tags", "Different tags")}
         ${s.done ? (s.ok ? good("Correct.") : bad(c.animals !== s.animals ? (vet("J") ? "The number of hares is not correct. A rope makes two hares into one." : "The number of hares is not correct. No statement of the vet is active, so each hare counts.") : "The number of hares is correct. The number of tags is not. Count each letter one time.")) + (s.ok ? `<p>${["The same tag on two boats is not proof. The graph keeps two hares with the tag J until the vet confirms that they are one. The copy of the line for K adds no hare.", "One statement merges two hares. The number of tags stays the same.", "A new K arrives, and no person confirms it. So it counts as a new hare.", "The vet withdraws the statement, and the two hares split again. The merge did not remove a record."][s.round]}</p>` : "") : ""}
         <div class="row">${s.done ? (s.ok ? button("next", s.round + 1 === P.hares.length ? "Play again" : "Next event", true) : button("again", "Try again", true)) : button("check", "Check", true)}</div>`,
         stage: `<svg viewBox="0 0 640 330" class="boats" role="img" aria-label="Two boats with hares"><rect width="640" height="330" class="air"/><rect y="236" width="640" height="94" class="sea"/>${hare(115, 125, "J")}${has("N:K") ? hare(215, 125, "K") : ""}${hare(425, 125, "J")}${has("S:K") ? hare(525, 125, "K") : ""}${boat(165, "North")}${boat(475, "South")}
@@ -123,7 +123,7 @@ export const games = [
     solved: s => s.stars.length === 3,
     show(s) {
       const wrong = JSON.stringify(s.book.clerk) !== JSON.stringify(s.book.truth), lines = m => m.length ? m.map(([x, n]) => `<li><span>${x.replace("|", " sails to ")}</span><b>${n < 0 ? "−" + -n : n}×</b></li>`).join("") : "<li><span>Nobody sails</span></li>", star = (id, t) => `<li class="${s.stars.includes(id) ? "got" : ""}">${t}</li>`;
-      return { text: `<h4>${s.days ? "Evening of day " + s.days : "Day 1"}</h4><p>Select cards to put them on the desk. Select a card on the desk to remove it. Then close the day.</p>${s.days ? wrong ? good("The list is wrong.") : plain("The list is correct. Try another day.") : ""}
+      return { text: `<h3>${s.days ? "Evening of day " + s.days : "Day 1"}</h3><p>Select cards to put them on the desk. Select a card on the desk to remove it. Then close the day.</p>${s.days ? wrong ? good("The list is wrong.") : plain("The list is correct. Try another day.") : ""}
         <ul class="stars">${star("wrong", "Make the list wrong.")}${star("small", "Start when both lists agree. Make the list wrong with only two cards.")}${star("less", "Make a passenger sail fewer than zero times.")}</ul>
         ${s.stars.includes("small") ? `<p>The clerk joins new passengers with old boats, and old passengers with new boats. No step includes a new passenger on a new boat. This is the third term of the formula in the paper.</p>` : ""}
         ${s.stars.includes("less") ? "<p>The clerk removes a trip one time for the passenger and one time for the boat. If both leave on the same day, the clerk removes one trip two times. One minus two is minus one.</p>" : ""}
@@ -172,16 +172,27 @@ export const games = [
 export function mountGames(el, saved, keep) {
   let s = { open: "wave", solved: [], play: {}, ...saved };
   const cur = () => games.find(g => g.id === s.open), of = g => s.play[g.id] ?? g.first;
-  el.innerHTML = `<div class="gamelist" role="group" aria-label="Games"></div><div class="game"><header><h3></h3><p class="hook"></p><p class="quiet swipe">Move the picture to the side to see all its parts.</p></header><div class="stage scroll"></div><div class="side"></div></div>`;
+  el.innerHTML = `<div class="gamelist" role="group" aria-label="Games"></div><div class="game"><header><h2></h2><p class="hook"></p><p class="quiet swipe">Move the picture to the side to see all its parts.</p></header><div class="stage scroll"></div><div class="side"></div></div>`;
   const $ = q => el.querySelector(q);
+  let held = null; // The slider in use stays the same element, so that a drag continues.
+  function side(html) {
+    const box = $(".side");
+    if (!held) { box.innerHTML = html; return; }
+    const next = document.createElement("div"); next.innerHTML = html;
+    const keep = held.closest("label"), twin = next.querySelector("#" + held.id).closest("label"); let before = true;
+    keep.querySelector("b").textContent = twin.querySelector("b").textContent;
+    for (const n of [...box.childNodes]) if (n !== keep) n.remove();
+    for (const n of [...next.childNodes]) if (n === twin) before = false; else before ? keep.before(n) : box.append(n);
+  }
   function draw() {
-    const g = cur(), st = of(g), out = g.show(st), f = document.activeElement, mark = el.contains(f) && f.id ? "#" + f.id : el.contains(f) ? ["a", "tool", "card", "step", "sensor", "rec", "tag", "slip", "key"].map(x => f.dataset?.[x] !== undefined && `[data-${x}="${f.dataset[x]}"]`).find(Boolean) : null, left = $(".stage").scrollLeft;
+    const g = cur(), st = of(g), out = g.show(st), f = document.activeElement, inside = el.contains(f), mark = el.contains(f) && f.id ? "#" + f.id : el.contains(f) ? ["open", "a", "tool", "card", "step", "sensor", "rec", "tag", "slip", "key"].map(x => f.dataset?.[x] !== undefined && `[data-${x}="${f.dataset[x]}"]`).find(Boolean) : null, left = $(".stage").scrollLeft;
     $(".gamelist").innerHTML = games.map(x => `<button data-open="${x.id}" aria-pressed="${x.id === s.open}"><b>${x.title}</b><span>${x.idea}${s.solved.includes(x.id) ? ", solved" : ""}</span></button>`).join("");
-    $("h3").textContent = g.title; $(".hook").textContent = g.hook; $(".stage").innerHTML = out.stage; $(".side").innerHTML = (g.rounds > 1 && st.round !== undefined ? `<p class="quiet">${st.round + 1} of ${g.rounds}</p>` : "") + out.text + (s.solved.includes(g.id) ? `<p class="solved">You completed this game.${g.idea === "Extra" ? "" : ` Its idea is ${g.idea.toLowerCase()}. <a href="#read-${g.idea.toLowerCase()}">Read about it in the paper</a>`}</p>` : ""); $(".stage").scrollLeft = left;
-    if (mark) ($(mark) ?? $(".side .main"))?.focus({ preventScroll: true });
+    $("header h2").textContent = g.title; $(".hook").textContent = g.hook; $(".stage").innerHTML = out.stage; side((g.rounds > 1 && st.round !== undefined ? `<p class="quiet">${st.round + 1} of ${g.rounds}</p>` : "") + out.text + (s.solved.includes(g.id) ? `<p class="solved">You completed this game.${g.idea === "Extra" ? "" : ` Its idea is ${g.idea.toLowerCase()}. <a href="#read-${g.idea.toLowerCase()}">Read about it in the paper</a>`}</p>` : "")); $(".stage").scrollLeft = left;
+    const t = mark && $(mark);
+    if (inside && document.activeElement !== t) (t && !t.disabled ? t : $(".side .main:not(:disabled)") ?? $(".side :is(input, button):not(:disabled)"))?.focus({ preventScroll: true });
   }
   function act(a) {
-    if (a.open) s = { ...s, open: a.open };
+    if (a.open) { s = { ...s, open: a.open }; if (location.hash.startsWith("#play")) history.replaceState(null, "", "#play-" + a.open); }
     else { const g = cur(), n = g.next(of(g), a); s = { ...s, play: { ...s.play, [g.id]: n }, solved: g.solved(n) ? [...new Set([...s.solved, g.id])] : s.solved }; }
     keep(s); draw();
   }
@@ -189,7 +200,7 @@ export function mountGames(el, saved, keep) {
   el.addEventListener("click", e => { const t = e.target.closest(hot); if (t && !t.disabled) act({ ...t.dataset }); });
   el.addEventListener("keydown", e => { const t = e.target.closest("[data-rec],[data-tag]"); if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); act({ ...t.dataset }); } });
   el.addEventListener("submit", e => { e.preventDefault(); const symbol = $("#symbol").value.trim(); if (symbol) act({ symbol }); });
-  el.addEventListener("input", e => { if (e.target.type === "range") act({ id: e.target.id, value: e.target.value }); });
+  el.addEventListener("input", e => { if (e.target.type === "range") { held = e.target; act({ id: held.id, value: held.value }); held = null; } });
   draw();
   return { open: id => act({ open: id }) };
 }

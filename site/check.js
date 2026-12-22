@@ -29,12 +29,13 @@ export function mountCheck(el) {
     <div class="meter"><i></i></div><div class="checks" aria-live="polite"><p class="quiet">This check examines the small engine on this page. It uses the same 2,000 random histories on each computer.</p></div>`;
   const $ = q => el.querySelector(q);
   let running = 0;
+  $("#faultPath").onchange = $("#faultJoin").onchange = () => { running++; $(".meter i").style.width = 0; $(".checks").innerHTML = `<p class="quiet">You changed the faults. Start the check again.</p>`; };
   $("[data-run]").onclick = async () => {
     const me = ++running, fault = $("#faultPath").checked, term = !$("#faultJoin").checked, out = { batches: 0, joins: 0, graphBad: 0, joinBad: 0 };
     let first, firstJoin;
     for (let seed = 1; seed <= 2000; seed++) {
       const g = graphHistory(seed, fault), h = randomJoinHistory(random(seed)), j = joinAgrees(h, term);
-      out.batches += g.batches; out.joins += h.length;
+      out.batches += g.batches; out.joins += j ? j.step + 1 : h.length;
       if (g.bad) { out.graphBad++; if (!first || g.log.length < first.log.length) first = g; }
       if (j) { out.joinBad++; firstJoin ??= h; }
       if (seed % 100 === 0) {

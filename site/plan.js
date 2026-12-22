@@ -6,12 +6,13 @@ const repo = "https://github.com/abossard/sattle/blob/main/";
 export const facts = [
   { is: "holds", text: "The engine and a separate evaluator give the same graphs for 72 small systems.", value: "784 tests passed", l: 1, limit: "Both programs use the same parser and the same rule checker. Not all of the tests compare the two programs.", src: "engine/tests/Sattle.Differential/DifferentialTests.cs" },
   { is: "holds", text: "This site and the Sattle engine give the same results for the pond rule.", value: "61 of 61 recorded times", l: 1, limit: "One random history.", src: "site/tests/engine-agreement.mjs" },
+  { is: "holds", text: "Sattle and SQLite give the same graphs for six rules.", value: "5,742 of 5,742 results", l: 1, limit: "Three random histories with 41 steps each. SQLite uses no code of Sattle.", src: "engine/tests/outside/sqlite.mjs" },
   { is: "holds", text: "The engine recovers after a sudden stop.", value: "4 of 4 restarts", l: 1, limit: "Four random positions in the journal.", src: "engine/tests/Sattle.Tests/ProcessKillTests.cs" },
   { is: "holds", text: "A replay made a graph with 1.9 million nodes.", value: "74,320,054 records", l: 2, limit: "Synthetic input. The first run did not meet two of four limits. The second run met all four. The first full window took 22.6 seconds.", src: "EVIDENCE.md" },
   { is: "holds", text: "The town archive accepts the correct rule and rejects an incorrect rule in each case.", value: "17 of 17 cases", l: 1, limit: "We used known answers. No new player took part.", src: "engine/examples/rattle/README.md" },
   { is: "holds", text: "A shop accepted an order that was not in the database.", value: "Answer 201 and 0 orders", l: 2, limit: "One run on one computer.", src: "research/release/evaluation/queue/README.md" },
   { is: "holds", text: "Sattle gives the same health states as Azure when the rules are an input.", value: "47 of 47 signals", l: 1, limit: "Two recorded times with the same states. The test does not include one type of signal. It does not test if Sattle can find the rules.", src: "lab/health-model/checkpoint.py" },
-  { is: "holds", text: "A network can report the same traffic as forwarded and as dropped.", value: "209 of 209 selected reports", l: 1, limit: "The recordings are private. The reports agree in address, port and time. They can describe different packets.", src: "research/phase-0/observations.md" },
+  { is: "holds", text: "A network reported traffic as forwarded, and also as dropped.", value: "209 of 209 selected reports", l: 1, limit: "The reports are from one test client. A network rule blocks its traffic. The recordings are private, and two reports can describe different packets.", src: "research/phase-0/observations.md" },
   { is: "fails", text: "One type of join copies the complete state before each step.", value: "2,114 ms for one change", l: 1, limit: "At 16,000 packages. Three of eight example spaces use this join.", src: "engine/src/Sattle.Runtime/Engine.cs" },
   { is: "fails", text: "The engine has no cutoff and no drain for old windows.", value: "The paper has both", l: 3, limit: "The core paper describes a rule that the engine does not have.", src: "docs/gkql-conformance.md" },
   { is: "open", text: "Does a person learn from the games?", value: "No result", l: 2, limit: "One player could not find the first task in an earlier lesson. We changed the lesson after that.", src: "EVIDENCE.md" },
@@ -34,7 +35,7 @@ export const steps = [
   { name: "One site", what: "One public site has the six ideas, the games and the checks. Older pages move to the archive.", check: "No public page disagrees with the engine.", state: "done" },
   { name: "Games without installation", what: "Eight short games operate in the browser.", check: "Five new players finish two games without help.", state: "next" },
   { name: "The short paper and one real experiment", what: "The paper has one source. The order experiment becomes a kit that a stranger can use.", check: "A stranger repeats the experiment.", state: "next" },
-  { name: "The correct engine", what: "The engine does not copy its state. A different database gives the same graphs.", check: "The work for one change stays the same in all example spaces.", state: "next" },
+  { name: "The correct engine", what: "The engine does not copy its state. SQLite gives the same graphs.", check: "The work for one change stays the same in all example spaces.", state: "next" },
   { name: "The engine in one program", what: "One program, one interface, and plain files as input.", check: "A new user has a first graph after five minutes.", state: "later" },
   { name: "The workspace starts with a question", what: "Canvas opens at one moment of the example and asks what changed.", check: "A new user finds one reason in one minute.", state: "next" },
   { name: "People and the field", what: "A study with new players and a later visit. Then the study of an unfamiliar system.", check: "We publish the results, also if they are negative.", state: "later" },
@@ -76,7 +77,7 @@ export function mountPlan(today, route) {
   const drawAim = () => {
     const w = aims[open];
     route.querySelector(".wantlist").innerHTML = aims.map((x, i) => `<button data-want="${i}" aria-pressed="${i === open}"><b>${x.name}</b></button>`).join("");
-    route.querySelector(".want").innerHTML = `<div class="split"><div><h3>Today</h3><ul>${w.today.map(t => `<li>${t}</li>`).join("")}</ul></div><div class="goal"><h3>Goal</h3><p>${w.goal}</p></div></div><div class="split"><div><h3>Next step</h3><p>${w.next}</p></div><div><h3>Proof</h3><p>${w.proof}</p></div></div>`;
+    route.querySelector(".want").innerHTML = `<div class="split"><div><h2 class="h3">Today</h2><ul>${w.today.map(t => `<li>${t}</li>`).join("")}</ul></div><div class="goal"><h2 class="h3">Goal</h2><p>${w.goal}</p></div></div><div class="split"><div><h2 class="h3">Next step</h2><p>${w.next}</p></div><div><h2 class="h3">Proof</h2><p>${w.proof}</p></div></div>`;
   };
   route.addEventListener("click", e => { const b = e.target.closest("[data-want]"); if (b) { open = +b.dataset.want; drawAim(); route.querySelector(`[data-want="${open}"]`).focus({ preventScroll: true }); } });
   drawAim();

@@ -24,13 +24,16 @@ function boot(data) {
   const open = mountGames($("games"), play, s => { play = s; try { localStorage.setItem(store, JSON.stringify({ play: s })); } catch { /* the page works without storage */ } });
   $("spine").innerHTML = `<div class="head"><span>Idea</span><span>Read</span><span>Play</span><span>Explore</span><span>Check</span></div>` + spine.map(([idea, text, game, move, check]) => `<div><b>${idea}</b><a href="#read-${idea.toLowerCase()}">${text}</a><a href="#play-${game}">${title(game)}</a><a href="#explore">${move}</a><span>${check}</span></div>`).join("");
   mountCost($("fig-change")); mountFigures($); mountCheck($("live")); mountPlan($("today"), $("route"));
+  const seen = {}; let back = false;
+  self.navigation?.addEventListener("navigate", e => { seen[location.hash] = scrollY; back = e.navigationType === "traverse"; });
   const show = () => {
     const [name, part] = location.hash.slice(1).split("-"), view = views.includes(name) ? name : "start";
     views.forEach(v => { $(v).hidden = v !== view; });
     document.querySelectorAll("nav a").forEach(a => a.getAttribute("href") === "#" + view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     if (view === "play" && games.some(g => g.id === part)) open.open(part);
     const at = view !== "play" && part && $(view + "-" + part);
-    at ? at.scrollIntoView() : scrollTo(0, 0);
+    for (const box of $(view).querySelectorAll(".scene,.stage:has(.picture),#fig-support")) if (!box.scrollLeft) box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
+    back && location.hash in seen ? scrollTo(0, seen[location.hash]) : at ? at.scrollIntoView() : scrollTo(0, 0);
   };
   addEventListener("hashchange", show); show();
   self.claude?.hot?.snapshot?.(() => ({ world: ws.state, play }));

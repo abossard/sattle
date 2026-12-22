@@ -20,7 +20,7 @@ export function mountCost(el) {
   const draw = () => {
     const n = sizes[el.querySelector("input").value], a = measure(n), b = measure(n, true), max = Math.max(a.all, b.all);
     el.querySelector("label b").textContent = num(n);
-    el.querySelector(".pair").innerHTML = [["Separate ponds. You withdraw one record.", a], ["One spring supplies all ponds. The spring stops.", b]].map(([t, r]) => `<div><h4>${t}</h4><div class="bars"><div><span>Incremental calculation</span><b>${num(r.one)} rows</b><i class="live" style="width:${Math.max(r.one / max * 100, .4)}%"></i></div><div><span>Recalculation</span><b>${num(r.all)} rows</b><i style="width:${r.all / max * 100}%"></i></div></div></div>`).join("");
+    el.querySelector(".pair").innerHTML = [["Separate ponds. You withdraw one record.", a], ["One spring supplies all ponds. The spring stops.", b]].map(([t, r]) => `<div><h3>${t}</h3><div class="bars"><div><span>Incremental calculation</span><b>${num(r.one)} rows</b><i class="live" style="width:${Math.max(r.one / max * 100, .4)}%"></i></div><div><span>Recalculation</span><b>${num(r.all)} rows</b><i style="width:${r.all / max * 100}%"></i></div></div></div>`).join("");
   };
   el.querySelector("input").oninput = draw; draw();
 }

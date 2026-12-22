@@ -11,7 +11,7 @@ export function reason(v) {
   if (w.value === "No") steps.push(`<li>The rule examined: ${list(w.seen.map(t => name(t).toLowerCase()))}. No path reaches the source.</li><li>${v.gaps ? "All " + (v.skin === "pond" ? "cameras" : "probes") + " for these items are on." : "This rule does not show gaps."}</li>`);
   const c = v.critical.map(id => id.slice(1));
   const depend = w.value === "No" ? "" : c.length ? `This result needs ${c.length > 1 ? "each of the records " : "record "}${list(c)}.` : w.path.length ? "No single withdrawal changes this result. A second path supports it." : "";
-  return `<h3>${here}: <span class="${w.value}">${k.say[w.value]}</span></h3><ol class="why">${steps.join("")}</ol><p class="quiet">${depend}</p>`;
+  return `<h2 class="h3">${here}: <span class="${w.value}">${k.say[w.value]}</span></h2><ol class="why">${steps.join("")}</ol><p class="quiet">${depend}</p>`;
 }
 export function cost(v) {
   const a = v.entry?.cost ?? 0, max = Math.max(a, v.full), wide = n => `width:${Math.max(n / max * 100, .4)}%`;
@@ -25,23 +25,26 @@ export function mountExplore(el, ws, small) {
       <label>Size <select id="size">${[1, 10, 100, 1000].map(n => `<option value="${n}">${num(n)} ${n > 1 ? "copies" : "copy"} of this graph</option>`).join("")}</select></label>
       <span class="grow"></span><button data-do="undo">Undo</button><button data-do="reset">Start again</button></div>
     <p class="means"></p><p class="quiet swipe">Move the picture to the side to see all eight items.</p><div class="bench"><div><div class="scene scroll"></div><div class="rail"><label for="at">History</label><input id="at" type="range" min="0" step="1"><button data-do="now">Now</button><p class="said" aria-live="polite"></p></div>
-    <section class="rule"><h3>The rule</h3><div class="cards"><div><b>1. Read</b><p>Each record adds support to a link.</p></div><div><b>2. Start</b><p>The source is <select id="base" aria-label="Source"></select>. It starts as <span class="yesword"></span>.</p></div>
+    <section class="rule"><h2 class="h3">The rule</h2><div class="cards"><div><b>1. Read</b><p>Each record adds support to a link.</p></div><div><b>2. Start</b><p>The source is <select id="base" aria-label="Source"></select>. It starts as <span class="yesword"></span>.</p></div>
       <div><b>3. Show gaps</b><p><label><input type="checkbox" id="gaps"> If its <span class="eye"></span> is off, an item starts as Unknown.</label></p></div><div><b>4. Follow links</b><p>Each item gets the first value that it can reach in this order: <span class="order"></span>.</p></div></div>
       <details><summary>The same rule in GKQL</summary><p class="quiet">The Sattle engine used this text for one random history. The results agreed with this page at all 61 recorded times. </p><p class="fixed" hidden>You changed the rule on this page. This text shows the rule before your change.</p><div class="scroll"><pre id="gkql">The text loads when you open this part.</pre></div></details></section></div>
-      <aside><section class="answer" aria-live="polite"></section><section><h3>Work for the last change</h3><div class="cost"></div><p class="quiet">The numbers count the rows that a calculation reads. A row is one record, one link or one item.</p><p class="agree quiet"></p></section>
-        <section><h3>Evidence</h3><div class="sensors"></div><form class="add"><select id="addFrom" aria-label="From"></select><span class="verb"></span><select id="addTo" aria-label="To"></select><button>Add record</button></form></section></aside></div>`;
+      <aside><section class="answer" aria-live="polite"></section><section><h2 class="h3">Work for the last change</h2><div class="cost"></div><p class="quiet">The numbers count the rows that a calculation reads. A row is one record, one link or one item.</p><p class="agree quiet"></p></section>
+        <section><h2 class="h3">Evidence</h2><div class="sensors"></div><form class="add"><select id="addFrom" aria-label="From"></select><span class="verb"></span><select id="addTo" aria-label="To"></select><button>Add record</button></form></section></aside></div>`;
   const $ = q => el.querySelector(q);
+  let told = "";
+  const tell = (e, k, log) => { const [c] = e.changes; return e.undoes !== undefined ? "Undo: " + tell(log[e.undoes], k, log) : c.sensor ? `${k.sensors[c.sensor]} ${c.on ? "on" : "off"}` : e.text.startsWith("New") ? `New record: ${k.names[c.row.from]} ${k.verb} ${k.names[c.row.to].toLowerCase()}` : e.text; };
   function draw() {
-    const v = ws.view(), k = skins[v.skin], focus = document.activeElement?.closest?.("[data-rec],[data-tag]"), key = focus && el.contains(focus) ? (focus.dataset.rec ? `[data-rec="${focus.dataset.rec}"]` : `[data-tag="${focus.dataset.tag}"]`) : null, left = $(".scene").scrollLeft;
+    const v = ws.view(), k = skins[v.skin], focus = document.activeElement?.closest?.("[data-rec],[data-tag],[data-sensor],[data-do]"), kind = focus && el.contains(focus) && ["rec", "tag", "sensor", "do"].find(k => focus.dataset[k]), key = kind ? `[data-${kind}="${focus.dataset[kind]}"]` : null, left = $(".scene").scrollLeft;
     $(".scene").innerHTML = picture({ ...v, path: pathOf(v), dark: v.dark });
     $(".scene").scrollLeft = left;
-    if (key) $(key)?.focus({ preventScroll: true });
+    const refocus = () => { const t = key && $(key); if (key) (t && !t.disabled ? t : $("#at:not(:disabled)") ?? $("[data-do=reset]"))?.focus({ preventScroll: true }); };
     $(".cost").innerHTML = cost(v);
     const changed = v.touched.size;
-    $(".said").textContent = v.entry ? `${v.entry.text}. ${changed ? `The engine calculated ${changed} of ${num(8 * v.size)} items again.` : "The engine calculated no item again."}` : small ? "Select a record number to withdraw it. Dashed rings then show the items that the engine calculates again." : "Select a record number to withdraw it. Select an item to see the reason for its result.";
+    $(".said").textContent = v.entry ? `${tell(v.entry, k, v.log)}. ${changed ? `The engine calculated ${changed} of ${num(8 * v.size)} items again.` : v.entry.changes[0].sensor ? `The engine calculated no item again, because the rule does not use the ${v.skin === "pond" ? "cameras" : "probes"}.` : "The engine calculated no item again. A different record supports the same link."}` : small ? "Select a record number to withdraw it. Dashed rings then show the items that the engine calculates again." : "Select a record number to withdraw it. Select an item to see the reason for its result.";
     $(".means").textContent = k.means;
-    if (!small || v.entry || v.chosen !== "heron") $(".answer").innerHTML = reason(v);
-    if (small) return;
+    const html = !small || v.entry || v.chosen !== "heron" ? reason(v) : "";
+    if (html !== told) $(".answer").innerHTML = told = html;
+    if (small) return refocus();
     $(".agree").textContent = v.agrees ? ((v.entry?.cost ?? 0) >= v.full ? "In one small graph, the incremental calculation can read more rows. Select a larger size. " : "") + "A separate recalculation gives the same results." : "The recalculation gives different results. This page has an error.";
     el.querySelectorAll("[data-skin]").forEach(b => b.setAttribute("aria-pressed", b.dataset.skin === v.skin));
     $("#size").value = v.size; $("#gaps").checked = v.gaps; $(".verb").textContent = k.verb; $(".eye").textContent = v.skin === "pond" ? "camera" : "probe"; $(".yesword").textContent = k.say.Yes;
@@ -52,7 +55,8 @@ export function mountExplore(el, ws, small) {
     for (const o of $("#addTo").options) o.disabled = o.value === $("#addFrom").value;
     $(".sensors").innerHTML = Object.entries(k.sensors).map(([t, n]) => `<button data-sensor="${t}" aria-pressed="${!v.dark.has(t)}">${n}: ${v.dark.has(t) ? "off" : "on"}</button>`).join("");
     $("#at").max = v.log.length; $("#at").value = v.at ?? v.log.length; $("#at").disabled = !v.log.length; $("[data-do=now]").disabled = v.now; $("[data-do=undo]").disabled = !v.canUndo;
-    if (!v.now) $(".said").textContent = `This is the graph after ${v.at} of ${v.log.length} changes. ` + (v.entry ? "The last change was: " + v.entry.text + "." : "No change was present.");
+    if (!v.now) $(".said").textContent = `This is the graph after ${v.at} of ${v.log.length} changes. ` + (v.entry ? "The last change was: " + tell(v.entry, k, v.log) + "." : "No change was present.");
+    refocus();
   }
   const act = t => {
     const name = x => skins[ws.state.skin].names[x];

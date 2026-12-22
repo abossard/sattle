@@ -31,6 +31,8 @@ export function openWorkspace(saved = {}, changed = () => {}) {
   }
   rebuild();
   const set = next => { s = { ...s, ...next }; changed(); };
+  // A change starts from the graph that the person sees, not from a later one.
+  const shown = () => facts(s.at === null ? s.log : s.log.slice(0, s.at));
   function change(changes, text, undoes) {
     if (s.at !== null) s = { ...s, at: null };
     last = world.apply(changes);
@@ -39,8 +41,8 @@ export function openWorkspace(saved = {}, changed = () => {}) {
   }
   return {
     get state() { return s; }, set,
-    change, toggle(id) { const { have, all } = facts(s.log), row = all.find(r => r.id === id), w = have.has(id) ? -1 : 1; change([{ w, row }], "Record " + id.slice(1) + (w > 0 ? " returned" : " withdrawn")); },
-    sensor(tag, name) { const on = facts(s.log).dark.has(tag); change([{ sensor: tag, on }], name + (on ? " on" : " off")); },
+    change, toggle(id) { const { have, all } = facts(s.log); if (shown().have.has(id) !== have.has(id)) return set({ at: null }); const row = all.find(r => r.id === id), w = have.has(id) ? -1 : 1; change([{ w, row }], "Record " + id.slice(1) + (w > 0 ? " returned" : " withdrawn")); },
+    sensor(tag, name) { const on = facts(s.log).dark.has(tag); if (shown().dark.has(tag) !== on) return set({ at: null }); change([{ sensor: tag, on }], name + (on ? " on" : " off")); },
     add(from, to, text) { const n = facts(s.log).all.length + 1; change([{ w: 1, row: { id: "r" + n, from, to } }], text); },
     undo() { const i = lastOpen(s.log); if (i >= 0) change(inverse(s.log[i].changes), "Undo: " + s.log[i].text, i); },
     rule(next) { s = { ...s, ...next }; rebuild(); changed(); },

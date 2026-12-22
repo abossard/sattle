@@ -108,7 +108,7 @@ Let O(w) be the records that world w gives, and let q(w) be the correct answer. 
 
 <!-- figure: speed | The Sattle engine calculates one change in a graph of packages. Each value is the median of 40 changes on a busy computer. -->
 
-**The calculation.** The engine and a separate evaluator calculated the graphs of 72 small systems. After each batch, both gave the same graphs. The complete suite of 784 tests passed on 22 December 2026. The two programs use the same parser and the same rule checker. The small engine on this site and the Sattle engine gave the same results at all 61 recorded times of one random history. The check in your browser examines only the small engine.
+**The calculation.** The engine and a separate evaluator calculated the graphs of 72 small systems. After each batch, both gave the same graphs. The complete suite of 784 tests passed on 22 December 2026. The two programs use the same parser and the same rule checker. For six rules, we also compared the engine with SQLite, which uses no code of Sattle. All 5,742 results were the same. The small engine on this site and the Sattle engine gave the same results at all 61 recorded times of one random history. The check in your browser examines only the small engine.
 
 **A fault that both programs had.** Two programs can agree and both be wrong. The engine and the evaluator kept a pair of rows after the withdrawal of one row. Both used the same incorrect condition for late data. An example with two rows showed the fault. We corrected it, and the example now gives the correct result.
 
