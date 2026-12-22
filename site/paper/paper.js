@@ -112,7 +112,7 @@ document.addEventListener("click", e => { const t = e.target.closest?.(".math [d
 // The idea, drawn: the page moves, and the picture stays.
 const loop = [...rows, { id: "r14", from: "strip", to: "strip" }];
 const scenes = [
-  { plain: true }, { at: "tv", path: true }, { gone: ["r8"], touched: ["strip", "tv", "lamp", "phone", "lights"] },
+  { gone: ["r8"], list: loop, at: "tv" }, { at: "tv", path: true }, { gone: ["r8"], touched: ["strip", "tv", "lamp", "phone", "lights"] },
   { gone: ["r8"], list: loop, at: "strip" }, { gone: ["r8"], off: ["cat"], at: "tv" },
 ];
 const story = document.querySelector(".story"), box = document.createElement("div");
@@ -121,7 +121,7 @@ let shown = -1;
 const scene = i => {
   if (i === shown) return; shown = i;
   const c = scenes[i], { have, value } = facts(c.gone, c.off, c.list);
-  box.querySelector(".scene").innerHTML = picture({ rows: c.list ?? rows, gone: new Set(c.gone), dark: new Set(c.off), states: c.plain ? undefined : map(value), chosen: c.at, touched: new Set(c.touched), path: c.path ? pathOf(have, [], c.at) : new Set(), live: false });
+  box.querySelector(".scene").innerHTML = picture({ rows: c.list ?? rows, gone: new Set(c.gone), dark: new Set(c.off), states: map(value), chosen: c.at, touched: new Set(c.touched), path: c.path ? pathOf(have, [], c.at) : new Set(), live: false });
   [...story.children].forEach((li, n) => li.classList.toggle("now", n === i));
 };
 const follow = () => { const mid = innerHeight * .62; let i = 0; [...story.children].forEach((li, n) => { if (li.getBoundingClientRect().top < mid) i = n; }); scene(i); };

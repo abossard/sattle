@@ -7,9 +7,9 @@ Sattle reads records and calculates graphs. When a record changes, Sattle calcul
 ## The idea, drawn
 
 1. Your family calls. The TV is dark, and you are 500 km away. You only have their notes. Each number is one note about one cable.
-2. Sattle makes a graph from the notes. A thing has power if a path of cables reaches the power station.
-3. Mia pulls the plug of the power strip. The engine calculates five things again. Four go dark. The phone has a second path.
-4. She puts the plug into the strip itself. Now each plug is in, but no path reaches the power station.
+2. Sattle makes a graph from the notes. This was the home in the morning. A thing has power if a path of cables reaches the power station.
+3. Mia cleaned behind the sofa and pulled the plug of the power strip. The engine calculated five things again. Four went dark. The phone has a second path.
+4. Then she put the plug into the strip itself. Each plug is in, but no path reaches the power station. This is why the TV is dark.
 5. The cat lies down on the plug. Nobody can see where it goes. Sattle does not guess. It shows Unknown.
 
 ## Two records can describe one item
@@ -193,6 +193,8 @@ Here, a rule is any function from records to an answer. Examine each pair of pos
 **Evidence and time.** [Green, Karvounarakis and Tannen](https://doi.org/10.1145/1265530.1265535) describe how records combine to support a result. [Zhou and colleagues](https://doi.org/10.1145/1807167.1807234) keep the origin of each result while the rules of a network operate. [Snodgrass and Ahn](https://doi.org/10.1145/318898.318921) separate the time of a fact from the time at which a database stores it.
 
 **Limits.** [Imieliński and Lipski](https://doi.org/10.1145/1634.1886) give conditions for correct calculations with unknown values. [Halpern and Moses](https://arxiv.org/abs/cs/0006009) describe the knowledge of an observer with the worlds that look the same. [Nash, Segoufin and Vianu](https://doi.org/10.1145/1806907.1806913) examine when a set of views decides a query. [Orion](https://www.usenix.org/conference/osdi-08/automating-network-application-dependency-discovery-experiences-limitations-and) finds dependencies in network traffic and reports its limits.
+
+**The home is an example.** In the home, one path to the power station is sufficient. A cloud service often needs all its parts. That is a different rule, and the figures on this page do not show it.
 
 **What we add.** We claim no new algorithm and no new theorem. We give a combination in one system that a person can test. The rules are graphs. Each result keeps its evidence. The author of a rule defines when it gives Unknown, and the next rule can use this value. We did not compare this combination with the nearest systems. We do not know if it helps an operator with an unfamiliar system.
 
