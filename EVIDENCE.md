@@ -125,7 +125,7 @@ The [protocol](research/phase-1/protocol.md#before-field-measurement) requires a
 | Claim | Check | Result | Date and level | Limit |
 | --- | --- | --- | --- | --- |
 | The town archive accepts the correct rule and rejects an incorrect rule in each case. | The [archive check](engine/examples/rattle/README.md#check-the-town-archive) | 17 of 17 cases. In Chrome, all 38 activities passed in a clean copy of the files. | 15 and 22, Level 1 | We used known answers. No new player took part. On 22 December, the activities ran in parts, because the computer was busy. |
-| Canvas has a visual editor, a step debugger, the history and the records behind a link. | `npm --prefix canvas test` | 1,235 of 1,235 tests passed in 57 files. | 22, Level 2 | The number changes when a part of Canvas changes. |
+| Canvas has a visual editor, a step debugger, the history and the records behind a link. | `npm --prefix canvas test` | 1,223 of 1,223 tests passed in 55 files. | 22, Level 2 | The number changes when a part of Canvas changes. |
 | The views of Canvas are accessible. | `node canvas/scripts/a11y-cdp.mjs` | 0 violations in 45 checks. The keyboard checks passed. | 22, Level 2 | An automated check does not replace a person. |
 
 <a id="research-graph"></a>
