@@ -1,0 +1,5 @@
+{"module":"reg","version":"1.0.0","imports":[],
+ "entities":[{"name":"Package","properties":[{"name":"name","type":"Text","label":true}]}],
+ "relationships":[{"name":"DependsOn","from":"Package","to":"Package"}],
+ "identities":[{"name":"package","type":"Package","components":[{"name":"name","type":"Text"}]}],
+ "rows":[{"name":"PackageRow","fields":[{"name":"name","type":"Text"}]},{"name":"DependsRow","fields":[{"name":"src","type":"Text"},{"name":"dst","type":"Text"}]}]}

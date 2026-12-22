@@ -221,7 +221,7 @@ public sealed class CanvasExport(Engine engine, Catalog catalog, bool plain = fa
         };
     }
 
-    /// <summary>Windows as sparse columnar batches, one per (window, property, target). Ticks are window ordinals: the engine's windows are indexed by window start, not by revision (a seam mismatch, see README).</summary>
+    /// <summary>Windows as sparse columnar batches, one per (window, property, target). Ticks are window ordinals: the engine's windows are indexed by window start, not by revision (PROTOCOL.md, "Windows").</summary>
     public IEnumerable<JsonNode> WindowBatches(GraphRuntime g)
     {
         var dump = new List<(int Element, int Prop, long Ws, decimal Value)>();
@@ -268,7 +268,7 @@ public sealed class CanvasExport(Engine engine, Catalog catalog, bool plain = fa
         })]);
     }
 
-    /// <summary>GraphSpaceDefinition with stub projection definitions: the canvas ProjectionDefinition has no counterpart for definition graphs (see README).</summary>
+    /// <summary>GraphSpaceDefinition with stub projection definitions: the canvas ProjectionDefinition has no counterpart for definition graphs (PROTOCOL.md, "Files of replay --out").</summary>
     public JsonNode SpaceDefinition(TypedSpace space)
     {
         JsonNode Projection(GraphRuntime g) => new JsonObject

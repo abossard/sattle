@@ -48,20 +48,20 @@ public static class Support
     /// <summary>Constraint kinds: the entity or relationship type they constrain, the Constraint properties they use, and the text form.</summary>
     public static readonly Dictionary<string, (string Target, string[] Uses, string Text)> ConstraintKinds = new()
     {
-        ["key"] = ("entity", ["onProperty"], "constraint key T(p1, p2);"),
-        ["enum"] = ("entity or relationship property", ["onProperty", "values"], "constraint enum T.p in [\"a\", \"b\"];"),
-        ["range"] = ("entity or relationship property", ["onProperty", "min", "max"], "constraint range T.p 0 .. 100;"),
-        ["pattern"] = ("entity or relationship property", ["onProperty", "pattern"], "constraint pattern T.p \"regex\";"),
-        ["cardinality"] = ("relationship", ["side", "min", "max"], "constraint cardinality R per source|target 0 .. 1|*;"),
-        ["acyclic"] = ("relationship", [], "constraint acyclic R;"),
+        ["key"] = ("entity", ["onProperty"], "The properties identify one entity of the type."),
+        ["enum"] = ("entity or relationship property", ["onProperty", "values"], "The property has one of the listed values."),
+        ["range"] = ("entity or relationship property", ["onProperty", "min", "max"], "The property is between the minimum and the maximum."),
+        ["pattern"] = ("entity or relationship property", ["onProperty", "pattern"], "The text agrees with the regular expression."),
+        ["cardinality"] = ("relationship", ["side", "min", "max"], "Each source or each target has a number of relationships between the minimum and the maximum."),
+        ["acyclic"] = ("relationship", [], "The relationships make no circle."),
     };
-    /// <summary>Edit policies of an editable rule, as settings of a step: `with (rule = "...", ...)`.</summary>
+    /// <summary>Edit policies of an editable rule, as members of an entry in `rules`.</summary>
     public static readonly Dictionary<string, string> RulePolicies = new()
     {
-        ["accept = \"create, delete\", update = \"p, q\""] = "which view edits are accepted and which properties may change",
-        ["onCreate = \"f\""] = "a function whose parameters are the key of a created element and whose row gives the properties the view does not show",
-        ["onDelete = \"f\""] = "deleting retires the source element by setting the properties the function's row gives",
-        ["accept = \"delete\" without onDelete"] = "deleting removes the source element",
+        ["\"accept\": [\"create\", \"delete\"], \"update\": [\"p\", \"q\"]"] = "which view edits are accepted and which properties may change",
+        ["\"create\": {\"key\": \"domain\", \"set\": {}}"] = "the identity domain of a new element and the properties that the view does not show",
+        ["\"delete\": {\"set\": {}}"] = "deleting retires the source element by setting these properties",
+        ["\"accept\": [\"delete\"] without \"delete\""] = "deleting removes the source element",
     };
     public static readonly HashSet<string> Functions =
     [
@@ -204,7 +204,7 @@ public static class Palette
             ["type"] = "Rule", ["params"] = Params("Rule"), ["references"] = References("Rule"), ["slots"] = Slots("Rule"), ["onDelete"] = new JsonArray([.. enums["Rule.onDelete"].First().Select(x => (JsonNode)x)]),
             ["policies"] = new JsonArray([.. Support.RulePolicies.Select(x => (JsonNode)new JsonObject { ["text"] = x.Key, ["meaning"] = x.Value })]),
         };
-        var projectionPorts = new JsonArray([.. enums["Port.kind"].First().Select(k => (JsonNode)new JsonObject { ["kind"] = k, ["text"] = k switch { "rows" => "in name: rows <RowType>;", "graph" => "in name: graph <module alias>;", _ => "in name: param <Text|Integer|Decimal|Boolean> [= constant];" } })]);
+        var projectionPorts = new JsonArray([.. enums["Port.kind"].First().Select(k => (JsonNode)new JsonObject { ["kind"] = k, ["text"] = k switch { "rows" => "{\"name\": \"r\", \"rows\": \"RowType\"}", "graph" => "{\"name\": \"master\", \"ontology\": \"module\"}", _ => "{\"name\": \"p\", \"kind\": \"Text\", \"default\": \"value\"}" } })]);
         var aggs = enums["Aggregate.fn"].First().Select(a => (JsonNode)new JsonObject
         {
             ["name"] = a, ["supported"] = Support.Aggregates.Contains(a),

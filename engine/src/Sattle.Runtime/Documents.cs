@@ -5,7 +5,7 @@ using Sattle.Core;
 
 namespace Sattle.Runtime;
 
-/// <summary>Document projections (PROTOCOL.md, Version 3.4): a graph whose output ontology is sattle.doc holds Block entities, and this one renderer turns them into Markdown. Rendering is a function of the graph state: blocks are ordered by (order, id), data text is escaped, so equal states give equal bytes and one digest per revision.</summary>
+/// <summary>Document projections (PROTOCOL.md, "Document graphs"): a graph whose output ontology is sattle.doc holds Block entities, and this one renderer turns them into Markdown. Rendering is a function of the graph state: blocks are ordered by (order, id), data text is escaped, so equal states give equal bytes and one digest per revision.</summary>
 public static class Documents
 {
     public const string Module = "sattle.doc";

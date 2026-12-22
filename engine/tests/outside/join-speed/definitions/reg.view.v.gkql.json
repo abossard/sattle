@@ -1,0 +1,7 @@
+{"graph":"v","ontology":"reg.view","history":0,"inputs":[{"name":"master","ontology":"reg"}],"parameters":[],"verbs":[
+ {"id":"m1","verb":"graph-match","graph":"master","pattern":{"nodes":[{"var":"x","label":"Package"},{"var":"y","label":"Package"}],"edges":[{"var":"e","label":"DependsOn","from":"x","to":"y"}]}},
+ {"id":"l","verb":"project","columns":{"a":{"ref":"x.name"},"mid":{"ref":"y.name"}}},
+ {"id":"m2","verb":"graph-match","graph":"master","pattern":{"nodes":[{"var":"u","label":"Package"},{"var":"w","label":"Package"}],"edges":[{"var":"f","label":"DependsOn","from":"u","to":"w"}]}},
+ {"id":"r","verb":"project","columns":{"mid2":{"ref":"u.name"},"b":{"ref":"w.name"}}},
+ {"id":"j","verb":"join","kind":"inner","on":[{"left":"mid","right":"mid2"}]},
+ {"id":"emit","verb":"nodes","target":{"nodes":[{"var":"n","label":"Reach","id":{"identity":"reach","args":[{"ref":"a"},{"ref":"b"}]},"props":{"a":{"ref":"a"},"b":{"ref":"b"}}}]}}],"wires":[{"from":"m1","to":"l"},{"from":"m2","to":"r"},{"from":"l","to":"j","port":"left"},{"from":"r","to":"j","port":"right"},{"from":"j","to":"emit"}]}

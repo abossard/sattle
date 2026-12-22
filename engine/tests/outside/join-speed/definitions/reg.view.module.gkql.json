@@ -1,0 +1,3 @@
+{"module":"reg.view","version":"1.0.0","imports":[{"module":"reg","alias":"reg","version":"1.0.0","digest":null}],
+ "entities":[{"name":"Reach","properties":[{"name":"a","type":"Text"},{"name":"b","type":"Text"}]}],
+ "identities":[{"name":"reach","type":"Reach","components":[{"name":"a","type":"Text"},{"name":"b","type":"Text"}]}]}

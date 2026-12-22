@@ -178,7 +178,7 @@ Here, a rule is any function from records to an answer. Examine each pair of pos
 
 **A fault that both programs had.** Two programs can agree and both be wrong. The engine and the evaluator kept a pair of rows after the withdrawal of one row. Both used the same incorrect condition for late data. An example with two rows showed the fault. We corrected it, and the example now gives the correct result.
 
-**The speed.** One type of join copied the complete state before each step. For 16,000 packages, one change needed 2,176 ms. We removed the copy, and one change now needs 0.04 ms. The engine needs about 1.4 times the memory for such a join.
+**The speed.** One type of join copied the complete state before each step. For 16,000 packages, one change needed 3,341 ms. We removed the copy, and one change now needs 0.045 ms. The engine needs about 1.4 times the memory for such a join.
 
 **Real data.** We used recorded data from a health model in Azure Monitor. Sattle gave the same state as Azure for all 47 signals that we compared, at two recorded times. The states were the same at both times, and 38 signals were Healthy. The rules were an input to this test. Thus the test shows a correct calculation on real data. It does not show that Sattle can find these rules.
 

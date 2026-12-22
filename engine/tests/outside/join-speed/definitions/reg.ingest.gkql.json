@@ -1,0 +1,8 @@
+{"graph":"ingest","ontology":"reg","history":0,
+ "inputs":[{"name":"packages","rows":"reg.PackageRow"},{"name":"depends","rows":"reg.DependsRow"}],"parameters":[],
+ "verbs":[
+  {"id":"packages","verb":"rows","source":"packages"},
+  {"id":"depends","verb":"rows","source":"depends"},
+  {"id":"p","verb":"nodes","target":{"nodes":[{"var":"n","label":"Package","id":{"identity":"package","args":[{"ref":"name"}]},"props":{"name":{"ref":"name"}}}]},"rule":"observed"},
+  {"id":"d","verb":"edges","target":{"nodes":[{"var":"s","label":"Package","id":{"identity":"package","args":[{"ref":"src"}]}},{"var":"t","label":"Package","id":{"identity":"package","args":[{"ref":"dst"}]}}],"edges":[{"var":"e","label":"DependsOn","from":"s","to":"t"}]},"rule":"observed"}],
+ "wires":[{"from":"packages","to":"p"},{"from":"depends","to":"d"}]}

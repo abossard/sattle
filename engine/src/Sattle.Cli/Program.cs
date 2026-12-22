@@ -23,11 +23,10 @@ public static class Program
         sattle replay --defs DIR --rows SOURCE:KEY=FILE [--rows SOURCE:KEY,KEY=FILE] [replay options]       (CSV or JSON lines; serve takes the same options)
         sattle serve  CAPTURE [replay options] [--port 5080] [--read-only] [--write-definitions] [--store sqlite=PATH] [--seal-every ENTRIES] [--no-seal] [--verify-journal] [--retain-patches N] [--retain-events N]
         sattle serve  --store sqlite=PATH [--port 5080]       (restart from the journal of the store, no capture needed)
-        sattle serve  --live --follow NDJSON [--from latest|earliest] [--seconds 300] [--live-out DIR]
+        sattle serve  --live --follow NDJSON [--seconds 300] [--live-out DIR]
         sattle bench  phases [--capture DIR] [--census [--unit-types TYPE,TYPE]] [--timing-only] [--graph-workers N]
         sattle bench  b5 [--store memory|sqlite] | b7 [--store KIND=SPEC] | b8 | b10-graphs | b10 --repeat SOURCE,SOURCE [--store KIND=SPEC]   [--capture DIR|latest] [--runs 10]
-        CAPTURE is a capture directory, lab/fixtures, or "latest" (newest under lab/captures).
-        --from is where a live run starts when its store has no saved position; with one it continues after it.
+        CAPTURE is a capture directory, or "latest" (newest under lab/captures).
         """;
 
     /// <summary>The definition languages this build reads.</summary>

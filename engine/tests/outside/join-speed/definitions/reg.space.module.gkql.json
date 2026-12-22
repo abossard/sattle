@@ -1,0 +1,3 @@
+{"module":"reg.space","version":"1.0.0","imports":[{"module":"reg","alias":"reg","version":"1.0.0","digest":null},{"module":"reg.view","alias":"view","version":"1.0.0","digest":null}],
+ "space":{"name":"s","sources":[{"name":"packages","adapter":"record","rows":"reg.PackageRow"},{"name":"depends","adapter":"record","rows":"reg.DependsRow"}],
+ "graphs":[{"name":"master","projection":"reg.ingest","master":true,"inputs":{"packages":"packages","depends":"depends"}},{"name":"view","projection":"view.v","master":false,"inputs":{"master":"master"}}]}}

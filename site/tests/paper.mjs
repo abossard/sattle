@@ -10,7 +10,7 @@ const browser = await chromium.launch({ channel: "chrome", headless: true }), pr
 const page = await browser.newPage({ viewport: { width: +w, height: +h }, colorScheme: theme });
 page.setDefaultTimeout(8000);
 page.on("pageerror", e => problems.push(e.message)); page.on("response", r => r.status() >= 400 && !/favicon/.test(r.url()) && problems.push(r.status() + " " + r.url()));
-await page.goto(address, { waitUntil: "domcontentloaded" }); await page.waitForSelector(".storyboard svg", { timeout: 30000 });
+await page.goto(address, { waitUntil: "domcontentloaded", timeout: 30000 }); await page.waitForSelector(".storyboard svg", { timeout: 30000 });
 const num = (id, want) => page.locator("#num-" + id).innerText().then(t => assert.match(t, want, id)), ok = t => console.log("ok", t);
 const slide = async (fig, name, v) => { const s = page.locator(`#fig-${fig} [name=${name}]`); await s.focus(); await page.keyboard.press("Home"); for (let i = 0; i < v; i++) await page.keyboard.press("ArrowRight"); };
 

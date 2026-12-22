@@ -1,10 +1,10 @@
 // The state of the project. Each fact names its limit and its source in the repository.
 const num = n => n.toLocaleString("en-US");
-const level = { 1: "We operated it", 2: "Recorded output", 3: "Read in the code" };
+const level = { 1: "Tested from start to end", 2: "Recorded or tested in part", 3: "Read in the code" };
 const repo = "https://github.com/abossard/sattle/blob/main/";
 
 export const facts = [
-  { is: "holds", text: "The engine and a separate evaluator give the same graphs for 72 small systems.", value: "866 tests passed", l: 1, limit: "Both programs use the same parser and the same rule checker. Not all of the tests compare the two programs.", src: "engine/tests/Sattle.Differential/DifferentialTests.cs" },
+  { is: "holds", text: "The engine and a separate evaluator give the same graphs for 72 small systems.", value: "866 tests passed", l: 2, limit: "Both programs use the same parser and the same rule checker. Not all of the tests compare the two programs.", src: "engine/tests/Sattle.Differential/DifferentialTests.cs" },
   { is: "holds", text: "This site and the Sattle engine give the same results for the rule of the example.", value: "61 of 61 recorded times", l: 1, limit: "One random history.", src: "site/tests/engine-agreement.mjs" },
   { is: "holds", text: "Sattle and SQLite give the same graphs for six rules.", value: "5,742 of 5,742 results", l: 1, limit: "Three random histories with 41 steps each. SQLite uses no code of Sattle.", src: "engine/tests/outside/sqlite.mjs" },
   { is: "holds", text: "The engine recovers after a sudden stop.", value: "4 of 4 restarts", l: 1, limit: "Four random positions in the journal.", src: "engine/tests/Sattle.Tests/ProcessKillTests.cs" },
@@ -12,18 +12,18 @@ export const facts = [
   { is: "holds", text: "The town archive accepts the correct rule and rejects an incorrect rule in each case.", value: "17 of 17 cases", l: 1, limit: "We used known answers. No new player took part.", src: "engine/examples/rattle/README.md" },
   { is: "holds", text: "A shop accepted an order that was not in the database.", value: "Answer 201 and 0 orders", l: 2, limit: "One run on one computer.", src: "research/release/evaluation/queue/README.md" },
   { is: "holds", text: "Sattle gives the same health states as Azure when the rules are an input.", value: "47 of 47 signals", l: 1, limit: "Two recorded times with the same states. The test does not include one type of signal. It does not test if Sattle can find the rules.", src: "lab/health-model/checkpoint.py" },
-  { is: "holds", text: "A network reported traffic as forwarded, and also as dropped.", value: "209 of 209 selected reports", l: 1, limit: "The reports are from one test client. A network rule blocks its traffic. The recordings are private, and two reports can describe different packets.", src: "research/phase-0/observations.md" },
-  { is: "holds", text: "The time for one change does not grow with the graph.", value: "0.04 ms at 16,000 packages", l: 1, limit: "One type of join needed 2,176 ms before the correction. A step after a refused step still needs one copy of the state.", src: "engine/README.md" },
+  { is: "holds", text: "A network reported traffic as forwarded, and also as dropped.", value: "209 of 209 selected reports", l: 2, limit: "The reports are from one test client. A network rule blocks its traffic. The recordings are private, and two reports can describe different packets.", src: "research/phase-0/observations.md" },
+  { is: "holds", text: "The time for one change does not grow with the graph.", value: "0.045 ms at 16,000 packages", l: 2, limit: "One type of join on a busy computer. It needed 3,341 ms before the correction. A step after a refused step still needs one copy of the state.", src: "engine/PERF.md" },
   { is: "fails", text: "The engine has no cutoff and no drain for old windows.", value: "The paper has both", l: 3, limit: "The core paper describes a rule that the engine does not have.", src: "docs/gkql-conformance.md" },
   { is: "open", text: "Does a person learn from the games?", value: "No result", l: 2, limit: "One player could not find the first task in an earlier lesson. We changed the lesson after that.", src: "EVIDENCE.md" },
   { is: "open", text: "How well does Sattle explain an unfamiliar system?", value: "Not measured", l: 3, limit: "No independent record connects a delivery to the stored document. Without it, we do not have the correct answer.", src: "EVIDENCE.md" },
 ];
-const speed = { sizes: [1000, 4000, 16000, 64000], before: [133.204, 574.15, 2176.236], now: [.213, .098, .043, .114] };
+const speed = { sizes: [1000, 4000, 16000, 64000], before: [179.454, 709.613, 3340.536], now: [.084, .067, .045, .053] };
 
 
 export const aims = [
-  { name: "One story", today: ["The site, the paper and the games use the same six ideas", "Older pages are in the archive"], goal: "A new reader can describe Sattle in one sentence.", next: "Ask five new readers for a summary.", proof: "All five give the same summary after one minute." },
-  { name: "A paper that people finish", today: ["The paper takes about ten minutes", "Each formula has a figure that calculates", "The proofs are in the core paper"], goal: "A reader finishes the paper and knows its limit.", next: "Repeat the order experiment 20 times.", proof: "Three readers name one thing that Sattle cannot know." },
+  { name: "One story", today: ["The site, the paper and the games use the same six ideas", "The archive page has a link to each older part"], goal: "A new reader can describe Sattle in one sentence.", next: "Ask five new readers for a summary.", proof: "All five give the same summary after one minute." },
+  { name: "A paper that people finish", today: ["Each formula has a figure that calculates", "The proofs are in the core paper"], goal: "A reader finishes the paper and knows its limit.", next: "Repeat the order experiment 20 times.", proof: "Three readers name one thing that Sattle cannot know." },
   { name: "A correct engine that is easy to use", today: ["The engine agrees with a separate evaluator", "One change needs less than 1 ms in a graph of 64,000 packages", "A program can use six calls. There is no published package"], goal: "One program and one small interface.", next: "Publish a package with a version.", proof: "The work for one change stays the same when the graph grows, in all example spaces." },
   { name: "Rules that a person can draw", today: ["Canvas has a visual editor and a step debugger", "A new rule needs many definitions before its first result"], goal: "One file and a result that changes during the edit.", next: "Give a default value to each definition.", proof: "A person who does not write programs changes a rule without help." },
   { name: "A workspace that starts with a question", today: ["Canvas shows the records behind a link, the history and the effect of a rule change", "The saved example starts with one question. It operates in the browser without an engine"], goal: "The first screen asks one question and shows how to find the answer.", next: "Test the first screen with new users.", proof: "A new user finds one reason in one minute." },
@@ -50,9 +50,9 @@ const decisions = [
 export function speedChart() {
   const X = i => 74 + i * 165, Y = v => 270 - (Math.log10(v) + 2) * 40, line = a => a.map((v, i) => (i ? "L" : "M") + X(i) + " " + Y(v)).join("");
   const dots = (a, c, n) => a.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="6" class="${c}"><title>${n}, ${num(speed.sizes[i])} packages: ${v} ms</title></circle>`).join("");
-  return `<svg viewBox="0 0 660 330" class="speed" role="img" aria-label="Time for one change against graph size. Before the correction, the time grows from 133 to 2,176 milliseconds. After it, the time stays below 0.3 milliseconds.">
+  return `<svg viewBox="0 0 660 330" class="speed" role="img" aria-label="Time for one change against graph size. Before the correction, the time grows from 179 to 3,341 milliseconds. After it, the time stays below 0.1 milliseconds.">
     ${[.01, .1, 1, 10, 100, 1000].map(v => `<path d="M74 ${Y(v)} H590" class="grid"/><text x="64" y="${Y(v) + 5}" class="end">${num(v)}</text>`).join("")}${speed.sizes.map((s, i) => `<text x="${X(i)}" y="298" class="mid">${num(s)}</text>`).join("")}<text x="325" y="323" class="mid">Packages in the graph</text><text x="4" y="18">Milliseconds for one change</text>
-    <g class="rough"><path d="${line(speed.before)}" class="ink"/><path d="${line(speed.now)}" class="blue"/></g>${dots(speed.before, "ink", "Before")}${dots(speed.now, "blue", "Now")}<text x="${X(2) + 16}" y="${Y(speed.before[2]) + 5}" class="b">With a copy of the state</text><text x="${X(1) + 8}" y="${Y(.098) - 16}" class="b">Now</text></svg>`;
+    <g class="rough"><path d="${line(speed.before)}" class="ink"/><path d="${line(speed.now)}" class="blue"/></g>${dots(speed.before, "ink", "Before")}${dots(speed.now, "blue", "Now")}<text x="${X(2) + 16}" y="${Y(speed.before[2]) + 5}" class="b">With a copy of the state</text><text x="${X(1) + 8}" y="${Y(.067) - 16}" class="b">Now</text></svg>`;
 }
 
 
