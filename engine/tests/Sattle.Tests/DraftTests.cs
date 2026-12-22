@@ -216,7 +216,28 @@ public class DraftTests
     {
         var (h, d) = NewDraft(); using var hostGuard = h;
         HostTests.Drive(h);
-        var p = h.Preview(d, new JsonObject { ["graphs"] = new JsonArray("serviceTree"), ["include"] = new JsonArray("counts", "rows"), ["rowLimit"] = rowLimit });
+        var cuts = h.Evidence()["cuts"]!.AsArray();
+        var first = cuts[0]!["cut"]!.GetValue<string>();
+        var last = cuts[^1]!["cut"]!.GetValue<string>();
+        var p = h.Preview(d, new JsonObject
+        {
+            ["graphs"] = new JsonArray("serviceTree"), ["include"] = new JsonArray("counts", "rows", "writes", "snapshots", "history"),
+            ["rowLimit"] = rowLimit, ["scope"] = new JsonObject { ["run"] = h.Instance, ["cuts"] = new JsonArray(first, last) },
+        });
+        var history = p["history"]!.AsArray();
+        Assert.Equal(2, history.Count);
+        var earlier = h.Preview(d, new JsonObject
+        {
+            ["graphs"] = new JsonArray("serviceTree"), ["include"] = new JsonArray("snapshots"),
+            ["scope"] = new JsonObject { ["run"] = h.Instance, ["cut"] = first },
+        });
+        Assert.True(JsonNode.DeepEquals(earlier["graphs"]![0]!["snapshot"], history[0]!["graphs"]![0]!["snapshot"]));
+        var graph = p["graphs"]![0]!;
+        Assert.True(JsonNode.DeepEquals(graph["snapshot"], history[1]!["graphs"]![0]!["snapshot"]));
+        var elements = graph["snapshot"]!["extent"]!;
+        var ids = elements["entities"]!.AsArray().Concat(elements["relationships"]!.AsArray()).Select(x => x!["id"]!["value"]!.GetValue<string>()).ToHashSet();
+        Assert.True(ids.SetEquals(graph["writes"]!.AsArray().Select(x => x!["element"]!.GetValue<string>())));
+        Assert.True(ids.SetEquals(graph["lineage"]!.AsArray().Select(x => x!["element"]!.GetValue<string>())));
         var ops = p["graphs"]![0]!["operators"]!.AsArray();
         string[] columns = ["s", "s.name", "s.namespace", "s.site"];                              // the typed column and the properties the plan reads from it
         var services = ops.First(o => o!["columns"] is { } c && c.AsArray().Select(x => x!.GetValue<string>()).SequenceEqual(columns))!;

@@ -21,6 +21,7 @@ public sealed record EngineOptions
     public IReadOnlySet<string>? Only { get; init; }
     /// <summary>Graphs whose operator outputs are integrated for inspection (a draft preview, `include: rows`): per graph and operator, the rows the operator holds now with their summed weights. A traced graph runs its plan as written. Null: nothing is traced.</summary>
     public IReadOnlySet<string>? TraceGraphs { get; init; }
+    internal IReadOnlySet<string>? TraceWrites { get; init; }
 }
 
 public sealed record PlanInfo(string Projection, string Digest, IReadOnlyList<string> Strategies, IReadOnlyList<IReadOnlyList<string>> FusedChains, string MemoryBound);
@@ -328,6 +329,7 @@ public sealed class GraphRuntime
     public required bool Ingests { get; init; }
     public required OpContext Cx { get; init; }
     public required OutputBuilder Out { get; init; }
+    internal Dictionary<(TOp Sink, int A, int B, string Key), (long Weight, string[] Names, object?[] Cells)>? Writes;
     /// <summary>The elements of the graph; its texts are codes of the engine's interner.</summary>
     public required Graph State { get; init; }
     public long Head { get; set; }
@@ -380,6 +382,18 @@ public sealed class Engine : IDisposable, IEngineInput
     /// <summary>The traced rows, by graph name and operator name: each row by its cells (null absent, decimal, a text or element id, or the raw integer of an Integer, Instant or Boolean) with its weight.</summary>
     public Dictionary<string, Dictionary<string, Dictionary<string, (long Weight, object?[] Cells)>>> Traced { get; } = [];
 
+    (string Key, object?[] Cells) TraceRow(Layout layout, Batch b, int row)
+    {
+        var cells = new object?[layout.Count];
+        for (var c = 0; c < layout.Count; c++)
+        {
+            var col = b.Cols[c];
+            cells[c] = !col.Present(row) ? null : col.IsDec ? col.D[row] : layout.Interned?[c] == true ? Interner.Get((int)col.L[row]) : col.L[row];
+        }
+        var key = System.Text.Json.JsonSerializer.Serialize(cells.Select(x => x switch { null => "\u0000", decimal d => "d" + Norm.Decimal(d), long l => "i" + l.ToString(System.Globalization.CultureInfo.InvariantCulture), var o => "t" + o }));
+        return (key, cells);
+    }
+
     void Trace(GraphRuntime g, PhysOp op, Batch? b)
     {
         if (b is null || options.TraceGraphs is not { } traced || !traced.Contains(g.Name)) return;
@@ -389,13 +403,7 @@ public sealed class Engine : IDisposable, IEngineInput
         for (var k = 0; k < b.Rows; k++)
         {
             var row = b.RowAt(k);
-            var cells = new object?[layout.Count];
-            for (var c = 0; c < layout.Count; c++)
-            {
-                var col = b.Cols[c];
-                cells[c] = !col.Present(row) ? null : col.IsDec ? col.D[row] : layout.Interned?[c] == true ? Interner.Get((int)col.L[row]) : col.L[row];
-            }
-            var key = System.Text.Json.JsonSerializer.Serialize(cells.Select(x => x switch { null => "\u0000", decimal d => "d" + Norm.Decimal(d), long l => "i" + l.ToString(System.Globalization.CultureInfo.InvariantCulture), var o => "t" + o }));
+            var (key, cells) = TraceRow(layout, b, row);
             var w = checked((rows.TryGetValue(key, out var had) ? had.Weight : 0) + b.Weight(row));
             if (w == 0) rows.Remove(key); else rows[key] = (w, cells);
         }
@@ -452,9 +460,22 @@ public sealed class Engine : IDisposable, IEngineInput
                 if (tp.WindowsOf(op).Lateness is { } late && late > this.options.WindowRetentionNs)
                     throw new InvalidOperationException($"graph {next.Name}: {op.Name} keeps a window revisable for {Norm.DurationText(late)} after its end, and windows are retained for {Norm.DurationText(this.options.WindowRetentionNs)} (Def. 7.13)");
             var producers = next.Bindings.Where(kv => active.Any(x => x.Name == kv.Value)).ToDictionary(kv => kv.Key, kv => ProjectionOf(active.First(x => x.Name == kv.Value)));
+            var writesRequested = this.options.TraceWrites?.Contains(next.Name) == true;
             var plan = PlanCompiler.Compile(tp, catalog, cx, producers.ToDictionary(kv => kv.Key, kv => kv.Value.EntityTypes),
-                this.options.TraceGraphs?.Contains(next.Name) == true, this.options.WindowRetentionNs, linked ? null : producers);
+                writesRequested || this.options.TraceGraphs?.Contains(next.Name) == true, this.options.WindowRetentionNs, linked ? null : producers);
             var gr = new GraphRuntime { Name = next.Name, Key = key, Plan = plan, IsMaster = next.Master, Ingests = tp.Purpose == "ingestion", Cx = cx, Out = outb, State = new Graph(Interner) };
+            if (writesRequested)
+            {
+                var ingest = gr.Ingests;
+                var writes = gr.Writes = [];
+                outb.TraceWrite = (sink, element, a, b, batch, row) =>
+                {
+                    var (rowKey, cells) = TraceRow(batch.Layout, batch, row);
+                    var id = (sink, ingest ? a : element, ingest ? b : -1, rowKey);
+                    var weight = checked(writes.GetValueOrDefault(id).Weight + batch.Weight(row));
+                    if (weight == 0) writes.Remove(id); else writes[id] = (weight, batch.Layout.Names, cells);
+                };
+            }
             foreach (var (port, from) in next.Bindings) gr.PortSources[port] = from;
             graphs.Add(gr); byName[next.Name] = gr;
             gr.Head = store.Head(key).Head;

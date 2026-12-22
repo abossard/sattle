@@ -528,6 +528,7 @@ public sealed class OutputBuilder
     readonly LineageLayer lineage;
     /// <summary>Where the elements come from: the emits and groups write it, the lineage reader asks it.</summary>
     internal LineageLayer Lineage => lineage;
+    internal Action<TOp, int, int, int, Batch, int>? TraceWrite { get; set; }
 
     public OutputBuilder(Interner it, OntologyView? ontology = null) { elements = new(it, conflicts, ontology); windows = new(it, conflicts); lineage = new(elements); }
 
@@ -632,6 +633,7 @@ sealed class EmitEntityOp : SinkOp
             }
             var own = owns is null ? elem : (int)owns.L[row];
             if (!cx.Out.Contribute(shape, elem, -1, -1, cols, row, w, own, -1)) continue;
+            cx.Out.TraceWrite?.Invoke(t, elem, own, -1, b, row);
             cx.Out.Lineage.Support(shape.Sink, elem, own == elem ? -1 : own, b, row, w);
         }
         return null;
@@ -681,6 +683,7 @@ sealed class EmitRelOp : SinkOp
                     ((long)os << 32) | (uint)od, set.Combine);          // a relationship is written under the own ids of its two endpoints
             }
             if (!cx.Out.Contribute(shape, rel, s, d, cols, row, w, os, od)) continue;
+            cx.Out.TraceWrite?.Invoke(t, rel, os, od, b, row);
             cx.Out.Lineage.Support(shape.Sink, rel, (os, od) == (s, d) ? -1 : ((long)os << 32) | (uint)od, b, row, w);
         }
         return null;

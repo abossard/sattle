@@ -6,7 +6,7 @@ Canvas shows the graphs of a Sattle graph space. Use the Projection editor to ch
 
 - [Level 1] [Stillwater](../engine/examples/rattle/README.md#stillwater) follows a heron through a pond above and below the surface. Use the food web to change your path. Test an inlet change against a second pond.
 
-- [Rattle in Sattle](../engine/examples/rattle/README.md) has 17 cases. Use the visual editor or GKQL. Examine the first incorrect result on the input graph.
+- [Level 1] [Rattle in Sattle](../engine/examples/rattle/README.md#town-archive) has 17 interactive cases. Open a crate. Change a rule. Follow a correction to a train signal. The [original cases](../engine/examples/rattle/README.md#start) are also available.
 
 - `npm install`
 - `npm run dev` (starts Vite). `ENGINE_PORT=5091 npm run dev` points the `/engine` proxy at another engine port (default 5080).

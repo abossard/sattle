@@ -1,59 +1,81 @@
 # Sattle
 
-**Which services depend on each other, and what evidence shows that they work?**
+**Platform evidence + static rules = live, explainable graphs for Azure workloads and GitHub Copilot.**
 
-[Level 3] Sattle turns platform observations into a graph of an Azure workload. Static rules in GKQL calculate service links, readiness and reports. Each change can update the graph. In [Canvas](canvas/README.md), you can inspect a result, its rule and the available source records.
+Sattle is a research and engineering project for Azure workloads. It tests what static rules can calculate about a workload from platform observations alone, without changes to application code or manual dependency maps.
 
-## Follow one change
+As a workload runs, Sattle updates a connected graph space in real time, traces each fact back to its source records and marks unsupported conclusions as `Unknown`. Operators and GitHub Copilot can inspect what runs, what depends on what, what changed and where health failed, with the evidence attached to every answer.
 
-[Level 1] The [public replay](canvas/public/demo/estate/readiness.patches.ndjson) shows two workloads in `shop`. They are named `web` and `api`. Select the `readiness` graph to follow the changes.
+```mermaid
+flowchart LR
+  AZ["Azure and cluster sources<br/>Azure Resource Graph, Azure Monitor,<br/>Azure Kubernetes Service, Hubble, Azure Event Hubs"]
+  ENG["Sattle engine<br/>Static rules in GKQL<br/>Incremental calculation on changes"]
+  GS["Live graph space<br/>Master graph, service links,<br/>health states and reports"]
+  OUT["Operators and GitHub Copilot<br/>Canvas, lineage, patches,<br/>explicit Unknown gaps"]
 
-| Revision | What changed | What the rule shows |
-| --- | --- | --- |
-| 2 | The graph adds `api` with zero ready instances. | `NotReady` |
-| 3 | The [first instance](engine/tests/Sattle.Tests/fixtures/estate/records/records.ndjson#L144) of `api` reports that it is ready. | `Ready` |
-| 4 | A [network record](engine/tests/Sattle.Tests/fixtures/estate/records/records.ndjson#L190) shows traffic from `web` to `api`. | `Talks` |
-| 5 | A [second instance](engine/tests/Sattle.Tests/fixtures/estate/records/records.ndjson#L760) of `api` reports that it is ready. | The [report](canvas/public/demo/estate/readinessReport.document.md) shows two ready instances. |
+  AZ -->|"platform observations"| ENG
+  ENG -->|"graph patches"| GS
+  GS -->|"input to next projection"| ENG
+  GS -->|"verified facts and provenance"| OUT
 
-[Level 3] The [input rule](engine/definitions/acme.ops.ingest.gkql.json#L74) links the two instances. The [readiness rules](engine/definitions/acme.readiness.readiness.gkql.json#L19-L27) count ready instances and show traffic between their workloads. The network record alone cannot establish whether `web` needs `api`, whether `api` received the request or whether a customer got a correct response.
+  classDef azure fill:#0078D4,stroke:#004578,color:#ffffff
+  classDef engine fill:#005A9E,stroke:#00335C,color:#ffffff
+  classDef graph fill:#008272,stroke:#004B50,color:#ffffff
+  classDef copilot fill:#5C2D91,stroke:#3B1C63,color:#ffffff
 
-## Run the playground
-
-[Level 1] The saved example uses synthetic data. You can open it locally without an Azure account. The checks used Node.js 26.15.0. Run these commands from the repository root.
-
-```sh
-npm --prefix canvas ci --ignore-scripts
-npm --prefix canvas run dev -- --host 127.0.0.1 --port 5178 --strictPort
+  class AZ azure
+  class ENG engine
+  class GS graph
+  class OUT copilot
 ```
 
-1. Open [Data graph](http://127.0.0.1:5178/#source=demo&view=data). In **Graph**, select `readinessReport`.
-2. Check that the report shows two ready instances for `api` and three for `web`.
-3. Select `readiness`, open **Elements** and select `api`. Find `readyInstances` and the `Talks` link.
-4. Use the time control to inspect the earlier revisions. Use **Latest** to return.
+## Why Azure and GitHub Copilot need Sattle
 
-To watch the engine apply the changes, stop the first server with Control+C. Use the .NET 11 development kit and the same packages.
+- **Azure sources are separate.** Azure Resource Graph, Azure Monitor, Azure Kubernetes Service, Hubble and Azure Event Hubs each report one part of a workload. Sattle combines those records into one consistent graph space.
+- **GitHub Copilot needs verifiable facts.** Raw logs and static diagrams are hard for a language model to verify. Sattle gives operators and GitHub Copilot a compact graph where each derived fact links to the exact source records, rule version and time window that support it.
+- **Missing evidence must stay visible.** A permission does not prove database use. A forwarded network packet does not prove an application response. Pod readiness does not prove a satisfactory user outcome. Sattle keeps observations, derived facts, authored data and `Unknown` states separate.
 
-```sh
+## The core idea
+
+Sattle turns continuous streams of platform observations into a live graph space through four properties:
+
+- **Shared identity across sources.** Ontology rules resolve records from different Azure and cluster sources into one entity for each real item in a master graph.
+- **Composable rules in GKQL.** Static projections turn the master graph into derived graphs for service dependencies, health states and live reports. The rules are typed, deterministic and stored as graphs.
+- **Incremental calculation on changes.** When a pod restarts, a metric crosses a threshold or a late correction arrives, the engine recalculates only the affected elements and publishes compact patches.
+- **Lineage and honest gaps.** Every element keeps forward and reverse lineage to its inputs. When a source has a gap, a record is withdrawn or a late change is pending, Sattle shows the gap and marks unsupported results `Unknown`.
+
+![The graph space in Canvas](docs/screenshots/graph-space.png)
+
+<a id="run-the-playground"></a>
+
+## Getting started
+
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and Node.js 22 or newer. The local replay uses synthetic data and needs no Azure account.
+
+Build once and start both the engine and Canvas:
+
+```bash
 dotnet build engine/src/Sattle.Cli -c Release
-./scripts/demo-replay.sh --canvas-port 5178 --speed 5
+npm --prefix canvas install
+./scripts/demo-replay.sh
 ```
 
-Open the [live graph](http://localhost:5178/#source=engine&view=data) and select `readinessReport`. Use **Projection editor** to inspect the rules. Control+C stops both processes.
+Open [Graph space in Canvas](http://localhost:5173/#source=engine&view=space) to watch the graphs update live. Open [Data graph in Canvas](http://localhost:5173/#source=engine&view=data) and select any element to inspect its lineage.
 
-## What the evidence supports
+Next steps:
 
-- [Level 1] **One recorded Azure measurement.** [Follow the calculation](paper/README.md#one-recorded-minute) from a recorded total and count to a health threshold. [See what changes](EVIDENCE.md#phase-4-browser-checks) when the input arrives late or the source withdraws it.
-- [Level 2] **Scale.** A [synthetic replay](EVIDENCE.md#phase-4-scale-result) processed 74,320,054 records. The 99th percentile for window closes was 4.369 seconds. The first populated window took 22.642 seconds.
-- [Level 1] **Order delivery.** In the [local order check](research/release/evaluation/queue/README.md#local-order-delivery-on-14-december-2026), the order service returned `201` while the consumer was paused. The database was still empty. A document appeared after the consumer resumed.
-- [Level 2] **Azure field study.** The [registered comparison](research/phase-1/protocol.md#before-field-measurement) is blocked. The available records cannot link each delivery to its database commit and acknowledgement. The [local observer](lab/discovery/README.md) has no verified field score.
+- **Try rule challenges:** Solve 17 interactive projection cases in [Rattle in Sattle](engine/examples/rattle/README.md).
+- **Connect an Azure cluster:** Deploy the live capture stack with `azd up` in the [Azure lab](lab/README.md).
+- **Run local tests:** Run `dotnet test engine/Sattle.slnx` and `npm --prefix canvas test`.
 
-## Explore Sattle
+## Where to go next
 
-- [White paper](paper/README.md) · [Proof inventory](paper/inventory.md) · [Evidence](EVIDENCE.md)
-- [Engine](engine/README.md) · [Canvas](canvas/README.md) · [17 rule challenges](engine/examples/rattle/README.md)
-- [Recorded walkthroughs](docs/learn/README.md) · [Azure lab](lab/README.md) · [Glossary](GLOSSARY.md)
-- [Charter](CHARTER.md) · [Plan](PLAN.md) · [Decisions](DECISIONS.md) · [Status](STATUS.md)
-
-## Architecture review dashboard
-
-[Level 3] The [dashboard](architecture-review/README.md) and the [earlier guide](https://github.com/abossard/sattle/blob/28833115d5eb27fa849842e956d37daa88b34127/README.md#architecture-review-dashboard) describe the previous review process. Current project decisions are in Git.
+| Area | What it covers |
+| --- | --- |
+| [Charter](CHARTER.md) | The research question, scientific tests and four project pillars. |
+| [White paper](paper/README.md) | The formal model for identity, change algebra, projections and telemetry. |
+| [Engine](engine/README.md) | The .NET 11 incremental graph engine, GKQL language and CLI. |
+| [Canvas](canvas/README.md) | The web interface for graphs, lineage, health trees and the projection editor. |
+| [Azure lab](lab/README.md) | Generic Azure deployment, collectors and live Azure Event Hubs streaming. |
+| [Status](STATUS.md) and [Evidence](EVIDENCE.md) | Current phase, verified checks, scale measurements and known limits. |
+| [Glossary](GLOSSARY.md) | Definitions for all Sattle technical terms. |

@@ -206,12 +206,15 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Admission | The decision to accept a record or a row as input. |
 | Rejection | A decision not to accept an input. An incorrect field type can cause a rejection. |
 | Row | A sequence of fields that the engine uses as one input or result. |
+| Column | A field with the same name and type in each row of a table. |
+| Record adapter | An adapter that reads records by key and supplies typed rows to Sattle. |
 | Batch | A group of rows that the engine uses in one step. The parameter `--chunk` sets a threshold. One envelope can increase the number of rows above this threshold. |
 | Engine | The part of Sattle that uses rules to calculate graphs and their changes. |
 | Graph space | A set of graphs, their sources and the rules that connect them. |
 | Graph | A set of entities and relationships with their properties. |
 | Element | One entity or one relationship in a graph. |
 | Entity | Data that identify one item and give its properties. A pod is an example of this item. |
+| Node | A representation of an entity in a graph or an operation in the editor. |
 | Relationship | A connection from a source entity ID to a target entity ID. One or more of the entities can be missing. |
 | Edge | A relationship in a graph. Canvas can show an edge as a line. |
 | Self-loop | A relationship from an entity to itself. |
@@ -237,6 +240,10 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Wire | A connection that sends rows from an operation to an input port. |
 | Plugin | A set of declarations that adds behavior to a program. An editor plugin can define operations and controls. |
 | Expression | A rule for one value. A column name, a literal value and a function call are examples. |
+| Literal value | A fixed value in a program. In GKQL, `lit` gives this value. |
+| Field reference | The name of a column or a property to read. In GKQL, `ref` gives this name. |
+| Function | A calculation that gives a result from its arguments. In GKQL, `fn` gives the function name. |
+| Argument | A value that a function or an identity rule uses. In GKQL, `args` gives the list of arguments. |
 | Draft | A copy of definitions that a person can change and check before publication. |
 | Preview | A calculation of the output of a draft. The live graph does not change. |
 | Schema | The names, types and conditions for the columns of a row. |
@@ -251,6 +258,7 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Fold | A calculation that uses the state from the previous window and the observations in the next window. |
 | Series | A sequence of values for one property at different times. |
 | Traversal | A procedure that follows relationships from one entity to other entities. |
+| Fixpoint | A result that stays the same when the engine applies the rule again. |
 | Lifted relationship | A relationship between groups that a rule calculates from relationships between their members. |
 
 ## Time and evidence
@@ -388,6 +396,8 @@ The minimum possible quality is 8/10. The maximum possible quality is 9/10. If t
 | Arithmetic mean | The sum of the values divided by the number of values. The number of values must be more than zero. |
 | Poll overlap | A time interval before the last source position that a collector examines again. |
 | Poll | One operation in which a collector requests data from a source. |
+| Azure Kubernetes Service | An Azure service that operates managed Kubernetes clusters. |
+| Azure Resource Graph | An Azure service that supplies inventory and change queries for Azure resources. |
 | Azure Monitor | An Azure service that collects and supplies measurements and other data about resources. |
 | Azure Event Hubs | An Azure service that receives and supplies streams of events. |
 | Event hub | A stream in Azure Event Hubs. The stream can have more than one partition. |

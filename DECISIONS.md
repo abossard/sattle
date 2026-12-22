@@ -2,6 +2,18 @@
 
 These decisions record the project direction agreed on 2026-12-12. Implementation progress belongs in [status](STATUS.md). The [evidence index](EVIDENCE.md) tracks what has been established.
 
+## Rattle in Sattle • The town archive
+
+[Level 3] Use a separate [local engine](engine/examples/rattle/archive/engine.mjs) for each exercise. The player can publish and restore a rule here. Use a different engine for the records that the player has not seen. Compare the graphs by identity, type, properties and endpoints. Accept different programs that meet the task.
+
+[Level 3] The [record adapter](engine/src/Sattle.Runtime/RecordAdapter.cs) needs the source fields when the engine starts. Supply the raw field contracts. Have the player define the entity types, identities, relationships and source connections in the first independent problem. Use the player's earlier projections again when a case needs them.
+
+[Level 4] Give each case a simulation. Start with the objects in the scene and one question. Show errors in red beside the answer. Give the cause in ordinary words. Keep the GKQL names in the program and explain them in context.
+
+Use [Khan Academy's learning path](https://support.khanacademy.org/hc/en-us/articles/47078681852045-Where-can-I-view-my-skill-progress-in-Khan-Academy-Reimagined) as the model for unit navigation and progress. Use [practice with immediate feedback](https://blog.khanacademy.org/meet-the-new-khan-academy-classroom-experience/) and [hints on request](https://cdn.kastatic.org/downloads/texas/Guidance%20for%20interpreting%20student%20performance.pdf#page=6).
+
+[Level 3] A change to an example can change a real draft. Only a complete case earns a place in the progress count. Check every answer on separate records. Use a print shop before the tutorial. Reserve the depots, meters and power network for the independent check. An earlier design used the same problems before and after the lessons. The [review](EVIDENCE.md#the-town-archive) refuted that design.
+
 ## Rattle in Sattle • The pond
 
 [Level 4] Use a Three.js scene with a physical simulation above and below the water. Keep the old cases available. Check the new experience against the [pond plan](PLAN.md#rattle-in-sattle--the-pond).

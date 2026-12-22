@@ -1,6 +1,57 @@
 # Rattle in Sattle
 
-Which rule still works after the input changes? Use the [projection editor](../../../canvas/README.md) to investigate 17 cases. All inputs are synthetic.
+At 06:00 the station board said **Hold**. At 06:12 the archive said **Clear** for the same train at 06:00. Which record changed the answer?
+
+## Town archive
+
+[Level 1] Open a crate and check its contents. Use the same rule to print the labels for both crates. Then move the clock. Does the rule still work?
+
+[Level 3] Use Node.js 26, the .NET 11 SDK and a browser with WebGL 2. Run these commands at the repository root. All records are synthetic. No Azure account is necessary.
+
+```sh
+dotnet build engine/src/Sattle.Cli -c Release
+npm --prefix canvas ci --no-audit --no-fund
+npm --prefix canvas run build
+npm --prefix canvas run rattle
+```
+
+- [Level 1] Open [the first lesson](http://127.0.0.1:5392/). Select **Open North** or **Open South**. Choose the information for the label. Select **Check**.
+- [Level 1] Use **Play changes** to advance the clock. Use the time list to go back. In **Result**, select **Keep for comparison** before you change the time or the rule.
+- [Level 1] Select **Open the rule**. Select an operation. Compare **Operation** with **GKQL**. Select **Debug** to inspect the rows at the selected time. A valid change updates your draft and the scene. If a change fails, the last valid result stays available.
+- [Level 1] Select **Practice** for new records. The 17 cases include a balance, two passenger boats, a pond, a lighthouse and a railway. Select a result to inspect its rows. Select an output row to find the item that it supplies.
+- [Level 3] A completed case counts toward your progress. A worked example does not count. The browser tab keeps the draft text. The local server keeps completed cases for this browser until the server stops. Use Control+C to stop the server.
+
+[Level 3] A projection is a rule that calculates a graph from inputs. In [GKQL](../../src/Sattle.Gkql/GkqlSource.cs), `ref` reads a field and `lit` supplies a fixed value. Select **GKQL words** in a lesson for other terms. The [language map](PLAN.md#language-map) gives each task.
+
+### Independent problems
+
+[Level 3] In **All cases**, select the activity. For an assessment, start a separate server for each visit. Use a new browser session for each server. These commands restrict the available activity.
+
+```sh
+npm --prefix canvas run rattle -- --visit before --port 5400
+npm --prefix canvas run rattle -- --visit tutorial --port 5401
+npm --prefix canvas run rattle -- --visit after --port 5402
+npm --prefix canvas run rattle -- --visit later --port 5403
+```
+
+[Level 3] Run one command at a time. Open the address it prints. Before the lessons, use the print shop to check prior skill. After the lessons, use the three independent problems. Keep the later visit separate. Keep the [assessment records and answers](archive/assessment.mjs) outside the player's browser.
+
+[Level 3] The server starts a local Sattle engine for the visible records. The [check](archive/game.mjs) compares the types, IDs, properties and endpoints in each graph at each time. A separate engine checks the submitted program on other records. The last problem uses a separate SQLite store for publication, restart and restore. No change reaches another Sattle installation.
+
+### Check the town archive
+
+[Level 1] Keep the archive server running. Use Chrome and the commands below from the repository root. The [browser check](../../../canvas/scripts/check-archive.mjs) uses known submissions. Keep them outside the player session. This check cannot measure learning.
+
+```sh
+npm install --prefix out/rattle/browser --ignore-scripts --no-save playwright@1.65.2
+NODE_PATH="$PWD/out/rattle/browser/node_modules" node canvas/scripts/check-archive.mjs out/rattle/review
+```
+
+[Level 1] Each example must reject an incorrect rule. The 17 cases, the initial problem and both sets of independent problems must pass. The check follows both food paths and compares the train signal before and after the correction. It checks that the draft text stays in the editor after the previous release is restored.
+
+## Earlier games
+
+Use [Stillwater](#stillwater) to explore the pond. Use the [original cases](#start) to repair a program in the Canvas editor.
 
 ## Stillwater
 

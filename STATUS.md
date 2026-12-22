@@ -1,5 +1,11 @@
 # Sattle handoff
 
+## Rattle in Sattle • The town archive
+
+[Level 1] The [town archive](engine/examples/rattle/README.md#town-archive) has 17 cases. A Chrome run with reference programs passed the examples, cases and independent problems. The [archive checklist](PLAN.md#rattle-in-sattle--the-town-archive) separates those checks from work by new players.
+
+[Level 2] A first automated visitor solved the print-shop pretest with the visual editor. See [the evidence](EVIDENCE.md#the-town-archive). Retain the separate requirement for human visits.
+
 ## Rattle in Sattle • The pond
 
 [Level 4] Use the [pond checklist](PLAN.md#rattle-in-sattle--the-pond) for the current work. Keep the existing game available.

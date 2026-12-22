@@ -1,0 +1,103 @@
+.rattle-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalS);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+}
+.rattle-result button, .rattle-result input {
+  min-width: 0;
+  min-height: 28px;
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusMedium);
+  padding: var(--spacingVerticalXS) var(--spacingHorizontalS);
+  font: inherit;
+  color: inherit;
+  background: var(--colorNeutralBackground1);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.rattle-result button { cursor: pointer; }
+.rattle-result button:disabled { cursor: default; color: var(--colorNeutralForegroundDisabled); }
+.rattle-result button:hover:enabled { background: var(--colorNeutralBackground1Hover); }
+.rattle-result button[aria-pressed="true"] {
+  border-color: var(--colorBrandStroke1);
+  box-shadow: inset 0 0 0 1px var(--colorBrandStroke1);
+  background: var(--colorBrandBackground2);
+}
+.rattle-result :focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
+.result-tools, .result-links { display: flex; flex-wrap: wrap; gap: var(--spacingHorizontalXS); }
+.result-tools input { flex: 1 0 60px; }
+.result-scene, .result-rows {
+  display: grid;
+  position: relative;
+  grid-template-columns: repeat(auto-fit, minmax(min(112px, 100%), 1fr));
+  gap: var(--spacingHorizontalS);
+  max-height: 168px;
+  flex: none;
+  overflow: auto;
+  padding: var(--spacingHorizontalS);
+  background: var(--colorNeutralBackground3);
+  border: 1px solid var(--colorNeutralStroke2);
+}
+.result-scene button { position: relative; border-radius: 0; border-color: var(--colorNeutralForeground3); }
+.result-scene button[data-change="Removed"] { border-style: dashed; }
+.result-scene button[data-type="Label"] { padding-inline-start: 36px; }
+.result-scene button[data-type="Label"]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--colorNeutralStroke1);
+  border-radius: 50%;
+  background: var(--colorNeutralBackground3);
+}
+.result-scene small { color: var(--colorNeutralForeground2); font-size: var(--fontSizeBase200); }
+.result-scene strong { display: block; font-size: var(--fontSizeBase400); line-height: var(--lineHeightBase400); }
+.result-scene i { display: inline-block; width: 10px; height: 10px; border: 1px solid currentColor; margin-right: 4px; }
+.result-scene i[data-color="blue"] { background: var(--bead-blue); }
+.result-scene i[data-color="gold"] { background: var(--bead-gold); }
+.result-atom {
+  display: grid;
+  float: right;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font: var(--fontWeightSemibold) var(--fontSizeBase300) var(--fontFamilyMonospace);
+}
+.result-weight { display: block; height: 4px; margin-block: 4px; background: var(--colorNeutralBackground4); }
+.result-weight span { display: block; height: 100%; background: currentColor; }
+.result-lamp {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  padding-block: var(--spacingVerticalXS);
+  font-size: var(--fontSizeBase400);
+  font-weight: var(--fontWeightSemibold);
+}
+.result-lamp::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.result-lamp[data-value="Hold"]::before { background: currentColor; }
+.result-rows { grid-template-columns: minmax(0, 1fr); }
+.result-inspector, .result-evidence { display: grid; gap: var(--spacingVerticalXS); min-width: 0; }
+.result-inspector > div:first-child { font-size: var(--fontSizeBase300); }
+.result-inspector dl { display: flex; gap: var(--spacingHorizontalM); flex-wrap: wrap; margin: 0; }
+.result-inspector dt { color: var(--colorNeutralForeground2); }
+.result-inspector dd { margin: 0; font-weight: var(--fontWeightSemibold); }
+.result-scene strong, .result-inspector code, .result-inspector dt, .result-rows button {
+  font-family: var(--fontFamilyMonospace);
+}
+.result-evidence { border-top: 1px solid var(--colorNeutralStroke2); padding-top: var(--spacingVerticalXS); }
+.result-inspector summary { cursor: pointer; color: var(--colorNeutralForeground2); }

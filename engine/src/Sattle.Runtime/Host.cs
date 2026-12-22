@@ -421,12 +421,14 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
     }
 
     /// <summary>A fresh engine for a candidate catalog, given every input so far, or as many as hold `rowLimit` rows. Used by a definition commit and by a preview.</summary>
-    (Engine Engine, long Rows, bool Complete) Reactivate(Catalog candidate, string space, EngineOptions engineOptions, long rowLimit = long.MaxValue, long? inputLimit = null)
+    (Engine Engine, long Rows, bool Complete) Reactivate(Catalog candidate, string space, EngineOptions engineOptions, long rowLimit = long.MaxValue, long? inputLimit = null,
+        Action<Engine, long, long>? observe = null)
     {
         var fresh = new Engine(candidate, space, engineOptions, interner) { ConfigurationRevision = CatalogRevision + 1 };
         try
         {
             long rows = 0, consumed = 0;
+            observe?.Invoke(fresh, consumed, rows);
             foreach (var input in Inputs())
             {
                 if (consumed == inputLimit) break;
@@ -434,6 +436,7 @@ public sealed partial class SpaceHost : IEngineInput, IDisposable
                 consumed++;
                 var mapped = MapInput(input, candidate.Spaces[space]);
                 mapped.ApplyTo(fresh); rows += mapped.RowCount;
+                observe?.Invoke(fresh, consumed, rows);
             }
             if (inputLimit is not null && consumed != inputLimit) throw new HostError("Gap", "The input history is incomplete.", 410);
             return (fresh, rows, true);

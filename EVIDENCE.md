@@ -2,6 +2,54 @@
 
 Start with the [findings and coverage](research/phase-0/README.md) and [independent review](research/phase-0/audit.md). All product observations refer to [5ea2db8](research/phase-0/baseline.md) unless a different revision is given. The linked reports contain inputs, commands, counterevidence and limitations. Keep subsequent results versioned and distinguish statements in a proof from conformance of a running implementation.
 
+## The town archive
+
+[Level 3] At `e202100`, the [17-case plan](engine/examples/rattle/PLAN.md) calls for an empty editor in the later cases. The [previous game](canvas/examples/rattle/Rattle.tsx) starts with a complete rule in every case. The new [archive](canvas/examples/rattle/archive/Archive.tsx) keeps the previous game separate.
+
+[Level 2] The [language map](engine/examples/rattle/PLAN.md#language-map) covers all 19 verbs, 29 scalar functions, 10 aggregates and 3 fold observations. The names in the [editor](canvas/src/editor/gkql-plugins/core.json) and the [reader](engine/src/Sattle.Gkql/GkqlSource.cs) agreed. All 17 cases had a walkthrough. The first check followed the last walkthrough. The local inventory is in `.work/pond/archive-game/map.log`.
+
+[Level 1] Chrome accepted 14 worked examples, 17 case programs, one initial problem and the three independent problems on two sets of data. The first response in each example was incorrect. In the last problem the player compared the draft, published it, restarted the local engine and restored the earlier release. These runs used known answers. Refer to `.work/pond/archive-game/full-candidate.log`.
+
+[Level 2] The independent review showed that the original pretest and final problems accepted the same three programs. The [new pretest](engine/examples/rattle/archive/assessment.mjs) uses a print shop. The review also found two incorrect rules that had passed. A third bond to carbon and an eight-link chain now expose the errors. The checks rejected a change to the evidence after a correct answer. Refer to `.work/pond/archive-game/review/recheck.log`.
+
+[Level 1] An immediate check after an edit lost its result when a delayed preview arrived. The corrected editor kept both results in the repeat. See `.work/pond/archive-game/review/race.log` and `race-fixed.log`.
+
+[Level 2] A program that used `endswith` passed the first oxygen check. The new record with symbol `18O` made that rule fail. The complete rule passed. See `.work/pond/archive-game/release-review/check.log` and `repeat-check.log`.
+
+[Level 2] The [draft preview](engine/src/Sattle.Runtime/Drafts.cs) can return several times in one replay. In the review, all 221 graph snapshots at 86 cuts matched the separate replays. All 7,119 output rows had positive weights and visible elements. An incomplete preview gave no history. See `.work/pond/archive-game/release-review/history.log`.
+
+[Level 1] A change to the conclusion while publication was in progress prevented a restart. Restoring the previous release could clear the editor. In the corrected browser check, the conclusion stayed locked during publication. The editor kept all 2,646 characters in the last projection after restart and restore. Both the normal and delayed responses passed. See `.work/pond/archive-game/repeat-publish.log`.
+
+[Level 1] Chrome followed the two food paths through the water flea and the midge. At 06:03 and 06:04 the path through the midge stopped before the algae. At 06:05 the water flea led to the algae again. See `.work/pond/archive-game/pond-branches/route.log` and `react-final.log`.
+
+[Level 1] The [archive check](engine/examples/rattle/README.md#check-the-town-archive) and both earlier games passed in Chrome 159.0.8154.59. The original 17 cases had seven correct revisions each. The separate pond showed a missing reading, conflicting reports and the same strike above and below the water. See `.work/pond/archive-game/release-check.log` and `previous.log`.
+
+[Level 2] The commands `npm --prefix canvas test` and `npm --prefix canvas run build` passed. Canvas ran 1,180 tests in 57 files. From `engine`, `dotnet test -c Release` passed 961 tests and 784 differential tests. It skipped two Cosmos DB checks. Both [draft preview cases](engine/tests/Sattle.Tests/DraftTests.cs) passed with the settings in `tests/all.runsettings`. See `.work/pond/archive-game/canvas-suite.log`, `production.log`, `engine-suite.log` and `preview-test.log`.
+
+[Level 2] An extra check changed the oxygen parameter to H. A rule with a fixed test for O failed. A Boolean parameter could not replace the Text parameter. An exact comparison with the selected parameter passed. The separate [language check](engine/examples/rattle/PLAN.md#language-map) ran the optional calculations for text matching, division, rounding, a change of sign and the wind limit. See `.work/pond/archive-game/operators.log`.
+
+### Archive simulations
+
+[Level 1] In Chrome, the [laboratory](canvas/examples/rattle/archive/scenes/laboratory.ts) opened a crate, printed a label, sorted the atoms and moved the balance. A rule change removed a thread to a gold bead. A bond change separated a group. The [harbor](canvas/examples/rattle/archive/scenes/harbor.ts) showed a replacement passenger, a new count, an identity merge and the end of a food warning. The scene checks used actual draft results. See `lab/corrections.log` and `harbor-review/verify.log` under `.work/pond/archive-game`.
+
+[Level 1] The [coast](canvas/examples/rattle/archive/scenes/coast.ts) showed a change in hive weight, a wind signal and the difference between a zero and a missing reading. In [town](canvas/examples/rattle/archive/scenes/town.ts), the library displayed the loan slips in two orders. The courier took the selected letter to the current address. The train stayed at the station during the change of signal. The records give no evidence of departure. See `coast-1.log` and `play-town-final.log` in the same folder.
+
+[Level 2] In all 17 cases, the browser drew no new frames between the two samples during a pause. A comparison of the images found two to four different pixels at the rounded corner of some frames. A repeat with the large view showed identical images during each pause. Motion continued after each pause. The time control returned to the first record. All 17 scenes fit the 375-pixel screen. See `all-motion.log` and `cinema.log`. The checks do not measure the realism of the models.
+
+[Level 1] Selecting an input record opened the corresponding atom. The link from the atom opened the same record. A missing brace left the last valid graph on the screen. Adding the brace kept the cursor at the end of the program. Inspecting a different record kept the selected evidence. Attaching that record to the answer removed the earlier approval. See `interaction-fixed.log`. The separate tabs in `pages.log` kept their own clocks and drafts.
+
+[Level 2] The [browser check](canvas/scripts/check-archive.mjs) used the [test submissions](canvas/tests/fixtures/rattle-archive.ndjson) in a clean export of the changes to `e202100`. The export excluded earlier changes to the root README and two Azure terms in the glossary. All 38 activities passed. In a separate check, each of the 17 cases rejected an incorrect program and accepted the corrected program. See `verified-archive.log`, `incorrect.log` and `verified-tests.log` under `.work/pond/archive-game`.
+
+[Level 1] The first check of a narrow screen showed a blank scene if the player paused before a change of size. Chrome now draws the scene again after a change of size. The repeat used widths from 320 to 1,920 pixels. The automated accessibility check found no errors in the first lesson, error message, themes, editor or course list. See `.work/pond/archive-game/access-public.log`. The first lesson recording has 745 frames at 1,440 by 960 pixels. See `record-first/rattle.mp4`.
+
+### Independent archive visit
+
+[Level 2] On 15 December 2026 a fresh automated visitor used one browser page at a time. The print shop, the four units and the final problems used different local addresses. Each started with an empty browser context. The visitor could read the visible controls, inspect the screen, type text and operate the page. The check restricted navigation to the page and its resources. It disabled search, the shell, other applications, stored conversations and access to the project.
+
+[Level 1] The first text attempt in the print shop failed. The visitor used the visual editor to make the register. At the three times, the register had two jobs, then three, then one. The visitor could solve a simple selection task before the tutorial.
+
+[Level 2] The same visitor completed all 17 cases. The submitted programs used all 19 GKQL verbs. The visitor selected the correction for train T4, identified the change from receipt R1 to R4 and left departure unknown. A separate run of the submitted programs passed the visible and unseen checks. See `.work/pond/archive-game/replay-visitor-units.log`. During this visit, reading another record could clear the previous answer. The [current interface](canvas/examples/rattle/archive/Archive.tsx) separates inspection from the selection of evidence.
+
 ## Rattle in Sattle • The pond
 
 [Level 2] At `c62d12f`, [the inputs](engine/examples/rattle/world.ts) for [Who eats whom](engine/examples/rattle/cases.ts#L53) have three food links at the first three revisions. The [independent answer](canvas/examples/rattle/oracle.ts#L84) has six dependencies. Each later revision has one link and one dependency. A traversal that stops after three links gives the same result as a traversal of eight. Include a longer path in the new check.

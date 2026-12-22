@@ -280,6 +280,8 @@ public sealed partial class SpaceHost
     }
 
     // ---- preview ----
+    static JsonNode? Cell(object? v) => v switch { null => null, decimal dv => JsonValue.Create(Norm.Decimal(dv)), long lv => JsonValue.Create(lv.ToString(CultureInfo.InvariantCulture)), var x => JsonValue.Create(x.ToString()) };
+
     public JsonNode Preview(string id, JsonNode body)
     {
         lock (Gate)
@@ -304,10 +306,50 @@ public sealed partial class SpaceHost
             var include = (body["include"]?.AsArray().Select(x => x!.GetValue<string>()).ToHashSet()) ?? ["counts", "diff"];
             var want = (body["graphs"]?.AsArray().Select(x => x!.GetValue<string>()).ToHashSet()) ?? cand.Spaces[newSpace].Graphs.Select(g => g.Name).ToHashSet();
             // own in-memory stores: the live ones are not touched
-            var (activated, rows, complete) = Reactivate(cand, newSpace, new EngineOptions { Tenant = options.Tenant, TraceGraphs = include.Contains("rows") ? want : null }, maxRows, requested is null ? null : CutAt(requested.Value).Inputs);
+            var settings = new EngineOptions
+            {
+                Tenant = options.Tenant, TraceGraphs = include.Contains("rows") ? want : null,
+                TraceWrites = include.Contains("writes") ? want : null,
+            };
+            var limit = int.TryParse(body["limit"]?.GetValue<string>(), out var lm) ? Math.Max(0, lm) : 5000;
+            var history = new JsonArray();
+            Action<Engine, long, long>? observe = null;
+            if (include.Contains("history"))
+            {
+                if (body["scope"]?["run"]?.GetValue<string>() != Instance) throw new HostError("DifferentRun", "The run changed.", 409);
+                if (body["scope"]?["cuts"] is not JsonArray { Count: > 0 and <= 256 } cuts)
+                    throw new HostError("BadRequest", "Supply 1 to 256 cuts in time order.", 400);
+                var pending = new Queue<(long Cut, long Inputs)>();
+                long last = 0;
+                foreach (var entry in cuts)
+                {
+                    if (entry is not JsonValue v || !v.TryGetValue<string>(out var key) || !long.TryParse(key, out var cut) || cut <= last || cut > (requested ?? cutNumber))
+                        throw new HostError("BadRequest", "Each cut must follow the previous cut and be in the preview interval.", 400);
+                    pending.Enqueue((cut, CutAt(cut).Inputs));
+                    last = cut;
+                }
+                long remaining = limit;
+                observe = (engine, count, rowCount) =>
+                {
+                    while (pending.TryPeek(out var next) && next.Inputs == count)
+                    {
+                        pending.Dequeue();
+                        var export = new CanvasExport(engine, cand);
+                        var snapshots = new JsonArray();
+                        foreach (var graph in engine.Graphs.Where(g => want.Contains(g.Name)))
+                        {
+                            remaining -= graph.State.EntityCount + graph.State.RelCount;
+                            if (remaining < 0) throw new HostError("ScopeTooLarge", "The selected history exceeds the element limit.", 422);
+                            snapshots.Add(new JsonObject { ["id"] = graph.Name, ["snapshot"] = export.Snapshot(graph) });
+                        }
+                        history.Add(new JsonObject { ["cut"] = Rev(next.Cut), ["rows"] = Rev(rowCount),
+                            ["logicalTime"] = engine.LogicalTime == long.MinValue ? null : Norm.Instant(engine.LogicalTime), ["graphs"] = snapshots });
+                    }
+                };
+            }
+            var (activated, rows, complete) = Reactivate(cand, newSpace, settings, maxRows, requested is null ? null : CutAt(requested.Value).Inputs, observe);
             using var fresh = activated;
             var exp = new CanvasExport(fresh, cand);
-            var limit = int.TryParse(body["limit"]?.GetValue<string>(), out var lm) ? lm : 5000;
             var graphs = new JsonArray();
             foreach (var g in fresh.Graphs.Where(g => want.Contains(g.Name)))
             {
@@ -338,7 +380,6 @@ public sealed partial class SpaceHost
                     {
                         var held = traced.GetValueOrDefault(op.Name) ?? [];
                         var names = op.OutLayout.Names;
-                        JsonNode? Cell(object? v) => v switch { null => null, decimal dv => JsonValue.Create(Norm.Decimal(dv)), long lv => JsonValue.Create(lv.ToString(CultureInfo.InvariantCulture)), var x => JsonValue.Create(x.ToString()) };
                         var sample = held.OrderBy(kv => kv.Key, StringComparer.Ordinal).Take(rowLimit).Select(kv => (JsonNode)new JsonObject
                         {
                             ["weight"] = kv.Value.Weight.ToString(CultureInfo.InvariantCulture),
@@ -352,16 +393,40 @@ public sealed partial class SpaceHost
                     })]);
                 }
                 if (include.Contains("windows")) { var tb = exp.WindowBatches(g).Take(limit).ToList(); truncated |= tb.Count == limit; o["windows"] = new JsonArray([.. tb]); }
+                if (g.Writes is { } writes)
+                {
+                    truncated |= !complete || writes.Count > limit || g.State.EntityCount + g.State.RelCount > limit;
+                    if (!truncated)
+                    {
+                        string End(int h) => fresh.Interner.Get(g.Ingests ? fresh.Identities.Rep(h) : h);
+                        var active = writes.Where(x => x.Value.Weight > 0).Select(x => (
+                            Element: x.Key.B < 0 ? End(x.Key.A) : IdentityCatalog.RelationshipId(fresh.Tenant, g.Cx.ProjectionId,
+                                ((TEmitRel)x.Key.Sink).Key, End(x.Key.A), End(x.Key.B)),
+                            Sink: x.Key.Sink.Name, x.Key.Key, x.Value));
+                        var lineage = new LineageReader(fresh).AllForward(g.Name).ToArray();
+                        var visible = lineage.Select(l => l["element"]!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+                        o["lineage"] = new JsonArray(lineage);
+                        o["writes"] = new JsonArray([.. active.Where(x => visible.Contains(x.Element))
+                            .OrderBy(x => x.Element, StringComparer.Ordinal).ThenBy(x => x.Sink, StringComparer.Ordinal).ThenBy(x => x.Key, StringComparer.Ordinal)
+                            .Select(x => (JsonNode)new JsonObject
+                            {
+                                ["element"] = x.Element, ["sink"] = x.Sink, ["weight"] = Rev(x.Value.Weight),
+                                ["cells"] = new JsonObject(x.Value.Names.Select((n, i) => KeyValuePair.Create(n, Cell(x.Value.Cells[i]))).Where(c => c.Value is not null)),
+                            })]);
+                    }
+                }
                 o["truncated"] = truncated;
                 graphs.Add(o);
             }
             foreach (var g in Engine.Graphs.Where(g => !fresh.Graphs.Any(x => x.Name == g.Name) && want.Contains(g.Name))) graphs.Add(new JsonObject { ["id"] = g.Name, ["removed"] = true });
-            return new JsonObject
+            var result = new JsonObject
             {
                 ["scope"] = new JsonObject { ["run"] = Instance, ["cut"] = complete ? Rev(requested ?? cutNumber) : null, ["rows"] = Rev(rows), ["totalRows"] = Rev(inputRows), ["complete"] = complete, ["logicalTime"] = fresh.LogicalTime == long.MinValue ? null : Norm.Instant(fresh.LogicalTime) },
                 ["diagnostics"] = new JsonArray([.. diags]), ["graphs"] = graphs, ["milliseconds"] = Rev(sw.ElapsedMilliseconds),
                 ["identity"] = IdentityEffects(fresh.Identities, Engine.Identities, complete),
             };
+            if (observe is not null && complete) result["history"] = history;
+            return result;
         }
     }
 

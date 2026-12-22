@@ -259,6 +259,7 @@ export default function GkqlEditor({ file, source, initialTab = "wires", starter
   // undo and redo in the text keep the caret where the text changed
   useEffect(() => {
     if (caretAt.current === null || !textArea.current) return;
+    textArea.current.focus({ preventScroll: true });
     textArea.current.setSelectionRange(caretAt.current, caretAt.current);
     caretAt.current = null;
   }, [model.text]);
@@ -373,7 +374,13 @@ export default function GkqlEditor({ file, source, initialTab = "wires", starter
   const sourceView = (
     <div className={s.code}>
       <Textarea resize="none" aria-label="GKQL source" value={text} readOnly={readOnly} className={s.text}
-        textarea={{ ref: textArea, className: s.mono, spellCheck: false }} onChange={(_, d) => dispatch({ t: "type", text: d.value })} onSelect={caret} />
+        textarea={{ ref: textArea, className: s.mono, spellCheck: false }} onChange={(event, d) => {
+          if (!program) {
+            setSide("source");
+            caretAt.current = event.target.selectionStart;
+          }
+          dispatch({ t: "type", text: d.value });
+        }} onSelect={caret} />
     </div>
   );
   return (
@@ -394,7 +401,7 @@ export default function GkqlEditor({ file, source, initialTab = "wires", starter
         {starter && !readOnly && !changed && program?.verbs.length === 0 && <Button size="small" onClick={() => { dispatch({ t: "replace", text: starter }); setSide("source"); }}>Load starter GKQL</Button>}
         <span className={s.grow} />
         {changed && <Text size={200}>Local changes</Text>}
-        {status.phase === "checked" && !invalid && !problems.length && <Badge color="success" appearance="tint">Projection checked</Badge>}
+        {status.phase === "checked" && program && !model.error && !invalid && !problems.length && <Badge color="success" appearance="tint">Projection checked</Badge>}
         {(rows || trace) && <Button size="small" disabled={!program || !canPreview || checking || busy} title="Preview the stored draft and show the rows after each operation" onClick={() => void showRows()}>Show rows</Button>}
         {store && <Button size="small" appearance="primary" disabled={!program || !changed || checking || model.error !== null || !!invalid} onClick={() => void checkAndStore()}>{checking ? "Checking…" : "Check & store"}</Button>}
       </div>
@@ -402,7 +409,10 @@ export default function GkqlEditor({ file, source, initialTab = "wires", starter
         {!!invalid && <MessageBar intent="error"><MessageBarBody>Correct the highlighted fields before storing or debugging. Escape restores the previous value.</MessageBarBody></MessageBar>}
         {traceError && <MessageBar intent="error"><MessageBarBody>{traceError}</MessageBarBody></MessageBar>}
         {error && <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar>}
-        {model.error && <MessageBar intent="error"><MessageBarBody>The text is not a GKQL program: {model.error}{program ? " The graph shows the last good program; it can be edited again once the text is a program." : ""}</MessageBarBody></MessageBar>}
+        {model.error && text.trim() && <MessageBar intent="error"><MessageBarBody>
+          The text is not a GKQL program. {program && "The graph shows the last valid program."}
+          <details><summary>Error details</summary>{model.error}</details>
+        </MessageBarBody></MessageBar>}
         {model.notice && <MessageBar intent="warning"><MessageBarBody>{model.notice}</MessageBarBody></MessageBar>}
         {model.gesture.t === "connecting" && <MessageBar intent="info"><MessageBarBody>Connecting from {model.gesture.from}: choose the operation it feeds. Escape cancels.</MessageBarBody></MessageBar>}
         {!structureEditable && <MessageBar intent="info"><MessageBarBody>{hasComments(text) ? "Use the GKQL tab to keep comments." : "Use the GKQL tab to keep exact numbers in this browser."}</MessageBarBody></MessageBar>}

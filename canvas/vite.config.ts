@@ -36,7 +36,7 @@ export default defineConfig(({ mode }) => {
     worker: { format: "es" as const },
     // React in its own chunk: it changes less often than the app, so a release does not invalidate it in the browser's cache. Fluent stays with the
     // code that uses it, so the components only the editor needs load with the editor.
-    build: { target: "es2022", rolldownOptions: { input: enabled ? { canvas: "index.html", pond: "pond.html" } : undefined, output: { codeSplitting: { groups: [{ name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }] } } } },
+    build: { target: "es2022", rolldownOptions: { input: enabled ? { canvas: "index.html", pond: "pond.html", rattle: "rattle.html" } : undefined, output: { codeSplitting: { groups: [{ name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }] } } } },
     // four workers: the jsdom files are heavy, and with every core taken by other suites their axe runs and dialogs starve; the time limits are ceilings for a busy machine (another suite beside this one): a test that is done returns at once; what they wait for is a condition, not a time
     // two projects: "pure" needs no engine (`vitest run --project pure` runs without dotnet); "engine" is the folder tests/engine, whose global setup builds and serves a real engine. Its files share that one engine and commit to it, so they run one after the other
     test: {

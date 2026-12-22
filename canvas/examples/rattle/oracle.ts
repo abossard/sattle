@@ -2,7 +2,7 @@ import type { Fact } from "../../../engine/examples/rattle/world";
 import type { Entity, Rel, Snapshot } from "../../src/core/model";
 
 type Properties = Record<string, number | string>;
-type Answer = { type: string; tag: string; properties: Properties; source?: string; target?: string };
+type Answer = { type: string; tag: string; properties: Properties; source?: string; target?: string; identities?: [string, string][] };
 
 export function answer(number: number, facts: Fact[]): Answer[] {
   const rows = (kind: string) => facts.filter(f => f.kind === kind);
@@ -156,14 +156,17 @@ function id(kind: "e" | "r", ...parts: string[]): Promise<string> {
   return identifiers.get(encoded)!;
 }
 
-export async function difference(expected: Answer[], snapshot: Snapshot) {
+export async function difference(expected: Answer[], snapshot: Snapshot, explain = false) {
   const actual = new Map<string, Entity | Rel>();
   for (const e of [...snapshot.entities, ...snapshot.relationships]) {
     if (actual.has(e.id)) return "Repeated identifier " + e.id;
     actual.set(e.id, e);
   }
-  const ids = new Map(expected.filter(a => !a.source).map(a => [a.type + "/" + a.tag,
-    id("e", "d:rattle/identity:" + a.type.toLowerCase(), JSON.stringify({ kind: "text", value: a.tag }))]));
+  const ids = new Map(expected.filter(a => !a.source).map(a => {
+    const keys = a.identities ?? [[a.type.toLowerCase(), a.tag]];
+    const candidates = keys.map(([domain, value]) => id("e", "d:rattle/identity:" + domain, JSON.stringify({ kind: "text", value })));
+    return [a.type + "/" + a.tag, candidates.length === 1 ? candidates[0] : Promise.all(candidates).then(values => values.sort()[0])];
+  }));
   const wanted = await Promise.all(expected.map(async a => {
     const source = a.source ? await ids.get(a.source) : undefined;
     const target = a.target ? await ids.get(a.target) : undefined;
@@ -175,17 +178,45 @@ export async function difference(expected: Answer[], snapshot: Snapshot) {
     const { type, tag, properties, identifier, source, target } = row;
     const e = identifier && actual.get(identifier);
     const label = type + " " + tag;
-    if (!e) return "Missing " + label;
+    if (!e) {
+      if (!explain) return "Missing " + label;
+      if (row.source) return "The result has no " + type + " connection from " + tag.replaceAll(/\b\w+\//g, "") + ".";
+      if (type === "Bundle" || type === "Molecule") return "The group that starts at " + properties.tag + " has no label. Check which items can reach each other.";
+      if (type === "Pet") return "The list does not include " + properties.tag + ". Check the rank of each pet.";
+      return "The result does not include the " + type + " with tag “" + properties.tag + "”.";
+    }
     if (e.type !== type || ("source" in e ? e.source !== source || e.target !== target : !!source)) return "Incorrect type or connection for " + label;
     for (const [key, v] of Object.entries(properties)) {
       const value = e.props[key];
-      if (value?.kind !== (typeof v === "number" ? "integer" : "text") || !("value" in value) || value.value !== String(v))
-        return label + " needs " + key + " = " + v + ". Found " + (value && "value" in value ? value.value : "no value") + ".";
+      if (value?.kind !== (typeof v === "number" ? "integer" : "text") || !("value" in value) || value.value !== String(v)) {
+        const seen = value && "value" in value ? String(value.value) : "";
+        if (type === "Crate" && key === "contents")
+          return "The " + tag + " crate contains " + v + ". " + (seen ? "Its label says “" + seen + "”." : "Its label is empty.");
+        if (type === "Atom" && key === "symbol")
+          return "The mark on atom " + tag + " is “" + v + "”. The register " + (seen ? "shows “" + seen + "”." : "has no symbol.");
+        if (key === "gain") return "The weight of " + tag + " changed by " + v + " grams. " + (seen ? "Your rule gives " + seen + " grams." : "Your rule gives no weight.");
+        if (key === "mass") return "The scale must show " + v + " for " + tag + ". " + (seen ? "It shows " + seen + "." : "It shows no mass.");
+        if (key === "flag" || key === "aspect") return "The signal at " + tag + " should be “" + v + "”. " + (seen ? "Your signal is “" + seen + "”." : "The signal is missing.");
+        if (key === "total") return "The records for " + tag + " give a total of " + v + ". " + (seen ? "Your rule gives " + seen + "." : "The total is missing.");
+        if (key === "borrower" && v) return v + " borrowed book " + tag + ". " + (seen ? "Your list names " + seen + "." : "The borrower is missing.");
+        return "Check the " + key + " field for " + tag + ". The records give “" + v + "”. " + (seen ? "Your rule gives “" + seen + "”." : "Your rule gives no value.");
+      }
     }
     if (Object.keys(e.props).length !== Object.keys(properties).length) return "Extra property on " + label;
     actual.delete(e.id);
   }
   const extra = actual.values().next().value;
+  if (extra && explain) {
+    const name = (identifier: string) => {
+      const tag = snapshot.entities.find(e => e.id === identifier)?.props.tag;
+      return tag?.kind === "text" ? tag.value : "an item without a tag";
+    };
+    if ("source" in extra) return "Your rule connects " + name(extra.source) + " to " + name(extra.target) + ". Check both ends of this " + extra.type + ".";
+    if (extra.type === "Proof") return "The reading for " + (extra.props.hive?.kind === "text" ? extra.props.hive.value : "this hive") + " has expired. Your rule still shows it.";
+    if (extra.type === "Bead") return "The gate kept bead " + name(extra.id) + ". Compare its full color code with the requested color.";
+    if (extra.type === "Passenger") return "The list still counts two animals with tag " + name(extra.id) + ". Check the report from the vet.";
+    return "The result has an extra " + extra.type + " with tag “" + name(extra.id) + "”.";
+  }
   if (extra) return "Extra " + extra.type + " " + (extra.props.tag?.kind === "text" ? extra.props.tag.value : extra.id);
   return null;
 }

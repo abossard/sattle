@@ -275,6 +275,18 @@ The call evaluates the draft without a commit or an activation. A new engine wit
 `identity` is the identity effect of the preview. The server resolves identities one time for each space, so the counters are those of the previewed space (`preview`), next to those of the live space (`live`). `minted` are new identities. `aliased` are keys that a `Link` bound to an existing identity. `merged` are two identities that a `Link` or late evidence joined. `conflicts` are links that the engine refused (different entity types). `difference` is preview minus live. It is present only when `comparable` (the preview saw every retained input, as for `diff`). A draft that adds a `Link` shows as more `aliased` or `merged`. Integers are strings.
 `diff` is present only when `scope.complete` is true (the preview saw all retained inputs, so it is comparable with the live outputs). Otherwise it is `null`. New graphs diff against empty. Removed graphs are listed with `removed: true`. Invalid drafts answer `422 Invalid` with diagnostics and the server evaluates nothing. A space whose inputs are not available answers `422 InputsNotRetained` (see the reactivation budget under `POST /definitions/{module}`).
 
+[Level 3] For snapshots at several cuts in one replay, add `"history"` to `include`. Set `scope.run` to the current run ID. Supply 1 to 256 cut numbers as strings in `scope.cuts`. Each number must be greater than the previous number. No cut can follow `scope.cut`, if specified.
+
+[Level 3] For a complete replay, `history` gives the selected snapshots in order. Each entry has `cut`, `rows`, `logicalTime` and `graphs`. Each graph has `id` and `snapshot`. The total number of elements in these snapshots must not exceed `limit`. The engine returns `ScopeTooLarge` if the total exceeds this limit. An incomplete replay has no `history`.
+
+[Level 3] Add `"writes"` to `include` to inspect the [rows that support each element](src/Sattle.Runtime/Drafts.cs) at the selected cut.
+Each graph gives two lists.
+
+- `writes` gives the element ID in `element`, the operation name in `sink` and the input row in `cells`. The cell values are strings. Absent cells have no entry. The positive `weight` gives the number of copies of the row after withdrawals. A link can change the element ID.
+- `lineage` gives the [forward lineage](src/Sattle.Runtime/LineageReader.cs) of each visible element in the draft. Check `complete` and the available source records before you use a result.
+
+[Level 3] If the input is incomplete or the graph exceeds `limit` for elements or supporting rows, the graph has `truncated: true`. The two lists are absent. The sample size `rowLimit` applies only to operator samples.
+
 ## v3: errors and misc
 - `POST /check` and `POST /definitions/{module}` are unchanged (text based). `GET /health` also returns `"seq"`.
 - New error codes: `GuardFailed`, `Unprintable`, `UnknownDraft`, `UnknownRelease`, `ScopeTooLarge`. The server no longer answers the refactor codes `SharedOperator`, `DependsOnUnmoved`, `UpdateWithoutCreate`, `SplitRule`, `IngestionProjection`, `CrossModule`, `UnknownSelection` and `NotAProjection` (3.46).

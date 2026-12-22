@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "rattle": "node scripts/rattle.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "perf": "node scripts/perf-cdp.mjs",

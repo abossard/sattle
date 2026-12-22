@@ -112,3 +112,31 @@ The player must show what the dispatcher knew at 06:00 and what the correction c
 - [Case questions](cases.ts), [source records](world.ts) and [projection definitions](prepare.mjs)
 - [Developer lessons](../../../canvas/examples/developer-guide/lessons.ts) and [current game interface](../../../canvas/examples/rattle/Rattle.tsx)
 - [Projection editor](../../../canvas/src/ui/editor/GkqlEditor.tsx) and [independent calculation](../../../canvas/examples/rattle/oracle.ts)
+
+## Language map
+
+[Level 3] Check the [editor](../../../canvas/src/editor/gkql-plugins/core.json) against the [reader](../../src/Sattle.Gkql/GkqlSource.cs). Use the [first five cases](archive/laboratory.mjs) to build operations. The [passengers](archive/passengers.mjs), [reports](archive/signals.mjs) and [dispatch records](archive/dispatch.mjs) give the next tasks. Each letter gives the facts. Each walkthrough explains an error and how to find it.
+
+| Case | First use and practice | Independent check |
+| --- | --- | --- |
+| 0 | Connect a record source. Use typed rows, a Text key, `rows`, `graph-match`, `project`, `id` and `nodes`. Follow a correction, a repeat and a withdrawal. | Build the two graphs for the depots. |
+| 1 | Bind an input. Use a Text parameter and `where`. Compare `==`, `!=`, `startswith`, `endswith`, `contains`, `not`, `lower` and `trim`. | Select an exact symbol. |
+| 2 | Use `values`, `extend`, `toint`, `todecimal`, `isnotnull`, `coalesce`, `iff`, `*`, `/` and `round`. | Use zero for a missing mass. |
+| 3 | Read a pattern in both directions. Use `and`, `or` and `edges`. Set the endpoint identities. | Draw one directed edge per parcel in the depot graph. |
+| 4 | Use `summarize`, `join`, `count`, `countif` and `count_distinct`. Name the left and right ports. | Reject a third bond. Count parcels and sum their units. |
+| 5 | Use `traverse` with a zero minimum. Use `concat` to put the letters in order. | Build the molecule graph in an empty editor. |
+| 6 | Use `arg_min` for several fields of one row. | Replace a missing passenger. |
+| 7 | Compare `sum`, `min`, `max`, `avg` and `percentile` with a count. | Check each species total against the members. |
+| 8 | Use `union`, `distinct` and `link`. Compare identity domains and a match under an equivalence policy. | Count the passengers after a withdrawal. |
+| 9 | Use `fixpoint` to send an alarm from food to hunter. Find paths under a limit. | Check the power network and the railway. |
+| 10 | Use `arg_max` on event time. | Repair the first incorrect row of the meter report. |
+| 11 | Use `window`, `-` and `negate`. Set the time column, period and lateness. | Keep each hour separate after a correction. |
+| 12 | Use `fold` with the observation `max`, a policy input and state. Compare `>`, `>=`, `<`, `<=` and add with `+`. | Keep the previous signal through a single gust. |
+| 13 | Use `series`, `rate`, `shift` and `retain`. Compare the fold observations `count` and `min`. | Distinguish a zero, a gap and expiry. |
+| 14 | Use the same graph twice with different column names. | Follow a receipt after an address change. |
+| 15 | Join two previous projections. | Check a warning after an arrival. |
+| 16 | Use an ordered alarm and a separate bounded traversal. | Reconstruct the earlier decision and the corrected decision. Select the record. State the limit of the evidence. |
+
+[Level 3] In Program, set a parameter of type Text, Integer, Decimal or Boolean. Give a default of the same type. In Operation, write a node or an edge, extend its properties or link identities. Give each write from a row input a rule. In the first lesson, examine the rule that permits edits. Compare creation, deletion and updates with a read-only rule. A view can give a key and initial values for creation or set values on deletion.
+
+[Level 3] Before the lessons, record which of the [three problems](archive/assessment.mjs) the player can solve. Repeat with new records after the lessons and at a later visit. Check the draft against the published graphs, publish it in the local exercise, restart the engine and restore the previous version. Report incomplete work and any help separately.

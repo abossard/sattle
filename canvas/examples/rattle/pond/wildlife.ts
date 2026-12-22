@@ -173,8 +173,9 @@ function crown() {
   return [h.finish(), eyes.finish()];
 }
 
-function greatBlueHeron(root: THREE.Group) {
+export function greatBlueHeron(root: THREE.Group) {
   const bird = new THREE.Group();
+  bird.name = "Heron";
   root.add(bird);
   const down = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .87, side: THREE.DoubleSide });
   down.onBeforeCompile = shader => {
@@ -380,6 +381,7 @@ function shoal(group: THREE.Group) {
   const stroke = new THREE.InstancedBufferAttribute(new Float32Array(schoolSize * 3), 3);
   g.setAttribute("stroke", stroke);
   const school = new THREE.InstancedMesh(g, material, schoolSize);
+  school.name = "Minnow";
   school.frustumCulled = false;
   school.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   group.add(school);
@@ -492,6 +494,7 @@ function waterFleas(root: THREE.Group) {
   const colony = new THREE.InstancedMesh(small.finish(), new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: .45, roughness: .3, depthWrite: false }), 128);
   colony.frustumCulled = false;
   const flea = new THREE.LOD();
+  flea.name = colony.name = "Daphnia";
   const far = new THREE.Mesh(colony.geometry, colony.material);
   far.scale.setScalar(.001);
   flea.addLevel(hero, 0);
@@ -572,20 +575,198 @@ function dragonflies(root: THREE.Group) {
   };
 }
 
-export function createWildlife(scene: THREE.Scene) {
+function perch(root: THREE.Group) {
+  const fish = new THREE.Group(), body = surface();
+  fish.name = "Perch";
+  root.add(fish);
+  const flank = profile([
+    [-.351,.037,-.033,.016], [-.278,.052,-.038,.023], [-.124,.111,-.068,.061],
+    [.01,.163,-.109,.083], [.165,.177,-.14,.095], [.276,.141,-.124,.083],
+    [.36,.102,-.085,.066], [.433,.043,-.042,.041], [.491,.005,-.014,.016],
+  ]);
+  body.grid(90, 44, (u, v) => {
+    const a = tau * v, h = cos(a), p = flank(u, a);
+    const tint = c(0xffe6ac).lerp(c(0xcbae49), smoothstep(h, -.72, -.06)).lerp(c(0x30482e), smoothstep(h, .02, .89));
+    const band = smoothstep(cos(47 * u + h * .5 + sin(11 * u)), .21, .78) * smoothstep(h, -.58, .51);
+    tint.lerp(c(0x142826), .83 * band * (1 - smoothstep(u, .59, .69)));
+    return [p, tint.multiplyScalar(.92 + .086 * unit(57 * v + u))];
+  });
+  for (const side of sides) {
+    body.grid(8, 19, (u, v) => [[-.33 - u * (.106 + .128 * Math.sqrt(v)), side * v * (.041 + .104 * u), .005 * sin(v * 9)],
+      c(0xe76019, .73 + .27 * cos(v * PI * 19) + .23 * u)]);
+    for (const [x, y, depth] of [[.214,.017,.085], [.088,-.088,.025]]) {
+      body.grid(8, 16, (u, v) => [[x - .051*v - u * (.065 + .103*v), y - u * (.083 - .043*v + .027*sin(PI*v)),
+        side * (depth + u*(.045 + .024*sin(PI*v)) + .008*sin(v*tau))],
+        c(x > .18 ? 0xdf933c : 0xf76518, (.78 + .22*cos(PI * 16 * v)) * (1 - .28*u))]);
+    }
+    body.tube([[.286,.104,side*.046], [.229,.036,side*.096], [.25,-.053,side*.081], [.29,-.089,side*.052]],
+      u => .008 * sin(PI*u), 0x546047, 5);
+    body.tube([[.405,-.032,side*.044], [.453,-.02,side*.037], [.497,.001,0]], u => .006 * sin(u*PI), 0x3c2d1e);
+    body.oval([.357,.044,side*.061], [.042,.042,.021], 0x35382a, 16);
+    body.oval([.359,.044,side*.072], [.037,.037,.016], 0xffb42d, 22);
+    body.oval([.363,.044,side*.081], [.026,.026,.01], 0x0a1016, 20);
+    body.oval([.372,.056,side*.091], [.006,.006,.003], 0xffffff);
+  }
+  body.grid(8, 14, (u, v) => [[-.101 - .125*v - .061*u, -.034 - u*(.098 - .047*v + .028*sin(PI*v)), .005*sin(v*9)],
+    c(0xe75a1d, .84 + .25*cos(v*14*PI))]);
+  for (const [start, length, height] of [[.206,.271,.105],[-.078,.164,.06]]) {
+    body.grid(7, 48, (u, v) => {
+      const x = start - length*v, ray = cos(24 * v * PI);
+      const y = flank((x + .351) / .842, 0)[1] - .02;
+      return [[x - .043*u, y + u*height*(.58 + .51*sin(PI*v)+.12*ray), .007*sin(PI*v)],
+        c(0x92804d, .76 + .36 * ray)];
+    });
+  }
+  const clock = { value: 0 };
+  const skin = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, vertexColors: true, metalness: .16, roughness: .32 });
+  skin.onBeforeCompile = shader => {
+    shader.uniforms.stroke = clock;
+    shader.vertexShader = "uniform float stroke; varying vec3 scales;\n" + shader.vertexShader.replace("#include <begin_vertex>", `
+      #include <begin_vertex>
+      scales = position;
+      float bend = smoothstep(-.14,.54,-position.x);
+      transformed.z += (.007 + .131*bend)*sin(stroke+position.x*6.);
+      transformed.x += .015*bend*sin(stroke*2.+position.x*12.);
+    `);
+    shader.fragmentShader = "uniform float stroke; varying vec3 scales;\n" + shader.fragmentShader.replace("#include <opaque_fragment>", `
+      vec2 p = scales.xy*vec2(59.,68.);
+      p.x += .5*mod(floor(p.y),2.);
+      float silver = 1.-smoothstep(.28,.56,length(fract(p)-.5));
+      float skin = smoothstep(.02,.05,abs(scales.z))*(1.-smoothstep(.15,.26,scales.x));
+      float shine = .58+.36*sin(dot(floor(p),vec2(73.2,13.4))+stroke*.36);
+      float light = sin(scales.x*22.+scales.y*7.+stroke*.142)+.54*cos(scales.y*21.-scales.x*13.-stroke*.09);
+      outgoingLight *= 1.+.49*(shine*silver-.28)*skin+.62*smoothstep(.54,1.51,light);
+      outgoingLight += vec3(.083,.155,.19)*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+      #include <opaque_fragment>
+    `);
+  };
+  const model = new THREE.Mesh(body.finish(), skin);
+  model.scale.setScalar(.47);
+  fish.add(model);
+  return { fish, swim(t: number) {
+    const a = .323 * t + .17 * sin(.44*t);
+    fish.position.set(-.69 + .54 * sin(a), -1.107 + .053 * sin(t*.55), .24 + .47 * cos(a));
+    fish.rotation.set(.07*sin(t*.63), Math.atan2(.47*sin(a), .54*cos(a)), .075*cos(t*.55), "YXZ");
+    clock.value = t * 7.92 + .87 * sin(t*1.61);
+  } };
+}
+
+function midgeLarva(root: THREE.Group) {
+  const larva = new THREE.Group();
+  larva.name = "Midge";
+  larva.position.set(-.94, -.835, 1.186);
+  larva.scale.setScalar(.001);
+  root.add(larva);
+  const shell = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, vertexColors: true, roughness: .34, emissive: 0x180501 });
+  const segments = Array.from({ length: 12 }, (_, i) => {
+    const part = surface();
+    const radius = .33 + .094*sin(i*.31);
+    part.grid(14, 24, (u, v) => {
+      const r = radius * (.85 + .15 * sin(PI*u)) * (1 - .062*cos(u*PI*8));
+      const pigment = c(i < 2 ? 0xa03515 : 0xce3c1a).lerp(c(0xffb053), .34 + .25*cos(v*tau));
+      pigment.multiplyScalar(.86 + .1 * unit(u * 38 + i) - .33 * cos(u*tau));
+      return [[(u - .5) * .93, r*cos(v*tau), .86*r*sin(v*tau)], pigment];
+    });
+    for (const s of sides) {
+      part.tube([[-.46,.021,s*radius*.718], [0,.063,s*radius*.847], [.46,.041,s*radius*.717]], () => .028, 0xf39c42);
+      for (let j = 0; j < 5; j++)
+        part.tube([[-.15,radius*.6,s*radius*.46], [-.27-.046*j,radius+.113,s*.3],
+          [-.48-.077*j,radius+.23-.047*j,s*.55]], u => .013*(1-u), 0xf2d896, 4);
+    }
+    const segment = new THREE.Mesh(part.finish(), shell);
+    larva.add(segment);
+    return segment;
+  });
+  const skull = surface();
+  skull.oval([.54, .014, 0], [.65, .401, .412], 0x7e350e, 30);
+  skull.oval([.466, .113, 0], [.604, .321, .409], 0xbc601a, 28);
+  for (const s of sides) {
+    skull.oval([.684, .078, s*.372], [.126,.14,.066], 0x18150e, 20);
+    skull.oval([.737, .134, s*.417], [.034,.027,.018], 0xf6d396);
+    skull.oval([.395, .058, s*.397], [.071,.058,.036], 0x322315);
+    skull.tube([[.971,.223,s*.163], [1.173,.415,s*.285], [1.503,.442,s*.33]], t => .047*(1-t), 0xa46b23);
+    skull.tube([[.81,-.28,s*.189], [1.091,-.352,s*.15], [1.206,-.299,s*.033]], t => .106*(1-t), 0x331b0d);
+    skull.tube([[.018,-.134,s*.104], [.197,-.41,s*.267], [.314,-.489,s*.29]], u => .134-.082*u, 0xe88029);
+  }
+  const head = new THREE.Mesh(skull.finish(), shell);
+  segments.at(-1)!.add(head);
+  const filaments = surface(), stem = surface(), bloom = surface();
+  stem.tube([[-15,-5,-3],[-7,-2,-1],[-4.4,-.62,0],[-3.4,1,-.4],[-3,7,-3]], u => .57 - u * .32, 0x647837);
+  for (let j = 0; j < 48; j++) {
+    const x = -7 + .34*j + .24*unit(j), z = -.7 - 1.73 * (1+cos(j*2.58));
+    const y = -2.4 + .88 * cos(j * 1.73) + .51 * sin(j*.34);
+    const bend = .56*unit(j*.63);
+    stem.tube([[x,-10,z-.37],[x+bend,-4.1,z],[x-.318,y-1,z-.11],[x+2*bend,y,z]], u => .106*(1-u*.76),
+      j % 2 ? 0x91b541 : 0x598535, 6);
+    for (let part = 0; part < 11; part++) {
+      const r = .081 + .014 * unit(part + j);
+      const a = part / 10, goal: Point = [x + .62*sin(a*4.4 + j*1.45), y - 3.85 + 1.26*a, z + .24*sin(a*3 + j)];
+      bloom.oval(goal, [r, .092, r], 0x4c8b23, 10);
+      bloom.oval([goal[0]-.021, goal[1]+.014, goal[2]+.034], [r*.62,.063,r*.62], part % 3 ? 0xb9c344 : 0x8ecf2d, 8);
+    }
+    if (j < 14) {
+      const s = j % 2 ? 1 : -1;
+      filaments.tube([[1.132,-.172, .122*s], [1.445,-.24+.032*j,.2*s],
+        [1.631,-.39+.054*j,s*.28]], u => .026*(1-u), 0xf0cb7a, 4);
+    }
+  }
+  const fan = new THREE.Mesh(filaments.finish(), shell);
+  head.add(fan);
+  const algae = new THREE.Mesh(bloom.finish(), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .3, emissive: 0x14240a }));
+  const strands = new THREE.Mesh(stem.finish(), shell);
+  algae.name = strands.name = "Algae";
+  larva.add(strands, algae);
+  larva.traverse(part => part.layers.set(daphniaLayer));
+  return { larva, feed(t: number) {
+    let x = -4.48, y = -.324;
+    for (const [i, segment] of segments.entries()) {
+      const u = i / segments.length;
+      const tilt = .42 * sin(u*7.7 + t*2.02) + .43*cos(t*.9) * u + .21 - .57*u;
+      const dx = .754*cos(tilt), dy = .754*sin(tilt);
+      segment.position.set(x + dx/2, y + dy/2, .18 * sin(t*1.3 + u*5));
+      segment.rotation.set(.072 * sin(t*.63), 0, tilt);
+      x += dx; y += dy;
+    }
+    head.rotation.z = -.31 + .15*sin(t*3.2);
+    fan.rotation.z = .13*sin(t*13.4);
+    algae.rotation.z = .019*sin(t*1.9);
+  } };
+}
+
+export function createWildlife(scene: THREE.Scene, backwater = false) {
   const root = new THREE.Group();
   scene.add(root);
   const heron = greatBlueHeron(root);
   const minnows = shoal(root);
   const daphnia = waterFleas(root);
   const wings = dragonflies(root);
+  const predator = backwater ? perch(root) : undefined;
+  const midge = backwater ? midgeLarva(root) : undefined;
   return {
+    closeUp(view: "Perch" | "Midge" | "Algae", portrait: number) {
+      if (view !== "Perch" && midge) {
+        const { x, y, z } = midge.larva.position;
+        if (view === "Algae") return [x, y-.0056, z+.0026, x, y-.0056, z-.002, 41];
+        return [x, y, z + .018 + portrait*.009, x, y, z, 39];
+      }
+      if (!predator) throw new Error("Select the backwater to see the perch.");
+      const { x, y, z } = predator.fish.position;
+      const angle = predator.fish.rotation.y, distance = .703 + .366*portrait;
+      return [x + distance*sin(angle), y+.052, z + distance*cos(angle), x, y, z, 38];
+    },
+    animalAt(ray: THREE.Raycaster) {
+      for (const { object } of ray.intersectObject(root, true)) {
+        for (let part: THREE.Object3D | null = object; part; part = part.parent) if (part.name) return part.name;
+      }
+    },
     update(time: number, bird: Heron, fish: readonly Fish[], plankton: number) {
       const caught = bird.watch >= 0 && bird.lunge >= 0 && !fish.some(f => f.id === bird.watch);
       const head = heron(time, bird, caught);
       minnows(time, fish, bird, caught ? head : null);
       daphnia(time, plankton);
       wings(time);
+      predator?.swim(time);
+      midge?.feed(time);
     },
     dispose() {
       scene.remove(root);

@@ -16,6 +16,19 @@ Use the [charter](CHARTER.md) for the research question and the [status page](ST
 
 The sequence describes when results can be accepted. Record scientific findings and documentation corrections as the work proceeds.
 
+## Rattle in Sattle • The town archive
+
+[Level 4] Use the [17-case plan](engine/examples/rattle/PLAN.md). Keep the [original cases](engine/examples/rattle/README.md#start) and [Stillwater](engine/examples/rattle/README.md#stillwater) available.
+
+| Done | Outcome | Prerequisite | Acceptance test |
+| --- | --- | --- | --- |
+| [x] | Define three independent problems | The nine skills in the plan | [Specify](engine/examples/rattle/archive/assessment.mjs) each graph, a change that can refute the answer and a separate calculation before writing the lessons. |
+| [x] | Teach the language in the archive | The three problems | Check the [language map](engine/examples/rattle/PLAN.md#language-map) against both readers. Complete all 17 lessons and walkthroughs before the first test. |
+| [x] | Explore one simulation in each case | The lesson and the draft | [Open every scene](EVIDENCE.md#archive-simulations) in Chrome. Check motion, pause, selection, a change to the rule, a change to the records and a return to an earlier time. Keep the exercise visible beside the editor. |
+| [x] | Check the game | The complete tutorial | [Run the checks](engine/examples/rattle/README.md#check-the-town-archive) for the editor, simulation, error recovery and history. Compare every answer on both sets of records. Check the two earlier games. |
+| [ ] | Check independent work | Verified editor and separate test data | Record prior skill in a clean browser. Keep the same visitor for the tutorial and final problems. Report help, incomplete visits and later attempts separately. |
+| [ ] | Check learning with people | Working game | Record first-time human players separately. Keep this open until people take part. |
+
 ## Rattle in Sattle • The pond
 
 [Level 4] Rework the learning experience around one living pond. Start with a heron that returns to a familiar feeding place. Use Three.js for a continuous view above and below the water. Let the player observe without a time limit.
