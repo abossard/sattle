@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { runEffects } from "./effects";
 import { initialState, reduce } from "./reducer";
 import type { Action, State, ThemeName } from "./types";
+import { saveStart } from "./start-phase";
 
 type Store = State & { dispatch: (a: Action) => void };
 
@@ -21,6 +22,7 @@ export const useStore = create<Store>((set, get) => ({
     runEffects(a, get(), get().dispatch);
     set((s) => reduce(s, a));
     if (a.type === "ui/theme") try { localStorage.setItem("sattle-canvas-theme", a.theme); } catch { /* storage unavailable */ }
+    if (a.type === "ui/start") saveStart(a.choice);
   },
 }));
 

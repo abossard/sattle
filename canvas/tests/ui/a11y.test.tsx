@@ -77,6 +77,11 @@ describe("the application has no axe violations in any view, theme, dialog or pa
     ["the space of the default source with a tile for every graph", "demo", "space", async () => {
       for (const g of runtime.ws!.info.graphs) await screen.findByRole("group", { name: `Graph ${g.id}` });
     }],
+    ["the question of the default source and its answer", "demo", "data", async () => {
+      dispatch({ type: "ui/start", choice: "question" });
+      await userEvent.setup().click(await screen.findByRole("button", { name: "Show me" }));
+      return screen.findByText(/The cause is the input/);
+    }],
     ["the service tree in the default source", "demo", "data", () => {
       dispatch({ type: "ui/activeGraph", graph: "serviceTree" });
       return screen.findByRole("tree", { name: "Tree of serviceTree" });

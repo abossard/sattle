@@ -26,7 +26,11 @@ function StreamControls({ ctl, sourceId }: { ctl: Controls; sourceId: string }) 
   );
 }
 
-export function Timeline({ graph, compact = false }: { graph: string; compact?: boolean }) {
+/** How long Play shows a revision, which a person reads, and a window, which flows. */
+const REVISION_MS = 1000, WINDOW_MS = 300;
+
+/** `visible`: the graphs on the screen, when `graph` is not the only one. */
+export function Timeline({ graph, visible = [graph], compact = false }: { graph: string; visible?: string[]; compact?: boolean }) {
   const s = useStyles();
   const ws = useWorkspace(graph);
   const time = useStore((x) => x.time);
@@ -36,15 +40,15 @@ export function Timeline({ graph, compact = false }: { graph: string; compact?: 
   const points = ws?.axisPoints() ?? [0];
   const index = Math.max(0, countAtOrBefore(points, time.now) - 1);
   const go = (i: number) => dispatch({ type: "time/seek", t: points[Math.max(0, Math.min(i, points.length - 1))] });
-  // playing steps to the next point every 300 ms; at the last point it stops. Each answer to a seek is a new `time`, so the timer is armed
-  // again even when the shown time, and with it the next point, stayed where it was
-  const next = index < points.length - 1 ? points[index + 1] : null;
+  // Play passes over the points at which nothing visible changes; after the last change it stops. Each answer to a seek is a new `time`, so the
+  // timer is armed again even when the shown time, and with it the next change, stayed where it was
+  const next = playing ? ws?.nextChange(visible) ?? null : null;
   useEffect(() => {
     if (!playing) return;
-    if (next === null) { setPlaying(false); return; }
-    const t = setTimeout(() => dispatch({ type: "time/seek", t: next }), 300);
+    if (!next) { setPlaying(false); return; }
+    const t = setTimeout(() => dispatch({ type: "time/seek", t: next.t, ...(next.cut ? { cut: next.cut } : {}) }), next.revision ? REVISION_MS : WINDOW_MS);
     return () => clearTimeout(t);
-  }, [playing, next, time]);
+  }, [playing, next?.t, next?.cut, time]);
   if (!ws) return null;
   const hist = ws.history(graph);
   if (!hist) return null;
@@ -69,7 +73,7 @@ export function Timeline({ graph, compact = false }: { graph: string; compact?: 
         <Toolbar size="small" aria-label="Time navigation">
           <ToolbarButton aria-label="Start" icon={<Previous20Regular />} disabled={index === 0} onClick={() => go(0)} />
           <ToolbarButton aria-label="Previous point in time" icon={<ChevronLeft20Regular />} disabled={index === 0} onClick={() => go(index - 1)} />
-          <ToolbarButton aria-label={playing ? "Pause" : "Play"} aria-pressed={playing} icon={playing ? <Pause20Regular /> : <Play20Regular />} disabled={points.length <= 1} onClick={() => { if (!playing && index >= points.length - 1) go(0); setPlaying(!playing); }} />
+          <ToolbarButton aria-label={playing ? "Pause" : "Play"} aria-pressed={playing} icon={playing ? <Pause20Regular /> : <Play20Regular />} disabled={!playing && !ws.nextChange(visible, "start")} onClick={() => { if (!playing && !ws.nextChange(visible)) go(0); setPlaying(!playing); }} />
           <ToolbarButton aria-label="Next point in time" icon={<ChevronRight20Regular />} disabled={index >= points.length - 1} onClick={() => go(index + 1)} />
           <ToolbarButton aria-label="Latest" icon={<Next20Regular />} disabled={index >= points.length - 1 && time.following} onClick={() => go(points.length - 1)} />
         </Toolbar>

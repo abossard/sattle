@@ -26,7 +26,8 @@ export class SimulatedStream implements GraphSource, StreamControls {
     return t ? { ...t, ticks: 0 } : undefined;
   }
 
-  open(): Promise<SpaceInfo> { return this.inner.open(); }
+  /** Without the question of the inner source: the revisions that answer it arrive later. */
+  async open(): Promise<SpaceInfo> { return { ...await this.inner.open(), question: undefined }; }
   snapshot(graph: string): Promise<Snapshot> { return this.inner.snapshot(graph); }
   correspondences(graph: string): Promise<Correspondence[]> { return this.inner.correspondences?.(graph) ?? Promise.resolve([]); }
   onRejected(cb: (r: Rejection) => void): () => void { return this.inner.onRejected(cb); }

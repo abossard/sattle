@@ -1,6 +1,7 @@
 // Effects of the editor actions: they turn commands into catalog edits (pure, editor/commands.ts), hand them to the draft session
 // (which asks the engine and records undo), and report what the author must see as `editor/summary`.
 import { moduleOfId } from "../core/catalog";
+import { changesOfPatch } from "../core/diff";
 import { Graph } from "../core/graph";
 import type { Edit, Patch } from "../core/model";
 import type { Palette } from "../editor/palette";
@@ -75,11 +76,10 @@ export async function storeProjectionText(file: string, text: string, dispatch: 
 export function summarizePatch(label: string, from: string, to: string, p: Patch): ReleaseDiff {
   const items: ReleaseDiff["items"] = [];
   const count = { added: 0, removed: 0, changed: 0 };
-  for (const e of p.edits) {
-    if (e.kind !== "entity") continue;
-    const kind = e.before === null ? "added" : e.after === null ? "removed" : "changed";
+  const { entities, relationships } = changesOfPatch(p);
+  for (const [id, { kind, before, after }] of [...entities, ...relationships]) {
     count[kind]++;
-    if (items.length < 200) items.push({ kind, id: e.id, type: (e.after ?? e.before)!.type });
+    if (items.length < 200) items.push({ kind, id, type: (after ?? before)!.type });
   }
   return { label, from, to, ...count, items };
 }

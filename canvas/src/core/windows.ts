@@ -115,6 +115,12 @@ export class WindowStore {
     return best;
   }
 
+  /** The time of the first window after `t` with other quantized values than the window before it. */
+  nextChange(target: "node" | "edge", id: string, t: number): number | undefined {
+    const l = this.frames.get(meterKey(target, id)) ?? [];
+    return l.find((f, i) => f.t > t && f.data.some((v, slot) => v !== (l[i - 1]?.data[slot] ?? 0)))?.t;
+  }
+
   frameTimes(): number[] {
     const times = new Set<number>();
     for (const list of this.frames.values()) for (const frame of list) times.add(frame.t);

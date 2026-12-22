@@ -2,9 +2,10 @@
 import type { Action, GraphSummary, State } from "./types";
 import { emptyEditor, emptyFilter } from "./types";
 import { editorTransition } from "./editor-phase";
+import { startTransition } from "./start-phase";
 
 export const initialState = (): State => ({
-  sourceId: "", guide: null, generation: 0, load: { status: "idle", message: "", ms: 0 }, graphs: [], catalog: "", activeGraph: "", view: "data", theme: "light", dialog: null,
+  sourceId: "", guide: null, generation: 0, load: { status: "idle", message: "", ms: 0 }, start: { t: "plain" }, graphs: [], catalog: "", activeGraph: "", view: "data", theme: "light", dialog: null,
   selection: null, hover: null, time: { now: 0, following: true, first: 0, last: 0 }, connection: null, freshness: "static", rejections: [], rejectedTotal: 0, filters: {}, windows: {},
   announcement: "", editor: emptyEditor(),
 });
@@ -13,12 +14,13 @@ const patchGraph = (graphs: GraphSummary[], id: string, f: (g: GraphSummary) => 
 
 export function reduce(s: State, a: Action): State {
   switch (a.type) {
-    case "source/opening": return { ...initialState(), ...(a.resync ? { editor: s.editor } : {}), theme: s.theme, view: s.view, guide: s.guide, sourceId: a.id, generation: s.generation + 1, load: { status: "loading", message: "", ms: 0 } };
+    case "source/opening": return { ...initialState(), ...(a.resync ? { editor: s.editor } : {}), theme: s.theme, view: s.view, guide: s.guide, sourceId: a.id, generation: s.generation + 1, load: { status: "loading", message: "", ms: 0, ...(a.place ? { place: a.place } : {}) } };
     case "source/opened": return {
       ...s, graphs: a.graphs, catalog: a.catalog, activeGraph: a.active, windows: a.windows, load: { status: "ready", message: "", ms: a.ms },
+      start: startTransition(s.start, { t: "opened", question: a.question, choice: a.start }),
       filters: Object.fromEntries(a.graphs.map((g) => [g.id, emptyFilter()])),
     };
-    case "source/failed": return { ...s, load: { status: "error", message: a.message, ms: 0 } };
+    case "source/failed": return { ...s, load: { ...s.load, status: "error", message: a.message } };
     // the data itself lives in the runtime; effects apply these in order and report summaries (data/summary), so the state never holds a graph
     case "feed/evidence": case "feed/patch": case "feed/windows": return s;
     case "data/summary": return { ...s, graphs: a.graphs, windows: a.windows };
@@ -37,6 +39,7 @@ export function reduce(s: State, a: Action): State {
     case "feed/connection": return { ...s, connection: a.status, freshness: a.status.state === "live" ? "live" : a.status.state === "ended" ? "static" : a.status.state === "closed" ? "static" : "stale" };
     case "ui/guide": return { ...s, guide: a.lesson };
     case "ui/view": return { ...s, view: a.view };
+    case "ui/start": return { ...s, start: startTransition(s.start, { t: "choose", choice: a.choice }) };
     case "ui/theme": return { ...s, theme: a.theme };
     case "ui/dialog": return { ...s, dialog: a.dialog };
     case "ui/activeGraph": return { ...s, activeGraph: a.graph };
@@ -54,7 +57,7 @@ export function reduce(s: State, a: Action): State {
     case "hover/element": return { ...s, hover: a.selection };
     // whether the space follows now is the workspace's (timeline.ts); its `time/changed` says so
     case "time/seek": return { ...s, time: { ...s.time, now: a.t } };
-    case "time/changed": return { ...s, time: { now: a.now, following: a.following, first: a.first, last: a.last } };
+    case "time/changed": return { ...s, time: a.time };
     case "filter/set": return { ...s, filters: { ...s.filters, [a.graph]: { ...(s.filters[a.graph] ?? emptyFilter()), ...a.filter } } };
     case "windows/set": {
       const t = s.windows[a.graph];

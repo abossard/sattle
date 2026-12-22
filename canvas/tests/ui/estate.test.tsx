@@ -4,8 +4,11 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { describeGraph, typesHeld } from "../../src/app/tile";
 import { isInternalId } from "../../src/core/naming";
+import { connectHistory } from "../../src/state/browser-history";
+import { initialState } from "../../src/state/reducer";
 import { runtime } from "../../src/state/runtime";
 import { dispatch, useStore } from "../../src/state/store";
+import { emptyFilter } from "../../src/state/types";
 import { openApp } from "./helpers";
 
 // the default source is static files of the engine's output: serve them to fetch from the public directory
@@ -105,6 +108,36 @@ describe("the default source shows the master and every projection of the estate
   });
 });
 
+describe("the default source opens on its question with few tools", () => {
+  const manifest = JSON.parse(files["/public/demo/estate/manifest.json"]);
+  const filters = () => screen.queryByRole("complementary", { name: "Search, filters and element list" });
+  const shown = () => { const s = useStore.getState(), h = runtime.ws!.history(s.activeGraph)!; return [s.activeGraph, h.revisionAt(h.cursor), s.selection?.id ?? null]; };
+
+  it("shows the moment before, then the change, its cause and the selected element; back again; all tools and the question again, without the filters that it hides", async () => {
+    await openApp("demo", "data", "light", "question");
+    const bar = within(await screen.findByRole("region", { name: "Question" }));
+    expect(bar.getByRole("heading").textContent).toBe(manifest.question.text);
+    expect([shown(), bar.getByRole("status").textContent, filters()]).toEqual([["readiness", "2", null], "", null]);
+    fireEvent.click(bar.getByRole("button", { name: "Show me" }));
+    await waitFor(() => expect(bar.getByRole("status").textContent).toBe("The cause is the input instances#15. It changed web (readyInstances 0 → 3, state NotReady → Ready) and api."));
+    expect(shown()).toEqual(["readiness", "3", manifest.question.id]);
+    expect(screen.getByRole("complementary", { name: "Inspector" }).textContent, "the ids and digests wait for all tools").not.toContain(manifest.question.id);
+    fireEvent.click(bar.getByRole("button", { name: "Go back one step" }));
+    await waitFor(() => expect(shown()).toEqual(["readiness", "2", null]));
+    fireEvent.click(bar.getByRole("button", { name: "Open all tools" }));
+    await waitFor(() => expect(filters()).toBeTruthy());
+    expect([screen.queryByRole("region", { name: "Question" }), localStorage.getItem("sattle-canvas-start")]).toEqual([null, "tools"]);
+    act(() => dispatch({ type: "filter/set", graph: "readiness", filter: { hiddenTypes: ["Workload"], search: "api", layout: "force" } }));
+    fireEvent.click(screen.getByRole("button", { name: "Open the question" }));
+    await screen.findByRole("region", { name: "Question" });
+    expect(useStore.getState().filters.readiness).toEqual(emptyFilter());
+  });
+  it.each([["the choice of all tools", "data", "tools"], ["a link to another view", "space", "question"]] as const)("%s opens the newest data", async (_, view, start) => {
+    await openApp("demo", view, "light", start);
+    expect([useStore.getState().time.following, shown()[0]]).toEqual([true, "master"]);
+  });
+});
+
 describe("a tile of the default source says what its graph is in words a person reads, never an internal id", () => {
   it.each(GRAPHS)("%s: the tile says in one line what the graph is, and neither that line nor any element's label is an internal id", async (id) => {
     await openApp("demo", "space");
@@ -128,5 +161,20 @@ describe("a tile of the default source says what its graph is in words a person 
     expect(within(t).getByText("Units: 2")).toBeTruthy();
     expect(t.querySelector("canvas"), "a document tile draws no graph").toBeNull();
     expect(isInternalId(t.textContent ?? "")).toBe(false);
+  });
+});
+
+// last in this file: the connection to the history of the browser stays
+describe("a link to the default source", () => {
+  it("that names a graph the source does not have opens the first graph and adds no step; the next graph adds one", async () => {
+    useStore.setState(initialState());
+    history.replaceState(null, "", "#source=demo&view=data&graph=nosuch&time=120");
+    const entries = history.length;
+    connectHistory();
+    await waitFor(() => expect(location.hash).toBe("#source=demo&view=data&graph=master&time=120"), { timeout: 20000 });
+    expect(history.length).toBe(entries);
+    dispatch({ type: "ui/activeGraph", graph: "readiness" });
+    await waitFor(() => expect(location.hash).toBe("#source=demo&view=data&graph=readiness&time=120"));
+    expect(history.length).toBe(entries + 1);
   });
 });

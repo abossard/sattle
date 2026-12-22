@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error the generator is a plain script
-import { EXPECT_EDGES, binariesProblem, problems, sizesOf } from "../scripts/make-demo.mjs";
+import { EXPECT_EDGES, binariesProblem, problems, questionProblem, sizesOf } from "../scripts/make-demo.mjs";
 
 const g = (id: string, entities: number, relationships: number) => ({ id, entities, relationships });
 
@@ -16,6 +16,19 @@ describe("the demo generator refuses output without edges", () => {
   it("reads the size of every graph of the manifest from its final snapshot", () => {
     const finals: Record<string, unknown> = { a: { extent: { entities: [1, 2, 3], relationships: [1] } }, b: { extent: { entities: [], relationships: [] } } };
     expect(sizesOf({ graphs: { a: {}, b: {} } }, (id: string) => finals[id])).toEqual([g("a", 3, 1), g("b", 0, 0)]);
+  });
+});
+
+describe("the demo generator keeps the question while its target exists", () => {
+  const patches = [{ to: { revision: { value: "3" } }, edits: [{ kind: "entity", id: { value: "web" } }] }];
+  const q = { text: "?", graph: "readiness", revision: "3", kind: "entity", id: "web" };
+  it.each([
+    ["the revision changes the element", q, null],
+    ["the revision is gone", { ...q, revision: "4" }, /revision 4 of readiness does not change entity web/],
+    ["the revision changes another element", { ...q, id: "api" }, /does not change entity api/],
+  ])("%s", (_, question, want) => {
+    const p = questionProblem(question, patches);
+    if (want) expect(p).toMatch(want); else expect(p).toBeNull();
   });
 });
 

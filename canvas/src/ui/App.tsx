@@ -25,10 +25,11 @@ import { THEMES, colorScheme } from "./theme";
 const VIEWS: { id: View; label: string }[] = [{ id: "data", label: "Data graph" }, { id: "space", label: "Graph space" }, { id: "editor", label: "Projection editor" }, { id: "ontology", label: "Ontology" }];
 
 const useStyles = makeStyles({
-  root: { display: "grid", gridTemplateRows: "auto auto minmax(0, 1fr) auto", height: "100dvh", backgroundColor: tokens.colorNeutralBackground1, color: tokens.colorNeutralForeground1 },
+  root: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gridTemplateRows: "auto auto minmax(0, 1fr) auto", height: "100dvh", backgroundColor: tokens.colorNeutralBackground1, color: tokens.colorNeutralForeground1 },
   head: { display: "flex", alignItems: "center", columnGap: tokens.spacingHorizontalL, flexWrap: "wrap", minHeight: "40px", padding: `0 ${tokens.spacingHorizontalM}`, backgroundColor: tokens.colorNeutralBackground1, borderBottom: `1px solid ${tokens.colorNeutralStroke2}` },
   brand: { display: "flex", alignItems: "center", columnGap: tokens.spacingHorizontalS, margin: 0, fontSize: tokens.fontSizeBase300, fontWeight: tokens.fontWeightSemibold, letterSpacing: "0.01em" },
   grow: { flexGrow: 1 },
+  source: { maxWidth: "100%" },
   views: { minWidth: 0, maxWidth: "100%", overflowX: "auto", scrollbarWidth: "thin", "@media (max-width: 700px)": { maskImage: "linear-gradient(to right, #000 calc(100% - 32px), transparent)" } },
   main: { minHeight: 0, overflow: "hidden", "&:focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "-2px" } },
   guideMain: { display: "grid", gridTemplateColumns: "minmax(250px, 300px) minmax(0, 1fr)", "@media (max-width: 860px)": { gridTemplateColumns: "minmax(0, 1fr)", gridTemplateRows: "minmax(230px, 42%) minmax(360px, 1fr)", overflow: "auto" } },
@@ -83,7 +84,7 @@ function Banners({ guideEngine }: { guideEngine: boolean }) {
     <div role="status">
       {load.status === "loading" && <MessageBar intent="info"><MessageBarBody><Spinner size="tiny" label={`Loading ${SOURCES.find((x) => x.id === source)?.label ?? source}…`} labelPosition="after" /></MessageBarBody></MessageBar>}
       {load.status === "error" && !guideEngine && (
-        <MessageBar intent="error"><MessageBarBody><MessageBarTitle>Could not load the source</MessageBarTitle>{load.message}</MessageBarBody><MessageBarActions><Button onClick={() => dispatch({ type: "source/opening", id: source })}>Retry</Button></MessageBarActions></MessageBar>
+        <MessageBar intent="error"><MessageBarBody><MessageBarTitle>Could not load the source</MessageBarTitle>{load.message}</MessageBarBody><MessageBarActions><Button onClick={() => dispatch({ type: "source/opening", id: source, place: load.place })}>Retry</Button></MessageBarActions></MessageBar>
       )}
       {fresh === "stale" && <MessageBar intent="warning"><MessageBarBody><MessageBarTitle>Showing stale data</MessageBarTitle>{conn?.detail}. The view resumes from the last revision it has when the connection returns.</MessageBarBody></MessageBar>}
       {fresh === "resyncing" && <MessageBar intent="info"><MessageBarBody><Spinner size="tiny" label="Resynchronizing from a snapshot…" labelPosition="after" /></MessageBarBody></MessageBar>}
@@ -132,7 +133,7 @@ export function App() {
         <h1 className={s.brand}><Mark />Sattle canvas</h1>
         <TabList className={s.views} selectedValue={view} onTabSelect={(_, d) => dispatch({ type: "ui/view", view: d.value as View })} aria-label="Views">{VIEWS.map((v) => <Tab key={v.id} value={v.id}>{v.label}</Tab>)}</TabList>
         <span className={s.grow} />
-        <Select aria-label="Data source" value={source} onChange={(_, d) => dispatch({ type: "source/opening", id: d.value })}>{SOURCES.filter(x => !lesson?.space || x.id === sourceForLesson(lesson)).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</Select>
+        <Select className={s.source} aria-label="Data source" value={source} onChange={(_, d) => dispatch({ type: "source/opening", id: d.value })}>{SOURCES.filter(x => !lesson?.space || x.id === sourceForLesson(lesson)).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</Select>
         <Toolbar aria-label="Application">
           {!lesson && firstLesson && <Button as="a" id="open-developer-guide" href={formatHash({ source: sourceForLesson(firstLesson), view: firstLesson.view, guide: firstLesson.id })} appearance="subtle">Developer guide</Button>}
           <ToolbarButton onClick={() => dispatch({ type: "ui/dialog", dialog: "rejections" })}>Rejected: {rejected}</ToolbarButton>

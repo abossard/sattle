@@ -3,6 +3,8 @@
 // meta byte 0 = shape/style (0 = hidden), byte 1 = state flags, byte 2 = extra flags.
 
 export const Shape = { Hidden: 0, Circle: 1, Square: 2, Diamond: 3, Triangle: 4, Hexagon: 5, Card: 6 } as const;
+/** How far a shape reaches from its center, in radii: the tips of a diamond and of a hexagon lie outside the radius (see the distances in renderer.ts). */
+export const reachOf = (shape: number): number => (shape === Shape.Diamond ? 0.95 * Math.SQRT2 : shape === Shape.Hexagon ? (0.95 * 2) / Math.sqrt(3) : 1);
 export const EdgeStyle = { Hidden: 0, Solid: 1, Dashed: 2 } as const;
 /** What an edge means (engine 3.17), drawn by line pattern and arrowhead so it never rests on color: composition solid with a diamond, dependency dash-dot with a spike, communication dotted with a triangle, support thin and faint with none. */
 export const EdgeKindCode = { none: 0, composition: 1, dependency: 2, communication: 3, support: 4 } as const;

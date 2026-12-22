@@ -1,6 +1,6 @@
 // WebGL2 renderer: instanced nodes (SDF shapes), instanced edges (hairline quads or bezier wires), arrowheads.
 // Positions live in a float texture so layout progress updates one texture, not every edge.
-import { Scene, WORDS_EDGE, WORDS_NODE } from "./scene";
+import { Scene, Shape, WORDS_EDGE, WORDS_NODE, reachOf } from "./scene";
 
 const TEX_W = 2048;
 const BEZIER_SEGMENTS = 20;
@@ -57,7 +57,8 @@ void main(){
   bool gauge = uTel == 1 && shape != 6u && hext.x >= 3.0;
   float pad = (((aMeta >> 8) & 0xFFFFu) != 0u || gauge) ? 10.0 : 2.0; // room for state rings and the gauge only when needed
   vTel = vec3(aN0, aN1, warn ? 1.0 : 0.0);
-  vec2 ext = hext + vec2(pad);
+  float reach = shape == ${Shape.Diamond}u ? ${reachOf(Shape.Diamond)} : shape == ${Shape.Hexagon}u ? ${reachOf(Shape.Hexagon)} : 1.0;
+  vec2 ext = (hext + vec2(pad)) * reach;
   vec2 s = toScreen(wp.xy) + corner * ext;
   gl_Position = toClip(s);
   vP = corner * ext; vHalf = hext; vColor = aColor; vMeta = aMeta;

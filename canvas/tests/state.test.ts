@@ -4,8 +4,10 @@ import { initialState, reduce } from "../src/state/reducer";
 import { dispatch, useStore } from "../src/state/store";
 import type { Action, State } from "../src/state/types";
 import { emptyFilter } from "../src/state/types";
-import { addN, ent, patch, fakeWorkspace } from "./helpers";
+import { addE, addN, delE, ent, patch, fakeWorkspace, rel, setN } from "./helpers";
 import { editorTransition, type EditorEvent, type EditorPhase } from "../src/state/editor-phase";
+import { summarizePatch } from "../src/state/editor-effects";
+import { startTransition, type StartEvent, type StartPhase } from "../src/state/start-phase";
 import { EditorSession } from "../src/editor/session";
 import type { Preview } from "../src/editor/service";
 import { fakeEngine } from "./fixtures/editor-fake";
@@ -131,6 +133,32 @@ describe("the editor flow is one state machine: closed, opening, ready with at m
     ["a new draft while work runs", ready("undo"), { t: "open" }, { t: "opening" }],
   ])("%s", (_, from, event, to) => {
     expect(editorTransition(from, event)).toEqual(to);
+  });
+});
+
+describe("the start is one state machine: no question, the question with few tools, or all tools", () => {
+  const question = { text: "What changed?", graph: "g", revision: "2", kind: "entity" as const, id: "a" };
+  const open: StartPhase = { t: "question", question }, tools: StartPhase = { t: "tools", question }, plain: StartPhase = { t: "plain" };
+  it.each<[string, StartPhase, StartEvent, StartPhase]>([
+    ["a source with a question opens on it", plain, { t: "opened", question, choice: "question" }, open],
+    ["the choice of an earlier visit stays", plain, { t: "opened", question, choice: "tools" }, tools],
+    ["a source without a question has all tools", open, { t: "opened", question: undefined, choice: "question" }, plain],
+    ["the person opens all tools", open, { t: "choose", choice: "tools" }, tools],
+    ["the person opens the question again", tools, { t: "choose", choice: "question" }, open],
+    ["without a question there is nothing to choose", plain, { t: "choose", choice: "question" }, plain],
+  ])("%s", (_, from, event, to) => expect(startTransition(from, event)).toEqual(to));
+});
+
+describe("the summary of a preview counts each node and edge that changes", () => {
+  const [a, b] = [ent("a", "Unit", { state: "Ready" }), ent("a", "Unit", { state: "NotReady" })];
+  it.each([
+    ["a node and the edge to it", [setN(a, b), { kind: "relationship" as const, id: "r", before: rel("r", "a", "c", "Talks", { state: "Ready" }), after: rel("r", "a", "c", "Talks", { state: "NotReady" }) }], [0, 0, 2]],
+    ["edges only", [addE(rel("r1", "a", "c")), delE(rel("r2", "a", "c"))], [1, 1, 0]],
+    ["an edit without a difference", [setN(a, a)], [0, 0, 0]],
+  ])("%s", (_, edits, counts) => {
+    const d = summarizePatch("", "", "", patch("1", "2", edits));
+    expect([d.added, d.removed, d.changed]).toEqual(counts);
+    expect(d.items).toHaveLength(counts.reduce((x, y) => x + y));
   });
 });
 

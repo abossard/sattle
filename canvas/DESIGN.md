@@ -157,6 +157,9 @@ The `+ added`, `− removed` and `Δ changed` of the timeline are neutral badges
 ### Header, tabs, toolbars
 Paper header with a 1px rule underneath, a 16px sheet mark (a frame with zone ticks, stroked in current color) beside the product name, and a Fluent tab list for the views. Toolbars are small, with subtle icon buttons. The draft toolbar has the single primary button, Commit, at the right.
 
+### Question bar
+A strip above the graph, with a 1px rule underneath. It holds the question of the example as a heading, the answer, the primary button "Show me" and the button "Open all tools". At each width, the strip keeps the space for the answer and for the longest button label. So the graph does not move when the answer comes. The filters, the element list, the ids and the digests are hidden while the strip is open. The strip opens without active filters, because a person cannot see them there.
+
 ### Status bar
 Paper strip with a 1px top rule and small text that wraps. It shows what the user looks at: the graph and its counts, edges not drawn, layout progress while it runs, the engine state (reconnects and filled gaps once there are any) and the source. The own timings of the canvas (layout, frame, labels, ingest, load) are behind a subtle Timings toggle at the right end.
 

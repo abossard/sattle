@@ -50,6 +50,8 @@ describe("while the shared timeline shows an earlier time, live patches and valu
   /** the workspace's own maps, filled by hand where a test builds a space without a source */
   const histories = (ws: unknown) => (ws as { histories: Map<string, unknown> }).histories;
   const hubs = (ws: unknown) => (ws as { hubs: Map<string, unknown> }).hubs;
+  /** cuts as [number, time, revision of graph a] */
+  const cuts = (rows: [string, number, string][]) => rows.map(([cut, t, a]) => ({ cut, rows: "1", lateRows: "0", partialWindows: [], logicalTime: new Date(t * 1000).toISOString(), revisions: { a, b: "1" } }));
   const space = () => {
     const ws = new Workspace({} as never, darkTheme, () => {});
     (ws as unknown as { info: unknown }).info = { graphs: [{ id: "a", role: "master" }, { id: "b", role: "master" }] };
@@ -112,6 +114,34 @@ describe("while the shared timeline shows an earlier time, live patches and valu
     const hub = ws.hubFor("a");
     hub.ingest({ graph: "a", tick: 15, t: 15, target: "node", property: "cpu", values: Float32Array.of(0.9) });
     expect(hub.time, "a hub made while scrubbed back followed the newest window").toBe(10);
+  });
+  it.each<[string, string[], object, (number | string)[]]>([
+    ["the revisions of one graph", ["a"], {}, [10, 20]],
+    ["the revisions of all visible graphs", ["a", "b"], {}, [10, 15, 20]],
+    ["the windows that draw other values, when they are drawn", ["b"], { windows: true }, [5, 15, 25]],
+    ["the cuts of revisions that have the same time", ["a"], { evidence: [["1", 10, "1"], ["2", 10, "2"], ["3", 10, "2"], ["4", 10, "3"], ["5", 30, "3"]] }, ["1", "2", "4"]],
+  ])("the next change passes only over %s", (_, graphs, { windows, evidence }: { windows?: boolean; evidence?: [string, number, string][] }, stops) => {
+    const { ws, b } = space();
+    b.append(patch("1", "2", [addN(ent("z"))]), 15);
+    if (evidence) Object.assign(ws.source, { evidence: cuts(evidence) });
+    const hub = ws.hubFor("b");
+    if (windows) for (const [t, v] of [[1, 0.1], [5, 0.5], [12, 0.5], [25, 0.9]]) hub.ingest({ graph: "b", tick: t, t, target: "node", property: "cpu", values: Float32Array.of(v) });
+    const seen: (number | string)[] = [];
+    for (let next = ws.nextChange(graphs, "start"); next && seen.length < 9; next = ws.nextChange(graphs)) { seen.push(next.cut ?? next.t); ws.seek(next.t, {}, next.cut); }
+    expect(seen).toEqual(stops);
+  });
+  it.each<[string, number, string, string, string, string | undefined]>([
+    ["a cut at its own time is the cut shown", 10, "2", "2", "2", "4"],
+    ["a cut that has another time gives way to the time", 20, "2", "4", "3", undefined],
+    ["a cut that the source does not have gives way to the time", 20, "99", "4", "3", undefined],
+    ["a cut that the source does not have, before a later change", 10, "99", "3", "2", "4"],
+  ])("%s, and Play goes on from there after the source reads its cuts again", (_, t, asked, cut, revision, next) => {
+    const { ws, a } = space(), read = () => Object.assign(ws.source, { evidence: cuts([["1", 10, "1"], ["2", 10, "2"], ["3", 10, "2"], ["4", 20, "3"], ["5", 30, "3"]]) });
+    read();
+    ws.seek(t, {}, asked);
+    expect([ws.cut?.cut, a.revisionAt(a.cursor)]).toEqual([cut, revision]);
+    read();
+    expect(ws.nextChange(["a"])?.cut).toBe(next);
   });
   it("loads the support at the selected cut and ignores an earlier reply for the same element", async () => {
     const { ws, a } = space();

@@ -3,15 +3,18 @@
 // read a graph through `useRevision` (ui/common.tsx), one frozen object per version counter of the state, so a change re-renders them once.
 import type { Patch } from "../core/model";
 import type { Rejection } from "../core/validate";
-import type { ConnectionStatus, EngineDiagnostic, WindowBatch } from "../source/types";
+import type { ConnectionStatus, EngineDiagnostic, Question, WindowBatch } from "../source/types";
 import type { IdentityEffect, Release } from "../editor/service";
 import type { ProjectionSpec } from "../editor/structures";
 import type { EditorEvent, EditorPhase } from "./editor-phase";
+import type { StartChoice, StartPhase } from "./start-phase";
 
 export type View = "data" | "space" | "editor" | "ontology";
 export type ThemeName = "light" | "dark" | "contrast";
 export type Dialog = "shortcuts" | "rejections" | null;
 export interface Selection { graph: string; kind: "entity" | "relationship"; id: string }
+/** What a link holds of an open source: the graph, the time on the shared axis (none: the newest data), the cut at that time when the source has cuts, and the selected element. */
+export interface Place { graph: string; time?: number; cut?: string; selection?: Selection }
 
 export interface GraphSummary {
   id: string; role: "master" | "input" | "projection" | "catalog"; direction?: string; editable?: boolean;
@@ -76,7 +79,9 @@ export interface State {
   guide: string | null;
   /** incremented when a source is opened: components that hold runtime objects key on it */
   generation: number;
-  load: { status: "idle" | "loading" | "ready" | "error"; message: string; ms: number };
+  /** `place`: where the source opens, as the link asks */
+  load: { status: "idle" | "loading" | "ready" | "error"; message: string; ms: number; place?: Place };
+  start: StartPhase;
   graphs: GraphSummary[];
   catalog: string;
   activeGraph: string;
@@ -85,7 +90,7 @@ export interface State {
   dialog: Dialog;
   selection: Selection | null;
   hover: Selection | null;
-  time: { now: number; following: boolean; first: number; last: number };
+  time: { now: number; following: boolean; first: number; last: number; /** the cut shown, when the space does not follow */ cut?: string };
   connection: ConnectionStatus | null;
   /** "live", "stale" (the feed is not connected), or "resyncing" */
   freshness: "live" | "stale" | "resyncing" | "static";
@@ -101,8 +106,8 @@ export interface State {
 export type Action =
   // lifecycle
   /** `resync`: the same source is read again after a gap; the author's editor session and draft stay */
-  | { type: "source/opening"; id: string; resync?: boolean }
-  | { type: "source/opened"; graphs: GraphSummary[]; catalog: string; ms: number; windows: Record<string, WindowState>; active: string }
+  | { type: "source/opening"; id: string; resync?: boolean; place?: Place }
+  | { type: "source/opened"; graphs: GraphSummary[]; catalog: string; ms: number; windows: Record<string, WindowState>; active: string; question?: Question; start: StartChoice }
   | { type: "source/failed"; message: string }
   // server push, dispatched in the order the source delivers it
   | { type: "feed/patch"; graph: string; patch: Patch; time?: number }
@@ -132,6 +137,7 @@ export type Action =
   // interaction
   | { type: "ui/guide"; lesson: string | null }
   | { type: "ui/view"; view: View }
+  | { type: "ui/start"; choice: StartChoice }
   | { type: "ui/theme"; theme: ThemeName }
   | { type: "ui/dialog"; dialog: Dialog }
   | { type: "ui/activeGraph"; graph: string }
@@ -141,6 +147,6 @@ export type Action =
   | { type: "pane/command"; graph: string; command: "fit" | "relayout" | "focus" | "collapse" | "expand" | "firstMatch" }
   | { type: "feed/evidence" }
   | { type: "time/seek"; t: number; cut?: string }
-  | { type: "time/changed"; now: number; following: boolean; first: number; last: number }
+  | { type: "time/changed"; time: State["time"] }
   | { type: "filter/set"; graph: string; filter: Partial<FilterState> }
   | { type: "windows/set"; graph: string; change: Partial<Pick<WindowState, "enabled" | "flow">> & { edge?: Partial<WindowState["edge"]>; node?: Partial<WindowState["node"]>; warn?: { id: string; target: "node" | "edge"; value: number | undefined } } }

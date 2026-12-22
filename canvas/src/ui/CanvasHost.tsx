@@ -40,13 +40,16 @@ export function CanvasHost({ graph, focus = false, tile = false }: { graph: stri
     // the coloring and the grouping always apply: their defaults come from the ontology, which a default filter state does not mention
     if (f) pane.applyFilter(f, { ...changed, colorNodes: f.colorNodes, colorEdges: f.colorEdges, grouping: f.grouping });
     pane.setView({ tile, hiddenKinds: f?.hiddenKinds ?? null, showRestated: f?.showRestated ?? false });
+    ws.highlight(graph, f);   // a pane that is new marks the changes of the revision it shows, like the time line says
     pane.fit(false);
     if (focus) host.focus({ preventScroll: true });
     return () => host.remove();
   }, [graph, gen, ready, gl, focus, tile]);
   const sum = useGraphSummary(graph);
   const info = useWorkspace(graph)?.graphInfo(graph);
-  const notice = sum && info ? edgelessNotice(info.role, sum.nodes, sum.edges, info.ontology.relationshipTypes.map((t) => t.id.value)) : null;
+  // what the ontology declares is for a reader of the ontology: not beside an open question
+  const quiet = useStore((x) => x.start.t === "question");
+  const notice = sum && info && !quiet ? edgelessNotice(info.role, sum.nodes, sum.edges, info.ontology.relationshipTypes.map((t) => t.id.value)) : null;
   return (
     <div className={s.box}>
       {gl ? <div ref={ref} className={s.stage} /> : <MessageBar intent="warning"><MessageBarBody>WebGL2 is not available in this browser. The Elements and Relationships lists show the same graph.</MessageBarBody></MessageBar>}

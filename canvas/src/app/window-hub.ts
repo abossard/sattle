@@ -101,6 +101,13 @@ export class WindowHub {
   /** Drop stored windows after a re-activation; declarations and channel choices stay. */
   reset(): void { this.store.clear(); this.hasData = false; this.emit(); }
 
+  /** The first time after `t` at which the graph draws other window values; undefined when none follows, or when windows are not drawn. */
+  nextChange(t: number): number | undefined {
+    if (!this.enabled) return undefined;
+    const drawn = (["edge", "node"] as const).flatMap((target) => [...new Set(Object.values(this[target]))].flatMap((id) => (id ? this.store.nextChange(target, id, t) ?? [] : [])));
+    return drawn.length ? Math.min(...drawn) : undefined;
+  }
+
   /** Quantized frame for a channel at the displayed tick, or null when the channel is off. */
   frame(target: "node" | "edge", channel: number): Uint8Array | null {
     const id = target === "edge" ? this.edge[EDGE_CHANNELS[channel]] : this.node[NODE_CHANNELS[channel]];

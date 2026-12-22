@@ -13,7 +13,7 @@ import { parseWindowsNdjson } from "./window-file";
 import { parseLineage, parseMeters, parseReferences, parseReverseLineage } from "./engine-protocol";
 import { readPresentation, type EdgeKind, type PresentationHint, type TreeSpec } from "./presentation";
 import { parsePatch, parseRecords, parseSnapshot } from "./snapshot-file";
-import type { ChannelDefaults, Correspondence, DocumentText, GraphInfo, GraphSource, Lineage, Meter, Reference, ReverseLineage, SpaceInfo, StreamEvent, WindowBatch, WindowFeed } from "./types";
+import type { ChannelDefaults, Correspondence, DocumentText, GraphInfo, GraphSource, Lineage, Meter, Question, Reference, ReverseLineage, SpaceInfo, StreamEvent, WindowBatch, WindowFeed } from "./types";
 
 export interface Manifest {
   /** GraphSpaceDefinition file, relative to the manifest */
@@ -27,6 +27,8 @@ export interface Manifest {
     /** engine 3.12 `replay --out`: the references (NDJSON), and the window declarations (the body of `GET /graphs/{g}/meters`); the windows file is `NAME.windows.ndjson` next to them */
     references?: string; meters?: string; windows?: string;
   }>;
+  /** optional: the question that the workspace opens on (hand-written; scripts/make-demo.mjs keeps it and checks its target) */
+  question?: Question;
   /** optional windows: meters and a sparse NDJSON file, see window-file.ts */
   windows?: { meters: Meter[]; defaults: ChannelDefaults; dt: number; file: string };
 }
@@ -84,8 +86,15 @@ export class StaticSource implements GraphSource {
       for (const b of batches) { const k = `${b.graph}|${b.tick}`; byTick.set(k, [...(byTick.get(k) ?? []), b]); last = Math.max(last, b.tick); }
       this.windows = { meters: t.meters, defaults: t.defaults, dt: t.dt, ticks: last, maxTicks: last, fetch: async (graph, tick) => ({ batches: byTick.get(`${graph}|${tick}`) ?? [] }) };
     }
-    this.info = { id: def.id, graphs };
+    this.info = { id: def.id, graphs, question: this.checkedQuestion(manifest.question) };
     return this.info;
+  }
+
+  /** The question of the manifest when its revision changes its element. A target that the data do not have is reported, and the source opens without a question. */
+  private checkedQuestion(q: Question | undefined): Question | undefined {
+    const changed = q && this.patches.get(q.graph)?.find((p) => p.to.revision === q.revision)?.edits.some((e) => e.kind === q.kind && e.id === q.id);
+    if (q && !changed) this.reject(this.manifestUrl, "question", [`revision ${q.revision} of ${q.graph} does not change ${q.kind} ${q.id}`]);
+    return changed ? q : undefined;
   }
 
   /** The ontology and its value roles (engine 3.2): the roles are read out first, the contract schema forbids them in the ontology. */
@@ -182,15 +191,13 @@ export class StaticSource implements GraphSource {
     return (await this.records(this.reverses, graph, this.manifest?.graphs[graph]?.lineageReverse, parseReverseLineage, (l) => l.element)).get(element) ?? null;
   }
 
-  /** The rendered document of a document graph: the file holds the state at the head only, so an earlier revision is refused rather than shown as another. */
-  async document(graph: string, revision?: string): Promise<DocumentText | null> {
+  /** The rendered document of a document graph. The file holds the state at the head only: its `revision` tells the caller when that is not the revision asked for. */
+  async document(graph: string): Promise<DocumentText | null> {
     await this.open();
     const files = this.manifest?.graphs[graph];
     if (!files?.document || !files.documentJson) return null;
     const meta = (await this.json(files.documentJson)) as { revision?: unknown; digest?: unknown };
-    const head = String(meta.revision ?? "");
-    if (revision !== undefined && revision !== head) throw new Error(`this source holds the document of ${graph} at revision ${head} only`);
-    return { revision: head, digest: String(meta.digest ?? ""), markdown: await this.fetcher(this.url(files.document)) };
+    return { revision: String(meta.revision ?? ""), digest: String(meta.digest ?? ""), markdown: await this.fetcher(this.url(files.document)) };
   }
 
   onRejected(cb: (r: Rejection) => void): () => void { return this.bus.on(cb); }

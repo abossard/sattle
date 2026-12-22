@@ -1,5 +1,5 @@
 // Inspector of the selected element: change in this revision, properties, connections, shared identity and lineage, windows series.
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { CoverageReview } from "./CoverageReview";
 import { coverageModule, isFinding } from "../editor/coverage-review";
 import { EditorService } from "../editor/service";
@@ -34,7 +34,7 @@ const ElementLink = ({ ws, graph, id, edge = false }: { ws: Workspace; graph: st
 };
 
 const KV = ({ rows }: { rows: [string, React.ReactNode][] }) => (
-  <Table size="extra-small" aria-label="Properties"><TableBody>{rows.map(([k, v]) => <TableRow key={k}><TableCell><Text weight="semibold">{k}</Text></TableCell><TableCell style={{ overflowWrap: "anywhere" }}>{v}</TableCell></TableRow>)}</TableBody></Table>
+  <Table size="extra-small" aria-label="Properties"><TableBody>{rows.map(([k, v]) => <TableRow key={k}><TableCell style={{ overflowWrap: "anywhere" }}><Text weight="semibold">{k.split(/(?=\.)/).map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>)}</Text></TableCell><TableCell style={{ overflowWrap: "anywhere" }}>{v}</TableCell></TableRow>)}</TableBody></Table>
 );
 
 export function Inspector() {
@@ -42,6 +42,7 @@ export function Inspector() {
   const sel = useStore((x) => x.selection);
   const ws = useWorkspace(sel?.graph);
   useStore((x) => x.time);
+  const quiet = useStore((x) => x.start.t === "question");
   const base = ws?.source instanceof EngineSource ? ws.source.base : undefined;
   const service = useMemo(() => base ? new EditorService(base) : undefined, [base]);
   if (!ws) return null;
@@ -86,7 +87,7 @@ export function Inspector() {
   return (
     <div className={s.col}>
       <Subtitle2 as="h2">{subject ? <><TypeGlyph {...ws.styleOf(sel.graph, subject.type)} /> {g.label(subject)}</> : sel.id}</Subtitle2>
-      <div><Badge color="informative" appearance="outline">{sel.graph}</Badge> <code className={s.mono}>{sel.id}</code></div>
+      <div><Badge color="informative" appearance="outline">{sel.graph}</Badge>{!quiet && <> <code className={s.mono}>{sel.id}</code></>}</div>
       {((!el && ws.cut) || pending) && <Text weight="semibold">Unknown</Text>}
       {pending && <Text>{uncertain ? "Sattle cannot determine if the late change affects this result." : "The calculation for the late change is not complete."}</Text>}
       {withdrawals.map(time => <Text key={time}>Sattle recorded the withdrawal at {time} (capture time).</Text>)}
@@ -133,7 +134,7 @@ export function Inspector() {
       <Subtitle2 as="h3">Shared identity and lineage</Subtitle2>
       {error && <Text role="alert">Lineage is incomplete. {error}</Text>}
       {lineagePending && <Text role="status" size={200}>Loading lineage…</Text>}
-      {[...rel.identity].map(([graph, keys]) => <Text key={graph}><Badge appearance="outline" color="informative">{graph}</Badge> {[...keys].slice(0, 6).map((k) => <ElementLink key={k} ws={ws} graph={graph} id={k.slice(2)} edge={k.startsWith("e:")} />)}</Text>)}
+      {[...rel.identity].map(([graph, keys]) => <Text key={graph}><Badge appearance="outline" color="informative">{graph}</Badge> {[...keys].slice(0, 6).map((k, i) => <Fragment key={k}>{i > 0 && ", "}<ElementLink ws={ws} graph={graph} id={k.slice(2)} edge={k.startsWith("e:")} /></Fragment>)}</Text>)}
       {(partial.below.length > 0 || partial.aboveIn.length > 0 || partial.cutOff) && (
         <MessageBar intent="warning"><MessageBarBody>
           The highlight is partial.{" "}
@@ -145,7 +146,7 @@ export function Inspector() {
       {rel.sourceList.length > 0 && <><Text>Derived from:</Text>{rel.sourceList.slice(0, 20).map((x) => <Text key={x.graph + x.key}><Badge appearance="outline" color="informative">{x.graph}</Badge> <ElementLink ws={ws} graph={x.graph} id={x.key.slice(2)} edge={x.key.startsWith("e:")} /></Text>)}</>}
       {rel.sourceList.length > 20 && <Text>Only the first 20 of {rel.sourceList.length} source links are visible.</Text>}
       {[...rel.identity].map(([id, keys]) => keys.size > 6 && <Text key={id}>Only the first 6 of {keys.size} links to {id} are visible.</Text>)}
-      {li && (
+      {li && !quiet && (
         <KV rows={[["projection", li.projection ?? ""], ["emitted by", li.sink ?? ""], ...(li.rule ? [["rule", `${li.rule}${li.direction ? ` (${li.direction})` : ""}`] as [string, string]] : []), ["operators", li.operators.join(" → ")],
           ...(li.inputs?.length ? [["inputs", li.inputs.join(", ")] as [string, string]] : []),
           ...(li.projectionDigest ? [["projection digest", li.projectionDigest] as [string, string]] : []),
@@ -154,7 +155,7 @@ export function Inspector() {
           ...(li.records ?? []).map((r, i): [string, string] => ["record " + (i + 1), [r.source, r.key, r.version, r.sink].filter(Boolean).join(" · ")]),
           ["sources", `${li.sources.length} of ${li.sourceCount}${li.complete ? "" : " (not complete)"}`], ...(li.groupKey ? [["group key", JSON.stringify(li.groupKey)] as [string, string]] : [])]} />
       )}
-      {!!li?.propertySources?.length && <details>
+      {!quiet && !!li?.propertySources?.length && <details>
         <summary>Property sources</summary>
         <Table size="small" aria-label="Property sources"><TableBody>
           {li.propertySources.map((p, i) => <TableRow key={i}>

@@ -2,10 +2,10 @@
 // Owns selection and cross-graph highlighting (shared identity and correspondences).
 import { LIVE, timelineAt, type Timeline } from "./timeline";
 import { nameGraph } from "../core/naming";
-import type { Correspondence, EvidenceCut, GraphInfo, GraphSource, Reference, SpaceInfo } from "../source/types";
+import type { Correspondence, EvidenceCut, GraphInfo, GraphSource, Question, Reference, SpaceInfo } from "../source/types";
 import { stubEntity } from "../core/reference";
 import { DataPane, type PaneEvents, type Selection } from "./data-pane";
-import type { Action, FilterState } from "../state/types";
+import type { Action, FilterState, Place } from "../state/types";
 import { History } from "./history";
 import { WindowHub } from "./window-hub";
 import { mergeTimes, resolvePatchTimes, revisionCursorAt } from "../core/time-axis";
@@ -201,6 +201,31 @@ export class Workspace {
     return mergeTimes(lists);
   }
 
+  /** The two moments of a question: the revision that answers it, with its element selected, and the revision before it. */
+  momentOf(q: Question): { before: Place; answer: Place } {
+    const at = this.histories.get(q.graph)!.patches.findIndex((p) => p.to.revision === q.revision), { times } = this.patchTimes(q.graph);
+    return {
+      before: { graph: q.graph, time: at > 0 ? times[at - 1] : this.axisPoints()[0] },
+      answer: { graph: q.graph, time: times[at], selection: { graph: q.graph, kind: q.kind, id: q.id } },
+    };
+  }
+
+  /**
+   * The next moment, after the one shown or after `from`, at which one of these graphs looks different: a revision, or a window that draws other
+   * values. Null when none follows. Where the source has cuts, a revision is found at its cut, so revisions at one instant are not passed over.
+   */
+  nextChange(graphs: readonly string[], from: "shown" | "start" = "shown"): { t: number; cut?: string; revision: boolean } | null {
+    if (from === "shown" && this.shownAt.k === "live") return null;
+    const now = from === "shown" && this.shownAt.k === "at" ? this.shownAt.t : -Infinity;
+    const { evidence } = this.source;
+    const passed = from === "shown" && this.pinned ? evidence!.findIndex((c) => c.cut === this.pinned!.cut) : -1;
+    const cut = evidence?.find((c, i) => i > passed && graphs.some((g) => (c.revisions[g] ?? "0") !== (evidence[i - 1]?.revisions[g] ?? "0")));
+    const revision = evidence ? (cut ? cutTime(cut) : Infinity) : Math.min(...graphs.map((g) => this.patchTimes(g).times.find((t) => t > now) ?? Infinity));
+    const window = Math.min(...graphs.map((g) => this.hubs.get(g)?.nextChange(now) ?? Infinity));
+    if (revision === Infinity && window === Infinity) return null;
+    return revision <= window ? { t: revision, ...(cut ? { cut: cut.cut } : {}), revision: true } : { t: window, revision: false };
+  }
+
   /** Revision cursor of a graph at the shared time. */
   cursorAt(graph: string, t: number): number {
     const revision = this.shownAt.k === "at" && this.shownAt.t === t ? this.pinned?.revisions[graph] : undefined;
@@ -332,10 +357,14 @@ export class Workspace {
     if (pane) { pane.applySteps(steps); this.highlight(graph, fs); }
   }
 
-  /** Move the whole space to time t: every graph shows the revision and the window frame valid at that instant. */
+  /**
+   * Move the whole space to time t: every graph shows the revision and the window frame valid at that instant. The number of a cut belongs to one
+   * run of the engine, and a link can come from another run: a cut that is not at this time does not count.
+   */
   seek(t: number, filters: Record<string, FilterState>, cut?: string): void {
-    this.pinned = this.source.evidence?.findLast(c => cut === undefined ? cutTime(c) <= t : c.cut === cut);
-    this.shownAt = this.pinned && this.pinned !== this.source.evidence?.at(-1) ? { k: "at", t } : timelineAt(this.axisPoints(), t);
+    const { evidence } = this.source;
+    this.pinned = evidence?.find((c) => c.cut === cut && cutTime(c) === t) ?? evidence?.findLast((c) => cutTime(c) <= t);
+    this.shownAt = this.pinned && this.pinned !== evidence?.at(-1) ? { k: "at", t } : timelineAt(this.axisPoints(), t);
     for (const hub of this.hubs.values()) if (hub.hasData) hub.show(this.shownAt);
     for (const g of this.info.graphs) {
       if (g.role === "catalog") continue; // definitions are configuration, not scrubbed by data time

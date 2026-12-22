@@ -70,10 +70,12 @@ await send("Page.enable");
 if (process.env.A11Y_SCHEME) await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: process.env.A11Y_SCHEME }] });
 await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 const die = (msg) => { console.error(`a11y: ${msg}`); stop(); process.exit(2); };
-const open = async (source, view, theme) => {
-  await send("Page.navigate", { url: `${base}#source=${source}&view=${view}` });
+/** Opens a view without the place (graph, time, element) that the page had before. `start`: what the person chose for a source with a question. */
+const open = async (source, view, theme, start = "tools") => {
+  const hash = `#source=${source}&view=${view}`;
+  await send("Page.navigate", { url: base + hash });
   await sleep(800);
-  await evaluate("location.reload()");
+  await evaluate(`localStorage.setItem("sattle-canvas-start", ${JSON.stringify(start)}); history.replaceState(null, "", ${JSON.stringify(hash)}); location.reload()`);
   await sleep(1500);
   for (let i = 0; !(await evaluate(`typeof window.__sattle !== "undefined"`).catch(() => false)); i++) {
     if (i === 25) console.warn("Warning. Waiting for Canvas after 25 checks.");
@@ -122,6 +124,14 @@ for (const view of ["space", "data", "ontology"]) {
     results.axe.push({ name: `no internal id as a label: ${view}${g ? `/${g}` : ""}`, found: bad, ok: bad.length === 0 });
     if (bad.length) fail.push(`internal id shown as a label on ${view}${g ? `/${g}` : ""}: ${bad.join("; ")}`);
   }
+}
+// the question that the default source starts with, and its answer
+for (const theme of ["light", "dark", "contrast"]) {
+  await open("demo", "data", theme, "question");
+  await runAxe(`question/${theme}`);
+  if (!(await clickText('section[aria-label="Question"] button', "Show me"))) fail.push(`question/${theme}: no question`);
+  await settle();
+  await runAxe(`question answered/${theme}`);
 }
 // a document graph in the data view (engine 3.4): needs an engine that serves one, for example the deploy-health fixture
 for (const theme of ["light", "dark", "contrast"]) {

@@ -4,6 +4,7 @@ import { Badge, MessageBar, MessageBarBody, Spinner, Subtitle1, Subtitle2, Body1
 import { useEffect, useState } from "react";
 import { parseDocument, previewBlocks, type DocBlock } from "../core/markdown";
 import type { DocumentText } from "../source/types";
+import { useStore } from "../state/store";
 import { useWorkspace } from "./common";
 
 const useStyles = makeStyles({
@@ -43,31 +44,36 @@ export function DocumentView({ graph, compact = false }: { graph: string; compac
   const hist = ws?.history(graph);
   const revision = hist ? hist.revisionAt(hist.cursor) : undefined;
   // the document with the graph it belongs to: another graph at the same revision number is another document
-  const [held, setHeld] = useState<{ graph: string; doc: DocumentText | null } | null>(null);
+  const [held, setHeld] = useState<{ graph: string; asked: string; doc: DocumentText | null } | null>(null);
   const [error, setError] = useState("");
   const source = ws?.source;
+  const quiet = useStore((x) => x.start.t === "question");
   useEffect(() => {
     if (!source?.document || revision === undefined) return;
     let current = true;
     source.document(graph, revision).then(
-      (d) => { if (current) { setHeld({ graph, doc: d }); setError(d ? "" : `${graph} is not a document`); } },
+      (d) => { if (current) { setHeld({ graph, asked: revision, doc: d }); setError(d ? "" : `${graph} is not a document`); } },
       (e: Error) => { if (current) { setHeld(null); setError(e.message); } },
     );
     return () => { current = false; };
   }, [source, graph, revision]);
   if (!source?.document) return <div className={s.root}><MessageBar intent="info"><MessageBarBody>This source does not render documents.</MessageBarBody></MessageBar></div>;
-  const doc = held?.graph === graph ? held.doc : null;
+  const mine = held?.graph === graph ? held : null;
+  // a source that has the document at one revision answers with that one
+  const only = mine?.doc && mine.doc.revision !== mine.asked ? mine.doc.revision : null;
+  const doc = only === null ? mine?.doc ?? null : null;
   const all = doc ? parseDocument(doc.markdown) : [];
   const { blocks, cut } = compact ? previewBlocks(all) : { blocks: all, cut: false };
-  const shown = doc?.revision === revision;
+  const shown = mine?.asked === revision;
   return (
     <section className={s.root} aria-label={`Document ${graph}`} aria-busy={!shown && !error}>
       {!compact && <div className={s.meta}>
         <Badge appearance="outline" color="informative">revision {revision}</Badge>
-        {doc && <Badge appearance="outline" color="informative" title={doc.digest}>{doc.digest.slice(0, 19)}…</Badge>}
+        {doc && !quiet && <Badge appearance="outline" color="informative" title={doc.digest}>{doc.digest.slice(0, 19)}…</Badge>}
         {!shown && !error && <Spinner size="tiny" label="Rendering" />}
       </div>}
       {compact && !shown && !error && <Spinner size="tiny" label="Rendering" />}
+      {only !== null && <Text as="p">This source has the document only for revision {only}. Move the time to revision {only} to read the document.</Text>}
       {error && <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar>}
       {doc && !error && (blocks.length ? <article className={s.page}>{blocks.map((b, i) => <Block key={i} b={b} compact={compact} />)}{cut && <Text size={200}>…</Text>}</article> : <Text>The document is empty at revision {revision}.</Text>)}
     </section>

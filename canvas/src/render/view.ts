@@ -1,7 +1,7 @@
 // GraphView: canvas pair (WebGL + 2D label layer), camera, pointer and keyboard input, picking, level of detail.
 import { LabelPlacer, keepInside } from "./labels";
 import { GraphRenderer, type Camera, type RenderParams } from "./renderer";
-import { Ex, Scene, Shape, St, WORDS_EDGE } from "./scene";
+import { Ex, Scene, Shape, St, WORDS_EDGE, reachOf } from "./scene";
 import { SpatialGrid, type PointSet } from "./spatial";
 import type { Theme } from "./theme";
 
@@ -522,7 +522,7 @@ export class GraphView {
       if (!s.nodeVisible(i)) continue;
       const [nx, ny] = toS(s.positions[2 * i], s.positions[2 * i + 1]);
       if (!inView(nx, ny, 30)) continue;
-      const nr = Math.max(s.radius[i] * z, 1.4);
+      const nr = Math.max(s.radius[i] * z, 1.4) * reachOf(s.nodeShape(i));
       placer.take(nx, ny, nr * 2, nr * 2);
     }
     let drawn = 0;
@@ -534,7 +534,7 @@ export class GraphView {
       if (!Number.isFinite(x0)) return;
       const [x, y] = toS(x0, y0);
       if (!inView(x, y, 30)) return;
-      const r = Math.max(s.radius[i] * z, 1.4);
+      const r = Math.max(s.radius[i] * z, 1.4) * reachOf(s.nodeShape(i));
       const st = s.nodeState(i);
       const special = (st & (St.Selected | St.Hover | St.Match | St.Added | St.Changed | St.Removed | St.Identity)) !== 0 || (s.nodeExtra(i) & (Ex.Source | Ex.Blame)) !== 0;
       if (!force && !special && r < 2.4 && !(this.branchLeaves && s.nodeCount <= 60)) return;

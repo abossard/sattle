@@ -3,13 +3,15 @@ import axe from "axe-core";
 import { afterEach } from "vitest";
 import { runtime } from "../../src/state/runtime";
 import { dispatch, useStore } from "../../src/state/store";
+import { saveStart, type StartChoice } from "../../src/state/start-phase";
 import type { Dialog, ThemeName, View } from "../../src/state/types";
 import { App } from "../../src/ui/App";
 
 afterEach(() => { cleanup(); runtime.ws?.dispose(); runtime.ws = null; });
 
-/** Render the application on a source and wait until it has loaded. */
-export async function openApp(source = "synth-small", view: View = "data", theme: ThemeName = "light") {
+/** Render the application on a source and wait until it has loaded. `start`: what the person chose before for a source with a question. */
+export async function openApp(source = "synth-small", view: View = "data", theme: ThemeName = "light", start: StartChoice = "tools") {
+  saveStart(start);
   dispatch({ type: "ui/theme", theme });
   dispatch({ type: "ui/view", view });
   dispatch({ type: "ui/dialog", dialog: null });

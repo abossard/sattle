@@ -49,6 +49,15 @@ describe("the document view shows the document at the revision of the timeline, 
     show();
     await waitFor(() => expect(screen.getByText("engine down")).toBeTruthy());
   });
+  it("a source that has another revision only is not an error: a sentence names that revision, and the other document is not shown", async () => {
+    fake({ at: 1 }, []);
+    runtime.ws = { ...runtime.ws, source: { document: async () => ({ revision: "2", digest: "sha256:2".padEnd(30, "0"), markdown: MD["2"] }) } } as never;
+    dispatch({ type: "data/summary", graphs: [summary(0)], windows: {} });
+    show();
+    await screen.findByText("This source has the document only for revision 2. Move the time to revision 2 to read the document.");
+    expect([screen.queryByText("Items: 2"), document.querySelector(".fui-MessageBar")]).toEqual([null, null]);
+    expect(screen.getByLabelText("Document r").getAttribute("aria-busy")).toBe("false");
+  });
   it("switching to another document graph at the same revision does not show the first graph's document while the second loads", async () => {
     const hist = { cursor: 1, revisionAt: (i: number) => String(i) };
     runtime.ws = {

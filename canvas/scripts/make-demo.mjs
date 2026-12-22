@@ -1,11 +1,11 @@
 // Generates the default source from real engine output: the synthetic estate fixture replayed by the engine, written in the layout of the
-// canvas StaticSource (`replay --out`) into public/demo/estate. The output is committed; nothing in it is hand-authored.
+// canvas StaticSource (`replay --out`) into public/demo/estate. The output is committed; only the question in manifest.json is hand-authored.
 // Run: npm run demo   (runs the engine's built Release binaries in place; it never builds `engine/`: the engine session owns those binaries.
 // It stops with a clear message when they are missing or older than the engine's sources. `ENGINE_DLL=path/to/sattle.dll` names other binaries,
 // `npm run demo -- --build` builds and runs with `dotnet run`, only on request.)
 // It fails when a graph that should have edges has none, so a projection that lost its edges can never be committed as the demo.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,6 +32,12 @@ const sizes = (dir) => sizesOf(JSON.parse(readFileSync(join(dir, "manifest.json"
 export function problems(found, expect = EXPECT_EDGES) {
   const by = new Map(found.map((g) => [g.id, g]));
   return expect.flatMap((id) => !by.has(id) ? [`${id}: the engine wrote no such graph`] : by.get(id).relationships === 0 ? [`${id}: ${by.get(id).entities} nodes and no edges`] : []);
+}
+
+/** Why the question of the example cannot stay: the revision that answers it is gone, or it does not change the element any more (null when fine). */
+export function questionProblem(q, patches) {
+  const patch = patches.find((p) => p.to.revision.value === q.revision);
+  return patch?.edits.some((e) => e.kind === q.kind && e.id.value === q.id) ? null : `question: revision ${q.revision} of ${q.graph} does not change ${q.kind} ${q.id}. Choose a new target in ${join(out, "manifest.json")}.`;
 }
 
 const BUILT = join(root, "engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll");
@@ -72,6 +78,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const graphs = JSON.parse(readFileSync(join(definitions, "acme.space.module.gkql.json"))).space.graphs;
   if (graphs.length !== found.length || graphs.some(g => !found.some(f => f.id === g.name && f.entities > 0)))
     bad.push("The output must include each operations graph with at least one node.");
+  // the engine writes the manifest, a person writes its question: it stays while its target exists
+  const question = existsSync(join(out, "manifest.json")) ? JSON.parse(readFileSync(join(out, "manifest.json"), "utf8")).question : undefined;
+  const lost = question && questionProblem(question, JSON.parse(readFileSync(join(tmp, `${question.graph}.patches.json`), "utf8")));
+  if (lost) bad.push(lost);
+  if (question) writeFileSync(join(tmp, "manifest.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(tmp, "manifest.json"), "utf8")), question }));
   for (const g of found) console.log(`  ${g.id}: ${g.entities} nodes, ${g.relationships} edges`);
   if (bad.length) { console.error(`Cannot write the example. Found ${bad.length} problems.\n  ${bad.join("\n  ")}`); rmSync(tmp, { recursive: true }); process.exit(1); }
   if (existsSync(out)) rmSync(out, { recursive: true });

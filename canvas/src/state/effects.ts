@@ -6,7 +6,9 @@ import type { WindowHub } from "../app/window-hub";
 import { lightTheme, darkTheme } from "../render/theme";
 import { runtime } from "./runtime";
 import { SOURCES } from "./sources";
-import type { Action, GraphSummary, State, WindowState, ThemeName } from "./types";
+import { emptyFilter, type Action, type GraphSummary, type Place, type State, type WindowState, type ThemeName } from "./types";
+import { savedStart } from "./start-phase";
+import { placeActions, routeOf } from "./url";
 import { endSession, run as runEditor } from "./editor-effects";
 
 export type Dispatch = (a: Action) => void;
@@ -42,14 +44,15 @@ function throttle(key: string, ms: number, fn: () => void): void {
   timers.set(key, setTimeout(() => { timers.delete(key); fn(); }, ms));
 }
 
-function reportTime(ws: Workspace, dispatch: Dispatch): void {
+function timeOf(ws: Workspace): State["time"] {
   const points = ws.axisPoints();
-  const last = points[points.length - 1];
-  dispatch({ type: "time/changed", now: shownTime(ws.timeline, last), following: ws.timeline.k === "live", first: points[0], last });
+  const last = points[points.length - 1], following = ws.timeline.k === "live";
+  return { now: shownTime(ws.timeline, last), following, first: points[0], last, ...(!following && ws.cut ? { cut: ws.cut.cut } : {}) };
 }
+const reportTime = (ws: Workspace, dispatch: Dispatch): void => dispatch({ type: "time/changed", time: timeOf(ws) });
 const reportData = (ws: Workspace, dispatch: Dispatch): void => dispatch({ type: "data/summary", graphs: summaries(ws), windows: windowsSummary(ws) });
 
-async function openSource(id: string, s: State, dispatch: Dispatch): Promise<void> {
+async function openSource(id: string, asked: Place | undefined, s: State, dispatch: Dispatch): Promise<void> {
   runtime.ws?.dispose();
   runtime.ws = null;
   runtime.versions.clear();
@@ -61,17 +64,20 @@ async function openSource(id: string, s: State, dispatch: Dispatch): Promise<voi
   if (runtime.ws !== ws) return;
   const conn = ws.source.connection;
   if (conn) conn.onChange(() => dispatch({ type: "feed/connection", status: { ...conn.status } }));
-  const graphs = summaries(ws);
-  dispatch({ type: "source/opened", graphs, catalog: ws.source.catalogGraph ?? "", ms: ws.loadMs, windows: windowsSummary(ws), active: (graphs.find((g) => g.role !== "catalog") ?? graphs[0]).id });
+  const graphs = summaries(ws), activeGraph = (graphs.find((g) => g.role !== "catalog") ?? graphs[0]).id;
+  const question = ws.info.question, start = savedStart();
+  dispatch({ type: "source/opened", graphs, catalog: ws.source.catalogGraph ?? "", ms: ws.loadMs, windows: windowsSummary(ws), active: activeGraph, question, start });
   if (conn) dispatch({ type: "feed/connection", status: { ...conn.status } });
   reportTime(ws, dispatch);
+  const place = asked ?? (question && start === "question" && s.view === "data" ? ws.momentOf(question).before : undefined);
+  if (place) for (const a of placeActions(place, { graphs, activeGraph, time: timeOf(ws), selection: null })) dispatch(a);
 }
 
 export function runEffects(a: Action, s: State, dispatch: Dispatch): void {
   const ws = runtime.ws;
   if (a.type.startsWith("editor/") && a.type !== "editor/summary" && a.type !== "editor/event" && a.type !== "editor/projection" && a.type !== "editor/dismiss") { void runEditor(a, dispatch, s); return; }
   switch (a.type) {
-    case "source/opening": if (!a.resync) endSession(); void openSource(a.id, s, dispatch); break;
+    case "source/opening": if (!a.resync) endSession(); void openSource(a.id, a.place, s, dispatch); break;
     case "feed/patch":
       ws?.applyPatch(a.graph, a.patch, a.time);
       if (ws) ws.highlight(a.graph, s.filters[a.graph]); // the highlight mode the user chose, not always the last step
@@ -88,12 +94,14 @@ export function runEffects(a: Action, s: State, dispatch: Dispatch): void {
     case "feed/windowsReset": ws?.hub(a.graph)?.reset(); bump(a.graph); break;
     // panes report changes (layout, windows applied, lineage loaded) far more often than panels need to look: at most 4 per second
     case "data/touched": throttle(`touched:${a.graph}`, 250, () => { if (runtime.ws === ws && ws) { bump(a.graph); reportData(ws, dispatch); } }); break;
-    case "feed/resync": if (s.sourceId) setTimeout(() => dispatch({ type: "source/opening", id: s.sourceId, resync: true }), 0); break;
+    case "feed/resync": if (s.sourceId) setTimeout(() => dispatch({ type: "source/opening", id: s.sourceId, resync: true, place: routeOf(s).place }), 0); break;
     case "ui/dialog":
       if (a.dialog && !s.dialog) runtime.opener = document.activeElement as HTMLElement | null;
       else if (!a.dialog && s.dialog) setTimeout(() => runtime.opener?.focus(), 50);
       break;
     case "ui/theme": ws?.setTheme(rendererTheme(a.theme)); break;
+    // the question hides the controls of the filters, so no filter stays active behind it
+    case "ui/start": if (a.choice === "question") for (const g of s.graphs) dispatch({ type: "filter/set", graph: g.id, filter: emptyFilter() }); break;
     case "select/element": ws?.select(a.selection); break;
     case "pane/command": {
       const pane = ws?.pane(a.graph);

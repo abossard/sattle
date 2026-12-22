@@ -43,7 +43,9 @@ export interface GraphInfo {
 /** Everything a graph says about itself that an activation can change. */
 export type GraphMeta = Omit<GraphInfo, "id">;
 
-export interface SpaceInfo { id: string; graphs: GraphInfo[] }
+export interface SpaceInfo { id: string; graphs: GraphInfo[]; question?: Question }
+/** The question that an example starts with. One element of one graph answers it: the change that the element got in `revision`. */
+export interface Question { text: string; graph: string; revision: string; kind: "entity" | "relationship"; id: string }
 
 /** Derived element -> the source elements it was derived from. Element keys are "n:<id>" / "e:<id>". */
 export interface Correspondence { target: string; sources: { graph: string; key: string }[] }
@@ -173,7 +175,7 @@ export interface GraphSource {
   readonly catalogGraph?: string;
   /** Window declarations of a graph (live sources), for the channel mapping. */
   meters?(graph: string): Promise<{ meters: Meter[]; defaults: Partial<ChannelDefaults> } | null>;
-  /** The rendered Markdown of a document graph at `revision` (the head when absent); null when the graph is not a document. */
+  /** The rendered Markdown of a document graph at `revision` (the head when absent); null when the graph is not a document. A source that has only one revision gives that one, and its `revision` says so. */
   document?(graph: string, revision?: string): Promise<DocumentText | null>;
   /** Where one derived element comes from, per the engine; null when the engine has none. */
   lineage?(graph: string, element: string, cut?: string): Promise<Lineage | null>;

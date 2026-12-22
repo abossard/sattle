@@ -80,7 +80,22 @@ describe("the estate space: inputs, lineage in both directions, documents", () =
     const doc = (await src.document("readinessReport"))!;
     expect([doc.markdown.startsWith("# "), doc.digest.startsWith("sha256:"), Number(doc.revision) > 0]).toEqual([true, true, true]);
     expect(await src.document("master")).toBeNull();
-    await expect(src.document("readinessReport", "0")).rejects.toThrow(/at revision/);
+  });
+});
+
+describe("the question of the manifest", () => {
+  const manifest = JSON.parse(files["/public/demo/estate/manifest.json"]);
+  it.each([
+    ["names a change that the data have", {}, []],
+    ["names a revision that does not change the element", { revision: "2" }, ["revision 2 of readiness does not change entity " + manifest.question.id]],
+    ["names a graph that is not there", { graph: "gone" }, ["revision 3 of gone does not change entity " + manifest.question.id]],
+  ])("%s", async (_, change, errors) => {
+    const question = { ...manifest.question, ...change };
+    const src = new StaticSource("t", url, fetcher({ "/demo/estate/manifest.json": JSON.stringify({ ...manifest, question }) }));
+    const rejected: Rejection[] = [];
+    src.onRejected((r) => rejected.push(r));
+    expect((await src.open()).question).toEqual(errors.length ? undefined : question);
+    expect(rejected.flatMap((r) => r.errors)).toEqual(errors);
   });
 });
 

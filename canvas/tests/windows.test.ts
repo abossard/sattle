@@ -47,6 +47,12 @@ describe("the store keeps one frame per window with a value per element slot", (
     expect(s.frameAt("node", "cpu", 0)).toBeUndefined();
     expect(s.frameAt("node", "cpu", 5)!.tick).toBe(5);
   });
+  it.each([[-1, 1], [0, 1], [1, 3], [3, undefined]])("the next window that draws other values after %i is %s", (t, next) => {
+    const s = new WindowStore([lin]);
+    // window 0 draws nothing, windows 2 and 4 repeat the one before them
+    [[0], [0.5], [0.5], [0.7, 0.1], [0.7, 0.1]].forEach((values, tick) => s.ingest(batch(tick, values), ident, values.length));
+    expect(s.nextChange("node", "cpu", t)).toBe(next);
+  });
   it("ignores unknown metrics and masks slots that no longer hold their snapshot element", () => {
     const s = new WindowStore([lin]);
     s.ingest(batch(0, [1], { property: "nope" }), ident, 1);

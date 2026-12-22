@@ -313,7 +313,7 @@ function Projects() {
       </div>
       {pv && (
         <>
-          <Text>Evaluated {pv.scope.rows} of {pv.scope.totalRows} input rows ({pv.scope.complete ? "complete: the diff against the live graphs is exact" : "partial: no diff against the live graphs"}) as of {pv.scope.logicalTime} in {pv.milliseconds} ms. The live engine was not touched.</Text>
+          <Text>Evaluated {pv.scope.rows} of {pv.scope.totalRows} input rows ({pv.scope.complete ? "complete: the comparison counts each node and edge that changes" : "partial: there is no comparison with the live graphs"}) as of {pv.scope.logicalTime} in {pv.milliseconds} ms. The live engine was not touched.</Text>
           <Table size="small" aria-label="Output graphs of the preview">
             <TableHeader><TableRow><TableHeaderCell>Graph</TableHeaderCell><TableHeaderCell>Entities</TableHeaderCell><TableHeaderCell>Relationships</TableHeaderCell><TableHeaderCell>Against the live graph</TableHeaderCell><TableHeaderCell>Show</TableHeaderCell></TableRow></TableHeader>
             <TableBody>{pv.graphs.map((g) => (

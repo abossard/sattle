@@ -1,5 +1,5 @@
 // The data graph view and the graph space view: filters and elements on the left, canvases in the middle, inspector on the right.
-import { Badge, Button, Field, Popover, PopoverSurface, PopoverTrigger, Select, Tab, TabList, Text, makeStyles, tokens } from "@fluentui/react-components";
+import { Badge, Button, Field, Popover, PopoverSurface, PopoverTrigger, Select, Tab, TabList, Text, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
 import { Suspense, lazy, useMemo, useState } from "react";
 import { dispatch, useStore } from "../state/store";
 import { CanvasHost } from "./CanvasHost";
@@ -13,15 +13,18 @@ import { countsByType, describeGraph, isolatedNodes, purposesOf, tileKind, tileT
 import { DirectionBadge, TypeGlyph, useGraphSummary, useRevision, useWorkspace } from "./common";
 import { ElementsPanel } from "./Elements";
 import { FiltersPanel } from "./Filters";
+import { QuestionBar, StartButton } from "./QuestionBar";
 import { Inspector } from "./Inspector";
 import { Timeline } from "./Timeline";
 import { KIND_WORD, KindSample, kindsOf } from "./EdgeKinds";
 
 const useStyles = makeStyles({
   root: { display: "grid", gridTemplateColumns: "minmax(220px, 300px) minmax(0, 1fr) minmax(240px, 340px)", minHeight: 0, height: "100%", "@media (max-width: 1000px)": { gridTemplateColumns: "1fr", gridTemplateRows: "auto minmax(360px, 1fr) auto", height: "auto" } },
+  quiet: { gridTemplateColumns: "minmax(0, 1fr) minmax(240px, 340px)", "@media (max-width: 1000px)": { gridTemplateColumns: "1fr", gridTemplateRows: "auto auto" } },
   side: { overflow: "auto", minHeight: 0, borderRight: `1px solid ${tokens.colorNeutralStroke2}` },
   right: { overflow: "auto", minHeight: 0, borderLeft: `1px solid ${tokens.colorNeutralStroke2}` },
   center: { display: "grid", gridTemplateRows: "auto minmax(0, 1fr) auto", minHeight: 0 },
+  quietCenter: { gridTemplateRows: "auto auto minmax(0, 1fr) auto", "@media (max-width: 1000px)": { gridTemplateRows: "auto auto minmax(300px, 1fr) auto" } },
   bar: { display: "flex", alignItems: "center", columnGap: tokens.spacingHorizontalS, flexWrap: "wrap", padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalM}` },
   graphPicker: { width: "min(280px, 100%)", gridTemplateColumns: "max-content minmax(0, 1fr)", "& .fui-Select": { width: "100%", minWidth: 0 } },
   grow: { flexGrow: 1 },
@@ -71,6 +74,7 @@ export function DataView() {
   const graphs = useStore((x) => x.graphs);
   const active = useStore((x) => x.activeGraph);
   const hiddenKinds = useStore((x) => x.filters[active]?.hiddenKinds);
+  const start = useStore((x) => x.start);
   const info = ws?.graphInfo(active);
   const sum = useGraphSummary(active);
   const [shown, setShown] = useState<Record<string, string>>({});
@@ -87,15 +91,17 @@ export function DataView() {
   const kinds = pane?.presentKinds();
   const hidden = hiddenKinds ?? (kinds ? defaultHiddenKinds(false, kinds) : []);
   const evidenceHidden = hidden.includes("support");
+  const quiet = start.t === "question";
   return (
-    <div className={s.root}>
-      <aside className={s.side} aria-label="Search, filters and element list"><SidePanel graph={active} /></aside>
-      <section className={s.center} aria-label="Graph">
+    <div className={mergeClasses(s.root, quiet && s.quiet)}>
+      {!quiet && <aside className={s.side} aria-label="Search, filters and element list"><SidePanel graph={active} /></aside>}
+      <section className={mergeClasses(s.center, quiet && s.quietCenter)} aria-label="Graph">
+        {quiet && <QuestionBar question={start.question} />}
         <div className={s.bar}>
           <Field label="Graph" orientation="horizontal" className={s.graphPicker}><Select value={active} onChange={(_, d) => dispatch({ type: "ui/activeGraph", graph: d.value })}>{graphs.map((g) => <option key={g.id} value={g.id}>{g.id} ({g.role})</option>)}</Select></Field>
-          <Badge color="informative" appearance="outline">{info.role}</Badge>
+          {!quiet && <><Badge color="informative" appearance="outline">{info.role}</Badge>
           {info.direction && <DirectionBadge direction={info.direction} />}
-          <Badge appearance="outline" color="informative">ontology {info.ontology.reference.id}@{info.ontology.reference.version}</Badge>
+          <Badge appearance="outline" color="informative">ontology {info.ontology.reference.id}@{info.ontology.reference.version}</Badge></>}
           {sum && <Text size={200}>{sum.nodes.toLocaleString()} nodes{references > 0 && ` + ${references.toLocaleString()} ${references === 1 ? "reference" : "references"}`} · {visibleEdges !== undefined && visibleEdges !== sum.edges
             ? `${visibleEdges.toLocaleString()} of ${sum.edges.toLocaleString()} edges shown` : `${sum.edges.toLocaleString()} edges`}</Text>}
           <span className={s.grow} />
@@ -105,6 +111,7 @@ export function DataView() {
             {evidenceHidden ? "Show evidence" : "Hide evidence"}
           </Button>}
           {mode === "graph" && <><Button size="small" onClick={() => dispatch({ type: "pane/command", graph: active, command: "fit" })}>Fit</Button><Legend graph={active} /></>}
+          {start.t === "tools" && <StartButton to="question" size="small" />}
         </div>
         {mode === "document" ? <Suspense><DocumentView graph={active} /></Suspense> : mode === "tree" ? <TreeView graph={active} /> : <CanvasHost graph={active} />}
         <Timeline graph={active} />
@@ -198,6 +205,7 @@ export function SpaceView() {
   useStore((x) => x.time);
   const graphs = useStore((x) => x.graphs).filter((g) => g.role !== "catalog");
   const active = useStore((x) => x.activeGraph);
+  const start = useStore((x) => x.start);
   const [rows, setRows] = useState(false);
   if (!ws) return null;
   const catalog = ws.info.graphs.find((x) => x.role === "catalog");
@@ -210,14 +218,16 @@ export function SpaceView() {
   };
   /** what the picture leaves out: nodes no edge reaches are not drawn in a tile of a graph that has others */
   const leftOut = (id: string): string => { const graph = ws.history(id)?.graph; return graph && kindOf(graphs.find((x) => x.id === id)!) === "graph" && tileThinsIsolated(graph) ? ` ${isolatedNodes(graph)} ${isolatedNodes(graph) === 1 ? "element without relationships is" : "elements without relationships are"} not drawn.` : ""; };
+  const quiet = start.t === "question";
   return (
-    <div className={s.root}>
-      <aside className={s.side} aria-label="Search, filters and element list of the active graph"><SidePanel graph={active} /></aside>
-      <section className={s.center} aria-label="Graph space">
+    <div className={mergeClasses(s.root, quiet && s.quiet)}>
+      {!quiet && <aside className={s.side} aria-label="Search, filters and element list of the active graph"><SidePanel graph={active} /></aside>}
+      <section className={mergeClasses(s.center, quiet && s.quietCenter)} aria-label="Graph space">
+        {quiet && <QuestionBar question={start.question} />}
         <div className={s.bar}>
           <Text weight="semibold">Graph space {ws.info.id}</Text><Badge appearance="outline" color="informative">{graphs.length} graphs</Badge><span className={s.grow} />
           <Button size="small" onClick={() => setRows(!rows)}>{rows ? "Side by side" : "Stack vertically"}</Button>
-          <Button size="small" onClick={() => graphs.forEach((g) => dispatch({ type: "pane/command", graph: g.id, command: "fit" }))}>Fit all</Button><Legend graph={active} />
+          <Button size="small" onClick={() => graphs.forEach((g) => dispatch({ type: "pane/command", graph: g.id, command: "fit" }))}>Fit all</Button><Legend graph={active} />{start.t === "tools" && <StartButton to="question" size="small" />}
         </div>
         <div className={s.grid} style={{ gridTemplateColumns: rows ? "1fr" : "repeat(auto-fill, minmax(340px, 1fr))" }}>
           {graphs.map((g) => (
@@ -238,7 +248,7 @@ export function SpaceView() {
             </div>
           ))}
         </div>
-        <Timeline graph={active} />
+        <Timeline graph={active} visible={graphs.map((g) => g.id)} />
       </section>
       <aside className={s.right} aria-label="Inspector"><Inspector /></aside>
     </div>
