@@ -3,13 +3,10 @@ import { ArrowLeft16Regular, ArrowRight16Regular, Copy16Regular, Dismiss16Regula
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { valueText, type Entity } from "../../src/core/model";
 import { field } from "../../src/editor/coverage-review";
-import { foldPolicy, printGkql, readGkql } from "../../src/editor/gkql";
+import { foldPolicy, readGkql } from "../../src/editor/gkql";
 import { LESSONS, lessonOf, sourceForLesson, type Lesson, type Step } from "../../src/tutorial/lessons";
 import { colorValueOf } from "../../src/app/color-by";
 import type { Role } from "../../src/source/presentation";
-import { masterLinks } from "./master-links";
-import { projectionSources } from "./projection-sources";
-import { exerciseProgram } from "../../src/tutorial/projection-exercises";
 import { darkTheme, lightTheme } from "../../src/render/theme";
 import { runtime } from "../../src/state/runtime";
 import { dispatch, useStore } from "../../src/state/store";
@@ -29,7 +26,6 @@ import tree from "../../../engine/tutorial/tutorial.tree.gkql.json?raw";
 import workloadHealth from "../../../engine/tutorial/tutorial.workloadHealth.gkql.json?raw";
 
 const sources: Readonly<Record<string, string>> = {
-  ...projectionSources,
   "RecordAdapter.cs": recordAdapter,
   "sattle.doc.module.gkql.json": documentModule,
   "tutorial.health.gkql.json": health,
@@ -62,12 +58,9 @@ const useStyles = makeStyles({
   node: { display: "inline-flex", alignItems: "center", gap: tokens.spacingHorizontalXS, "::before": { content: '""', width: "8px", height: "8px", flexShrink: 0, backgroundColor: `var(--role, ${tokens.colorNeutralForeground1})` }, border: `1px solid ${tokens.colorNeutralStroke1}`, padding: `${tokens.spacingVerticalXXS} ${tokens.spacingHorizontalS}`, backgroundColor: tokens.colorNeutralBackground2, fontWeight: tokens.fontWeightSemibold },
   arrow: { color: tokens.colorNeutralForeground2, lineHeight: tokens.lineHeightBase300 },
   buttons: { display: "flex", flexWrap: "wrap", gap: tokens.spacingHorizontalXS, margin: `${tokens.spacingVerticalS} 0` },
-  networkLinks: { listStyle: "none", margin: `${tokens.spacingVerticalXS} 0`, padding: 0, display: "grid", gap: tokens.spacingVerticalXXS, "& button": { width: "100%", justifyContent: "space-between", textAlign: "start" } },
   details: { marginTop: tokens.spacingVerticalM, "& > summary": { cursor: "pointer", fontWeight: tokens.fontWeightSemibold, overflowWrap: "anywhere" } },
-  exercise: { marginBlock: tokens.spacingVerticalM, padding: tokens.spacingHorizontalS, border: `1px solid ${tokens.colorNeutralStroke2}`, backgroundColor: tokens.colorNeutralBackground1 },
   model: { listStyle: "none", display: "grid", gap: tokens.spacingVerticalXS, margin: `${tokens.spacingVerticalXS} 0`, padding: 0 },
   modelPart: { display: "grid", gridTemplateColumns: "8px minmax(0, 1fr)", columnGap: tokens.spacingHorizontalS, alignItems: "center", "::before": { content: '""', width: "8px", height: "8px", flexShrink: 0, backgroundColor: `var(--role, ${tokens.colorNeutralForeground1})`, gridRow: "1" }, "& > *": { gridColumn: "2" } },
-  recipe: { display: "grid", gap: tokens.spacingVerticalXS, paddingInlineStart: tokens.spacingHorizontalL, marginTop: tokens.spacingVerticalXS },
   codeGroup: { marginTop: tokens.spacingVerticalS },
   code: { margin: `${tokens.spacingVerticalXS} 0`, padding: tokens.spacingHorizontalS, overflow: "auto", maxHeight: "240px", backgroundColor: tokens.colorNeutralBackground1, border: `1px solid ${tokens.colorNeutralStroke2}`, fontFamily: tokens.fontFamilyMonospace, fontSize: tokens.fontSizeBase200 },
   prompt: { margin: `${tokens.spacingVerticalXS} 0`, padding: tokens.spacingHorizontalS, backgroundColor: tokens.colorNeutralBackground1, border: `1px solid ${tokens.colorNeutralStroke2}` },
@@ -79,12 +72,6 @@ const useStyles = makeStyles({
 
 const href = (lesson: Lesson, view = lesson.view) => formatHash({ guide: lesson.id, source: sourceForLesson(lesson), view });
 const viewLabel: Record<View, string> = { data: "Open graph", space: "Open Graph Space", editor: "Open projection editor", ontology: "Open ontology" };
-
-function showFullMaster() {
-  dispatch({ type: "filter/set", graph: "master", filter: { search: "", hiddenTypes: [], propKey: "", propValue: "", focusDepth: 0, grouping: "", hiddenKinds: [], showRestated: true } });
-  const latest = runtime.ws?.axisPoints().at(-1);
-  if (latest !== undefined && runtime.ws?.timeline.k !== "live") dispatch({ type: "time/seek", t: latest });
-}
 
 /** Guided navigation uses the same selections as the normal graph and draft views. */
 function useLessonTargets(lesson: Lesson) {
@@ -101,32 +88,30 @@ function useLessonTargets(lesson: Lesson) {
     if (!available || !graphExists) return;
     if (useStore.getState().selection?.graph !== lesson.graph) dispatch({ type: "select/element", selection: null });
     dispatch({ type: "ui/activeGraph", graph: lesson.graph });
-    if (lesson.id === "explore") showFullMaster();
-  }, [available, graphExists, generation, lesson.graph, lesson.id]);
+  }, [available, graphExists, generation, lesson.graph]);
 
   useEffect(() => {
     if (!draft || !available || !lesson.projection || selectedLessonProjection.current) return;
     const projections = runtime.session?.catalog.projections().filter((p) => p.module === (lesson.module ?? "tutorial"));
-    const next = projections?.find((p) => p.name === lesson.build?.name)
-      ?? projections?.find((p) => p.name === lesson.projection);
+    const next = projections?.find((p) => p.name === lesson.projection);
     if (!next) return;
     selectedLessonProjection.current = true;
     if (useStore.getState().editor.projection === next.id) return;
     dispatch({ type: "editor/projection", module: next.module, projection: next.id });
     dispatch({ type: "editor/releases", module: next.module });
-  }, [available, draft, lesson.module, lesson.build?.name, lesson.projection]);
+  }, [available, draft, lesson.module, lesson.projection]);
 
   return { graph: available ? graph : undefined, loaded };
 }
 
-function Copy({ code, label, buttonText = "Copy", disabled = false }: { code: string; label: string; buttonText?: string; disabled?: boolean }) {
+function Copy({ code, label }: { code: string; label: string }) {
   const s = useStyles();
   const [result, setResult] = useState("");
   const copy = async () => {
     try { await navigator.clipboard.writeText(code); setResult("Copied"); }
     catch { setResult("Clipboard unavailable"); }
   };
-  return <><Button size="small" icon={<Copy16Regular />} disabled={disabled} onClick={() => void copy()} aria-label={`Copy ${label}`}>{buttonText}</Button><Text as="span" size={200} className={s.copyState} role="status">{result}</Text></>;
+  return <><Button size="small" icon={<Copy16Regular />} onClick={() => void copy()} aria-label={`Copy ${label}`}>Copy</Button><Text as="span" size={200} className={s.copyState} role="status">{result}</Text></>;
 }
 
 function Code({ code, label }: { code: string; label: string }) {
@@ -154,9 +139,9 @@ function Flow({ levels, label }: { levels: Step[][]; label: string }) {
 
 const modelParts = [
   { lesson: "adapter", title: "Adapters read facts", example: "Keep the Azure resource ID, metric value, and timestamp.", role: "input" },
-  { lesson: "explore", title: "Identity finds the same object", example: "Use the Service’s cluster, namespace, and name across inputs.", role: "identity" },
-  { lesson: "ontology", title: "You curate the ontology", example: "Define Service and the types a ServiceCalls edge can join.", role: "rule" },
-  { lesson: "first-projection", title: "Projections run the rules", example: "Match an observed pod call and write a ServiceCalls edge.", role: "projection" },
+  { lesson: "azure-health", title: "Identity finds the same object", example: "Use the Azure resource ID and the metric name in each graph.", role: "identity" },
+  { lesson: "ontology", title: "You curate the ontology", example: "Define Group and the types that an InventoryContains edge can join.", role: "rule" },
+  { lesson: "rollup", title: "Projections run the rules", example: "Match a Contains edge and copy the policy of the Group to its Cluster.", role: "projection" },
 ] as const;
 
 function ModelParts() {
@@ -225,7 +210,6 @@ function CpuReplay({ model }: { model: string }) {
   const states = [
     ["Measured API CPU", "signals", revision?.graph.entity(example.id)],
     ["Deploy to AKS", model, find("Flow", "deploy")],
-    ["Serve traffic", model, find("Flow", "serve")],
     ["Workload", model, find("Workload", "tutorial")],
   ] as const;
   const checkpoints = [
@@ -258,74 +242,6 @@ function CpuReplay({ model }: { model: string }) {
       <Button as="a" size="small" href={href(lessonOf("document")!)}>Open report at this time</Button>
     </div>
   </section>;
-}
-
-function BuildSteps({ lesson, build, available }: { lesson: Lesson; build: NonNullable<Lesson["build"]>; available: boolean }) {
-  const s = useStyles();
-  const editor = useStore((state) => state.editor);
-  const view = useStore((state) => state.view);
-  const program = useMemo(() => exerciseProgram(build), [build]);
-  const code = printGkql(program);
-  const projection = `d:tutorial/projection:${build.name}`;
-  const session = runtime.session;
-  const exists = Boolean(session?.graph.entity(projection));
-  const space = session && [...session.graph.entities()].find((node) => node.type === "GraphSpace");
-  const inputs = build.inputs.map((port) => {
-    const bound = space && session?.catalog.targets(`${space.id}/binding:${build.name}.${port}`, "boundFrom")[0];
-    if (bound) return { port, graph: session!.catalog.name(bound) };
-    const upstream = LESSONS.find((item) => item.graph === port)?.build?.name;
-    const checked = upstream && session?.texts[`tutorial.${upstream}.gkql.json`];
-    return { port, graph: upstream && checked && readGkql(checked).verbs.length ? upstream : port };
-  });
-  const ready = available && editor.phase.t === "ready" && !editor.phase.work;
-  const active = exists && editor.projection === projection && view === "editor";
-  const creating = !active && editor.phase.t === "ready" && editor.phase.work === "command";
-  const create = () => {
-    if (exists) {
-      dispatch({ type: "editor/projection", module: "tutorial", projection });
-      return;
-    }
-    dispatch({ type: "editor/do", cmd: { t: "newProjection", spec: {
-      module: "tutorial", name: build.name, description: "", outputModule: `d:${program.ontology}`, graphName: build.name,
-      params: [], inputs: inputs.map((input) => ({ ...input, ontology: `d:${program.inputs.find(({ name }) => name === input.port)?.ontology ?? "tutorial"}` })),
-    } } });
-  };
-  return <section className={s.exercise} aria-label="Build the draft projection">
-    <Text block size={200}>Read <strong>{inputs.map(({ graph }) => graph).join(" + ")}</strong> → Write <strong>{build.name}</strong></Text>
-    <ol className={s.recipe}>
-      <li>{active ? <Badge appearance="tint" color="success">Draft open</Badge>
-        : view !== "editor" ? <Button as="a" href={href(lesson, "editor")} size="small">Open projection editor</Button>
-          : <Button appearance="primary" size="small" disabled={!ready} onClick={create}>{creating ? "Creating draft…" : exists ? "Open exercise draft" : "Create exercise draft"}</Button>}</li>
-      <li>Click <strong>Load starter GKQL</strong>, or <Copy label="GKQL" buttonText="Copy GKQL" code={code} disabled={available && !active} /> and paste over the editor text.</li>
-      <li>Click <strong>Check &amp; store</strong>. When checked, click <strong>Preview draft</strong>.</li>
-    </ol>
-    {lesson.id === "first-projection" && <details className={s.details}>
-      <summary>Try removing Service calls</summary>
-      <Text block size={200}>On the graph, select <code>serviceCalls</code> and press <kbd>Delete</kbd>, or click <strong>Remove operation</strong>.</Text>
-      <Text block size={200}>Check and preview again. Expect 17 Deployment calls and zero Service calls.</Text>
-    </details>}
-    {lesson.id === "second-projection" && active && inputs.some(({ graph }) => graph === "firstWorkloads") &&
-      <details className={s.details}>
-        <summary>Test a change in the upstream draft</summary>
-        <ol className={s.recipe}>
-          <li>Preview placement and note the relationship count.</li>
-          <li>Open <Link href={href(lessonOf("first-projection")!)}>your workloads draft</Link>. On the graph, select <code>scheduling</code>, press <kbd>Delete</kbd> and check it.</li>
-          <li>Return here and preview again. The placement links disappear.</li>
-          <li>To restore the starter, click <strong>Copy GKQL</strong> in the workloads lesson. Paste over the source and check again.</li>
-        </ol>
-      </details>}
-  </section>;
-}
-
-function ExampleConnection({ graph, example }: { graph: string; example: NonNullable<Lesson["example"]> }) {
-  const s = useStyles();
-  const revision = useRevision(graph);
-  const edge = useMemo(() => revision && [...revision.graph.relationships()].find((link) => link.type.split(".").at(-1) === example.type), [revision, example.type]);
-  if (!edge) return null;
-  return <div className={s.codeGroup}>
-    <Button size="small" onClick={() => inspectEdge(graph, edge.id)}>{example.label}</Button>
-    <Text block size={200}>{example.explanation}</Text>
-  </div>;
 }
 
 function inspectEdge(graph: string, id: string) {
@@ -369,29 +285,6 @@ function SubmissionEvidence({ graph }: { graph: string }) {
   </div>;
 }
 
-function SharedService() {
-  const s = useStyles();
-  const master = useRevision("master");
-  const workloads = useRevision("workloads");
-  const service = useMemo(() => {
-    if (!master || !workloads) return undefined;
-    for (const node of workloads.graph.entities()) {
-      if (node.type.split(".").at(-1) === "Service" && master.graph.entity(node.id)) return node;
-    }
-    return undefined;
-  }, [master, workloads]);
-  if (!service) return null;
-  return <details className={s.details}>
-    <summary>Follow the same Service across graphs</summary>
-    <Text block size={200}>Its identity uses <code>cluster + namespace + name</code>.</Text>
-    <div className={s.buttons}>
-      <Button size="small" onClick={() => inspectElement("master", service.id, "entity")}>Service in master</Button>
-      <Button size="small" onClick={() => inspectElement("workloads", service.id, "entity")}>Service in workloads</Button>
-    </div>
-    <Text block size={200}>Compare the IDs in Inspector. Workloads uses the captured Service as a call endpoint.</Text>
-  </details>;
-}
-
 function PolicyTrace() {
   const s = useStyles();
   const tree = useRevision("tree");
@@ -424,42 +317,15 @@ const stateRole = (graph: string, node: Entity): Role => {
 };
 const ROLE_BADGE: Record<Role, "success" | "warning" | "danger" | "informative"> = { ok: "success", warning: "warning", danger: "danger", unknown: "informative", neutral: "informative" };
 
-function HealthEvidence({ graph }: { graph: string }) {
+function HealthEvidence() {
   const s = useStyles();
-  const revision = useRevision(graph);
-  const choices = useMemo(() => {
-    if (!revision) return [];
-    const nodes = [...revision.graph.entities()];
-    const serve = nodes.find((node) => textProperty(node, "role") === "Flow" && textProperty(node, "scope") === "serve");
-    const probe = nodes.find((node) => textProperty(node, "role") === "Azure ingress probe");
-    const unknown = nodes.find((node) => textProperty(node, "ownState") === "Unknown");
-    return [["Serving flow", serve], ["Azure probe check", probe], ["Missing evidence", unknown]] as const;
-  }, [revision]);
-  return <>
-    <div className={s.buttons}>{choices.map(([label, node]) => node && <Button key={label} size="small" onClick={() => inspectElement(graph, node.id, "entity")}>{label}</Button>)}</div>
-    <details className={s.details}><summary>Read the health model</summary>
-      <Text block size={200}>A check has its own state. A flow inherits the worst state from the checks it requires.</Text>
-      <Text block size={200}>Solid lines join the workload to its flows. Dashed lines lead from each flow to the checks it needs.</Text>
-      <Text block size={200}>In Graph, choose Show evidence to see the Pods, CPU signal and Azure probe meter behind the checks.</Text>
-      <Text block size={200}>Unknown means evidence is missing. A measured zero is evidence.</Text>
-      <Text block size={200}>Pod readiness and the Azure probe cover parts of serving traffic. Request success needs a request check.</Text>
-    </details>
-  </>;
-}
-
-function CapturedNetworkLinks() {
-  const s = useStyles();
-  const revision = useRevision("master");
-  const links = useMemo(() => revision ? masterLinks(revision.graph.relationships()) : [], [revision]);
-  if (links.length === 0) return null;
-  return <section aria-label="Captured network links">
-    <Text weight="semibold">Captured network links</Text>
-    <ul className={s.networkLinks}>
-      {links.map(({ edge, label, count, type }) => <li key={type}>
-        <Button size="small" title={type} onClick={() => inspectEdge("master", edge.id)}>{label}<Badge size="small" appearance="outline" color="informative">{count.toLocaleString()}</Badge></Button>
-      </li>)}
-    </ul>
-  </section>;
+  return <details className={s.details}><summary>Read the health model</summary>
+    <Text block size={200}>A check has its own state. A flow inherits the worst state from the checks it requires.</Text>
+    <Text block size={200}>Solid lines join the workload to its flows. Dashed lines lead from each flow to the checks it needs.</Text>
+    <Text block size={200}>In Graph, choose Show evidence to see the CPU signal behind the check.</Text>
+    <Text block size={200}>Unknown means evidence is missing. A measured zero is evidence.</Text>
+    <Text block size={200}>API CPU capacity does not show that a request succeeds. Request success needs a request check.</Text>
+  </details>;
 }
 
 export function TutorialPanel({ lesson }: { lesson: Lesson }) {
@@ -467,7 +333,6 @@ export function TutorialPanel({ lesson }: { lesson: Lesson }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const view = useStore((state) => state.view);
   const { graph, loaded } = useLessonTargets(lesson);
-  const [reset, setReset] = useState(false);
   const replayReady = lesson.id === "start" && Boolean(graph?.nodes);
   const chapters = LESSONS.filter(item => item.space === lesson.space);
   const index = chapters.indexOf(lesson);
@@ -498,40 +363,22 @@ export function TutorialPanel({ lesson }: { lesson: Lesson }) {
     <div className={s.body}>
       <h2 ref={heading} tabIndex={-1} className={s.title}>{lesson.title}</h2>
       <Text as="p" className={s.goal}><strong>Goal</strong> {lesson.goal}</Text>
-      {replayReady ? <Button as="a" appearance="primary" size="small" href={href(lessonOf("explore")!)}>Explore the master graph</Button> : <Text>{lesson.action}</Text>}
+      {replayReady ? <Button as="a" appearance="primary" size="small" href={href(next)}>{next.title}</Button> : <Text>{lesson.action}</Text>}
       {lesson.space === "flowReview" && graph && <SubmissionEvidence graph={lesson.graph} />}
-      {lesson.build && <BuildSteps lesson={lesson} build={lesson.build} available={Boolean(graph)} />}
-      {lesson.id === "explore" && graph && <><CapturedNetworkLinks /><SharedService /></>}
-      {lesson.id === "explore" && graph && <details className={s.details}>
-        <summary>Find any node or edge</summary>
-        <ol className={s.recipe}>
-          <li>Open <strong>Elements</strong> and pick <strong>Nodes</strong> or <strong>Edges</strong>.</li>
-          <li>Search for an ID, name, or type in <strong>Filter the list</strong>.</li>
-          <li>Pick a row to see it on the graph and in Inspector.</li>
-        </ol>
-      </details>}
       {lesson.id === "rollup" && graph && <PolicyTrace />}
-      {lesson.id === "azure-health" && graph && <><CpuReplay model={lesson.graph} /><HealthEvidence graph={lesson.graph} /></>}
+      {lesson.id === "azure-health" && graph && <><CpuReplay model={lesson.graph} /><HealthEvidence /></>}
       {lesson.companionFlow ? <div className={s.flowPair}><Flow levels={lesson.flow} label={lesson.flowLabel ?? "Data flow"} /><Flow levels={lesson.companionFlow.levels} label={lesson.companionFlow.label} /></div> : <Flow levels={lesson.flow} label={lesson.flowLabel ?? "Data flow"} />}
       {lesson.id === "start" && <ModelParts />}
       {lesson.id === "azure-health" && <FoldRules />}
       <Text block size={200}><strong>Check</strong> {lesson.check}</Text>
-      {graph ? <Text size={200}><strong>{replayReady ? "Replay ready" : lesson.build ? `Example ${graph.id}` : graph.id}</strong> · {graph.nodes.toLocaleString()} nodes · {graph.edges.toLocaleString()} links</Text>
+      {graph ? <Text size={200}><strong>{replayReady ? "Replay ready" : graph.id}</strong> · {graph.nodes.toLocaleString()} nodes · {graph.edges.toLocaleString()} links</Text>
         : <Text size={200}>{loaded === "loading" ? "Connecting to the engine…" : startup ? "Start this replay from the repository root." : lesson.id === "start" ? "Waiting for the tutorial engine." : <Link href={href(chapters[0])}>{chapters[0].title}</Link>}</Text>}
       <div className={s.buttons}>
         {loaded === "error" && <Button size="small" onClick={() => dispatch({ type: "source/opening", id: sourceForLesson(lesson) })}>Retry connection</Button>}
-        {lesson.id === "explore" && graph && <><Button size="small" onClick={() => {
-          dispatch({ type: "ui/view", view: "data" });
-          dispatch({ type: "ui/activeGraph", graph: "master" });
-          dispatch({ type: "select/element", selection: null });
-          showFullMaster();
-          setReset(true);
-        }}>Reset master view</Button>{reset && <Text role="status" size={200}>Showing the latest master graph.</Text>}</>}
         {view !== lesson.view && <Button as="a" size="small" href={href(lesson)}>{viewLabel[lesson.view]}</Button>}
         {lesson.projection && view !== "editor" && lesson.view !== "editor" && <Button as="a" size="small" href={href(lesson, "editor")}>Open projection editor</Button>}
-        {view !== "data" && lesson.view !== "data" && <Button as="a" size="small" href={href(lesson, "data")}>{lesson.build ? "Open example graph" : "Open graph"}</Button>}
+        {view !== "data" && lesson.view !== "data" && <Button as="a" size="small" href={href(lesson, "data")}>Open graph</Button>}
       </div>
-      {lesson.example && graph && <ExampleConnection graph={lesson.graph} example={lesson.example} />}
       {commands?.map(({ label, code }) => <details key={label} className={s.details} open={label === startup?.label || (lesson.id === "start" && !replayReady) || undefined}><summary>{label}</summary><Code label={label} code={code} /></details>)}
       {lesson.files?.map((file) => <Source key={file} file={file} />)}
       <details className={s.details}><summary>Ask your AI assistant</summary><p className={s.prompt}>{lesson.prompt}</p><Copy label="AI prompt" code={lesson.prompt} /></details>

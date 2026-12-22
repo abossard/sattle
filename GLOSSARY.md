@@ -1,6 +1,6 @@
 # Sattle glossary
 
-Use these terms in new Sattle text. Use [ASD-STE100](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf) for the other words. The words for the animals of the 3D pond are in the [help of the pond](canvas/examples/rattle/pond/glossary.ts).
+Use these terms in new Sattle text. Use [ASD-STE100](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf) for the other words.
 
 **Example.** The label in a fuse box says "Baby room". The plan says "Fuse 2". Each note is a record, and each name is a key. You switch "Baby room" off, and the freezer on Fuse 2 stops. This test is the evidence for a merge of the two names. If the test was wrong, a withdrawal splits the two names again.
 

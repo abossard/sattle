@@ -14,6 +14,7 @@ We removed these parts from the tree on 22 December 2026. Each link shows the pa
 
 | Part | Contents | Present part |
 | --- | --- | --- |
+| [3D pond and first version of the 17 cases](https://github.com/abossard/sattle/tree/ff29755/engine/examples/rattle) | Two older games. Their scenes are in the [Canvas examples](https://github.com/abossard/sattle/tree/ff29755/canvas/examples/rattle). | The [town archive](../engine/examples/rattle/README.md) |
 | [Graph projection atlas](https://github.com/abossard/sattle/tree/e202100/brainstorm/dist) | The first public site. It described a planned engine. | The [site](../site/index.html) |
 | [Contract design](https://github.com/abossard/sattle/tree/e202100/brainstorm/contracts) | The first types, schemas and checks, before the engine | The [protocol](../engine/PROTOCOL.md) and the [core paper](../paper/core/README.md) |
 | [Earlier paper](https://github.com/abossard/sattle/tree/e202100/paper) | Chapters 2 to 14, their glossary, the test logs and the research notes. They describe an engine with KQL rules. | The [paper](../paper/README.md) and the [core paper](../paper/core/README.md) |

@@ -180,14 +180,6 @@
       ]
     },
     {
-      "name": "VmScaleSet",
-      "properties": [{"name": "armId", "type": "Text"}, {"name": "name", "type": "Text", "label": true}]
-    },
-    {
-      "name": "VirtualMachine",
-      "properties": [{"name": "armId", "type": "Text"}, {"name": "name", "type": "Text", "label": true}]
-    },
-    {
       "name": "Controller",
       "properties": [
         {"name": "cluster", "type": "Text"},
@@ -243,9 +235,6 @@
     {"name": "DeploymentCalls", "from": "Deployment", "to": "Deployment", "kind": "communication"},
     {"name": "ServiceCalls", "from": "Service", "to": "Service", "kind": "communication"},
     {"name": "ScheduledOn", "from": "Deployment", "to": "KubernetesNode", "kind": "composition"},
-    {"name": "RunsOnVmss", "from": "Deployment", "to": "VmScaleSet", "kind": "composition"},
-    {"name": "RunsOnVm", "from": "Deployment", "to": "VirtualMachine", "kind": "composition"},
-    {"name": "SharesVmssWith", "from": "Deployment", "to": "Deployment", "kind": "dependency"},
     {"name": "PodController", "from": "Pod", "to": "Controller", "kind": "composition"},
     {"name": "ControllerOwner", "from": "Controller", "to": "Controller", "kind": "composition"},
     {"name": "SelectsController", "from": "Service", "to": "Controller", "kind": "composition"},
@@ -525,9 +514,7 @@
       },
       {"name": "workloadHealth", "projection": "workloadHealth", "inputs": {"master": "master", "tree": "tree", "signals": "signals"}},
       {"name": "report", "projection": "report", "inputs": {"health": "health", "workloadHealth": "workloadHealth"}},
-      {"name": "workloads", "projection": "workloads", "inputs": {"master": "master"}},
-      {"name": "placement", "projection": "placement", "inputs": {"workloads": "workloads", "master": "master"}},
-      {"name": "colocation", "projection": "colocation", "inputs": {"placement": "placement"}}
+      {"name": "workloads", "projection": "workloads", "inputs": {"master": "master"}}
     ]
   }
 }

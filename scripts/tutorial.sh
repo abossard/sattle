@@ -2,18 +2,17 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-data="$root/lab/tutorial-fixtures"
 state="$root/lab/tutorial-state"
+data="$state/example"
 source_defs="$root/engine/tutorial"
 local_defs="$state/definitions"
 example="$root/engine/examples/tutorial"
-if [[ -f "$state/public" || ! -s "$data/azure-metrics/aks.ndjson" ]]; then data="$state/example"; fi
 project="$root/engine/src/Sattle.Cli"
 dll="$project/bin/Release/net11.0/sattle.dll"
 
 usage() {
   cat <<'EOF'
-./scripts/tutorial.sh prepare [capture-directory]
+./scripts/tutorial.sh prepare
 ./scripts/tutorial.sh serve
 ./scripts/tutorial.sh verify
 ./scripts/tutorial.sh compare-health [entry-windows]
@@ -22,12 +21,7 @@ EOF
 }
 
 require_capture() {
-  if [[ "$data" == "$state/example" && ! -d "$data/records" ]]; then "$0" prepare; fi
-  if [[ ! -s "$data/azure-metrics/aks.ndjson" || ! -s "$data/arg/resources.ndjson" ]]; then
-    printf 'Run ./scripts/tutorial.sh prepare <capture-directory> first.\n' >&2
-    exit 1
-  fi
-  if [[ ! -d "$data/records" ]]; then convert_capture; fi
+  if [[ ! -d "$data/records" ]]; then "$0" prepare; fi
 }
 
 # The engine reads record envelopes only: the collector turns the native fixtures into records under
@@ -52,24 +46,10 @@ copy_definitions() {
 
 case "${1:-serve}" in
   prepare)
-    capture="${2:-}"
-    if [[ -z "$capture" ]]; then
-      data="$state/example"
-      mkdir -p "$data"
-      cp -R "$example/arg" "$example/azure-metrics" "$data/"
-      convert_capture
-      touch "$state/public"
-      printf 'Prepared the public synthetic example.\n'
-      exit 0
-    fi
-    if [[ ! -d "$capture" ]]; then
-      printf 'Pass an Azure lab capture directory. See lab/README.md.\n' >&2
-      exit 1
-    fi
-    data="$root/lab/tutorial-fixtures"
-    bash "$root/lab/fixtures/build-tutorial.sh" "$capture" "$data"
+    mkdir -p "$data"
+    cp -R "$example/arg" "$example/azure-metrics" "$data/"
     convert_capture
-    rm -f "$state/public"
+    printf 'Prepared the public synthetic example.\n'
     ;;
   serve)
     require_capture
@@ -83,11 +63,7 @@ case "${1:-serve}" in
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
     dotnet "$dll" replay "$data/records" --defs "$source_defs" --space azureTutorial --lateness 0s --out "$work"
-    if [[ "$data" == "$state/example" ]]; then
-      node "$root/scripts/compare-tutorial-health.mjs" "$data" "$source_defs" "$dll" "$work" 4
-    else
-      node "$root/scripts/verify-tutorial.mjs" "$data" "$work" "$dll" "$source_defs"
-    fi
+    node "$root/scripts/compare-tutorial-health.mjs" "$data" "$source_defs" "$dll" "$work" 4
     ;;
   compare-health)
     require_capture

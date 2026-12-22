@@ -9,19 +9,19 @@ const expired = new EngineError("UnknownDraft", "no draft d1", 404);
 
 afterEach(endSession);
 
-it("requests one replacement draft with local edits when a scoped preview expires", async () => {
+it("requests one replacement draft with local edits when a preview expires", async () => {
   const { svc } = fakeEngine();
   const preview = vi.fn(async () => { throw expired; });
   svc.preview = preview;
   const session = await EditorSession.open(svc);
   runtime.session = session;
-  session.noteLocalText("tutorial.firstWorkloads.gkql.json", "pending source");
+  session.noteLocalText("tutorial.inventory.gkql.json", "pending source");
   const dispatch = vi.fn();
 
-  await run({ type: "editor/preview", graphs: ["firstWorkloads"] }, dispatch);
+  await run({ type: "editor/preview" }, dispatch);
 
-  expect(preview).toHaveBeenCalledExactlyOnceWith("d1", expect.objectContaining({ graphs: ["firstWorkloads"] }));
-  expect(dispatch.mock.lastCall).toEqual([{ type: "editor/open", recovery: { "tutorial.firstWorkloads.gkql.json": "pending source" } }]);
+  expect(preview).toHaveBeenCalledExactlyOnceWith("d1", expect.objectContaining({ include: ["counts", "diff", "snapshots"] }));
+  expect(dispatch.mock.lastCall).toEqual([{ type: "editor/open", recovery: { "tutorial.inventory.gkql.json": "pending source" } }]);
 });
 
 it("ignores an expired answer from an editor session that has already been replaced", async () => {

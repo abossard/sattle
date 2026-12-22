@@ -2,20 +2,11 @@ import type { Lesson, Step } from "../../src/tutorial/lessons";
 import { kilnLessons } from "./kiln-lessons";
 
 const master: Step = ["Master graph", "master"];
-const inventory: Step = ["Inventory", "projection"];
-const signals: Step = ["Signals", "projection"];
-const tree: Step = ["Tree", "projection"];
 const health: Step = ["Health", "projection"];
 const workloadHealth: Step = ["Workload health", "projection"];
 const report: Step = ["Document", "document"];
-const workloads: Step = ["Workloads", "projection"];
-const placement: Step = ["Scale-set placement", "projection"];
-const colocation: Step = ["SharesVmssWith", "projection"];
 const source: Step = ["Azure export", "input"];
 const metrics: Step = ["Azure metrics", "input"];
-const kubernetes: Step = ["Kubernetes", "input"];
-const flows: Step = ["Observed calls", "input"];
-const capture = { label: "The public example has no Pods, calls or private links. Use your own capture", code: "./scripts/tutorial.sh prepare CAPTURE-DIRECTORY" };
 
 const chapters: readonly Lesson[] = [
   {
@@ -49,60 +40,22 @@ const chapters: readonly Lesson[] = [
   },
   ...kilnLessons,
   {
-    id: "start", title: "Start the engine and master graph", goal: "Replay captured Azure and Kubernetes data into one graph.", action: "Run the engine and Canvas in separate terminals.",
-    check: "The master graph shows the captured objects and their relationships.",
-    view: "data", graph: "master", flow: [[source, metrics, kubernetes, flows], [master]],
+    id: "start", title: "Start the engine and master graph", goal: "Replay the public Azure example into one graph.", action: "Run the engine and Canvas in separate terminals.",
+    check: "The master graph shows the Azure objects and their relationships.",
+    view: "data", graph: "master", flow: [[source, metrics], [master]],
     commands: [
       { label: "Prepare and serve", code: "./scripts/tutorial.sh prepare\n./scripts/tutorial.sh serve" },
       { label: "Start Canvas", code: "npm --prefix canvas install\nnpm --prefix canvas run dev" },
     ],
-    prompt: "Read scripts/tutorial.sh. Help me prepare my capture and start the engine, then Canvas. Ask for the output after each command.",
+    prompt: "Read scripts/tutorial.sh. Help me prepare the public example and start the engine, then Canvas. Ask for the output after each command.",
   },
   {
     id: "adapter", title: "Build an adapter", goal: "Read source data into typed rows that GKQL can use.", action: "Open RecordAdapter.cs and follow a keyed record into the row its type declares.",
-    check: "In master, a Resource node has the same armId as its scrubbed Azure export row.",
+    check: "In master, a Resource node has the same armId as its Azure export row.",
     view: "editor", graph: "master", projection: "ingest", flow: [[source], [["Record adapter", "input"]], [["GKQL ingest", "rule"]], [master]],
     files: ["RecordAdapter.cs", "tutorial.module.gkql.json", "tutorial.ingest.gkql.json"],
     commands: [{ label: "Rebuild and check the adapter", code: "./scripts/tutorial.sh verify" }],
     prompt: "Read RecordAdapter. Trace one key from a records:<RowType> envelope through the row contract the space declares and the GKQL ingest mapping. Give me one small mapping edit and a command to verify it.",
-  },
-  {
-    id: "explore", title: "Explore the master graph", goal: "Follow a relationship between two captured objects.", action: "Click Private link and read both endpoints in Inspector.",
-    check: "Each endpoint is a node. The edge type tells you what connects them.",
-    view: "data", graph: "master", flow: [[source, kubernetes, flows], [master], [["Resource nodes", "master"], ["Network links", "identity"]]],
-    commands: [capture],
-    prompt: "Help me trace a private endpoint to its service and network interface. Ask for the scrubbed relationship types and endpoints, then follow the recorded IP and DNS links.",
-  },
-  {
-    id: "first-projection", title: "Map Kubernetes workloads", goal: "Find which Deployments and Services call each other.", action: "Write a projection whose rules turn captured pod calls into workload calls.",
-    check: "Look for DeploymentCalls and ServiceCalls in the draft. Trace a matching example to its source edges.",
-    view: "editor", graph: "workloads", projection: "workloads", flow: [[master], [["Pod calls", "identity"], ["Pod owners", "rule"], ["EndpointSlices", "rule"]], [workloads]],
-    files: ["tutorial.workloads.gkql.json"],
-    build: { name: "firstWorkloads", inputs: ["master"], source: "tutorial.workloads.gkql.json" },
-    example: { type: "ServiceCalls", label: "Trace a real service call", explanation: "EndpointSlices link the calling and receiving pods to their Services. Inspector shows that evidence under Derived from." },
-    commands: [capture],
-    prompt: "Read tutorial.workloads.gkql.json. Trace a captured pod call through pod owners to DeploymentCalls and through EndpointSlice membership to ServiceCalls. Ask me to find that evidence in Inspector.",
-  },
-  {
-    id: "second-projection", title: "Connect Deployments to Azure scale sets", goal: "Trace a Deployment to its Azure virtual machine scale set.", action: "Match the Kubernetes node in workloads to its Azure host in master.",
-    check: "RunsOnVmss links Deployments to scale sets. Its evidence includes ScheduledOn and HostedByAzure.",
-    view: "editor", graph: "placement", projection: "placement", flow: [[workloads, master], [["ScheduledOn", "rule"], ["Node → Azure host", "identity"]], [placement]],
-    files: ["tutorial.placement.gkql.json"],
-    build: { name: "firstPlacement", inputs: ["workloads", "master"], source: "tutorial.placement.gkql.json" },
-    example: { type: "RunsOnVmss", label: "Trace a real scale-set link", explanation: "The node shared by the scheduling and hosting records joins the two inputs." },
-    commands: [capture],
-    prompt: "Read tutorial.placement.gkql.json. Start at a RunsOnVmss edge. Trace it through ScheduledOn to a Kubernetes node and then to the Azure scale set. Ask me to verify the links in Inspector.",
-  },
-  {
-    id: "branch", title: "Derive another connection", goal: "Find which Deployments share an Azure scale set.", action: "Read placement and link Deployments that run on the same scale set.",
-    check: "Trace a SharesVmssWith edge to two RunsOnVmss edges that end at one scale set.",
-    view: "editor", graph: "colocation", projection: "colocation", flowLabel: "Workload projection chain", flow: [[master], [workloads, master], [placement], [colocation]],
-    companionFlow: { label: "Other master branches", levels: [[master], [inventory, signals]] },
-    files: ["tutorial.colocation.gkql.json"],
-    build: { name: "firstColocation", inputs: ["placement"], source: "tutorial.colocation.gkql.json" },
-    example: { type: "SharesVmssWith", label: "Trace shared placement", explanation: "Two RunsOnVmss edges to the same scale set produce one directed SharesVmssWith edge." },
-    commands: [capture],
-    prompt: "Read tutorial.colocation.gkql.json. Follow a SharesVmssWith edge back to both placement edges and their Azure scale set. Ask me which projections update if a Deployment moves.",
   },
   {
     id: "document", title: "Generate a document", goal: "Turn graph data into a Markdown report.", action: "Switch between Document and Graph in the report.",
@@ -136,12 +89,12 @@ const chapters: readonly Lesson[] = [
     prompt: "Read tutorial.policy.gkql.json and tutorial.health.gkql.json. Follow one policy to its child and one state to its parent. Ask me which values Azure measures, which values the policy copies, and which states the projection calculates.",
   },
   {
-    id: "azure-health", title: "Build a workload health model", goal: "Trace changes in Azure and Kubernetes checks to the flows they affect.", action: "Compare the replay checkpoints. Select the affected flow and follow its evidence.",
-    check: "Deploy to AKS uses API CPU capacity. Serve traffic to Services uses Pod readiness and the Azure probe.",
-    view: "data", graph: "workloadHealth", projection: "signals", flowLabel: "Evidence rolls up to user flows",
-    flow: [[["Pod readiness", "input"], ["Azure probe", "input"], ["Azure API CPU", "input"]], [["Service checks", "rule"], ["Capacity check", "rule"]], [["Serve traffic to Services", "projection"], ["Deploy to AKS", "projection"]], [workloadHealth]],
+    id: "azure-health", title: "Build a workload health model", goal: "Trace a change in an Azure check to the flow that it affects.", action: "Compare the replay checkpoints. Select the affected flow and follow its evidence.",
+    check: "Deploy to AKS uses API CPU capacity. It becomes Degraded when the CPU state becomes Degraded.",
+    view: "data", graph: "workloadHealth", projection: "signals", flowLabel: "Evidence rolls up to the user flow",
+    flow: [[["Azure API CPU", "input"]], [["Capacity check", "rule"]], [["Deploy to AKS", "projection"]], [workloadHealth]],
     files: ["tutorial.workloadHealth.gkql.json", "tutorial.signals.gkql.json"],
-    commands: [{ label: "Compare two and four readings at one checkpoint", code: "./scripts/tutorial.sh compare-health 4" }, { label: "Verify the replay", code: "./scripts/tutorial.sh verify" }, { label: "Ingest live Azure metrics", code: "npm --prefix lab/capture ci\n./scripts/tutorial.sh live" }],
+    commands: [{ label: "Compare two and four readings at one checkpoint", code: "./scripts/tutorial.sh compare-health 4" }, { label: "Verify the replay", code: "./scripts/tutorial.sh verify" }],
     prompt: "Read the workload health and signals GKQL. Follow a user flow to its checks and dependencies. Ask me to predict what changes at each CPU replay checkpoint, what Unknown means, and which observations would measure request success.",
   },
 ];

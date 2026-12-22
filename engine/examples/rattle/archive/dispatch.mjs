@@ -105,7 +105,7 @@ function railway(hidden) {
   const stops = ["Port", "Mill", "Oak", "Hill", "Gate", ...branch];
   const schedule = [
     cut(0, ...stops.map(tag => change("StopRow", tag, { tag })), train(hidden ? "T9" : "T4", "Port", "Bee", shipment),
-      train("T2", "Lake", "Perch", "C42"), line("Port", "Mill"), line("Port", "Oak"), line("Oak", "Port"),
+      train("T2", "Lake", "Gull", "C42"), line("Port", "Mill"), line("Port", "Oak"), line("Oak", "Port"),
       line("Mill", "Hill"), line("Oak", "Hill"), ...branch.slice(1).map((tag, i) => line(branch[i], tag))),
     cut(4, line("Oak", "Hill", true)),
     cut(7, line("Lake", "Bay0", true)),

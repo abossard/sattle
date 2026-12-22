@@ -275,7 +275,7 @@ The present scripts use version 6 of `@azure/event-hubs` and the `hubble` progra
 
 ## Scrubbed records
 
-A scrub replaces private values with aliases. [build-tutorial.sh](fixtures/build-tutorial.sh) does the scrub for the tutorial data in `lab/tutorial-fixtures/`.
+A scrub replaces private values with aliases. [scrub.mjs](fixtures/scrub.mjs) does the scrub.
 
 - The scrub reads the parsed JSON and has a rule for each field ([rules.mjs](fixtures/scrub/rules.mjs)). It changes values only. It does not change JSON keys or public words, such as resource types, operation names and metric names.
 - The aliases come from a secret in `captures/.scrub-salt`. The same real value gets the same alias in each source. Thus the references between records stay correct.
@@ -287,6 +287,6 @@ A scrub replaces private values with aliases. [build-tutorial.sh](fixtures/build
 - If a name is also an ordinary word, the scrub replaces it only in a resource identifier or a name field.
 - These values do not change: loopback and link-local addresses, the Azure address `168.63.129.16`, regions, general names such as `default`, and the names of the lab.
 - The scrub does not calculate a `key` again if it is a hash of the content.
-- After the scrub, `scrub.mjs verify` makes its own list of private values from the capture. The build stops if one of these values is in the output. The program shows counts only.
+- After the scrub, `scrub.mjs verify` makes its own list of private values from the capture. The command fails if one of these values is in the output. The program shows counts only.
 
 A scrub rule can miss a new field. Do not publish scrubbed data from your own capture.

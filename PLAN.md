@@ -9,9 +9,7 @@ No new player took part in a study. Automated visitors do not count as players.
 - [ ] Before the first game, record what the player knows. Use a clean browser.
 - [ ] Observe the same player in the lessons and in the [problems without help](engine/examples/rattle/README.md#problems-without-help).
 - [ ] Record the help, the visits that stopped and the later attempts separately.
-- [ ] In the [pond](engine/examples/rattle/README.md#stillwater), ask which change will reach the heron. Record the reason before the player tests the idea.
 - [ ] Ask which observation changed the opinion of the player.
-- [ ] On a later visit, ask the player to find the missing connection in the backwater. The player must count food on two paths one time.
 
 ## Do the field study
 

@@ -2,11 +2,7 @@
 
 At 06:00 the station board said **Hold**. At 06:12 the archive said **Clear** for the same train at 06:00. Which record changed the answer?
 
-These games teach Sattle and its rule language GKQL. You write real rules, and the local engine calculates the graphs. There are three games:
-
-- [Town archive](#town-archive): a story in 17 cases. Start here.
-- [Stillwater](#stillwater): a pond that you can explore from above and below the water.
-- [Original cases](#start): the first version of the 17 cases, in the Canvas editor. Each case has a rule with an error.
+This game teaches Sattle and its rule language GKQL. It is a story in 17 cases. You write real rules, and the local engine calculates the graphs.
 
 All records are synthetic. You do not need an Azure account.
 
@@ -84,75 +80,9 @@ npm --prefix canvas run rattle -- --visit later --port 5403
 - The [check](archive/game.mjs) compares the types, IDs, properties and ends in each graph at each time. A second engine checks the rule on other records.
 - The last problem publishes a rule, starts the engine again and restores the earlier rule. It uses a separate SQLite store.
 
-## Stillwater
-
-Follow one meal through a pond. Find out what a small fish eats and how the heron gets its food. The pond is a study for the food web in case 9.
-
-Start the engine in the first terminal. Use a separate folder for this game.
-
-```sh
-node engine/examples/rattle/prepare.mjs out/pond --pond
-dotnet engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll serve out/pond/capture \
-  --defs out/pond/definitions --space rattle --chunk 20000 --lateness 0s --no-flush --port 5390
-```
-
-Start Canvas in the second terminal. Then open [Stillwater](http://127.0.0.1:5391/pond.html).
-
-```sh
-ENGINE_PORT=5390 npm --prefix canvas run dev -- --host 127.0.0.1 --port 5391 --strictPort
-```
-
-- **Glossary** gives the meaning of a word.
-- **Explore freely** leaves the lesson. **Underwater** and **Skylight** change the view. Click the water to make a wave. The eye hides the controls, and Escape shows them.
-- **Trace the food web**: select an animal and then **Follow this path in the pond**. Increase the number of links and follow the path again.
-- **Try the backwater**: make a prediction and select **Check the rule**. Select **Edit and debug the rule** to see the rows of each operation.
-- **Experiment**: predict the first change and select **Add nutrients**. A second pond with the same first state gets no nutrients. **Journal** compares the counts of the two cameras.
-- **Watch the last strike**: after a strike of the heron, move the slider to frame 11. Select **See underwater** to see the same frame from below. Compare the gap with the limit for that fish.
-
-A visit has its own draft. A reload starts a new visit. Field notes stay in the browser if storage is available.
-
-- The [simulation](../../../canvas/examples/rattle/pond/ecosystem.ts) has 30 steps in one second. Sattle calculates the nutrients and the food sources of each animal. The browser sends samples every two simulation seconds and after each change.
-- Growth is faster than in nature. The missing and conflicting camera readings are deliberate. The animals have limited perception and memory. The pond has no calibration against a real site.
-
-<a id="start"></a>
-
-## Original cases
-
-Use two terminals and a new folder under `out/` for each run.
-
-```sh
-node engine/examples/rattle/prepare.mjs out/rattle
-cli=engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll
-dotnet "$cli" check --defs out/rattle/definitions --plan
-dotnet "$cli" serve out/rattle/capture --defs out/rattle/definitions --space rattle --chunk 20000 --advance-every 60s --lateness 0s --no-flush --port 5080
-```
-
-Wait for `replay finished`. Start Canvas in the second terminal.
-
-```sh
-npm --prefix canvas run dev -- --host 127.0.0.1 --port 5173 --strictPort
-```
-
-Open [the first case](http://127.0.0.1:5173/#source=engine&view=editor&guide=rattle-0).
-
-1. Read the question. Select **Inspect input** to examine the graph. Select **Edit rule** to return.
-2. Select **Check answer**. Each first rule operates, but it has an error at one or more revisions.
-3. Edit the indicated operation in the graph, or select **GKQL** and edit the text. Select **Check & store**. Correct each error before you continue.
-4. Select **Check answer** again. If the first answer is correct, Canvas checks the next six revisions. Select an incorrect revision to examine its input. **Hint** is optional.
-5. Solve case 7 before case 15, and case 11 before case 13. The later cases use the earlier results.
-
-A reload of the browser can discard your draft. The browser stores the award for each solved case.
-
-- The input has 200 atoms, 5,000 animals, 300 species and 220 stations at the start. The [seven revisions](world.ts) include corrections, withdrawals and duplicate identities.
-- Each minute number is a minute on 1 January 2026 UTC. The editor checks the draft at each [cut](../../PROTOCOL.md#evidence-and-cuts).
-- Case 11 uses one window for each hour. The minute number orders the readings in that hour. A late correction changes the gain.
-- Case 12 starts calm with three readings of 50. All nine wind readings arrive after their event times. The engine still applies them to the retained windows.
-- Case 13 has a limit of five minutes without a reading. A fold counts the closed minutes without one.
-- Case 16 uses two fixpoints for the two alarm levels. Each track reduces the remaining distance by one, and the limit is 16 tracks.
-
 ## Checks
 
-The checks start Chrome through Playwright and use known answers. They show that the games accept a correct rule and reject an incorrect rule. They do not measure learning.
+The checks start Chrome through Playwright and use known answers. They show that the game accepts a correct rule and rejects an incorrect rule. They do not measure learning.
 
 - All records are synthetic. The examples do not measure a full day of traffic.
 - No new player took part in a study of the archive.
@@ -169,24 +99,6 @@ Keep the server of the archive running. The [check](../../../canvas/scripts/chec
 
 ```sh
 node canvas/scripts/check-archive.mjs out/review/archive
-```
-
-### Check Stillwater
-
-Keep the engine and Canvas running. The [check](../../../canvas/scripts/check-pond.mjs) writes screenshots and `dive.webm`. Inspect them.
-
-```sh
-node canvas/scripts/check-pond.mjs out/review/pond
-```
-
-The [engine test](../../../canvas/tests/engine/pond.test.ts) compares each food link with an independent calculation.
-
-### Check the original cases
-
-Keep the engine running. The [check](../../../canvas/scripts/check-rattle.mjs) starts its own Canvas. It submits a corrected rule for each case and compares all seven revisions with the [independent calculation](../../../canvas/examples/rattle/oracle.ts). That calculation uses no GKQL evaluator.
-
-```sh
-node canvas/scripts/check-rattle.mjs out/review/cases
 ```
 
 ## For authors of cases

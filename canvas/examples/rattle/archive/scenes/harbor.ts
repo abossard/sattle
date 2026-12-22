@@ -1,8 +1,6 @@
 import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { valueText, type Entity } from "../../../../src/core/model";
-import { greatBlueHeron } from "../../pond/wildlife";
-import { morning, reef } from "../../pond/ecosystem";
 import type { Exhibit, Moment, Point, RecordRow, Stage } from "./stage";
 
 const { sin, cos, min, max, abs, PI } = Math;
@@ -492,11 +490,8 @@ function aquarium(parent: THREE.Group, width: number) {
   } };
 }
 
-function fish(parent: THREE.Group, species: string, index: number): Motion {
-  const striped = species === "Perch";
-  const back = striped ? index % 2 ? 0x475232 : 0x24524b : 0x1f5b72;
-  const belly = striped ? index % 2 ? 0xf4ca63 : 0xe5af53 : index % 2 ? 0x9edddf : 0xffcf89;
-  const fin = striped ? 0xea5324 : 0xffa54d;
+function fish(parent: THREE.Group, index: number): Motion {
+  const back = 0x1f5b72, belly = index % 2 ? 0x9edddf : 0xffcf89, fin = 0xffa54d;
   const skin = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, metalness: .27, roughness: .29 });
   const clock = { value: 0 };
   skin.onBeforeCompile = shader => {
@@ -521,13 +516,12 @@ function fish(parent: THREE.Group, species: string, index: number): Motion {
     `);
   };
   const shape = sculpt(parent, skin);
-  const depth = striped ? .186 : .137;
+  const depth = .137;
   shape.grid(56, 30, (u, v) => {
     const h = cos(tau * v), swell = (.18 + .83 * sin(PI * u ** 1.32)) * (1 - smoothstep(u, .86, 1));
     const x = -.38 + .9 * u;
     const tint = shade(0xffefbd).lerp(shade(belly), smoothstep(h, -.87, .1)).lerp(shade(back), smoothstep(h, .16, .91));
-    const band = striped ? smoothstep(cos(34 * u - h * .84), .28, .93) * smoothstep(h, -.5, .34)
-      : 1 - smoothstep(abs(h - .063), .03, .22);
+    const band = 1 - smoothstep(abs(h - .063), .03, .22);
     tint.lerp(shade(0x0e2b2d), .81 * band * (1 - smoothstep(u, .59, .77)));
     return [[x, depth * swell * h + .018 * sin(PI * u), .1 * swell * sin(v * tau)], tint];
   });
@@ -546,7 +540,7 @@ function fish(parent: THREE.Group, species: string, index: number): Motion {
     ]);
   }
   shape.grid(5, 24, (u, v) => [[.204 - .385 * v - .069 * u, (depth * .54 + u * (.176 + .019 * cos(v * 24 * PI))) * (.53 + .51 * sin(PI * (v + .16))), 0],
-    shade(striped ? 0x6f6d36 : fin, .76 + .3 * cos(v * 24 * PI))]);
+    shade(fin, .76 + .3 * cos(v * 24 * PI))]);
   shape.finish();
   const turn = index % 2 ? PI : 0;
   return t => {
@@ -632,7 +626,7 @@ function hare(parent: THREE.Group, index: number): Motion {
   };
 }
 
-const aquatic = (species: string) => ["Fish", "Perch", "Minnow", "Flea", "Daphnia", "Algae", "Yeast"].includes(species);
+const aquatic = (species: string) => ["Fish", "Crab", "Flea", "Shrimp", "Seaweed", "Yeast"].includes(species);
 
 function clover(parent: THREE.Group) {
   const flower = sculpt(parent);
@@ -659,15 +653,15 @@ function clover(parent: THREE.Group) {
 }
 
 function pollinator(parent: THREE.Group, species: string): Motion {
-  const bee = species === "Bee", fly = species === "Midge", ant = species === "Ant";
+  const bee = species === "Bee", ant = species === "Ant";
   const mite = species === "Mite", spider = species === "Spider" || mite;
   const wings = !(spider || ant);
   const hue = bee ? 0xf2a327 : species === "Hornet" ? 0xf77721 : species === "Wasp" ? 0xffce2b : ant ? 0x87351f : mite ? 0xc93519 : 0x695349;
   const p = sculpt(parent);
-  const r = fly ? .056 : spider ? .179 : bee ? .159 : .122;
+  const r = spider ? .179 : bee ? .159 : .122;
   p.grid(40, 20, (u, v) => {
     const a = tau * v, width = r * sin(PI * u) ** .66;
-    const stripe = !spider && !ant && !fly && cos(u * 23) < -.18;
+    const stripe = !spider && !ant && cos(u * 23) < -.18;
     return [[-.448 + .454 * u, .063 * sin(PI * u) + cos(a) * width, sin(a) * width], shade(stripe ? 0x382020 : hue, .82 + .23 * cos(a))];
   });
   p.oval([.087, .075, 0], [.147, r * 1.07, .126], bee ? 0x996127 : mite ? hue : 0x35241b, 0, 22);
@@ -730,22 +724,79 @@ function pollinator(parent: THREE.Group, species: string): Motion {
 }
 
 function animal(parent: THREE.Group, species: string, index: number): Motion {
-  if (["Fish", "Perch", "Minnow"].includes(species)) return fish(parent, species, index);
+  if (species === "Fish") return fish(parent, index);
   if (species === "Hare") return hare(parent, index);
-  if (species === "Heron" || species === "Bird") {
-    const animate = greatBlueHeron(group(parent, -reef, .157));
-    const state = morning().heron;
-    return t => {
-      state.alert = .53 + .46 * sin(.81 * t);
-      state.aimZ = .32 * sin(t * 1.14);
-      animate(t, state, false);
-    };
-  }
   if (species === "Clover") {
     clover(parent);
     return t => { parent.rotation.z = .066 * sin(t * 2.4); };
   }
   const shape = sculpt(parent);
+  if (species === "Cat") {
+    const fur = index % 2 ? 0x57545a : 0xd98a3d, light = 0xf6e3c6;
+    const head = group(parent, .33, .52), face = sculpt(head), tail = group(parent, -.36, .34), brush = sculpt(tail);
+    shape.oval([-.04, .3, 0], [.35, .2, .18], fur, .06, 26);
+    shape.oval([.1, .25, 0], [.18, .15, .15], light, .06, 20);
+    for (const x of [.2, -.25]) for (const s of sides)
+      shape.tube([[x, .25, .1 * s], [x + .02, .09, .11 * s], [x + .08, .03, .11 * s]], u => .062 - .016 * u, x > 0 ? light : fur);
+    face.oval([0, 0, 0], [.185, .17, .18], fur, 0, 26);
+    face.oval([.12, -.055, 0], [.085, .065, .095], light);
+    face.oval([.2, -.022, 0], [.02, .016, .022], 0xd9707a);
+    for (const s of sides) {
+      face.tube([[-.02, .1, .1 * s], [-.01, .28, .135 * s]], u => .078 * (1 - u), fur, 9);
+      face.oval([.146, .042, .085 * s], [.032, .043, .034], 0xb9d34a);
+      face.oval([.17, .042, .093 * s], [.013, .036, .012], ink);
+      for (const y of [-.03, -.055, -.08]) face.tube([[.17, y, .06 * s], [.2, y * 1.3, .25 * s]], .004, light, 4);
+    }
+    brush.tube([[0, 0, 0], [-.15, .08, 0], [-.21, .3, 0], [-.11, .47, 0]], .042, fur, 10);
+    shape.finish(); face.finish(); brush.finish();
+    return t => { head.rotation.y = -.35 + .5 * Math.tanh(3 * sin(t * .7)); tail.rotation.x = .34 * sin(t * 1.9); };
+  }
+  if (species === "Gull" || species === "Bird") {
+    const white = 0xf7f3ea, head = group(parent, .27, .69), face = sculpt(head);
+    shape.oval([0, .43, 0], [.35, .19, .18], white, .16, 26);
+    shape.oval([.2, .57, 0], [.11, .17, .1], white, -.35, 18);
+    face.oval([0, 0, 0], [.13, .12, .115], white, 0, 22);
+    face.tube([[.1, 0, 0], [.21, -.005, 0], [.28, -.04, 0]], u => .036 * (1 - .8 * u), 0xf0b429, 9);
+    for (const s of sides) {
+      shape.oval([-.07, .47, .14 * s], [.34, .12, .06], 0x8c9aa5, .12, 20);
+      shape.oval([-.39, .43, .07 * s], [.14, .034, .03], ink, .12, 10);
+      shape.tube([[.03, .29, .07 * s], [.03, .04, .07 * s], [.13, .025, .09 * s]], .016, brass);
+      face.oval([.07, .03, .09 * s], [.02, .022, .016], ink);
+    }
+    shape.finish(); face.finish();
+    return t => { head.rotation.y = -.3 + .6 * Math.tanh(3 * sin(t * .8)); head.rotation.z = -.5 * max(0, sin(t * 1.3)) ** 8; };
+  }
+  if (species === "Crab") {
+    const red = 0xd2492a;
+    shape.oval([0, .2, 0], [.24, .12, .3], red, 0, 28);
+    shape.oval([.04, .16, 0], [.2, .08, .25], 0xf2b48a, 0, 20);
+    for (const s of sides) {
+      for (let i = 0; i < 4; i++) {
+        const x = -.16 + .1 * i;
+        shape.tube([[x, .18, .24 * s], [x - .02, .3, .43 * s], [x - .05, .03, .55 * s]], u => .027 * (1 - .6 * u), 0xb63c22);
+      }
+      shape.tube([[.17, .2, .19 * s], [.34, .25, .33 * s], [.43, .28, .23 * s]], .035, red);
+      for (const h of sides) shape.oval([.51, .29 + .04 * h, .18 * s], [.11, .034, .05], 0xe8663c, .32 * h, 14);
+      shape.tube([[.2, .28, .07 * s], [.25, .39, .08 * s]], .013, 0xb63c22);
+      shape.oval([.255, .405, .08 * s], [.032, .034, .032], ink);
+    }
+    shape.finish();
+    return t => { parent.position.set(0, .02 * abs(sin(t * 9)), .13 * sin(t * 1.1)); };
+  }
+  if (species === "Snail") {
+    const skin = 0xd0ae78;
+    shape.tube([[-.36, .04, 0], [-.05, .06, 0], [.2, .07, 0], [.33, .22, 0]], u => .045 + .04 * sin(PI * u), skin, 12);
+    shape.tube(Array.from({ length: 24 }, (_, i): Point => {
+      const a = i * .52 - .6, r = .23 * (1 - i / 27);
+      return [-.07 + r * cos(a), .31 + r * sin(a), 0];
+    }), u => .105 * (1 - .75 * u), 0x9a5a30, 12);
+    for (const s of sides) {
+      shape.tube([[.33, .24, .03 * s], [.39, .38, .06 * s]], .011, skin);
+      shape.oval([.392, .393, .062 * s], [.021, .021, .021], ink);
+    }
+    shape.finish();
+    return t => { parent.position.x = .06 * sin(t * .5); parent.scale.x = 1 + .05 * sin(t * 1.7); };
+  }
   if (species === "Owl" || species === "Kite") {
     const owl = species === "Owl";
     const head = group(parent, owl ? .014 : .116, .814);
@@ -832,13 +883,13 @@ function animal(parent: THREE.Group, species: string, index: number): Motion {
       parent.scale.y = 1 + .061 * sin(3 * t) - .22 * max(0, sin(t * 1.66)) ** 8;
     };
   }
-  if (species === "Algae" || species === "Yeast") {
+  if (species === "Seaweed" || species === "Yeast") {
     for (let i = 0; i < 37; i++) shape.oval([.34 * sin(i * 4), .33 * cos(i * 3.2), .28 * sin(i * .91)],
-      [.078, .112, .071], species === "Algae" ? 0x98cb36 : 0xf1cc87, i, 12);
+      [.078, .112, .071], species === "Seaweed" ? 0x6f9a2c : 0xf1cc87, i, 12);
     shape.finish();
     return t => { parent.position.y = .53 + .045 * sin(t); parent.rotation.y = t * .21; };
   }
-  if (species === "Flea" || species === "Daphnia") {
+  if (species === "Flea" || species === "Shrimp") {
     const shell = sculpt(parent, new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, opacity: .36, vertexColors: true }));
     shell.oval([0, .041, 0], [.273, .357, .219], 0xf6e2b5, -.4, 20);
     shell.finish(false);
@@ -967,7 +1018,7 @@ export function harbor(stage: Stage, first: Moment): Exhibit {
     }
     return flowers;
   });
-  let focus = ships ? "Hare" : example ? "Fish" : census ? "Bee" : warnings ? "Hornet" : "Perch";
+  let focus = ships ? "Hare" : example ? "Fish" : census ? "Bee" : warnings ? "Hornet" : "Gull";
   let food = "Bee", moment = first, elapsed = 0, closer = false, tracked = "", focusIndex = -1;
   let landing = -8, recounted = -8, priorTotal = -1;
   let path: RecordRow[] = [];
@@ -1041,7 +1092,7 @@ export function harbor(stage: Stage, first: Moment): Exhibit {
   const rows = () => moment.records.filter(r => ["AnimalRow", "NorthRow", "SouthRow", "PetRow"].includes(r.source) && r.values);
   const species = () => {
     const list = [...new Set(rows().map(speciesOf))];
-    const order = ["Fish", "Bird", "Flea", "Perch", "Bee", "Heron"];
+    const order = ["Fish", "Bird", "Flea", "Gull", "Bee", "Cat"];
     const score = (name: string) => order.includes(name) ? order.indexOf(name) : order.length;
     return list.sort((a, b) => score(a) - score(b));
   };
@@ -1115,7 +1166,7 @@ export function harbor(stage: Stage, first: Moment): Exhibit {
     for (const [side, tank] of tanks.entries()) {
       const species = warnings && side ? food : focus;
       tank.tank.visible = aquatic(species);
-      beds[side].visible = ["Bee", "Hornet", "Wasp", "Midge"].includes(species);
+      beds[side].visible = ["Bee", "Hornet", "Wasp"].includes(species);
     }
     if (channel) {
       channel.tank.visible = aquatic(focus);
@@ -1156,8 +1207,7 @@ export function harbor(stage: Stage, first: Moment): Exhibit {
       }
       const sizeLimit = min(census ? 1.15 : ships ? 1.02 : 1.13, width / size * .88);
       entry.scale = aquatic(animalType) && !census ? min(sizeLimit, 1.013) : sizeLimit;
-      entry.yaw = animalType === "Heron" || animalType === "Bird" ? (x > 0 ? 0 : PI) :
-        ships ? dock === 0 ? -.21 : PI + .17 : dock ? PI + .28 : -.21;
+      entry.yaw = ships ? dock === 0 ? -.21 : PI + .17 : dock ? PI + .28 : -.21;
       entry.marker.mesh.scale.x = min(1, width / size / signWidth * .94);
       const picked = entry.id && (moment.selected === entry.id || moment.selected === entry.link);
       const duplicate = ships && records.filter(r => r.source === row.source && r.values?.tag === row.values?.tag).length > 1;
@@ -1351,5 +1401,97 @@ export function harbor(stage: Stage, first: Moment): Exhibit {
         }
       }
     },
+  };
+}
+
+function foodPaths({ example, graphs }: Moment) {
+  const input = graphs.find(g => g.id === (example ? "list" : "harbor"));
+  const result = graphs.find(g => g.id === (example ? "trial" : "foods"));
+  const animals = new Map(input?.entities.filter(e => e.type === (example ? "Pet" : "Species") && e.props.tag).map(e => [e.id, e]));
+  const first = [...animals.values()].find(e => tag(e) === (example ? "Pip" : "Cat"))?.id;
+  const draft = result?.entities.length || result?.relationships.length ? result : undefined;
+  const reaches = draft?.relationships.filter(e => e.type === (example ? "Eats" : "DependsOn"));
+  const includes = (start: string | undefined, end: string) => !reaches || reaches.some(e => e.source === start && e.target === end);
+  const paths: string[][] = [];
+  function visit(path: string[]) {
+    const at = path.at(-1);
+    const next = input!.relationships.filter(e => e.type === "Eats" && e.source === at && animals.has(e.target) && !path.includes(e.target)
+      && includes(first, e.target) && includes(at, e.target)).sort((a, b) => tag(animals.get(a.target)).localeCompare(tag(animals.get(b.target))));
+    if (!next.length || path.length > 8) paths.push(path);
+    else for (const edge of next) visit([...path, edge.target]);
+  }
+  if (first) visit([first]);
+  return { paths, animals, input, draft };
+}
+
+// Case 9: the animals of one path stand on the pier. Each arrow goes from an animal to its food.
+export function food(stage: Stage, first: Moment): Exhibit {
+  const { root, view, pick, choose } = stage;
+  const simulation = harborLight(stage, false);
+  const overview = () => view([-.4, 2.3, 8.1], [0, 1.2, 0], 36);
+  overview();
+  pier(group(root), 6.74);
+  let moment = first, web = foodPaths(first), branch = 0, current: string | undefined, shown = "";
+  let row = group(root), motions: Motion[] = [], signs: ReturnType<typeof plaque>[] = [];
+  function select(id: string) {
+    current = id;
+    const graph = web.draft?.entities.some(e => e.id === id) ? web.draft : web.input;
+    if (graph) choose(id, graph.id);
+  }
+  function arrange() {
+    const path = web.paths[branch] ?? [];
+    if (shown !== path.join("/")) {
+      shown = path.join("/");
+      row.removeFromParent();
+      row.traverse(item => { if (item instanceof THREE.Mesh) { item.geometry.dispose(); item.material.map?.dispose(); item.material.dispose(); } });
+      row = group(root, 0, .578);
+      const gap = min(1.7, 5.7 / path.length), arrows = sculpt(row), place = (i: number) => (i - (path.length - 1) / 2) * gap;
+      signs = [];
+      motions = path.map((id, i) => {
+        const item = web.animals.get(id), stand = group(row, place(i)), body = group(stand);
+        const sign = plaque(stand, [0, .191, 1.084], gap * .9, .28);
+        signs.push(sign);
+        for (const part of [sign.mesh, stand]) pick(part, () => select(id));
+        if (i) {
+          const from = place(i - 1) + gap * .2, to = place(i) - gap * .2;
+          arrows.tube([[from, 1.12, .2], [(from + to) / 2, 1.27, .2], [to, 1.14, .2]], .021, brass);
+          arrows.tube([[to - .03, 1.17, .2], [to + .11, 1.02, .2]], u => .065 * (1 - u), brass, 10);
+        }
+        return animal(body, value(item, "species") || tag(item), i);
+      });
+      arrows.finish();
+    }
+    for (const [i, sign] of signs.entries()) {
+      const picked = path[i] === current;
+      sign.write(tag(web.animals.get(path[i])), picked ? "#ffc769" : "#213744", picked ? "#27231d" : "#fff6d9");
+    }
+  }
+  const follow = () => {
+    const path = web.paths[branch] ?? [];
+    if (path.length) select(path[(path.indexOf(current ?? "") + 1) % path.length]);
+  };
+  const other = () => {
+    branch = (branch + 1) % web.paths.length;
+    const path = web.paths[branch], before = web.paths[(branch + web.paths.length - 1) % web.paths.length];
+    select(path.find((id, i) => id !== before[i]) ?? path[0]);
+  };
+  arrange();
+  return {
+    get actions() { return { "Follow the food": follow, ...web.paths.length > 1 ? { "Other path": other } : {}, "Harbor view": overview }; },
+    update(next: Moment) {
+      const changed = next.selected !== moment.selected || next.graph !== moment.graph;
+      moment = next;
+      web = foodPaths(next);
+      if (branch >= web.paths.length) branch = 0;
+      if (changed && next.selected) {
+        const edge = next.graphs.find(g => g.id === next.graph)?.relationships.find(e => e.id === next.selected);
+        current = edge?.target ?? next.selected;
+      }
+      const holds = web.paths.findIndex(path => path.includes(current ?? ""));
+      if (holds >= 0 && !web.paths[branch].includes(current!)) branch = holds;
+      arrange();
+    },
+    frame(t) { for (const [i, motion] of motions.entries()) motion(t + i); simulation.frame(t, [], 0); },
+    dispose: simulation.dispose,
   };
 }

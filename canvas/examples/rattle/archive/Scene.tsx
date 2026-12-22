@@ -1,6 +1,5 @@
-import { Maximize2, Minimize2, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { Maximize2, Minimize2, Pause, Play, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { pond } from "./scenes/pond";
 import type { Exhibit, Moment, Stage } from "./scenes/stage";
 
 type Controls = {
@@ -18,10 +17,9 @@ export default function Scene({ moment, choose, record, title, paused, pause }: 
   const surface = useRef<HTMLCanvasElement>(null);
   const changes = useRef({ moment, choose, record, paused });
   changes.current = { moment, choose, record, paused };
-  const [scene, load] = useState<(Controls & {audio?:(enabled:boolean)=>void}) | null>(null);
+  const [scene, load] = useState<Controls | null>(null);
   const [actions, showActions] = useState<Controls["actions"]>({});
   const [expanded, expand] = useState(false);
-  const [sound, listen] = useState(false);
   const [error, fail] = useState("");
   useEffect(() => {
     const canvas = surface.current!;
@@ -30,15 +28,11 @@ export default function Scene({ moment, choose, record, title, paused, pause }: 
       const pick: Stage["choose"] = (id, graph) => changes.current.choose(id, graph);
       const select: Stage["record"] = (source, key) => changes.current.record(source, key);
       const { number } = moment;
-      const area = number < 6 ? "laboratory" : [6, 7, 8, 15].includes(number) ? "harbor" :
+      const area = number < 6 ? "laboratory" : [6, 7, 8, 9, 15].includes(number) ? "harbor" :
         [10, 14, 16].includes(number) ? "town" : "coast";
-      if (number === 9) current = await pond(canvas, changes.current.moment, pick);
-      else {
-        const [{ createStage }, exhibits] = await Promise.all([import("./scenes/stage"), scenes["./scenes/" + area + ".ts"]()]);
-        if (disposed) return;
-        current = createStage(canvas, exhibits[area], changes.current.moment, pick, select);
-      }
-      if (disposed) return current.dispose();
+      const [{ createStage }, exhibits] = await Promise.all([import("./scenes/stage"), scenes["./scenes/" + area + ".ts"]()]);
+      if (disposed) return;
+      current = createStage(canvas, exhibits[number === 9 ? "food" : area], changes.current.moment, pick, select);
       current.pause(changes.current.paused);
       load(current);
     }
@@ -70,7 +64,6 @@ export default function Scene({ moment, choose, record, title, paused, pause }: 
       <div className="camera-tools">
         <button type="button" aria-label={paused ? "Resume motion" : "Pause motion"} title={paused ? "Resume motion" : "Pause motion"} onClick={() => pause(!paused)}>{paused ? <Play/> : <Pause/>}</button>
         <button type="button" aria-label="Reset camera" title="Reset camera" onClick={() => scene?.reset()}><RotateCcw/></button>
-        {scene?.audio && <button type="button" aria-label="Sound" title="Sound" aria-pressed={sound} onClick={() => { listen(!sound); scene.audio?.(!sound); }}>{sound ? <Volume2/> : <VolumeX/>}</button>}
         <button type="button" aria-label={expanded ? "Close large view" : "Enlarge view"} title={expanded ? "Close large view" : "Enlarge view"} onClick={() => expand(!expanded)}>{expanded ? <Minimize2/> : <Maximize2/>}</button>
       </div>
     </div>

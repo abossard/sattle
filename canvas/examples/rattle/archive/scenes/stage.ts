@@ -125,7 +125,7 @@ export function createStage(canvas: HTMLCanvasElement, build: (stage: Stage, fir
   };
   frame = requestAnimationFrame(render);
   return {
-    actions: exhibit.actions ?? {},
+    get actions() { return exhibit.actions ?? {}; },
     update(moment: Moment) { exhibit.update(moment); changed = true; },
     pause(value: boolean) { paused = value; changed = true; },
     reset() { controls.reset(); changed = true; },

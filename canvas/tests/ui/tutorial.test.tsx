@@ -18,10 +18,10 @@ describe("developer guide", () => {
     const rail = await openWithoutEngine("start");
     const guide = within(rail);
     expect(guide.getByRole("heading", { name: "Start the engine and master graph" })).toBe(document.activeElement);
-    expect(guide.getByText("Replay captured Azure and Kubernetes data into one graph.")).toBeTruthy();
-    expect(guide.getByRole("link", { name: "Identity finds the same object" }).getAttribute("href")).toContain("guide=explore");
+    expect(guide.getByText("Replay the public Azure example into one graph.")).toBeTruthy();
+    expect(guide.getByRole("link", { name: "Identity finds the same object" }).getAttribute("href")).toContain("guide=azure-health");
     expect(guide.getByLabelText("Prepare and serve").textContent).toContain("./scripts/tutorial.sh serve");
-    expect(guide.getByRole("combobox", { name: "Developer guide" }).querySelectorAll('optgroup[label="Azure and Kubernetes"] option')).toHaveLength(11);
+    expect(guide.getByRole("combobox", { name: "Developer guide" }).querySelectorAll('optgroup[label="Azure and Kubernetes"] option')).toHaveLength(7);
     expect(guide.getByRole("link", { name: "Next" }).getAttribute("href")).toContain("guide=adapter");
     expect(await violations(rail)).toEqual([]);
   });
@@ -68,22 +68,5 @@ describe("developer guide", () => {
     const guide = within(await openWithoutEngine("azure-health"));
     const policy = await guide.findByLabelText("CPU fold policy in the starter projection");
     expect(within(policy).getByText(name).nextElementSibling?.textContent).toBe(value);
-  });
-
-  it.each([
-    ["first-projection", "workloads", "firstWorkloads", ["master"], "ServiceCalls"],
-    ["second-projection", "placement", "firstPlacement", ["workloads", "master"], "RunsOnVmss"],
-    ["branch", "colocation", "firstColocation", ["placement"], "SharesVmssWith"],
-  ])("copies the ready-to-paste %s projection recipe without the engine", async (lesson, graph, exercise, inputs, relationship) => {
-    const user = userEvent.setup();
-    const guide = within(await openWithoutEngine(lesson));
-    const file = `tutorial.${graph}.gkql.json`;
-    await user.click(guide.getByText(file, { selector: "summary" }));
-    const code = JSON.parse((await guide.findByLabelText(file)).textContent!);
-    expect(code.graph).toBe(graph);
-    expect(code.inputs.map((input: { name: string }) => input.name)).toEqual(inputs);
-    expect(code.verbs.flatMap((verb: { target?: { edges?: { label: string }[] } }) => verb.target?.edges?.map((edge) => edge.label) ?? [])).toContain(relationship);
-    await user.click(guide.getByRole("button", { name: "Copy GKQL" }));
-    expect(JSON.parse(await navigator.clipboard.readText())).toEqual({ ...code, graph: exercise });
   });
 });

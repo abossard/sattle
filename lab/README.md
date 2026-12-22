@@ -96,22 +96,22 @@ The hooks add these items:
    lab/capture/capture.sh 420
    ```
 
-2. Prepare the local tutorial data. Use the folder name from the first step.
+2. Convert the records to [keyed records](CAPTURE-FORMAT.md#keyed-records-for-local-replays). Use the folder name from the first step.
 
    ```sh
-   ./scripts/tutorial.sh prepare lab/captures/<timestamp>
+   python3 -B lab/collector/capture.py lab/captures/<timestamp> lab/captures/<timestamp>-records
    ```
 
-3. Check the result. Then start the tutorial with these records.
+3. Build the engine. Then replay the records with the rules of the tutorial.
 
    ```sh
-   ./scripts/tutorial.sh verify
-   ./scripts/tutorial.sh serve
+   dotnet build engine/src/Sattle.Cli -c Release
+   dotnet engine/src/Sattle.Cli/bin/Release/net11.0/sattle.dll replay lab/captures/<timestamp>-records \
+     --defs engine/tutorial --space azureTutorial --lateness 0s
    ```
 
 - `capture.sh` writes `lab/captures/<timestamp>/<source>/*.ndjson` and `SUMMARY.json` with the record counts. If a stream stops early, the exit status is not 0.
-- `prepare` runs [build-tutorial.sh](fixtures/build-tutorial.sh), which replaces private values with aliases. Then the [collector](collector/capture.py) writes the keyed records.
-- Without a capture, `./scripts/tutorial.sh prepare` uses a public synthetic example.
+- `capture.sh` reads the metrics at the end. The rules do not use a metric reading that is more than 3 minutes late, so the replay can show no CPU state.
 - To record one source only, run `lab/capture/sources/<name>.sh <output folder>`.
 - The [capture format](CAPTURE-FORMAT.md) gives the format of each record. It also compares the file capture with the live stream.
 - To send live records to the engine, see [Live stream](discovery/README.md#live-stream).
@@ -121,7 +121,6 @@ These files stay on your computer. Git ignores them. Do not commit them.
 
 - `lab/captures/` contains the real names, addresses and identifiers.
 - `lab/captures/.scrub-salt` and `lab/collector/.scrub-salt` are the secrets for the aliases.
-- `lab/tutorial-fixtures/` has aliases, but it still describes one real system.
 - `lab/.azure/` and `lab/.kube/config` give access to your resources.
 
 ## Cost

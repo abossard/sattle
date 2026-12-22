@@ -130,7 +130,7 @@ export type Action =
   | { type: "editor/redo" }
   | { type: "editor/commit"; version?: string }
   | { type: "editor/discard" }
-  | { type: "editor/preview"; graphs?: string[] }
+  | { type: "editor/preview" }
   | { type: "editor/releases"; module: string }
   | { type: "editor/diffRelease"; from: string; to: string }
   | { type: "editor/dismiss"; what: "preview" | "notice" | "releaseDiff" }

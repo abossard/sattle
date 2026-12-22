@@ -17,10 +17,10 @@ public class GkqlTutorialTests
         var files = Definitions();
         Assert.All(files, f => Assert.EndsWith(".gkql.json", f.Path));
         using var host = new SpaceHost(files, new HostOptions { SpaceName = "azureTutorial", Projections = Sattle.Cli.Program.Projections });
-        Assert.Equal(new[] { "colocation", "health", "inventory", "master", "placement", "policy", "report", "signals", "tree", "workloadHealth", "workloads" },
+        Assert.Equal(new[] { "health", "inventory", "master", "policy", "report", "signals", "tree", "workloadHealth", "workloads" },
             host.Engine.Graphs.Select(g => g.Name).Order(StringComparer.Ordinal));
         var module = host.Definitions().AsArray().Single(m => m!["name"]!.GetValue<string>() == "tutorial")!;
-        Assert.Equal(11, module["projections"]!.AsArray().Count);
+        Assert.Equal(9, module["projections"]!.AsArray().Count);
         Assert.All(module["projections"]!.AsArray(), p => Assert.Equal("gkql", p!["language"]!.GetValue<string>()));
     }
 

@@ -40,14 +40,7 @@ Select **Developer guide** in the header. Each lesson needs a local engine. Star
 | [Submission review](http://localhost:5173/#guide=trace-submission) | `python3 scripts/review-flow.py serve` | The calls of one request, the coverage and a correction of the receiver |
 | [Kiln health policy](http://localhost:5173/#guide=kiln-policy) | `python3 scripts/kiln-guide.py serve` | An expired reading, two consumers of one probe and a completed batch |
 
-The public example for the first group is synthetic and small. Four lessons need Pods, calls or private links, so they need your own capture:
-
-- Explore the master graph
-- Map Kubernetes workloads
-- Connect Deployments to Azure scale sets
-- Derive another connection
-
-The [lab](../lab/README.md) makes a capture. To use it, run `./scripts/tutorial.sh prepare CAPTURE-DIRECTORY`.
+The public example for the first group is synthetic and small.
 
 The [games](../engine/examples/rattle/README.md) also use Canvas. They have their own commands.
 

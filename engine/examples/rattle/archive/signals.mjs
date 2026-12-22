@@ -13,10 +13,10 @@ function ships(example, hidden) {
     cut(0, passenger("North", first, "Hare", sex), passenger("South", first, "Hare", sex),
       passenger("North", other, "Hare", "M"), passenger("North", other, "Hare", "M", "-copy")),
     cut(1, vet(first)),
-    cut(2, passenger("South", other, "Hare", "M"), ...(example ? [] : [passenger("South", "T", "Heron", "F")])),
+    cut(2, passenger("South", other, "Hare", "M"), ...(example ? [] : [passenger("South", "T", "Cat", "F")])),
     cut(3, vet(first, true)),
   ];
-  if (!example) cuts.push(cut(4, vet(other), passenger("North", "Y", "Heron", hidden ? "F" : "M")),
+  if (!example) cuts.push(cut(4, vet(other), passenger("North", "Y", "Cat", hidden ? "F" : "M")),
     cut(5, hidden ? vet(other, true) : vet(first)));
   const initial = {};
   if (example) {
@@ -62,7 +62,7 @@ function ships(example, hidden) {
     ],
     prediction: "If the vet withdraws a match, will the number of printed tags also change?",
     proof: example ? undefined : { question: "Select the first withdrawal that separates two passengers.", index: 3, key: "vet-" + first },
-    debrief: "The corrected list for C24 includes a heron. Find all the food it needs.",
+    debrief: "The corrected list for C24 includes a cat. Find all the food it needs.",
     expected({ rows }) {
       const confirmed = new Set(rows("SameAsRow").map(r => r.tag));
       const passengers = new Map(), labels = new Map();

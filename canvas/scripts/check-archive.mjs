@@ -11,6 +11,7 @@ mkdirSync(output, { recursive: true });
 
 const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+page.setDefaultTimeout(180_000);
 const errors = [];
 page.on("pageerror", error => errors.push(error.message));
 page.on("console", message => { if (/GL_INVALID|WebGL: INVALID|Shader Error/.test(message.text())) errors.push(message.text()); });

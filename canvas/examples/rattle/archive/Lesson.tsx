@@ -63,7 +63,7 @@ const practice: Experiment[] = [
     hint: "Compare the number of hares and the number of printed tags before and after the vet withdraws the match.", result: "The two reports identify one animal only while the vet confirms the match.",
   },
   {
-    title: "What does the bird need?", prompt: "Pip, the heron, eats Bill, a fish. Bill eats Gill, a water flea. How far must the rule go to find both food sources for Pip?",
+    title: "What does the bird need?", prompt: "Pip, the gull, eats Bill, a fish. Bill eats Gill, a water flea. How far must the rule go to find both food sources for Pip?",
     options: ["One meal", "Up to two meals"], changes: ["meals.traverse.max"], values: [1, 2],
     hint: "Follow one meal to the fish. Then look for the food of the fish.", result: "Gill is an indirect food source for Pip. The rule finds the connection without adding a meal to the records.",
   },

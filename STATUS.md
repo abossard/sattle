@@ -5,7 +5,7 @@
 - The [site](https://abossard.github.io/sattle/) has the paper, a workspace, seven games and a check in the browser.
 - [Canvas](canvas/README.md) opens a saved example with one question. This example does not need the engine.
 - The [engine](engine/README.md) replays records and calculates graphs. Another program can use it through six calls.
-- The [games](engine/examples/rattle/README.md) are the town archive with 17 cases, the original 17 cases and a 3D pond.
+- The [town archive](engine/examples/rattle/README.md) is a game with 17 cases. The player writes real rules.
 - The [order experiment](research/release/evaluation/paused-order/README.md) is a kit. It did not run again with real containers.
 
 ## What fails or is absent

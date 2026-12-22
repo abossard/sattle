@@ -34,7 +34,7 @@ function Paths({ input, selected, follow }: {
   };
   for (const [id, label] of map) if (label === start) visit([id]);
   return <div className="result-evidence">
-    <b>{food ? "Food paths in the pond" : "Tracks to the alarm"}</b>
+    <b>{food ? "Food paths" : "Tracks to the alarm"}</b>
     {!paths.length && <span>No path within the limit.</span>}
     {paths.map(path => <div className="result-links" key={path.join("/")}>
       {path.map((id, i) => <span key={id}>{i > 0 && "→ "}

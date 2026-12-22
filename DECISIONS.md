@@ -21,6 +21,7 @@ All dates are in December 2026.
 | The home teaches. The recorded order is the proof. | The order is a record of a public sample shop. See the [order kit](research/release/evaluation/paused-order/README.md). | Options | 22 |
 | The site uses a small engine in the page. Canvas opens a saved example. | A visitor does not install software. We also examine the Sattle engine as WebAssembly. This replaces "Use the real engine in the playground" of 12 December. | Options | 22 |
 | Obsolete parts stay in the Git history only. The [archive page](archive/README.md) has a link to each part. | They describe an earlier version of Sattle. | Owner | 22 |
+| Git has no binary files, no personal settings and no skills for AI agents. The site build draws the picture of the README. | A person must be able to read each change. | Owner | 22 |
 | The old chapters of the paper and their glossary go. [GLOSSARY.md](GLOSSARY.md) is the only glossary. | The two glossaries gave different meanings for the same word. This replaces "Keep the paper glossary" of 12 December. | Owner | 22 |
 | The model of the graph does not depend on Azure. | A proof about the calculation and a test on a cloud system need different evidence. | Owner | 12 |
 | The discovery of an unfamiliar system is a claim that we can disprove. Test it on a system that we did not make, and keep the answers separate. | The same records can have different explanations. | Owner | 12 |
@@ -57,12 +58,11 @@ All dates are in December 2026.
 
 | Decision | Reason | How | Date |
 | --- | --- | --- | --- |
-| Keep the [17 cases of the town archive](engine/examples/rattle/README.md#the-17-cases), the [original 17 cases](engine/examples/rattle/README.md#original-cases) and the [3D pond](engine/examples/rattle/README.md#stillwater). | A newer game does not replace an older one. | Owner | 15 |
-| The pond is one scene above and below the water. It has no time limit. | The player can observe the animals first. | Owner | 15 |
+| Keep only the best examples: the home of the site and the [17 cases of the town archive](engine/examples/rattle/README.md#the-17-cases). The 3D pond and the first version of the cases stay in the Git history. | They are older, and the owner rejected the pond. This replaces the decision of 15 December to keep all games. | Owner | 22 |
 | The tutorial shows the goal, the next action and the reason for the result. | The first player could not find the first task. | Owner | 15 |
 | Each archive case has one simulation and one question. An error is red and gives its cause in usual words. | The player learns the words of GKQL in context. | Owner | 22 |
 | Each archive exercise has its own engine. The game checks each answer on different records and accepts different programs. | A rule can be correct on the visible records and wrong on other records. | Reasons | 22 |
-| A rule changes the conclusions. Only an action in the pond changes the pond and its records. | An observation and a conclusion are different things. | Reasons | 15 |
+| A rule changes the conclusions. It does not change the records. | An observation and a conclusion are different things. | Reasons | 15 |
 
 ## Studies
 

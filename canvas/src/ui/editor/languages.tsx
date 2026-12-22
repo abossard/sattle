@@ -14,7 +14,6 @@ export interface EditorProps {
   /** Authored file contents and diagnostics from the current draft check. */
   source?: string;
   initialTab?: "source" | "wires";
-  starter?: string;
   recoveredText?: string;
   pendingFile?: string;
   onEdit?: (text: string) => void;

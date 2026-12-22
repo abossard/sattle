@@ -1,20 +1,11 @@
 """Capture conversion tests: python3 -B lab/collector/test_capture.py
 
-Native envelopes of lab/CAPTURE-FORMAT.md become record envelopes of the tutorial's row types. The local
-tutorial fixture (lab/tutorial-fixtures, git-ignored) is converted whole when it is present.
+Native envelopes of lab/CAPTURE-FORMAT.md become record envelopes of the tutorial's row types.
 """
-import json
-from pathlib import Path
-from tempfile import TemporaryDirectory
 import unittest
 
 import capture
-import sources
 
-HERE = Path(__file__).parent
-ROOT = HERE.parent.parent
-FIXTURES = ROOT / "lab" / "tutorial-fixtures"
-MODULE = json.loads((ROOT / "engine" / "tutorial" / "tutorial.module.gkql.json").read_text())
 AT = "2026-01-01T00:01:00.000Z"
 SUB = "/subscriptions/00000000-0000-0000-0000-000000000001"
 GROUP = SUB + "/resourceGroups/rg-example"
@@ -254,36 +245,6 @@ class MappingTests(unittest.TestCase):
                 self.assertEqual(record["meta"]["countKnown"], n is not None)
                 self.assertEqual(record["payload"], {"lost": count, "time": "2026-01-01T00:00:10Z",
                                                      **({"reason": "unknownLossCount"} if n is None else {})})
-
-
-KINDS = {"Text": lambda v: isinstance(v, str), "Integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
-         "Decimal": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
-         "Boolean": lambda v: isinstance(v, bool), "Instant": lambda v: isinstance(v, str) and sources.instant(v)}
-
-
-@unittest.skipUnless(FIXTURES.is_dir(), "lab/tutorial-fixtures is absent (local, git-ignored)")
-class TutorialFixtureTests(unittest.TestCase):
-    def test_every_bound_row_type_gets_well_typed_records(self):
-        fields = {r["name"]: r["fields"] for r in MODULE["rows"]}
-        bound = sorted({s["rows"] for s in MODULE["space"]["sources"]})
-        with TemporaryDirectory() as d:
-            capture.main([str(FIXTURES), d])
-            out = [json.loads(line) for p in sorted(Path(d).rglob("*.ndjson"))
-                   for line in p.read_text().splitlines()]
-        for row_type in bound:
-            with self.subTest(row_type):
-                records = [r for r in out if r["source"] == "records:" + row_type and "values" in r["payload"]]
-                self.assertTrue(records)
-                held = {}
-                for r in records:
-                    values = r["payload"]["values"]
-                    self.assertEqual(sorted(values), sorted(f["name"] for f in fields[row_type]))
-                    for f in fields[row_type]:
-                        v = values[f["name"]]
-                        self.assertTrue(f.get("optional") or v is not None, f["name"])
-                        self.assertTrue(v is None or KINDS[f["type"]](v), f["name"])
-                    at = (r["capturedAt"], r["payload"]["key"])
-                    self.assertEqual(held.setdefault(at, values), values, r["key"])
 
 
 if __name__ == "__main__":

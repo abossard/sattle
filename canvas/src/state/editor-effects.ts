@@ -185,7 +185,7 @@ export async function run(a: Action, dispatch: Dispatch, st?: State): Promise<vo
     case "editor/preview": {
       dispatch({ type: "editor/summary", patch: { preview: null } });
       return work(s, "preview", dispatch, async () => {
-        const pv = await s.preview({ graphs: a.graphs, include: ["counts", "diff", "snapshots"], limit: "3000" });
+        const pv = await s.preview({ include: ["counts", "diff", "snapshots"], limit: "3000" });
         if (g !== generation) return;
         runtime.preview = pv;
         return { notice: "", preview: {

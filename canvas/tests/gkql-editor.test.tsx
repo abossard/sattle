@@ -31,20 +31,6 @@ it("opens a guided projection in the source tab with its recovered text", () => 
   expect((screen.getByRole("textbox", { name: "GKQL source" }) as HTMLTextAreaElement).value).toBe(recovered);
 });
 
-it("loads the tutorial starter as an editable local change", async () => {
-  const user = userEvent.setup();
-  const starter = JSON.stringify(base);
-  const onEdit = vi.fn();
-  const store = vi.fn().mockResolvedValue(null);
-  render(<GkqlEditor file={metadata} source={JSON.stringify({ ...base, verbs: [], wires: [] })} initialTab="source" starter={starter} port={new EditorService("http://localhost/engine")} onEdit={onEdit} store={store} />);
-  await user.click(screen.getByRole("button", { name: "Load starter GKQL" }));
-  expect((screen.getByRole("textbox", { name: "GKQL source" }) as HTMLTextAreaElement).value).toBe(starter);
-  expect(onEdit).toHaveBeenCalledWith(starter);
-  expect(store).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Check & store" }));
-  expect(store).toHaveBeenCalledWith(starter);
-});
-
 describe("a stored draft opens again on the engine's check of it", () => {
   const stored = JSON.stringify({ ...base, graph: "storedHealth" });
   const problem = (focus: string): EngineDiagnostic => ({ code: "Problem", severity: "error", focus, message: "a problem", line: 0, col: 0 });

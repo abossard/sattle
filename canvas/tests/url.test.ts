@@ -35,9 +35,9 @@ describe("url hash", () => {
   it.each([["trace-submission", "flow-review"], ["inspect-coverage", "flow-review"], ["kiln-policy", "kiln-example"]])(
     "opens %s on its example engine", (guide, source) =>
       expect(parseHash("#source=engine&guide=" + guide)).toEqual({ source, view: "data", guide }));
-  it("opens a lesson in its engine view from a short link", () => expect(parseHash("#guide=first-projection")).toEqual({ source: "engine", view: "editor", guide: "first-projection" }));
+  it("opens a lesson in its engine view from a short link", () => expect(parseHash("#guide=adapter")).toEqual({ source: "engine", view: "editor", guide: "adapter" }));
   it("links the same lesson to an alternate view", () => {
-    const route = { source: "engine", view: "data" as const, guide: "first-projection" };
+    const route = { source: "engine", view: "data" as const, guide: "adapter" };
     expect(parseHash(formatHash(route))).toEqual(route);
   });
   it("closes the guide through ordinary view links", () => expect(actionsFor(parseHash("#view=data", cur), state({ sourceId: "engine", guide: "start" }))).toEqual([{ type: "ui/guide", lesson: null }]));

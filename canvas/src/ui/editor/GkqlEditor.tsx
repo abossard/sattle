@@ -173,7 +173,7 @@ function WirePanel({ focus, readOnly, remove }: { focus: string; readOnly: boole
  * The editor of a GKQL projection: the outline (steps), the graph and a side panel with the selected element and the program text, all
  * showing one model (`gkql-editing.ts`). Problems from the editor's own check and from the engine's last check sit on the element they name.
  */
-export default function GkqlEditor({ file, source, initialTab = "wires", starter, recoveredText, pendingFile, diagnostics, store, onEdit, rows, trace, version, cuts, catalog, schemas, language = gkqlLanguage }: EditorProps) {
+export default function GkqlEditor({ file, source, initialTab = "wires", recoveredText, pendingFile, diagnostics, store, onEdit, rows, trace, version, cuts, catalog, schemas, language = gkqlLanguage }: EditorProps) {
   const s = useStyles();
   const projectionId = `d:${file.projection.slice(0, file.projection.lastIndexOf("."))}/projection:${file.projection.split(".").at(-1)}`;
   const ours = useMemo(() => (diagnostics ?? []).filter((d) => d.file === file.file || d.focus === projectionId || d.focus.startsWith(projectionId + "/")), [diagnostics, file.file, projectionId]);
@@ -398,7 +398,6 @@ export default function GkqlEditor({ file, source, initialTab = "wires", starter
             </MenuGroup>)}
           </MenuList></MenuPopover>
         </Menu>}
-        {starter && !readOnly && !changed && program?.verbs.length === 0 && <Button size="small" onClick={() => { dispatch({ t: "replace", text: starter }); setSide("source"); }}>Load starter GKQL</Button>}
         <span className={s.grow} />
         {changed && <Text size={200}>Local changes</Text>}
         {status.phase === "checked" && program && !model.error && !invalid && !problems.length && <Badge color="success" appearance="tint">Projection checked</Badge>}

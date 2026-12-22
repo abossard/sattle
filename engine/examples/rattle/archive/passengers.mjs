@@ -7,10 +7,10 @@ export function harbor(hidden) {
   };
   const meal = (hunter, food, remove = false) =>
     change("MealRow", hunter + "/" + food, remove ? undefined : { hunter, food });
-  const pond = ["Heron", "Perch", "Minnow", "Daphnia", "Algae"];
+  const shore = ["Cat", "Gull", "Crab", "Shrimp", "Seaweed"];
   const chain = ["Owl", "Kite", "Snake", "Frog", "Spider", "Hornet", "Wasp", "Ant", "Mite", "Yeast"];
-  const species = [...pond, "Midge", "Bee", "Clover", ...chain];
-  const first = hidden ? "Daphnia" : "Midge", last = hidden ? "Midge" : "Daphnia";
+  const species = [...shore, "Snail", "Bee", "Clover", ...chain];
+  const first = hidden ? "Shrimp" : "Snail", last = hidden ? "Snail" : "Shrimp";
   const { program, rows, node, edge } = projection("harbor", ["AnimalRow", "MealRow"]);
   const list = rows("AnimalRow");
   node("animals", list, "Animal", fields("", "tag", "rank", "groupTag", "sex"));
@@ -23,14 +23,14 @@ export function harbor(hidden) {
     ports: { harbor: ["AnimalRow", "MealRow"] }, fixed: { harbor: program },
     cuts: [
       cut(0, ...species.flatMap((s, i) => [animal(i, s), ...s === "Bee" ? [] : [animal(i + 20, s, "M")]]),
-        animal(52, "Perch"), animal(43, "Perch"), animal(60, "Heron", "M"),
-        ...[pond, chain].flatMap(path => path.slice(1).map((s, i) => meal(path[i], s))),
-        meal("Minnow", "Midge"), meal("Midge", "Algae"), meal("Hornet", "Bee"), meal("Bee", "Clover")),
-      cut(1, animal(1), meal(first, "Algae", true)),
-      cut(2, animal(hidden ? 65 : 61, "Bee", "M"), animal(52, "Perch", "M"), meal(last, "Algae", true)),
-      cut(3, animal(21), meal("Midge", "Minnow"), meal("Minnow", "Daphnia", true)),
-      cut(4, animal(43, "Heron", "M"), meal(last, "Algae"), meal("Midge", "Minnow", true)),
-      cut(5, animal(62, hidden ? "Midge" : "Perch"), meal("Minnow", "Daphnia")),
+        animal(52, "Gull"), animal(43, "Gull"), animal(60, "Cat", "M"),
+        ...[shore, chain].flatMap(path => path.slice(1).map((s, i) => meal(path[i], s))),
+        meal("Crab", "Snail"), meal("Snail", "Seaweed"), meal("Hornet", "Bee"), meal("Bee", "Clover")),
+      cut(1, animal(1), meal(first, "Seaweed", true)),
+      cut(2, animal(hidden ? 65 : 61, "Bee", "M"), animal(52, "Gull", "M"), meal(last, "Seaweed", true)),
+      cut(3, animal(21), meal("Snail", "Crab"), meal("Crab", "Shrimp", true)),
+      cut(4, animal(43, "Cat", "M"), meal(last, "Seaweed"), meal("Snail", "Crab", true)),
+      cut(5, animal(62, hidden ? "Snail" : "Gull"), meal("Crab", "Shrimp")),
     ],
     expected({ rows }) {
       const animals = rows("AnimalRow"), meals = rows("MealRow");
@@ -162,13 +162,13 @@ export function passengers(number, example, hidden) {
       debrief: "The Bee count changed with the arrival. Keep this projection. The dispatcher needs it to check the train.",
     },
     9: {
-      title: "Who eats whom", sender: "Lin, the keeper of the pond", graph: "foods", required: ["traverse"],
-      letter: "What food does each species need? A single meal can hide a long path. Check the two routes to algae.",
+      title: "Who eats whom", sender: "Lin, the cook of the harbor", graph: "foods", required: ["traverse"],
+      letter: "What food does each species need? A single meal can hide a long path. Check the two routes to seaweed.",
       requirements: [
         "In foods, copy each Species tag in harbor. Omit counts. For every directed path of one to eight Eats edges, draw DependsOn from the first species to the last.",
         "Keep one edge for each distinct pair. Exclude a path back to the same species. When a path disappears, check the other paths before you remove a dependency.",
       ],
-      steps: ["Follow meals from each species. Exclude the start. Limit the path to eight links.", "Select the link from Heron to Algae. Remove one path by advancing the time. If the result disappears, check the other branch."],
+      steps: ["Follow meals from each species. Exclude the start. Limit the path to eight links.", "Select the link from Cat to Seaweed. Remove one path by advancing the time. If the result disappears, check the other branch."],
       debrief: "The hornet needs bees. The shipment contains hives. The label refers to inspection book H17. Find who borrowed it.",
     },
   }[number];

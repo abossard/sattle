@@ -66,7 +66,7 @@ Use Node.js 24 or a later version, and the .NET 11 SDK. You do not need an Azure
 | [Site](site/index.html) | The games, the workspace and the check in the browser. To build it, run `npm --prefix site ci` and then `node site/build.mjs`. |
 | [Paper](paper/README.md) | The six ideas, the measurements and the limits. The [core paper](paper/core/README.md) has the proofs. |
 | [Canvas](canvas/README.md) | The workspace for graphs, history, evidence and rules. |
-| [Games](engine/examples/rattle/README.md) | The town archive with 17 cases. You write real rules. |
+| [Town archive](engine/examples/rattle/README.md) | A game with 17 cases. You write real rules. |
 | [Engine](engine/README.md) | The engine, the GKQL language and the command line. |
 | [Lab](lab/README.md) | The programs that record data from Azure and Kubernetes. |
 | [Research](research/README.md) | The experiments, their questions and their results. The [research graph](knowledge-graph/README.md) is a graph of our own sources. |
